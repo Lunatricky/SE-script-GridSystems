@@ -280,7 +280,8 @@ namespace IngameScript
                 {
                     IMyShipConnector c = _allConns[i];
                     bool namedEject = c.CustomName.IndexOf("eject", StringComparison.OrdinalIgnoreCase) >= 0
-                        || c.CustomName.IndexOf("stone", StringComparison.OrdinalIgnoreCase) >= 0;
+                        || c.CustomName.IndexOf("stone", StringComparison.OrdinalIgnoreCase) >= 0
+                        || c.CustomName.IndexOf("poop", StringComparison.OrdinalIgnoreCase) >= 0;
                     if (c.ThrowOut || namedEject || (c.CollectAll && !c.IsConnected && c.EntityId != SavedDockConnId))
                         EjectConnectors.Add(c);
                 }
