@@ -97,6 +97,35 @@ namespace IngameScript
             return false;
         }
 
+        // Removes ghost entries that describe the same physical worker as 'live'
+        // (same grid, or same dock connector/name while never or no longer heard from),
+        // e.g. a persisted entry left behind after the worker PB was replaced/re-pasted.
+        public void Dedupe(WorkerEntry live, int nowTick)
+        {
+            for (int i = Workers.Count - 1; i >= 0; i--)
+            {
+                WorkerEntry o = Workers[i];
+                if (o == live) continue;
+                bool stale = o.LastSeenTick < 0 || (nowTick - o.LastSeenTick) > 600;
+                bool sameGrid = live.WorkerGridId != 0 && o.WorkerGridId == live.WorkerGridId;
+                bool sameConn = stale && live.MotherConnId != 0 && o.MotherConnId == live.MotherConnId;
+                bool sameName = stale && o.Name == live.Name;
+                if (sameGrid || sameConn || sameName)
+                {
+                    if (!live.HasDockFrame && o.HasDockFrame)
+                    {
+                        live.HasDockFrame = true;
+                        live.LocalApproachAxis = o.LocalApproachAxis;
+                        live.LocalOffX = o.LocalOffX;
+                        live.LocalOffY = o.LocalOffY;
+                        live.LocalOffZ = o.LocalOffZ;
+                        if (live.MotherConnId == 0) live.MotherConnId = o.MotherConnId;
+                    }
+                    Workers.RemoveAt(i);
+                }
+            }
+        }
+
         public void Clear()
         {
             Workers.Clear();
@@ -133,6 +162,8 @@ namespace IngameScript
             w.WorkerGridId = gridId;
             w.MotherConnId = connId;
             w.Name = p[4];
+            for (int i = Workers.Count - 1; i >= 0; i--)
+                if (Workers[i] != w && gridId != 0 && Workers[i].WorkerGridId == gridId) Workers.RemoveAt(i);
             if (p.Length >= 10)
             {
                 int hasF, axis;

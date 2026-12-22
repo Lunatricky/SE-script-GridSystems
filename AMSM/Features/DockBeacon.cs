@@ -53,6 +53,7 @@ namespace IngameScript
                 w.DrillPct = drill;
                 w.Name = p[9];
                 w.LastSeenTick = _tick;
+                _registry.Dedupe(w, _tick);
 
                 IMyShipConnector c = _blocks.FindConnectorForGrid(gridId);
                 if (c != null)
@@ -80,6 +81,7 @@ namespace IngameScript
                 w.ActiveJobId = jobId;
                 w.StateCode = st;
                 w.LastSeenTick = _tick;
+                _registry.Dedupe(w, _tick);
                 _displayDirty = true;
                 return;
             }
@@ -108,6 +110,7 @@ namespace IngameScript
                 w.BattPct = batt;
                 w.H2Pct = h2;
                 w.LastSeenTick = _tick;
+                _registry.Dedupe(w, _tick);
 
                 if (p.Length >= 17)
                 {
@@ -149,6 +152,7 @@ namespace IngameScript
                 w.RtbCode = rtb;
                 w.WantsBeacon = true;
                 w.LastSeenTick = _tick;
+                _registry.Dedupe(w, _tick);
                 SendDockBeaconNow(w);
                 _displayDirty = true;
             }
