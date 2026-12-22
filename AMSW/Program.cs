@@ -10,6 +10,7 @@ namespace IngameScript
         readonly VeinPlanner _vein = new VeinPlanner();
         readonly InventoryTracker _inv = new InventoryTracker();
         readonly WorkerFlight _flight = new WorkerFlight();
+        readonly TransitAvoidance _avoid = new TransitAvoidance();
         readonly RepeatIgcSender _tx = new RepeatIgcSender();
         readonly IgcDedup _dedup = new IgcDedup(64);
 
@@ -50,6 +51,7 @@ namespace IngameScript
         void SetState(MinerState next)
         {
             if (_state == next) return;
+            _avoid.Reset();
             _state = next;
             _displayDirty = true;
             SendStatus();

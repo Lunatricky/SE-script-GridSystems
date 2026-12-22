@@ -210,5 +210,80 @@ namespace IngameScript
                 if (g.Roll != 0f) g.Roll = 0f;
             }
         }
-    }
+    
+        // Distance along unit ray (origin + t * dir) needed to exit sphere (sphereCenter, radius).
+        // Returns 0 if ray already starts outside and moves away.
+        public static double RaySphereExitDist(Vector3D origin, Vector3D dir, Vector3D sphereCenter, double radius)
+        {
+            if (radius <= 0.1 || dir.LengthSquared() < 0.01) return 0.0;
+            Vector3D f = Vector3D.Normalize(dir);
+            Vector3D v = origin - sphereCenter;
+            double b = Vector3D.Dot(v, f);
+            double c = v.LengthSquared() - radius * radius;
+            double disc = b * b - c;
+            if (disc < 0.0) return 0.0;
+            double tExit = -b + Math.Sqrt(disc);
+            return tExit > 0.0 ? tExit : 0.0;
+        }
+
+        // Smooth perimeter detour around sphere (sphereCenter, avoidRadius) when segment pos -> goal intrudes.
+        public static Vector3D ComputeSphereAvoidWaypoint(
+            Vector3D pos,
+            Vector3D goal,
+            Vector3D sphereCenter,
+            double avoidRadius,
+            double orbitMargin,
+            Vector3D fallbackUp,
+            out bool isDetour)
+        {
+            isDetour = false;
+            if (avoidRadius <= 1.0) return goal;
+
+            Vector3D seg = goal - pos;
+            double segLen = seg.Length();
+            if (segLen < 0.05) return goal;
+
+            Vector3D segDir = seg / segLen;
+            double proj = Clamp(Vector3D.Dot(sphereCenter - pos, segDir), 0.0, segLen);
+            Vector3D closest = pos + segDir * proj;
+            double closestDist = Vector3D.Distance(closest, sphereCenter);
+            if (closestDist >= avoidRadius)
+                return goal;
+
+            isDetour = true;
+            double rOrbit = avoidRadius + Math.Max(4.0, orbitMargin);
+            Vector3D fromM = pos - sphereCenter;
+            double distP = fromM.Length();
+
+            Vector3D dirG = goal - sphereCenter;
+            if (dirG.LengthSquared() < 0.01) dirG = fallbackUp.LengthSquared() > 0.01 ? Vector3D.Normalize(fallbackUp) : Vector3D.Up;
+            else dirG.Normalize();
+
+            // If currently inside the avoidance sphere, push radially outward first
+            if (distP < avoidRadius * 0.96)
+            {
+                Vector3D radial = distP > 0.1 ? (fromM / distP) : dirG;
+                return sphereCenter + radial * rOrbit;
+            }
+
+            Vector3D dirP = fromM / distP;
+            Vector3D tangent = dirG - dirP * Vector3D.Dot(dirG, dirP);
+            if (tangent.LengthSquared() < 1e-4)
+            {
+                Vector3D up = fallbackUp.LengthSquared() > 0.01 ? Vector3D.Normalize(fallbackUp) : Vector3D.Up;
+                tangent = Vector3D.Cross(dirP, up);
+                if (tangent.LengthSquared() < 1e-4)
+                    tangent = Vector3D.Cross(dirP, Vector3D.Right);
+            }
+            tangent.Normalize();
+
+            // Max chord angle that keeps the straight segment from pos to waypoint strictly outside avoidRadius
+            double ratio = Clamp(avoidRadius / rOrbit, 0.1, 0.99);
+            double maxAngle = 2.0 * Math.Acos(ratio) * 0.85;
+            double stepAngle = Math.Min(0.55, Math.Max(0.18, maxAngle));
+
+            Vector3D nextDir = Vector3D.Normalize(dirP * Math.Cos(stepAngle) + tangent * Math.Sin(stepAngle));
+            return sphereCenter + nextDir * rOrbit;
+        }
+}
 }

@@ -7,6 +7,38 @@ namespace IngameScript
     sealed class WorkerFlight
     {
         public double LastAlignErrRad;
+        public double LastBrakeAccel;
+        public double LastTransitSpeedCap;
+
+        // Live reverse-thruster braking acceleration along the forward travel axis.
+        public double ForwardBrakeAccel(WorkerBlocks b)
+        {
+            if (b.Controller == null) return 2.0;
+            MyShipMass m = b.Controller.CalculateShipMass();
+            double mass = m.PhysicalMass > 1.0 ? m.PhysicalMass : (m.TotalMass > 1.0 ? m.TotalMass : 1000.0);
+            FlightMath.SumThrustAxes(b.Thrusters, b.Controller.WorldMatrix, b.AxisForce);
+            // AxisForce[4] = +Backward thrust opposing forward travel
+            double revForce = b.AxisForce[4];
+            if (revForce <= 1.0) return 0.5;
+            LastBrakeAccel = FlightMath.Clamp(revForce / mass, 0.5, 25.0);
+            return LastBrakeAccel;
+        }
+
+        // Caps transit cruise speed so the miner can always brake inside its sensor cone.
+        public double ComputeSafeTransitSpeed(WorkerBlocks b, WorkerSettings cfg)
+        {
+            if (b.AvoidSensor == null || b.AvoidSensor.Closed || !b.AvoidSensor.IsWorking)
+            {
+                LastTransitSpeedCap = cfg.CruiseSpeed;
+                return cfg.CruiseSpeed;
+            }
+            double aBrake = ForwardBrakeAccel(b);
+            double usableRange = Math.Max(10.0, b.AvoidSensor.FrontExtend - b.SensorNoseOffset - 4.0);
+            double vSafe = Math.Sqrt(2.0 * aBrake * 0.65 * usableRange);
+            double minCap = Math.Min(8.0, cfg.CruiseSpeed);
+            LastTransitSpeedCap = FlightMath.Clamp(vSafe, minCap, cfg.CruiseSpeed);
+            return LastTransitSpeedCap;
+        }
 
         public double SafeBrakeAccel(WorkerBlocks b)
         {

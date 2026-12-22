@@ -1,5 +1,6 @@
 using System;
 using Sandbox.ModAPI.Ingame;
+using VRageMath;
 
 namespace IngameScript
 {
@@ -135,6 +136,13 @@ namespace IngameScript
             w.ActiveJobId = _jobCounter;
             w.WantsBeacon = false;
 
+            Vector3D motherCenter, halfExt;
+            double motherRadius;
+            AmsProtocol.ComputeGridBounds(Me.CubeGrid, out motherCenter, out halfExt, out motherRadius);
+            double clearDist = _cfg.MotherClearanceMargin;
+            if (conn != null)
+                clearDist = AmsProtocol.ComputeClearApproachDist(Me.CubeGrid, conn.GetPosition(), conn.WorldMatrix.Forward, _cfg.MotherClearanceMargin);
+
             int seq = _tx.NextSeq();
             string payload = AmsProtocol.EncodeJob(
                 seq,
@@ -144,7 +152,11 @@ namespace IngameScript
                 _lidar.DigDir,
                 _cfg.MaxDepth,
                 _cfg.StandoffDist,
-                w.MotherConnId);
+                w.MotherConnId,
+                motherCenter,
+                motherRadius,
+                clearDist,
+                Me.CubeGrid.EntityId);
 
             _tx.EnqueueUnicast("JOB_" + w.WorkerPbId, w.WorkerPbId, _cfg.ChannelTag, payload, _cfg.TxTicks);
             _lastAction = "Dispatched " + w.Name + " (depth " + _cfg.MaxDepth.ToString("0") + "m)";

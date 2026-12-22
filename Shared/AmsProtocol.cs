@@ -1,4 +1,5 @@
 using System;
+using VRage.Game.ModAPI.Ingame;
 using VRageMath;
 
 namespace IngameScript
@@ -49,17 +50,51 @@ namespace IngameScript
             return r.Length > 24 ? r.Substring(0, 24) : (r.Length == 0 ? "Miner" : r);
         }
 
+        // Computes true world-space OBB center, local half-extents, and circumsphere radius for a grid.
+        public static void ComputeGridBounds(IMyCubeGrid grid, out Vector3D worldCenter, out Vector3D halfExtents, out double radius)
+        {
+            Vector3I min = grid.Min;
+            Vector3I max = grid.Max;
+            double gs = grid.GridSize;
+            Vector3D localMin = new Vector3D(min.X - 0.5, min.Y - 0.5, min.Z - 0.5) * gs;
+            Vector3D localMax = new Vector3D(max.X + 0.5, max.Y + 0.5, max.Z + 0.5) * gs;
+            Vector3D localCenter = (localMin + localMax) * 0.5;
+            halfExtents = (localMax - localMin) * 0.5;
+            worldCenter = Vector3D.Transform(localCenter, grid.WorldMatrix);
+            radius = halfExtents.Length();
+        }
+
+        // Distance along connector's outward approachFwd from connPos to clear the grid's bounding box + safetyMargin.
+        public static double ComputeClearApproachDist(IMyCubeGrid grid, Vector3D connPos, Vector3D approachFwd, double safetyMargin)
+        {
+            Vector3D center, half;
+            double rad;
+            ComputeGridBounds(grid, out center, out half, out rad);
+            Vector3D fwd = approachFwd.LengthSquared() > 0.01 ? Vector3D.Normalize(approachFwd) : Vector3D.Up;
+            MatrixD wm = grid.WorldMatrix;
+            double projHalf = Math.Abs(Vector3D.Dot(wm.Right, fwd)) * half.X
+                + Math.Abs(Vector3D.Dot(wm.Up, fwd)) * half.Y
+                + Math.Abs(Vector3D.Dot(wm.Backward, fwd)) * half.Z;
+            double centerAlong = Vector3D.Dot(center - connPos, fwd);
+            double boxExtentPastConn = Math.Max(0.0, centerAlong + projHalf);
+            return boxExtentPastConn + safetyMargin;
+        }
+
         public static string EncodeReg(int seq, long workerPbId, long workerGridId, long dockConnId, int stateCode, int battPct, int h2Pct, int drillPct, string name)
         {
             return MsgReg + "|" + seq + "|" + workerPbId + "|" + workerGridId + "|" + dockConnId + "|" + stateCode + "|" + battPct + "|" + h2Pct + "|" + drillPct + "|" + SanitizeName(name);
         }
 
-        public static string EncodeJob(int seq, int jobId, long motherPbId, Vector3D hit, Vector3D dir, double maxDepth, double standoff, long motherConnId)
+        public static string EncodeJob(
+            int seq, int jobId, long motherPbId, Vector3D hit, Vector3D dir, double maxDepth, double standoff, long motherConnId,
+            Vector3D motherCenter, double motherRadius, double clearApproachDist, long motherGridId)
         {
             return MsgJob + "|" + seq + "|" + jobId + "|" + motherPbId + "|"
                 + FmtD(hit.X) + "|" + FmtD(hit.Y) + "|" + FmtD(hit.Z) + "|"
                 + FmtD(dir.X) + "|" + FmtD(dir.Y) + "|" + FmtD(dir.Z) + "|"
-                + FmtD(maxDepth) + "|" + FmtD(standoff) + "|" + motherConnId;
+                + FmtD(maxDepth) + "|" + FmtD(standoff) + "|" + motherConnId + "|"
+                + FmtD(motherCenter.X) + "|" + FmtD(motherCenter.Y) + "|" + FmtD(motherCenter.Z) + "|"
+                + FmtD(motherRadius) + "|" + FmtD(clearApproachDist) + "|" + motherGridId;
         }
 
         public static string EncodeAck(int seq, int jobId, long workerGridId, int stateCode)
@@ -77,14 +112,18 @@ namespace IngameScript
             return MsgDockReq + "|" + seq + "|" + workerGridId + "|" + rtbCode;
         }
 
-        public static string EncodeDockBcn(int seq, Vector3D pos, Vector3D fwd, Vector3D up, Vector3D vel, double angSpeed, int readyFlag)
+        public static string EncodeDockBcn(
+            int seq, Vector3D pos, Vector3D fwd, Vector3D up, Vector3D vel, double angSpeed, int readyFlag,
+            Vector3D motherCenter, double motherRadius, double clearApproachDist, long motherGridId)
         {
             return MsgDockBcn + "|" + seq + "|"
                 + FmtD(pos.X) + "|" + FmtD(pos.Y) + "|" + FmtD(pos.Z) + "|"
                 + FmtD(fwd.X) + "|" + FmtD(fwd.Y) + "|" + FmtD(fwd.Z) + "|"
                 + FmtD(up.X) + "|" + FmtD(up.Y) + "|" + FmtD(up.Z) + "|"
                 + FmtD(vel.X) + "|" + FmtD(vel.Y) + "|" + FmtD(vel.Z) + "|"
-                + FmtD(angSpeed) + "|" + readyFlag;
+                + FmtD(angSpeed) + "|" + readyFlag + "|"
+                + FmtD(motherCenter.X) + "|" + FmtD(motherCenter.Y) + "|" + FmtD(motherCenter.Z) + "|"
+                + FmtD(motherRadius) + "|" + FmtD(clearApproachDist) + "|" + motherGridId;
         }
 
         public static string EncodeCmd(string kind, int seq, long targetWorkerPbId)

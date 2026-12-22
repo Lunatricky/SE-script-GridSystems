@@ -15,6 +15,7 @@ namespace IngameScript
         public double StandoffDist = 16.0;
         public int TxTicks = 12;
         public int BeaconIntervalTicks = 75;
+        public double MotherClearanceMargin = 18.0;
 
         public bool BadCustomData;
 
@@ -53,6 +54,9 @@ namespace IngameScript
 
             int bi = _ini.Get(Sec, "BeaconIntervalTicks").ToInt32(BeaconIntervalTicks);
             if (bi >= 30 && bi <= 240) BeaconIntervalTicks = bi;
+
+            double mc = _ini.Get(Sec, "MotherClearanceMargin").ToDouble(MotherClearanceMargin);
+            if (mc >= 5 && mc <= 60) MotherClearanceMargin = mc;
         }
     }
 }

@@ -15,6 +15,11 @@ namespace IngameScript
         int _bcnReady;
         int _bcnTick;
 
+        bool _bcnHasMotherBounds;
+        Vector3D _bcnMotherCenter;
+        double _bcnMotherRadius;
+        double _bcnClearDist;
+
         double _motherLinAccel;
         double _beaconJumpErr;
         int _dockStableTicks;
@@ -30,7 +35,9 @@ namespace IngameScript
             SetState(MinerState.RequestingDock);
         }
 
-        void OnDockBeaconReceived(Vector3D pos, Vector3D fwd, Vector3D up, Vector3D vel, double angSpeed, int ready)
+        void OnDockBeaconReceived(
+            Vector3D pos, Vector3D fwd, Vector3D up, Vector3D vel, double angSpeed, int ready,
+            bool hasBounds, Vector3D motherCenter, double motherRadius, double clearDist)
         {
             if (_hasBeacon)
             {
@@ -54,6 +61,10 @@ namespace IngameScript
             _bcnVel = vel;
             _bcnAngSpeed = angSpeed;
             _bcnReady = ready;
+            _bcnHasMotherBounds = hasBounds;
+            _bcnMotherCenter = hasBounds ? motherCenter : pos;
+            _bcnMotherRadius = hasBounds ? motherRadius : 0.0;
+            _bcnClearDist = clearDist;
             _bcnTick = _tick;
             _hasBeacon = true;
         }
@@ -62,6 +73,30 @@ namespace IngameScript
         {
             double dt = FlightMath.Clamp((_tick - _bcnTick) / 60.0, 0.0, 2.5);
             return _bcnPos + _bcnVel * dt;
+        }
+
+        Vector3D EstimateMotherCenter()
+        {
+            double dt = FlightMath.Clamp((_tick - _bcnTick) / 60.0, 0.0, 2.5);
+            return _bcnMotherCenter + _bcnVel * dt;
+        }
+
+        double GetSafeMotherAvoidRadius()
+        {
+            if (!_bcnHasMotherBounds || _bcnMotherRadius <= 0.5) return 0.0;
+            return _bcnMotherRadius + _blocks.MinerRadius + _cfg.MotherSafetyMargin;
+        }
+
+        // High approach point strictly outside mothership bounding box + safety clearance above the connector.
+        Vector3D ComputeHighApproachPoint(Vector3D estConn, Vector3D estMotherCenter)
+        {
+            double minDist = Math.Max(_cfg.ApproachDist, _bcnClearDist + _blocks.MinerRadius + 5.0);
+            double avoidR = GetSafeMotherAvoidRadius();
+            double sphereExit = avoidR > 1.0
+                ? FlightMath.RaySphereExitDist(estConn, _bcnFwd, estMotherCenter, avoidR + 3.0)
+                : 0.0;
+            double highDist = Math.Max(minDist, sphereExit);
+            return estConn + _bcnFwd * highDist;
         }
 
         bool IsMotherStableForFinalDock(out string whyNot)
@@ -103,18 +138,41 @@ namespace IngameScript
             }
 
             Vector3D estConn = EstimateMotherConnPos();
-            Vector3D approach = estConn + _bcnFwd * _cfg.ApproachDist;
+            Vector3D estCenter = EstimateMotherCenter();
+            Vector3D highApproach = ComputeHighApproachPoint(estConn, estCenter);
             Vector3D pos = _blocks.DockConnector.GetPosition();
-            Vector3D toApp = approach - pos;
-            double dist = toApp.Length();
+            double safeAvoidR = GetSafeMotherAvoidRadius();
+            double safeSpeed = _flight.ComputeSafeTransitSpeed(_blocks, _cfg);
 
-            Vector3D desFwd = dist > 25.0 ? (toApp / dist) : -_bcnFwd;
-            MatrixD alignRef = dist > 25.0 ? _blocks.Controller.WorldMatrix : _blocks.DockConnector.WorldMatrix;
+            bool isDetour = false;
+            Vector3D navTarget = safeAvoidR > 1.0
+                ? FlightMath.ComputeSphereAvoidWaypoint(pos, highApproach, estCenter, safeAvoidR, 8.0, _bcnUp, out isDetour)
+                : highApproach;
 
-            _flight.FlyPointTo(_blocks, pos, approach, _bcnVel, _cfg.CruiseSpeed,
-                alignRef, desFwd, _bcnUp, dist <= 25.0, 0.85, 1.8);
+            Vector3D toNav = navTarget - pos;
+            double navDist = toNav.Length();
+            double goalDist = Vector3D.Distance(pos, highApproach);
+            Vector3D travelDir = navDist > 0.5 ? (toNav / navDist) : -_bcnFwd;
 
-            if (dist < 6.0)
+            if (_avoid.TickAvoid(_blocks, _flight, _blocks.Controller.GetPosition(), travelDir, safeSpeed,
+                Me.CubeGrid.EntityId, _motherGridId,
+                estCenter, _bcnHasMotherBounds ? _bcnMotherRadius : 0.0,
+                Vector3D.Zero, false))
+            {
+                _dockNote = _avoid.StatusNote;
+                return;
+            }
+
+            _dockNote = isDetour ? "Routing around mother" : "To high approach";
+
+            bool finalAlign = !isDetour && goalDist <= 25.0;
+            Vector3D desFwd = finalAlign ? -_bcnFwd : travelDir;
+            MatrixD alignRef = finalAlign ? _blocks.DockConnector.WorldMatrix : _blocks.Controller.WorldMatrix;
+
+            _flight.FlyPointTo(_blocks, pos, navTarget, _bcnVel, safeSpeed,
+                alignRef, desFwd, _bcnUp, finalAlign, 0.85, 1.8);
+
+            if (!isDetour && goalDist < 6.0)
             {
                 _dockStableTicks = 0;
                 SetState(MinerState.ApproachingConnector);
@@ -132,14 +190,29 @@ namespace IngameScript
             }
 
             Vector3D estConn = EstimateMotherConnPos();
-            Vector3D approach = estConn + _bcnFwd * _cfg.ApproachDist;
+            Vector3D estCenter = EstimateMotherCenter();
+            Vector3D highApproach = ComputeHighApproachPoint(estConn, estCenter);
             Vector3D connPos = _blocks.DockConnector.GetPosition();
+            double safeAvoidR = GetSafeMotherAvoidRadius();
+
+            // Even while shadowing, never cut through the mothership sphere if the mothership turned
+            bool isDetour = false;
+            Vector3D navTarget = safeAvoidR > 1.0
+                ? FlightMath.ComputeSphereAvoidWaypoint(connPos, highApproach, estCenter, safeAvoidR, 8.0, _bcnUp, out isDetour)
+                : highApproach;
 
             double maxSpd = Math.Max(8.0, _bcnVel.Length() + 8.0);
-            _flight.FlyPointTo(_blocks, connPos, approach, _bcnVel, maxSpd,
+            _flight.FlyPointTo(_blocks, connPos, navTarget, _bcnVel, maxSpd,
                 _blocks.DockConnector.WorldMatrix, -_bcnFwd, _bcnUp, true, 1.1, 2.2);
 
-            double distErr = Vector3D.Distance(connPos, approach);
+            if (isDetour)
+            {
+                _dockStableTicks = 0;
+                _dockNote = "Clearing mother hull";
+                return;
+            }
+
+            double distErr = Vector3D.Distance(connPos, highApproach);
             double relVel = (_blocks.Controller.GetShipVelocities().LinearVelocity - _bcnVel).Length();
 
             string why;
@@ -158,14 +231,14 @@ namespace IngameScript
                 _dockNote = "Settling " + _dockStableTicks + "/" + _cfg.DockSettleTicks;
                 if (_dockStableTicks >= _cfg.DockSettleTicks)
                 {
-                    _dockNote = "Final approach";
+                    _dockNote = "Final descent";
                     SetState(MinerState.FinalDocking);
                 }
             }
             else
             {
                 _dockStableTicks = 0;
-                _dockNote = isShadowing ? "Shadowing approach" : "Aligning approach";
+                _dockNote = isShadowing ? "Shadowing high approach" : "Aligning high approach";
             }
         }
 
@@ -173,7 +246,6 @@ namespace IngameScript
         {
             if (_blocks.Controller == null || _blocks.DockConnector == null) { SetState(MinerState.Stopped); return; }
 
-            // Check if already connected or connectable!
             if (_blocks.DockConnector.Status == MyShipConnectorStatus.Connected)
             {
                 CompleteDocking();
@@ -189,7 +261,6 @@ namespace IngameScript
                 }
             }
 
-            // Moving-mothership abort-to-standoff guard!
             string why;
             if (!IsMotherStableForFinalDock(out why))
             {
@@ -205,7 +276,6 @@ namespace IngameScript
             double along = Vector3D.Dot(rel, _bcnFwd);
             Vector3D latVec = rel - _bcnFwd * along;
 
-            // If lateral error blows up (mothership shifted unexpectedly), abort back to standoff
             if (latVec.Length() > 3.5 || along < -1.0)
             {
                 _dockStableTicks = 0;
@@ -214,7 +284,7 @@ namespace IngameScript
                 return;
             }
 
-            double closeSpeed = along > 4.0 ? 2.0 : (along > 1.5 ? 0.9 : 0.45);
+            double closeSpeed = along > 18.0 ? 5.5 : (along > 6.0 ? 2.5 : (along > 1.8 ? 1.0 : 0.45));
             Vector3D target = estConn + _bcnFwd * 0.25;
 
             _flight.FlyPointTo(_blocks, connPos, target, _bcnVel, closeSpeed,

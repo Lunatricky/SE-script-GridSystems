@@ -175,6 +175,11 @@ namespace IngameScript
                 angSpeed = v.AngularVelocity.Length();
             }
 
+            Vector3D motherCenter, halfExt;
+            double motherRadius;
+            AmsProtocol.ComputeGridBounds(Me.CubeGrid, out motherCenter, out halfExt, out motherRadius);
+            double clearDist = AmsProtocol.ComputeClearApproachDist(Me.CubeGrid, conn.GetPosition(), conn.WorldMatrix.Forward, _cfg.MotherClearanceMargin);
+
             int ready = (conn.IsWorking && conn.Status != MyShipConnectorStatus.Connected) ? 1 : 0;
             int seq = _tx.NextSeq();
             string payload = AmsProtocol.EncodeDockBcn(
@@ -184,7 +189,11 @@ namespace IngameScript
                 conn.WorldMatrix.Up,
                 linVel,
                 angSpeed,
-                ready);
+                ready,
+                motherCenter,
+                motherRadius,
+                clearDist,
+                Me.CubeGrid.EntityId);
 
             _tx.EnqueueUnicast("BCN_" + w.WorkerPbId, w.WorkerPbId, _cfg.ChannelTag, payload, _cfg.TxTicks);
             w.LastBeaconTick = _tick;

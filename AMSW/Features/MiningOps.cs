@@ -9,8 +9,22 @@ namespace IngameScript
         Vector3D _undockStartPos;
         Vector3D _undockAxis;
         Vector3D _undockUp;
+        double _undockTargetDist;
         int _undockWarmupTicks;
         bool _didPostUndockReload;
+
+        bool _hasJobMotherBounds;
+        Vector3D _jobMotherCenter;
+        double _jobMotherRadius;
+        double _jobClearDist;
+
+        void SetJobMotherBounds(bool hasBounds, Vector3D center, double radius, double clearDist)
+        {
+            _hasJobMotherBounds = hasBounds;
+            _jobMotherCenter = center;
+            _jobMotherRadius = radius;
+            _jobClearDist = clearDist;
+        }
 
         double _currentDepth;
         double _lastOreDepth;
@@ -42,6 +56,15 @@ namespace IngameScript
                 _undockUp = Vector3D.Up;
             }
 
+            _undockTargetDist = _cfg.UndockDist;
+            if (_hasJobMotherBounds)
+            {
+                double minClear = Math.Max(_cfg.UndockDist, _jobClearDist + _blocks.MinerRadius + 5.0);
+                double avoidR = _jobMotherRadius + _blocks.MinerRadius + _cfg.MotherSafetyMargin;
+                double sphereExit = FlightMath.RaySphereExitDist(_undockStartPos, _undockAxis, _jobMotherCenter, avoidR + 3.0);
+                _undockTargetDist = Math.Max(minClear, sphereExit);
+            }
+
             SetState(MinerState.Undocking);
         }
 
@@ -57,12 +80,14 @@ namespace IngameScript
 
             if (_blocks.Controller == null) { TriggerRtb(RtbReason.Damaged, false); return; }
 
-            Vector3D target = _undockStartPos + _undockAxis * _cfg.UndockDist;
+            Vector3D target = _undockStartPos + _undockAxis * _undockTargetDist;
             Vector3D pos = _blocks.Controller.GetPosition();
-            _flight.FlyPointTo(_blocks, pos, target, Vector3D.Zero, 5.0,
+            double backedOut = Vector3D.Dot(pos - _undockStartPos, _undockAxis);
+            double undockSpeed = backedOut > 6.0 ? 6.5 : 3.5;
+            _flight.FlyPointTo(_blocks, pos, target, Vector3D.Zero, undockSpeed,
                 _blocks.Controller.WorldMatrix, _blocks.Controller.WorldMatrix.Forward, _undockUp, false, 1.0, 2.0);
 
-            if (Vector3D.Distance(pos, target) < 1.5)
+            if (Vector3D.Distance(pos, target) < 2.0)
             {
                 if (!_didPostUndockReload)
                 {
@@ -79,14 +104,34 @@ namespace IngameScript
 
             Vector3D target = _vein.CurrentStandoffPos();
             Vector3D pos = _blocks.Controller.GetPosition();
-            Vector3D toTarget = target - pos;
-            double dist = toTarget.Length();
+            double safeSpeed = _flight.ComputeSafeTransitSpeed(_blocks, _cfg);
 
-            Vector3D fwd = dist > 20.0 ? (toTarget / dist) : _vein.DigDir;
-            _flight.FlyPointTo(_blocks, pos, target, Vector3D.Zero, _cfg.CruiseSpeed,
-                _blocks.Controller.WorldMatrix, fwd, _vein.UpAxis, dist <= 20.0, 0.9, 1.8);
+            bool isDetour = false;
+            Vector3D navTarget = target;
+            if (_hasJobMotherBounds)
+            {
+                double avoidR = _jobMotherRadius + _blocks.MinerRadius + _cfg.MotherSafetyMargin;
+                navTarget = FlightMath.ComputeSphereAvoidWaypoint(pos, target, _jobMotherCenter, avoidR, 8.0, _vein.UpAxis, out isDetour);
+            }
 
-            if (dist < 1.5 && _blocks.Controller.GetShipVelocities().LinearVelocity.Length() < 0.6)
+            Vector3D toNav = navTarget - pos;
+            double navDist = toNav.Length();
+            double goalDist = Vector3D.Distance(pos, target);
+            Vector3D travelDir = navDist > 0.5 ? (toNav / navDist) : _vein.DigDir;
+
+            bool suppressTargetRock = !isDetour && goalDist < 55.0;
+            if (_avoid.TickAvoid(_blocks, _flight, pos, travelDir, safeSpeed,
+                Me.CubeGrid.EntityId, _motherGridId,
+                _jobMotherCenter, _hasJobMotherBounds ? _jobMotherRadius : 0.0,
+                _vein.CurrentEntryPos(), suppressTargetRock))
+                return;
+
+            Vector3D fwd = (isDetour || goalDist > 20.0) ? travelDir : _vein.DigDir;
+            bool matchRoll = !isDetour && goalDist <= 20.0;
+            _flight.FlyPointTo(_blocks, pos, navTarget, Vector3D.Zero, safeSpeed,
+                _blocks.Controller.WorldMatrix, fwd, _vein.UpAxis, matchRoll, 0.9, 1.8);
+
+            if (!isDetour && goalDist < 1.5 && _blocks.Controller.GetShipVelocities().LinearVelocity.Length() < 0.6)
                 SetState(MinerState.AlignDigVector);
         }
 

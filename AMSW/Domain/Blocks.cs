@@ -11,11 +11,15 @@ namespace IngameScript
     {
         readonly List<IMyTerminalBlock> _scanBuf = new List<IMyTerminalBlock>(128);
         readonly List<IMyShipConnector> _allConns = new List<IMyShipConnector>(8);
+        readonly List<IMySensorBlock> _sensors = new List<IMySensorBlock>(4);
         readonly List<MyInventoryItemFilter> _filterBuf = new List<MyInventoryItemFilter>(16);
 
         public IMyShipController Controller;
         public IMyShipConnector DockConnector;
+        public IMySensorBlock AvoidSensor;
         public long SavedDockConnId;
+        public double MinerRadius = 4.0;
+        public double SensorNoseOffset = 2.0;
 
         public readonly List<IMyShipDrill> Drills = new List<IMyShipDrill>(16);
         public readonly List<IMyCargoContainer> Cargo = new List<IMyCargoContainer>(16);
@@ -44,6 +48,7 @@ namespace IngameScript
         {
             _scanBuf.Clear();
             _allConns.Clear();
+            _sensors.Clear();
             Drills.Clear();
             Cargo.Clear();
             EjectConnectors.Clear();
@@ -55,6 +60,7 @@ namespace IngameScript
             Lcds.Clear();
             Controller = null;
             DockConnector = null;
+            AvoidSensor = null;
 
             IMyShipController firstCtrl = null;
             gts.GetBlocksOfType<IMyTerminalBlock>(_scanBuf);
@@ -105,6 +111,9 @@ namespace IngameScript
                     continue;
                 }
 
+                IMySensorBlock sens = b as IMySensorBlock;
+                if (sens != null) { _sensors.Add(sens); continue; }
+
                 IMyTextPanel lcd = b as IMyTextPanel;
                 if (lcd != null && cfg.LcdTag.Length > 0 && lcd.CustomName.IndexOf(cfg.LcdTag, StringComparison.OrdinalIgnoreCase) >= 0)
                 {
@@ -115,6 +124,7 @@ namespace IngameScript
             if (Controller == null) Controller = firstCtrl;
             ClassifyConnectors();
             ComputeDrillSpacing(cfg);
+            ComputeBoundsAndSensor(me, cfg);
             if (Controller != null)
                 FlightMath.SumThrustAxes(Thrusters, Controller.WorldMatrix, AxisForce);
         }
@@ -224,6 +234,82 @@ namespace IngameScript
             double spanU = (maxU - minU) + drillDiam;
             double minSpan = Math.Min(spanR, spanU);
             AutoShaftSpacing = FlightMath.Clamp(minSpan * 0.80, 2.2, 20.0);
+        }
+
+        void ComputeBoundsAndSensor(IMyProgrammableBlock me, WorkerSettings cfg)
+        {
+            Vector3D gridCenter, halfExt;
+            AmsProtocol.ComputeGridBounds(me.CubeGrid, out gridCenter, out halfExt, out MinerRadius);
+            SensorNoseOffset = 2.0;
+
+            if (_sensors.Count == 0) return;
+
+            // Prefer forward-facing working sensor, else first working sensor
+            IMySensorBlock best = null;
+            double bestDot = -2.0;
+            Vector3D refFwd = Controller != null ? Controller.WorldMatrix.Forward : me.WorldMatrix.Forward;
+            for (int i = 0; i < _sensors.Count; i++)
+            {
+                IMySensorBlock s = _sensors[i];
+                if (s == null || s.Closed || !s.IsFunctional) continue;
+                double d = Vector3D.Dot(s.WorldMatrix.Forward, refFwd);
+                if (best == null || d > bestDot)
+                {
+                    best = s;
+                    bestDot = d;
+                }
+            }
+            AvoidSensor = best;
+            if (AvoidSensor == null) return;
+
+            // Dirty-checked one-time sensor setup
+            if (!AvoidSensor.Enabled) AvoidSensor.Enabled = true;
+            if (!AvoidSensor.DetectAsteroids) AvoidSensor.DetectAsteroids = true;
+            if (!AvoidSensor.DetectSmallShips) AvoidSensor.DetectSmallShips = true;
+            if (!AvoidSensor.DetectLargeShips) AvoidSensor.DetectLargeShips = true;
+            if (!AvoidSensor.DetectStations) AvoidSensor.DetectStations = true;
+            if (AvoidSensor.DetectSubgrids) AvoidSensor.DetectSubgrids = false;
+            if (AvoidSensor.DetectPlayers) AvoidSensor.DetectPlayers = false;
+            if (AvoidSensor.DetectFloatingObjects) AvoidSensor.DetectFloatingObjects = false;
+            if (!AvoidSensor.DetectOwner) AvoidSensor.DetectOwner = true;
+            if (!AvoidSensor.DetectFriendly) AvoidSensor.DetectFriendly = true;
+            if (!AvoidSensor.DetectNeutral) AvoidSensor.DetectNeutral = true;
+            if (!AvoidSensor.DetectEnemy) AvoidSensor.DetectEnemy = true;
+
+            MatrixD wm = me.CubeGrid.WorldMatrix;
+            MatrixD sm = AvoidSensor.WorldMatrix;
+            Vector3D toCenter = gridCenter - AvoidSensor.GetPosition();
+
+            double projR = Math.Abs(Vector3D.Dot(wm.Right, sm.Right)) * halfExt.X
+                + Math.Abs(Vector3D.Dot(wm.Up, sm.Right)) * halfExt.Y
+                + Math.Abs(Vector3D.Dot(wm.Backward, sm.Right)) * halfExt.Z;
+            double projU = Math.Abs(Vector3D.Dot(wm.Right, sm.Up)) * halfExt.X
+                + Math.Abs(Vector3D.Dot(wm.Up, sm.Up)) * halfExt.Y
+                + Math.Abs(Vector3D.Dot(wm.Backward, sm.Up)) * halfExt.Z;
+            double projF = Math.Abs(Vector3D.Dot(wm.Right, sm.Forward)) * halfExt.X
+                + Math.Abs(Vector3D.Dot(wm.Up, sm.Forward)) * halfExt.Y
+                + Math.Abs(Vector3D.Dot(wm.Backward, sm.Forward)) * halfExt.Z;
+
+            double cR = Vector3D.Dot(toCenter, sm.Right);
+            double cU = Vector3D.Dot(toCenter, sm.Up);
+            double cF = Vector3D.Dot(toCenter, sm.Forward);
+
+            SensorNoseOffset = Math.Max(0.0, projF + cF);
+
+            double margin = cfg.SensorMargin;
+            float wantRight = (float)FlightMath.Clamp(projR + cR + margin, 1.0, 50.0);
+            float wantLeft = (float)FlightMath.Clamp(projR - cR + margin, 1.0, 50.0);
+            float wantTop = (float)FlightMath.Clamp(projU + cU + margin, 1.0, 50.0);
+            float wantBottom = (float)FlightMath.Clamp(projU - cU + margin, 1.0, 50.0);
+            float wantFront = 50.0f;
+            float wantBack = 2.0f;
+
+            if (Math.Abs(AvoidSensor.FrontExtend - wantFront) > 0.25f) AvoidSensor.FrontExtend = wantFront;
+            if (Math.Abs(AvoidSensor.BackExtend - wantBack) > 0.25f) AvoidSensor.BackExtend = wantBack;
+            if (Math.Abs(AvoidSensor.RightExtend - wantRight) > 0.25f) AvoidSensor.RightExtend = wantRight;
+            if (Math.Abs(AvoidSensor.LeftExtend - wantLeft) > 0.25f) AvoidSensor.LeftExtend = wantLeft;
+            if (Math.Abs(AvoidSensor.TopExtend - wantTop) > 0.25f) AvoidSensor.TopExtend = wantTop;
+            if (Math.Abs(AvoidSensor.BottomExtend - wantBottom) > 0.25f) AvoidSensor.BottomExtend = wantBottom;
         }
 
         public bool HasCriticalDamage()

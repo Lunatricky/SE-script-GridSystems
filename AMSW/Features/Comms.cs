@@ -7,6 +7,7 @@ namespace IngameScript
     {
         long _motherPbId;
         long _motherConnId;
+        long _motherGridId;
         int _activeJobId;
         int _lastRegTick = -9999;
         int _lastStatTick = -9999;
@@ -65,6 +66,29 @@ namespace IngameScript
                 Vector3D dir = new Vector3D(dx, dy, dz);
                 if (dir.LengthSquared() < 0.01) return;
 
+                bool hasBounds = false;
+                Vector3D mCenter = Vector3D.Zero;
+                double mRadius = 0.0;
+                double mClear = _cfg.UndockDist;
+                if (p.Length >= 19)
+                {
+                    double mcx, mcy, mcz, mRad, clr;
+                    long mGid;
+                    if (AmsProtocol.TryParseDouble(p[13], out mcx)
+                        && AmsProtocol.TryParseDouble(p[14], out mcy)
+                        && AmsProtocol.TryParseDouble(p[15], out mcz)
+                        && AmsProtocol.TryParseDouble(p[16], out mRad)
+                        && AmsProtocol.TryParseDouble(p[17], out clr))
+                    {
+                        mCenter = new Vector3D(mcx, mcy, mcz);
+                        mRadius = mRad;
+                        mClear = clr;
+                        hasBounds = mRad > 0.5;
+                        if (AmsProtocol.TryParseLong(p[18], out mGid) && mGid != 0)
+                            _motherGridId = mGid;
+                    }
+                }
+                SetJobMotherBounds(hasBounds, mCenter, mRadius, mClear);
                 _vein.Reset(hit, dir, _blocks.AutoShaftSpacing, standoff, maxDepth, _cfg.MaxShafts);
                 BeginUndock();
                 SendAck();
@@ -91,6 +115,28 @@ namespace IngameScript
                 if (!AmsProtocol.TryParseDouble(p[14], out ang)) return;
                 AmsProtocol.TryParseInt(p[15], out ready);
 
+                bool hasBounds = false;
+                Vector3D mCenter = new Vector3D(px, py, pz);
+                double mRadius = 0.0;
+                double mClear = _cfg.ApproachDist;
+                if (p.Length >= 22)
+                {
+                    double mcx, mcy, mcz, mRad, clr;
+                    long mGid;
+                    if (AmsProtocol.TryParseDouble(p[16], out mcx)
+                        && AmsProtocol.TryParseDouble(p[17], out mcy)
+                        && AmsProtocol.TryParseDouble(p[18], out mcz)
+                        && AmsProtocol.TryParseDouble(p[19], out mRad)
+                        && AmsProtocol.TryParseDouble(p[20], out clr))
+                    {
+                        mCenter = new Vector3D(mcx, mcy, mcz);
+                        mRadius = mRad;
+                        mClear = clr;
+                        hasBounds = mRad > 0.5;
+                        if (AmsProtocol.TryParseLong(p[21], out mGid) && mGid != 0)
+                            _motherGridId = mGid;
+                    }
+                }
                 _motherPbId = msg.Source;
                 OnDockBeaconReceived(
                     new Vector3D(px, py, pz),
@@ -98,7 +144,11 @@ namespace IngameScript
                     new Vector3D(ux, uy, uz),
                     new Vector3D(vx, vy, vz),
                     ang,
-                    ready);
+                    ready,
+                    hasBounds,
+                    mCenter,
+                    mRadius,
+                    mClear);
                 return;
             }
 

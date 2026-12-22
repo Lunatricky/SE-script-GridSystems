@@ -31,6 +31,7 @@
     <Compile Include="Domain\VeinPlanner.cs" />
     <Compile Include="Domain\InventoryTracker.cs" />
     <Compile Include="Features\FlightControl.cs" />
+    <Compile Include="Features\CollisionAvoidance.cs" />
     <Compile Include="Features\MiningOps.cs" />
     <Compile Include="Features\DockingOps.cs" />
     <Compile Include="Features\Comms.cs" />

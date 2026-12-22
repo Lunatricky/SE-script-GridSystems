@@ -32,6 +32,8 @@ namespace IngameScript
         public double MaxDockMotherAccel = 1.2;
         public double MaxBeaconJump = 2.5;
         public int DockSettleTicks = 120;
+        public double MotherSafetyMargin = 15.0;
+        public double SensorMargin = 4.0;
 
         public bool BadCustomData;
 
@@ -108,6 +110,12 @@ namespace IngameScript
 
             int ds = _ini.Get(Sec, "DockSettleTicks").ToInt32(DockSettleTicks);
             if (ds >= 30 && ds <= 360) DockSettleTicks = ds;
+
+            double msm = _ini.Get(Sec, "MotherSafetyMargin").ToDouble(MotherSafetyMargin);
+            if (msm >= 5 && msm <= 50) MotherSafetyMargin = msm;
+
+            double sm = _ini.Get(Sec, "SensorMargin").ToDouble(SensorMargin);
+            if (sm >= 1 && sm <= 20) SensorMargin = sm;
         }
     }
 }
