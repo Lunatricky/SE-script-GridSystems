@@ -248,7 +248,9 @@ namespace IngameScript
                 motherCenter,
                 motherRadius,
                 clearDist,
-                Me.CubeGrid.EntityId);
+                Me.CubeGrid.EntityId,
+                Me.CubeGrid.WorldMatrix,
+                halfExt);
 
             _tx.EnqueueUnicast("BCN_" + w.WorkerPbId, w.WorkerPbId, _cfg.ChannelTag, payload, _cfg.TxTicks);
             w.LastBeaconTick = _tick;

@@ -176,14 +176,14 @@ namespace IngameScript
 
         public static string EncodeJob(
             int seq, int jobId, long motherPbId, Vector3D hit, Vector3D dir, double maxDepth, double standoff, long motherConnId,
-            Vector3D motherCenter, double motherRadius, double clearApproachDist, long motherGridId)
+            Vector3D motherCenter, double motherRadius, double clearApproachDist, long motherGridId, MatrixD gridWm, Vector3D halfExt)
         {
             return MsgJob + "|" + seq + "|" + jobId + "|" + motherPbId + "|"
                 + FmtD(hit.X) + "|" + FmtD(hit.Y) + "|" + FmtD(hit.Z) + "|"
                 + FmtD(dir.X) + "|" + FmtD(dir.Y) + "|" + FmtD(dir.Z) + "|"
                 + FmtD(maxDepth) + "|" + FmtD(standoff) + "|" + motherConnId + "|"
                 + FmtD(motherCenter.X) + "|" + FmtD(motherCenter.Y) + "|" + FmtD(motherCenter.Z) + "|"
-                + FmtD(motherRadius) + "|" + FmtD(clearApproachDist) + "|" + motherGridId;
+                + FmtD(motherRadius) + "|" + FmtD(clearApproachDist) + "|" + motherGridId + FmtObb(gridWm, halfExt);
         }
 
         public static string EncodeAck(int seq, int jobId, long workerGridId, int stateCode)
@@ -203,7 +203,7 @@ namespace IngameScript
 
         public static string EncodeDockBcn(
             int seq, Vector3D pos, Vector3D fwd, Vector3D up, Vector3D vel, double angSpeed, int readyFlag,
-            Vector3D motherCenter, double motherRadius, double clearApproachDist, long motherGridId)
+            Vector3D motherCenter, double motherRadius, double clearApproachDist, long motherGridId, MatrixD gridWm, Vector3D halfExt)
         {
             return MsgDockBcn + "|" + seq + "|"
                 + FmtD(pos.X) + "|" + FmtD(pos.Y) + "|" + FmtD(pos.Z) + "|"
@@ -212,7 +212,31 @@ namespace IngameScript
                 + FmtD(vel.X) + "|" + FmtD(vel.Y) + "|" + FmtD(vel.Z) + "|"
                 + FmtD(angSpeed) + "|" + readyFlag + "|"
                 + FmtD(motherCenter.X) + "|" + FmtD(motherCenter.Y) + "|" + FmtD(motherCenter.Z) + "|"
-                + FmtD(motherRadius) + "|" + FmtD(clearApproachDist) + "|" + motherGridId;
+                + FmtD(motherRadius) + "|" + FmtD(clearApproachDist) + "|" + motherGridId + FmtObb(gridWm, halfExt);
+        }
+
+        // Mothership OBB orientation (grid Forward, Up) + half-extents, 9 fields with leading separator.
+        static string FmtObb(MatrixD wm, Vector3D h)
+        {
+            Vector3D f = wm.Forward, u = wm.Up;
+            return "|" + FmtD(f.X) + "|" + FmtD(f.Y) + "|" + FmtD(f.Z) + "|"
+                + FmtD(u.X) + "|" + FmtD(u.Y) + "|" + FmtD(u.Z) + "|"
+                + FmtD(h.X) + "|" + FmtD(h.Y) + "|" + FmtD(h.Z);
+        }
+
+        public static bool TryParseObb(string[] p, int i, out Vector3D f, out Vector3D u, out Vector3D h)
+        {
+            f = Vector3D.Forward; u = Vector3D.Up; h = Vector3D.Zero;
+            if (p.Length < i + 9) return false;
+            double[] v = new double[9];
+            for (int k = 0; k < 9; k++)
+                if (!TryParseDouble(p[i + k], out v[k])) return false;
+            f = new Vector3D(v[0], v[1], v[2]);
+            u = new Vector3D(v[3], v[4], v[5]);
+            h = new Vector3D(v[6], v[7], v[8]);
+            if (f.LengthSquared() < 0.25 || u.LengthSquared() < 0.25 || h.X <= 0.1) return false;
+            f.Normalize(); u.Normalize();
+            return true;
         }
 
         public static string EncodeCmd(string kind, int seq, long targetWorkerPbId)

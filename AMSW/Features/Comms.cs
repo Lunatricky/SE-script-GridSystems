@@ -88,7 +88,9 @@ namespace IngameScript
                             _motherGridId = mGid;
                     }
                 }
-                SetJobMotherBounds(hasBounds, mCenter, mRadius, mClear);
+                Vector3D oF = Vector3D.Zero, oU = oF, oH = oF;
+                bool hasObb = hasBounds && AmsProtocol.TryParseObb(p, 19, out oF, out oU, out oH);
+                SetJobMotherBounds(hasBounds, mCenter, mRadius, mClear, hasObb, oF, oU, oH);
                 _vein.Reset(hit, dir, _blocks.AutoShaftSpacing, standoff, maxDepth, _cfg.MaxShafts);
                 BeginUndock();
                 SendAck();
@@ -137,6 +139,8 @@ namespace IngameScript
                             _motherGridId = mGid;
                     }
                 }
+                Vector3D bF = Vector3D.Zero, bU = bF, bH = bF;
+                bool bObb = hasBounds && AmsProtocol.TryParseObb(p, 22, out bF, out bU, out bH);
                 _motherPbId = msg.Source;
                 OnDockBeaconReceived(
                     new Vector3D(px, py, pz),
@@ -148,7 +152,8 @@ namespace IngameScript
                     hasBounds,
                     mCenter,
                     mRadius,
-                    mClear);
+                    mClear,
+                    bObb, bF, bU, bH);
                 return;
             }
 

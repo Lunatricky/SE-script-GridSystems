@@ -18,9 +18,15 @@ namespace IngameScript
         Vector3D _jobMotherCenter;
         double _jobMotherRadius;
         double _jobClearDist;
+        bool _hasJobObb;
+        Vector3D _jobObbF, _jobObbU, _jobObbH;
 
-        void SetJobMotherBounds(bool hasBounds, Vector3D center, double radius, double clearDist)
+        void SetJobMotherBounds(bool hasBounds, Vector3D center, double radius, double clearDist, bool hasObb, Vector3D f, Vector3D u, Vector3D h)
         {
+            _hasJobObb = hasObb;
+            _jobObbF = f;
+            _jobObbU = u;
+            _jobObbH = h;
             _hasJobMotherBounds = hasBounds;
             _jobMotherCenter = center;
             _jobMotherRadius = radius;
@@ -58,14 +64,9 @@ namespace IngameScript
                 _undockAxis = _undockFwd;
             }
 
-            _undockTargetDist = _cfg.UndockDist;
-            if (_hasJobMotherBounds)
-            {
-                double minClear = Math.Max(_cfg.UndockDist, _jobClearDist + _blocks.MinerRadius + 5.0);
-                double avoidR = _jobMotherRadius + _blocks.MinerRadius + _cfg.MotherSafetyMargin;
-                double sphereExit = FlightMath.RaySphereExitDist(_undockStartPos, _undockAxis, _jobMotherCenter, avoidR + 3.0);
-                _undockTargetDist = Math.Max(minClear, sphereExit);
-            }
+            // Straight out along the connector axis to the hover point (HoverDist, default 50 m)
+            _undockTargetDist = Math.Max(_cfg.UndockDist,
+                ComputeHoverDist(_undockStartPos, _undockAxis, _jobMotherCenter, _hasJobObb, _jobObbF, _jobObbU, _jobObbH));
 
             SetState(MinerState.Undocking);
         }
@@ -108,13 +109,9 @@ namespace IngameScript
             Vector3D pos = _blocks.Controller.GetPosition();
             double safeSpeed = _flight.ComputeSafeTransitSpeed(_blocks, _cfg);
 
-            bool isDetour = false;
-            Vector3D navTarget = target;
-            if (_hasJobMotherBounds)
-            {
-                double avoidR = _jobMotherRadius + _blocks.MinerRadius + _cfg.MotherSafetyMargin;
-                navTarget = FlightMath.ComputeSphereAvoidWaypoint(pos, target, _jobMotherCenter, avoidR, 8.0, _vein.UpAxis, out isDetour);
-            }
+            // From the hover point aim straight at the current lane's entry standoff; only hop a hull face if that line clips the mothership OBB
+            bool isDetour;
+            Vector3D navTarget = RouteAroundMother(pos, target, _jobMotherCenter, _hasJobObb, _jobObbF, _jobObbU, _jobObbH, out isDetour);
 
             Vector3D toNav = navTarget - pos;
             double navDist = toNav.Length();

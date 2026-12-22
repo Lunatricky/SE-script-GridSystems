@@ -211,79 +211,90 @@ namespace IngameScript
             }
         }
     
-        // Distance along unit ray (origin + t * dir) needed to exit sphere (sphereCenter, radius).
-        // Returns 0 if ray already starts outside and moves away.
-        public static double RaySphereExitDist(Vector3D origin, Vector3D dir, Vector3D sphereCenter, double radius)
+        // Oriented box (center c, forward f, up u, half-extents h: X=right, Y=up, Z=forward) helpers.
+        static Vector3D ToBox(Vector3D p, Vector3D c, Vector3D f, Vector3D u)
         {
-            if (radius <= 0.1 || dir.LengthSquared() < 0.01) return 0.0;
-            Vector3D f = Vector3D.Normalize(dir);
-            Vector3D v = origin - sphereCenter;
-            double b = Vector3D.Dot(v, f);
-            double c = v.LengthSquared() - radius * radius;
-            double disc = b * b - c;
-            if (disc < 0.0) return 0.0;
-            double tExit = -b + Math.Sqrt(disc);
-            return tExit > 0.0 ? tExit : 0.0;
+            Vector3D d = p - c;
+            return new Vector3D(Vector3D.Dot(d, Vector3D.Cross(f, u)), Vector3D.Dot(d, u), Vector3D.Dot(d, f));
         }
 
-        // Smooth perimeter detour around sphere (sphereCenter, avoidRadius) when segment pos -> goal intrudes.
-        public static Vector3D ComputeSphereAvoidWaypoint(
-            Vector3D pos,
-            Vector3D goal,
-            Vector3D sphereCenter,
-            double avoidRadius,
-            double orbitMargin,
-            Vector3D fallbackUp,
-            out bool isDetour)
+        static Vector3D FromBox(Vector3D l, Vector3D c, Vector3D f, Vector3D u)
+        {
+            return c + Vector3D.Cross(f, u) * l.X + u * l.Y + f * l.Z;
+        }
+
+        // How far the box reaches past 'from' along unit 'axis' (0 if entirely behind).
+        public static double BoxExtentAlong(Vector3D from, Vector3D axis, Vector3D c, Vector3D f, Vector3D u, Vector3D h)
+        {
+            Vector3D r = Vector3D.Cross(f, u);
+            return Math.Max(0.0, Vector3D.Dot(c - from, axis)
+                + Math.Abs(Vector3D.Dot(r, axis)) * h.X
+                + Math.Abs(Vector3D.Dot(u, axis)) * h.Y
+                + Math.Abs(Vector3D.Dot(f, axis)) * h.Z);
+        }
+
+        // Slab test: does local segment a -> b touch local box [-h, h]?
+        static bool SegHitsLocalBox(Vector3D a, Vector3D b, Vector3D h)
+        {
+            double t0 = 0.0, t1 = 1.0;
+            for (int k = 0; k < 3; k++)
+            {
+                double pa = a.GetDim(k);
+                double d = b.GetDim(k) - pa;
+                double hk = h.GetDim(k);
+                if (Math.Abs(d) < 1e-9)
+                {
+                    if (Math.Abs(pa) > hk) return false;
+                    continue;
+                }
+                double ta = (-hk - pa) / d;
+                double tb = (hk - pa) / d;
+                if (ta > tb) { double t = ta; ta = tb; tb = t; }
+                if (ta > t0) t0 = ta;
+                if (tb < t1) t1 = tb;
+                if (t0 > t1) return false;
+            }
+            return true;
+        }
+
+        // Returns goal when the straight segment pos -> goal stays clear of the (already inflated) box.
+        // Otherwise returns the shortest single face-hop waypoint that clears the box; never orbits.
+        public static Vector3D ComputeBoxAvoidWaypoint(Vector3D pos, Vector3D goal, Vector3D c, Vector3D f, Vector3D u, Vector3D h, out bool isDetour)
         {
             isDetour = false;
-            if (avoidRadius <= 1.0) return goal;
-
-            Vector3D seg = goal - pos;
-            double segLen = seg.Length();
-            if (segLen < 0.05) return goal;
-
-            Vector3D segDir = seg / segLen;
-            double proj = Clamp(Vector3D.Dot(sphereCenter - pos, segDir), 0.0, segLen);
-            Vector3D closest = pos + segDir * proj;
-            double closestDist = Vector3D.Distance(closest, sphereCenter);
-            if (closestDist >= avoidRadius)
-                return goal;
-
+            Vector3D lp = ToBox(pos, c, f, u);
+            Vector3D lg = ToBox(goal, c, f, u);
+            if (!SegHitsLocalBox(lp, lg, h)) return goal;
             isDetour = true;
-            double rOrbit = avoidRadius + Math.Max(4.0, orbitMargin);
-            Vector3D fromM = pos - sphereCenter;
-            double distP = fromM.Length();
 
-            Vector3D dirG = goal - sphereCenter;
-            if (dirG.LengthSquared() < 0.01) dirG = fallbackUp.LengthSquared() > 0.01 ? Vector3D.Normalize(fallbackUp) : Vector3D.Up;
-            else dirG.Normalize();
-
-            // If currently inside the avoidance sphere, push radially outward first
-            if (distP < avoidRadius * 0.96)
+            if (Math.Abs(lp.X) < h.X && Math.Abs(lp.Y) < h.Y && Math.Abs(lp.Z) < h.Z)
             {
-                Vector3D radial = distP > 0.1 ? (fromM / distP) : dirG;
-                return sphereCenter + radial * rOrbit;
+                int bk = 0;
+                double bd = double.MaxValue;
+                for (int k = 0; k < 3; k++)
+                {
+                    double pen = h.GetDim(k) - Math.Abs(lp.GetDim(k));
+                    if (pen < bd) { bd = pen; bk = k; }
+                }
+                Vector3D o = lp;
+                o.SetDim(bk, (lp.GetDim(bk) >= 0 ? 1.0 : -1.0) * (h.GetDim(bk) + 3.0));
+                return FromBox(o, c, f, u);
             }
 
-            Vector3D dirP = fromM / distP;
-            Vector3D tangent = dirG - dirP * Vector3D.Dot(dirG, dirP);
-            if (tangent.LengthSquared() < 1e-4)
-            {
-                Vector3D up = fallbackUp.LengthSquared() > 0.01 ? Vector3D.Normalize(fallbackUp) : Vector3D.Up;
-                tangent = Vector3D.Cross(dirP, up);
-                if (tangent.LengthSquared() < 1e-4)
-                    tangent = Vector3D.Cross(dirP, Vector3D.Right);
-            }
-            tangent.Normalize();
-
-            // Max chord angle that keeps the straight segment from pos to waypoint strictly outside avoidRadius
-            double ratio = Clamp(avoidRadius / rOrbit, 0.1, 0.99);
-            double maxAngle = 2.0 * Math.Acos(ratio) * 0.85;
-            double stepAngle = Math.Min(0.55, Math.Max(0.18, maxAngle));
-
-            Vector3D nextDir = Vector3D.Normalize(dirP * Math.Cos(stepAngle) + tangent * Math.Sin(stepAngle));
-            return sphereCenter + nextDir * rOrbit;
+            Vector3D best = lg;
+            double bestScore = double.MaxValue;
+            for (int src = 0; src < 2; src++)
+                for (int k = 0; k < 3; k++)
+                    for (int s = -1; s <= 1; s += 2)
+                    {
+                        Vector3D w = src == 0 ? lp : lg;
+                        w.SetDim(k, s * (h.GetDim(k) + 3.0));
+                        if (SegHitsLocalBox(lp, w, h)) continue;
+                        double sc = (w - lp).Length() + (lg - w).Length();
+                        if (SegHitsLocalBox(w, lg, h)) sc += 1e5;
+                        if (sc < bestScore) { bestScore = sc; best = w; }
+                    }
+            return FromBox(best, c, f, u);
         }
 }
 }

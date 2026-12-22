@@ -164,7 +164,9 @@ namespace IngameScript
                 motherCenter,
                 motherRadius,
                 clearDist,
-                Me.CubeGrid.EntityId);
+                Me.CubeGrid.EntityId,
+                Me.CubeGrid.WorldMatrix,
+                halfExt);
 
             _tx.EnqueueUnicast("JOB_" + w.WorkerPbId, w.WorkerPbId, _cfg.ChannelTag, payload, _cfg.TxTicks);
             _lastAction = "Dispatched " + w.Name + " (depth " + _cfg.MaxDepth.ToString("0") + "m)";

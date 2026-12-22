@@ -44,4 +44,4 @@ A two-script autonomous mining system for small-grid miners docked to a mothersh
 
 Both scripts work out of the box with empty Custom Data. Optional overrides:
 - **AMSM** `[AMSM]`: `ChannelTag`, `CameraTag`, `LcdTag`, `ScanRange`, `MaxDepth`, `StandoffDist`, `TxTicks`, `BeaconIntervalTicks`
-- **AMSW** `[AMSW]`: `ChannelTag`, `LcdTag`, `TxTicks`, `CruiseSpeed`, `BoreSpeed`, `MineSpeed`, `BackoutSpeed`, `ApproachDist`, `DepleteDist`, `DrillFullPct`, `StoneEmptyTicks`, `StoneStallTicks`, `LowBattPct`, `LowH2Pct`, `MaxShafts`, `ShaftSpacing`, `MaxDockMotherSpeed`, `MaxDockMotherAngSpeed`, `MaxDockMotherAccel`, `DockSettleTicks`
+- **AMSW** `[AMSW]`: `ChannelTag`, `LcdTag`, `TxTicks`, `CruiseSpeed`, `BoreSpeed`, `MineSpeed`, `BackoutSpeed`, `HoverDist` (default 50 m above the dock connector), `HullMargin` (default 5 m), `DepleteDist`, `DrillFullPct`, `StoneEmptyTicks`, `StoneStallTicks`, `LowBattPct`, `LowH2Pct`, `MaxShafts`, `ShaftSpacing`, `MaxDockMotherSpeed`, `MaxDockMotherAngSpeed`, `MaxDockMotherAccel`, `DockSettleTicks`

@@ -19,6 +19,8 @@ namespace IngameScript
         Vector3D _bcnMotherCenter;
         double _bcnMotherRadius;
         double _bcnClearDist;
+        bool _bcnHasObb;
+        Vector3D _bcnObbF, _bcnObbU, _bcnObbH;
 
         double _motherLinAccel;
         double _beaconJumpErr;
@@ -81,7 +83,8 @@ namespace IngameScript
 
         void OnDockBeaconReceived(
             Vector3D pos, Vector3D fwd, Vector3D up, Vector3D vel, double angSpeed, int ready,
-            bool hasBounds, Vector3D motherCenter, double motherRadius, double clearDist)
+            bool hasBounds, Vector3D motherCenter, double motherRadius, double clearDist,
+            bool hasObb, Vector3D obbF, Vector3D obbU, Vector3D obbH)
         {
             if (_hasBeacon)
             {
@@ -109,6 +112,10 @@ namespace IngameScript
             _bcnMotherCenter = hasBounds ? motherCenter : pos;
             _bcnMotherRadius = hasBounds ? motherRadius : 0.0;
             _bcnClearDist = clearDist;
+            _bcnHasObb = hasObb;
+            _bcnObbF = obbF;
+            _bcnObbU = obbU;
+            _bcnObbH = obbH;
             _bcnTick = _tick;
             _hasBeacon = true;
         }
@@ -125,22 +132,33 @@ namespace IngameScript
             return _bcnMotherCenter + _bcnVel * dt;
         }
 
-        double GetSafeMotherAvoidRadius()
+        double HullInflate()
         {
-            if (!_bcnHasMotherBounds || _bcnMotherRadius <= 0.5) return 0.0;
-            return _bcnMotherRadius + _blocks.MinerRadius + _cfg.MotherSafetyMargin;
+            return _blocks.MinerRadius + _cfg.MotherSafetyMargin;
         }
 
-        // High approach point strictly outside mothership bounding box + safety clearance above the connector.
+        // Hover distance straight out along the connector axis: HoverDist (default 50 m),
+        // only pushed further if the mothership's own OBB reaches past the connector along that axis.
+        double ComputeHoverDist(Vector3D conn, Vector3D axis, Vector3D center, bool hasObb, Vector3D f, Vector3D u, Vector3D h)
+        {
+            double d = Math.Max(_cfg.ApproachDist, _blocks.MinerRadius + 15.0);
+            if (hasObb)
+                d = Math.Max(d, FlightMath.BoxExtentAlong(conn, axis, center, f, u, h) + HullInflate() + 2.0);
+            return d;
+        }
+
+        // Straight to goal unless that segment clips the mothership OBB + (miner radius + HullMargin).
+        Vector3D RouteAroundMother(Vector3D pos, Vector3D goal, Vector3D center, bool hasObb, Vector3D f, Vector3D u, Vector3D h, out bool isDetour)
+        {
+            isDetour = false;
+            if (!hasObb) return goal;
+            return FlightMath.ComputeBoxAvoidWaypoint(pos, goal, center, f, u, h + new Vector3D(HullInflate()), out isDetour);
+        }
+
+        // Hover point directly above the live (velocity-predicted) mother connector along its captured outward axis.
         Vector3D ComputeHighApproachPoint(Vector3D estConn, Vector3D estMotherCenter)
         {
-            double minDist = Math.Max(_cfg.ApproachDist, _bcnClearDist + _blocks.MinerRadius + 5.0);
-            double avoidR = GetSafeMotherAvoidRadius();
-            double sphereExit = avoidR > 1.0
-                ? FlightMath.RaySphereExitDist(estConn, _bcnFwd, estMotherCenter, avoidR + 3.0)
-                : 0.0;
-            double highDist = Math.Max(minDist, sphereExit);
-            return estConn + _bcnFwd * highDist;
+            return estConn + _bcnFwd * ComputeHoverDist(estConn, _bcnFwd, estMotherCenter, _bcnHasObb, _bcnObbF, _bcnObbU, _bcnObbH);
         }
 
         bool IsMotherStableForFinalDock(out string whyNot)
@@ -185,13 +203,10 @@ namespace IngameScript
             Vector3D estCenter = EstimateMotherCenter();
             Vector3D highApproach = ComputeHighApproachPoint(estConn, estCenter);
             Vector3D pos = _blocks.DockConnector.GetPosition();
-            double safeAvoidR = GetSafeMotherAvoidRadius();
             double safeSpeed = _flight.ComputeSafeTransitSpeed(_blocks, _cfg);
 
             bool isDetour = false;
-            Vector3D navTarget = safeAvoidR > 1.0
-                ? FlightMath.ComputeSphereAvoidWaypoint(pos, highApproach, estCenter, safeAvoidR, 8.0, _bcnUp, out isDetour)
-                : highApproach;
+            Vector3D navTarget = RouteAroundMother(pos, highApproach, estCenter, _bcnHasObb, _bcnObbF, _bcnObbU, _bcnObbH, out isDetour);
 
             Vector3D toNav = navTarget - pos;
             double navDist = toNav.Length();
@@ -237,13 +252,10 @@ namespace IngameScript
             Vector3D estCenter = EstimateMotherCenter();
             Vector3D highApproach = ComputeHighApproachPoint(estConn, estCenter);
             Vector3D connPos = _blocks.DockConnector.GetPosition();
-            double safeAvoidR = GetSafeMotherAvoidRadius();
 
-            // Even while shadowing, never cut through the mothership sphere if the mothership turned
-            bool isDetour = false;
-            Vector3D navTarget = safeAvoidR > 1.0
-                ? FlightMath.ComputeSphereAvoidWaypoint(connPos, highApproach, estCenter, safeAvoidR, 8.0, _bcnUp, out isDetour)
-                : highApproach;
+            // Even while shadowing, never cut through the mothership hull if the mothership turned
+            bool isDetour;
+            Vector3D navTarget = RouteAroundMother(connPos, highApproach, estCenter, _bcnHasObb, _bcnObbF, _bcnObbU, _bcnObbH, out isDetour);
 
             double maxSpd = Math.Max(8.0, _bcnVel.Length() + 8.0);
             _flight.FlyPointTo(_blocks, connPos, navTarget, _bcnVel, maxSpd,

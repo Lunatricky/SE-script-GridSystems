@@ -24,7 +24,7 @@ namespace IngameScript
         public double BoreSpeed = 1.6;
         public double MineSpeed = 1.1;
         public double BackoutSpeed = 3.0;
-        public double ApproachDist = 18.0;
+        public double ApproachDist = 50.0;
         public double UndockDist = 14.0;
         public double DepleteDist = 9.0;
         public double DrillFullPct = 95.0;
@@ -41,7 +41,7 @@ namespace IngameScript
         public double MaxDockMotherAccel = 1.2;
         public double MaxBeaconJump = 2.5;
         public int DockSettleTicks = 120;
-        public double MotherSafetyMargin = 15.0;
+        public double MotherSafetyMargin = 5.0;
         public double SensorMargin = 4.0;
 
         public bool BadCustomData;
@@ -63,7 +63,7 @@ namespace IngameScript
             BoreSpeed = 1.6;
             MineSpeed = 1.1;
             BackoutSpeed = 3.0;
-            ApproachDist = 18.0;
+            ApproachDist = 50.0;
             UndockDist = 14.0;
             DepleteDist = 9.0;
             DrillFullPct = 95.0;
@@ -79,7 +79,7 @@ namespace IngameScript
             MaxDockMotherAccel = 1.2;
             MaxBeaconJump = 2.5;
             DockSettleTicks = 120;
-            MotherSafetyMargin = 15.0;
+            MotherSafetyMargin = 5.0;
             SensorMargin = 4.0;
         }
 
@@ -104,14 +104,14 @@ namespace IngameScript
             sb.AppendLine("BoreSpeed=1.6");
             sb.AppendLine("MineSpeed=1.1");
             sb.AppendLine("BackoutSpeed=3");
-            sb.AppendLine("ApproachDist=18");
+            sb.AppendLine("HoverDist=50");
             sb.AppendLine("DepleteDist=9");
             sb.AppendLine("DrillFullPct=95");
             sb.AppendLine("LowBattPct=20");
             sb.AppendLine("LowH2Pct=20");
             sb.AppendLine("MaxShafts=19");
             sb.AppendLine("SensorMargin=4");
-            sb.AppendLine("MotherSafetyMargin=15");
+            sb.AppendLine("HullMargin=5");
             sb.AppendLine();
             sb.AppendLine("[Tags]");
             sb.AppendLine("Reference=");
@@ -161,8 +161,8 @@ namespace IngameScript
                 double bo = _ini.Get(Sec, "BackoutSpeed").ToDouble(BackoutSpeed);
                 if (bo >= 0.5 && bo <= 10) BackoutSpeed = bo;
 
-                double ad = _ini.Get(Sec, "ApproachDist").ToDouble(ApproachDist);
-                if (ad >= 8 && ad <= 60) ApproachDist = ad;
+                double ad = _ini.Get(Sec, "HoverDist").ToDouble(ApproachDist);
+                if (ad >= 20 && ad <= 200) ApproachDist = ad;
 
                 double dd = _ini.Get(Sec, "DepleteDist").ToDouble(DepleteDist);
                 if (dd >= 3 && dd <= 40) DepleteDist = dd;
@@ -200,8 +200,8 @@ namespace IngameScript
                 int ds = _ini.Get(Sec, "DockSettleTicks").ToInt32(DockSettleTicks);
                 if (ds >= 30 && ds <= 360) DockSettleTicks = ds;
 
-                double msm = _ini.Get(Sec, "MotherSafetyMargin").ToDouble(MotherSafetyMargin);
-                if (msm >= 5 && msm <= 50) MotherSafetyMargin = msm;
+                double msm = _ini.Get(Sec, "HullMargin").ToDouble(MotherSafetyMargin);
+                if (msm >= 2 && msm <= 50) MotherSafetyMargin = msm;
 
                 double sm = _ini.Get(Sec, "SensorMargin").ToDouble(SensorMargin);
                 if (sm >= 1 && sm <= 20) SensorMargin = sm;
