@@ -26,6 +26,8 @@ namespace IngameScript
                 public double MineSpeed = 0.3;
         public double RockApproachSpeed = 6.0;
         public double BackoutSpeed = 3.0;
+        public double ShaftThrustCapPct = 25.0;
+        public double ShaftMaxAccel = 2.5;
         public double ApproachDist = 50.0;
         public double HoverClearance = 25.0;
         public double ShadowMinClearance = 40.0;
@@ -75,6 +77,8 @@ namespace IngameScript
                         MineSpeed = 0.3;
                         RockApproachSpeed = 6.0;
             BackoutSpeed = 3.0;
+            ShaftThrustCapPct = 25.0;
+            ShaftMaxAccel = 2.5;
             ApproachDist = 50.0;
             HoverClearance = 25.0;
             ShadowMinClearance = 40.0;
@@ -126,6 +130,8 @@ namespace IngameScript
                         sb.AppendLine("MineSpeed=0.3");
                         sb.AppendLine("RockApproachSpeed=6");
             sb.AppendLine("BackoutSpeed=3");
+            sb.AppendLine("ShaftThrustCapPct=25");
+            sb.AppendLine("ShaftMaxAccel=2.5");
             sb.AppendLine("HoverClearance=25");
             sb.AppendLine("ShadowMinClearance=40");
             sb.AppendLine("ShadowMaxClearance=150");
@@ -194,6 +200,12 @@ namespace IngameScript
 
                 double bks = _ini.Get(Sec, "BackoutSpeed").ToDouble(BackoutSpeed);
                 if (bks >= 0.5 && bks <= 12) BackoutSpeed = bks;
+
+                double stc = _ini.Get(Sec, "ShaftThrustCapPct").ToDouble(ShaftThrustCapPct);
+                if (stc >= 10 && stc <= 60) ShaftThrustCapPct = stc;
+
+                double sma = _ini.Get(Sec, "ShaftMaxAccel").ToDouble(ShaftMaxAccel);
+                if (sma >= 0.8 && sma <= 8.0) ShaftMaxAccel = sma;
 
                 double ad = _ini.Get(Sec, "HoverDist").ToDouble(_ini.Get(Sec, "ApproachDist").ToDouble(ApproachDist));
                 if (ad >= 15 && ad <= 120) ApproachDist = ad;

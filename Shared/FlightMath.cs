@@ -67,7 +67,20 @@ namespace IngameScript
             return targetVel + (delta / dist) * speed;
         }
 
+        static double AxisCap(double fAxis, double fGravAxis, double axisMaxForce, double maxThrustPct)
+        {
+            if (axisMaxForce <= 1.0 || fAxis <= 0.0) return 0.0;
+            double cap = maxThrustPct;
+            if (fGravAxis > 0.0)
+            {
+                double gravPct = fGravAxis / axisMaxForce;
+                if (gravPct + 0.15 > cap) cap = Clamp(gravPct + 0.15, 0.0, 1.0);
+            }
+            return Clamp(fAxis / axisMaxForce, 0.0, cap);
+        }
+
         // Drives thruster overrides to achieve desiredWorldVel with gravity compensation.
+        // Optional maxThrustPct (0.05..1.0) and maxLinearAccel (m/s^2, <=0 means unlimited) cap thrust near voxels.
         public static void ApplyVelocityControl(
             List<IMyThrust> thrusters,
             MatrixD refMatrix,
@@ -76,23 +89,38 @@ namespace IngameScript
             Vector3D desiredVel,
             Vector3D gravity,
             double[] axisForce,
-            double velGain)
+            double velGain,
+            double maxThrustPct = 1.0,
+            double maxLinearAccel = 0.0)
         {
             if (mass <= 1.0) mass = 1.0;
+            double capPct = Clamp(maxThrustPct, 0.05, 1.0);
+
             Vector3D dv = desiredVel - currentVel;
-            Vector3D reqAccel = dv * velGain - gravity;
+            Vector3D cmdAccel = dv * velGain;
+            if (maxLinearAccel > 0.05)
+            {
+                double mag = cmdAccel.Length();
+                if (mag > maxLinearAccel) cmdAccel *= (maxLinearAccel / mag);
+            }
+            Vector3D reqAccel = cmdAccel - gravity;
             Vector3D reqForce = reqAccel * mass;
+            Vector3D gravForce = (-gravity) * mass;
 
             double fRight = Vector3D.Dot(reqForce, refMatrix.Right);
             double fUp = Vector3D.Dot(reqForce, refMatrix.Up);
             double fBack = Vector3D.Dot(reqForce, refMatrix.Backward);
 
-            double pctPosR = fRight > 0 && axisForce[0] > 1 ? Clamp(fRight / axisForce[0], 0, 1) : 0;
-            double pctNegR = fRight < 0 && axisForce[1] > 1 ? Clamp(-fRight / axisForce[1], 0, 1) : 0;
-            double pctPosU = fUp > 0 && axisForce[2] > 1 ? Clamp(fUp / axisForce[2], 0, 1) : 0;
-            double pctNegU = fUp < 0 && axisForce[3] > 1 ? Clamp(-fUp / axisForce[3], 0, 1) : 0;
-            double pctPosB = fBack > 0 && axisForce[4] > 1 ? Clamp(fBack / axisForce[4], 0, 1) : 0;
-            double pctNegB = fBack < 0 && axisForce[5] > 1 ? Clamp(-fBack / axisForce[5], 0, 1) : 0;
+            double gRight = Vector3D.Dot(gravForce, refMatrix.Right);
+            double gUp = Vector3D.Dot(gravForce, refMatrix.Up);
+            double gBack = Vector3D.Dot(gravForce, refMatrix.Backward);
+
+            double pctPosR = AxisCap(fRight, gRight, axisForce[0], capPct);
+            double pctNegR = AxisCap(-fRight, -gRight, axisForce[1], capPct);
+            double pctPosU = AxisCap(fUp, gUp, axisForce[2], capPct);
+            double pctNegU = AxisCap(-fUp, -gUp, axisForce[3], capPct);
+            double pctPosB = AxisCap(fBack, gBack, axisForce[4], capPct);
+            double pctNegB = AxisCap(-fBack, -gBack, axisForce[5], capPct);
 
             for (int i = 0; i < thrusters.Count; i++)
             {
@@ -111,7 +139,7 @@ namespace IngameScript
                 else if (db > 0.7) pct = (float)pctPosB;
                 else if (db < -0.7) pct = (float)pctNegB;
 
-                // Use tiny non-zero floor (0.0001f) when zero so dampeners don't fight override
+                // Use tiny non-zero floor (0.00001f) when zero so dampeners don't fight override
                 float targetPct = pct > 0.001f ? pct : 0.00001f;
                 if (Math.Abs(t.ThrustOverridePercentage - targetPct) > 0.002f)
                     t.ThrustOverridePercentage = targetPct;
@@ -129,6 +157,37 @@ namespace IngameScript
             }
         }
 
+        public static void ComputeAlignmentErrors(
+            MatrixD refMatrix,
+            Vector3D desiredForward,
+            Vector3D desiredUp,
+            bool matchRoll,
+            out double fwdErrRad,
+            out double rollErrRad)
+        {
+            Vector3D fwd = Vector3D.Normalize(desiredForward);
+            Vector3D curFwd = refMatrix.Forward;
+            Vector3D axisFwd = Vector3D.Cross(curFwd, fwd);
+            double sinFwd = axisFwd.Length();
+            double cosFwd = Clamp(Vector3D.Dot(curFwd, fwd), -1.0, 1.0);
+            fwdErrRad = Math.Atan2(sinFwd, cosFwd);
+
+            rollErrRad = 0.0;
+            if (matchRoll && desiredUp.LengthSquared() > 0.01)
+            {
+                Vector3D projDesUp = desiredUp - curFwd * Vector3D.Dot(desiredUp, curFwd);
+                if (projDesUp.LengthSquared() > 1e-4)
+                {
+                    projDesUp.Normalize();
+                    Vector3D curUp = refMatrix.Up;
+                    Vector3D axisRoll = Vector3D.Cross(curUp, projDesUp);
+                    double sinRoll = Vector3D.Dot(axisRoll, curFwd);
+                    double cosRoll = Clamp(Vector3D.Dot(curUp, projDesUp), -1.0, 1.0);
+                    rollErrRad = Math.Abs(Math.Atan2(sinRoll, cosRoll));
+                }
+            }
+        }
+
         // Aligns ship so refForward points toward desiredForward and refUp toward desiredUp.
         // Returns angular error magnitude in radians.
         public static double ApplyGyroAlignment(
@@ -140,6 +199,21 @@ namespace IngameScript
             double gain,
             double maxRpm)
         {
+            double fwdErr, rollErr;
+            return ApplyGyroAlignment(gyros, refMatrix, desiredForward, desiredUp, matchRoll, gain, maxRpm, out fwdErr, out rollErr);
+        }
+
+        public static double ApplyGyroAlignment(
+            List<IMyGyro> gyros,
+            MatrixD refMatrix,
+            Vector3D desiredForward,
+            Vector3D desiredUp,
+            bool matchRoll,
+            double gain,
+            double maxRpm,
+            out double fwdErrRad,
+            out double rollErrRad)
+        {
             Vector3D fwd = Vector3D.Normalize(desiredForward);
             Vector3D curFwd = refMatrix.Forward;
 
@@ -147,6 +221,7 @@ namespace IngameScript
             double sinFwd = axisFwd.Length();
             double cosFwd = Clamp(Vector3D.Dot(curFwd, fwd), -1.0, 1.0);
             double angFwd = Math.Atan2(sinFwd, cosFwd);
+            fwdErrRad = angFwd;
 
             Vector3D worldRot = Vector3D.Zero;
             if (sinFwd > 1e-5)
@@ -170,6 +245,7 @@ namespace IngameScript
                     worldRot += curFwd * rollErr;
                 }
             }
+            rollErrRad = Math.Abs(rollErr);
 
             Vector3D desiredAngVel = worldRot * gain;
             double maxRad = maxRpm * (Math.PI / 30.0);
@@ -195,7 +271,7 @@ namespace IngameScript
                 if (Math.Abs(g.Roll - roll) > 0.003f) g.Roll = roll;
             }
 
-            return angFwd + Math.Abs(rollErr);
+            return angFwd + rollErrRad;
         }
 
         public static void ClearGyroOverrides(List<IMyGyro> gyros)
@@ -210,7 +286,7 @@ namespace IngameScript
                 if (g.Roll != 0f) g.Roll = 0f;
             }
         }
-    
+
         // Oriented box (center c, forward f, up u, half-extents h: X=right, Y=up, Z=forward) helpers.
         static Vector3D ToBox(Vector3D p, Vector3D c, Vector3D f, Vector3D u)
         {
@@ -312,5 +388,5 @@ namespace IngameScript
                     }
             return FromBox(best, c, f, u);
         }
-}
+    }
 }

@@ -95,7 +95,7 @@ namespace IngameScript
                 _hasAsteroidPos = true;
                 _asteroidPos = hit;
                 CancelResume();
-                _vein.Reset(hit, dir, _blocks.AutoShaftSpacing, standoff, maxDepth, _cfg.MaxShafts);
+                _vein.Reset(hit, dir, _blocks.AutoSpacingX, _blocks.AutoSpacingY, _blocks.IsHexDrillHead, standoff, maxDepth, _cfg.MaxShafts);
                 BeginUndock();
                 SendAck();
                 Save();

@@ -17,7 +17,7 @@ namespace IngameScript
             if (_cfg.BadCustomData)
                 _sb.Append("WARN: Bad custom data (using last good)\n");
 
-            _sb.Append("State: ").Append(MinerLabels.StateLabel(_state)).Append(!_rockContacted && (_state == MinerState.BoringToOre || _state == MinerState.MiningOre) ? " (approach)" : "").Append("\n");
+            _sb.Append("State: ").Append(MinerLabels.StateLabel(_state)).Append(!_rockContacted && (_state == MinerState.BoringToOre || _state == MinerState.MiningOre) ? (_rockAheadSlowing ? " (approach: rock)" : " (approach)") : "").Append("\n");
             if (_rtb != RtbReason.None)
                 _sb.Append("RTB: ").Append(MinerLabels.RtbLabel(_rtb)).Append("\n");
             else if (_lastRtb != RtbReason.None && (_state == MinerState.Docked || _state == MinerState.Idle))
@@ -26,6 +26,8 @@ namespace IngameScript
                 _sb.Append("EVADE: ").Append(_motherDodgeNote).Append("\n");
             if (_avoid.IsAvoiding && _avoid.StatusNote.Length > 0)
                 _sb.Append("Avoid: ").Append(_avoid.StatusNote).Append("\n");
+            if (_shaftNote.Length > 0 && (_state >= MinerState.AlignDigVector && _state <= MinerState.BackingOut))
+                _sb.Append("Shaft: ").Append(_shaftNote).Append("\n");
             if (_dockNote.Length > 0 && (_state >= MinerState.RequestingDock && _state <= MinerState.FinalDocking))
                 _sb.Append("Dock: ").Append(_dockNote).Append("\n");
 
@@ -41,8 +43,10 @@ namespace IngameScript
             _sb.Append("Batt: ").Append(battPct).Append("%");
             if (h2Pct >= 0) _sb.Append("  H2: ").Append(h2Pct).Append("%");
             _sb.Append("\n");
-            _sb.Append("Spacing: ").Append(_blocks.AutoShaftSpacing.ToString("0.0")).Append("m")
-               .Append("  Drills: ").Append(_blocks.Drills.Count).Append("\n");
+            _sb.Append("Head: ").Append(_blocks.IsHexDrillHead ? "Hex " : "Rect ")
+               .Append(_blocks.AutoSpacingX.ToString("0.0")).Append("x").Append(_blocks.AutoSpacingY.ToString("0.0")).Append("m")
+               .Append(" D:").Append(_blocks.Drills.Count)
+               .Append(" SBox:").Append(_blocks.ApproachBoxCount).Append("\n");
             IMySensorBlock sn = _blocks.AvoidSensor;
             if (sn == null || sn.Closed)
                 _sb.Append("Sensor: NONE - Need Sensor\n");

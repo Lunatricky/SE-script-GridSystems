@@ -6,23 +6,28 @@ namespace IngameScript
 {
     sealed class VeinPlanner
     {
-        struct HexCell
+        struct ShaftCell
         {
             public int Q;
             public int R;
         }
 
-        static readonly int[] Dq = { 1, 0, -1, -1, 0, 1 };
-        static readonly int[] Dr = { 0, 1, 1, 0, -1, -1 };
+        static readonly int[] HexDq = { 1, 0, -1, -1, 0, 1 };
+        static readonly int[] HexDr = { 0, 1, 1, 0, -1, -1 };
 
-        readonly List<HexCell> _visited = new List<HexCell>(64);
-        readonly List<HexCell> _frontier = new List<HexCell>(64);
+        static readonly int[] RectDq = { 1, 0, -1, 0 };
+        static readonly int[] RectDr = { 0, 1, 0, -1 };
+
+        readonly List<ShaftCell> _visited = new List<ShaftCell>(64);
+        readonly List<ShaftCell> _frontier = new List<ShaftCell>(64);
 
         public Vector3D OriginHit;
         public Vector3D DigDir;
         public Vector3D RightAxis;
         public Vector3D UpAxis;
-        public double Spacing = 3.2;
+        public double SpacingX = 3.2;
+        public double SpacingY = 3.2;
+        public bool HexPacking = true;
         public double StandoffDist = 16.0;
         public double MaxDepth = 60.0;
         public int MaxShafts = 19;
@@ -32,19 +37,21 @@ namespace IngameScript
         public int ShaftIndex;
         public bool AnyOreFoundInVein;
 
-        public void Reset(Vector3D hit, Vector3D digDir, double spacing, double standoff, double maxDepth, int maxShafts)
+        public void Reset(Vector3D hit, Vector3D digDir, double spacingX, double spacingY, bool hexPacking, double standoff, double maxDepth, int maxShafts)
         {
             _visited.Clear();
             _frontier.Clear();
 
             OriginHit = hit;
             DigDir = Vector3D.Normalize(digDir);
-            Spacing = spacing > 1.5 ? spacing : 3.2;
+            SpacingX = spacingX > 1.5 ? spacingX : 3.2;
+            SpacingY = spacingY > 1.5 ? spacingY : 3.2;
+            HexPacking = hexPacking;
             StandoffDist = standoff > 6.0 ? standoff : 16.0;
             MaxDepth = maxDepth > 5.0 ? maxDepth : 60.0;
             MaxShafts = maxShafts > 0 ? maxShafts : 19;
 
-            // Build orthonormal basis perpendicular to DigDir
+            // Deterministic locked orthonormal frame from camera->lidar DigDir; constant across all shafts and resumes
             Vector3D upRef = Math.Abs(Vector3D.Dot(DigDir, Vector3D.Up)) < 0.9 ? Vector3D.Up : Vector3D.Right;
             RightAxis = Vector3D.Normalize(Vector3D.Cross(DigDir, upRef));
             UpAxis = Vector3D.Normalize(Vector3D.Cross(RightAxis, DigDir));
@@ -58,8 +65,17 @@ namespace IngameScript
 
         public Vector3D CurrentEntryPos()
         {
-            double x = Spacing * (CurrentQ + 0.5 * CurrentR);
-            double y = Spacing * (0.8660254 * CurrentR);
+            double x, y;
+            if (HexPacking)
+            {
+                x = SpacingX * (CurrentQ + 0.5 * CurrentR);
+                y = SpacingY * (0.8660254 * CurrentR);
+            }
+            else
+            {
+                x = SpacingX * CurrentQ;
+                y = SpacingY * CurrentR;
+            }
             return OriginHit + RightAxis * x + UpAxis * y;
         }
 
@@ -73,14 +89,16 @@ namespace IngameScript
             if (foundOre)
             {
                 AnyOreFoundInVein = true;
-                for (int i = 0; i < 6; i++)
+                int[] dq = HexPacking ? HexDq : RectDq;
+                int[] dr = HexPacking ? HexDr : RectDr;
+                for (int i = 0; i < dq.Length; i++)
                 {
-                    int nq = CurrentQ + Dq[i];
-                    int nr = CurrentR + Dr[i];
-                    if (HexDist(nq, nr) > 3) continue;
+                    int nq = CurrentQ + dq[i];
+                    int nr = CurrentR + dr[i];
+                    if (CellDist(nq, nr) > 3) continue;
                     if (!IsVisited(nq, nr) && !IsInFrontier(nq, nr))
                     {
-                        HexCell c;
+                        ShaftCell c;
                         c.Q = nq;
                         c.R = nr;
                         _frontier.Add(c);
@@ -99,8 +117,8 @@ namespace IngameScript
             int bestScore = int.MaxValue;
             for (int i = 0; i < _frontier.Count; i++)
             {
-                HexCell c = _frontier[i];
-                int score = HexDist(c.Q, c.R) * 10 + HexDist(c.Q - CurrentQ, c.R - CurrentR);
+                ShaftCell c = _frontier[i];
+                int score = CellDist(c.Q, c.R) * 10 + CellDist(c.Q - CurrentQ, c.R - CurrentR);
                 if (score < bestScore)
                 {
                     bestScore = score;
@@ -108,7 +126,7 @@ namespace IngameScript
                 }
             }
 
-            HexCell next = _frontier[bestIdx];
+            ShaftCell next = _frontier[bestIdx];
             _frontier.RemoveAt(bestIdx);
             CurrentQ = next.Q;
             CurrentR = next.R;
@@ -119,7 +137,7 @@ namespace IngameScript
 
         void MarkVisited(int q, int r)
         {
-            HexCell c;
+            ShaftCell c;
             c.Q = q;
             c.R = r;
             _visited.Add(c);
@@ -139,13 +157,14 @@ namespace IngameScript
             return false;
         }
 
-        static int HexDist(int q, int r)
+        int CellDist(int q, int r)
         {
-            int s = -q - r;
-            int aq = Math.Abs(q);
-            int ar = Math.Abs(r);
-            int asv = Math.Abs(s);
-            return Math.Max(aq, Math.Max(ar, asv));
+            if (HexPacking)
+            {
+                int s = -q - r;
+                return Math.Max(Math.Abs(q), Math.Max(Math.Abs(r), Math.Abs(s)));
+            }
+            return Math.Max(Math.Abs(q), Math.Abs(r));
         }
     }
 }

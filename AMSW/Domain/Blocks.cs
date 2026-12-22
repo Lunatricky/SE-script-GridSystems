@@ -45,7 +45,21 @@ namespace IngameScript
         public readonly List<IMyFunctionalBlock> DockedOffBlocks = new List<IMyFunctionalBlock>(64);
         public readonly List<IMyShipToolBase> DockedToolBlocks = new List<IMyShipToolBase>(16);
 
+        public struct SensorSubBox
+        {
+            public double MinX;
+            public double MaxX;
+            public double MinY;
+            public double MaxY;
+        }
+
         public double AutoShaftSpacing = 3.2;
+        public double AutoSpacingX = 3.2;
+        public double AutoSpacingY = 3.2;
+        public bool IsHexDrillHead;
+        public readonly SensorSubBox[] ApproachBoxes = new SensorSubBox[3];
+        public int ApproachBoxCount = 1;
+        readonly List<Vector2D> _drillLocalBuf = new List<Vector2D>(32);
         public readonly double[] AxisForce = new double[6];
 
         public bool HasStoneEjector
@@ -362,42 +376,177 @@ namespace IngameScript
             return drillTarget - (right * DrillCenterLocal.X + up * DrillCenterLocal.Y + shaftFwd * DrillCenterLocal.Z);
         }
 
+        static SensorSubBox MakeSubBox(double minX, double maxX, double minY, double maxY)
+        {
+            SensorSubBox b;
+            b.MinX = minX;
+            b.MaxX = maxX;
+            b.MinY = minY;
+            b.MaxY = maxY;
+            return b;
+        }
+
         void ComputeDrillSpacing(WorkerSettings cfg)
         {
             ComputeDrillCenter();
-            if (cfg.ShaftSpacingOverride > 0.5)
-            {
-                AutoShaftSpacing = cfg.ShaftSpacingOverride;
-                return;
-            }
+            IsHexDrillHead = false;
+            ApproachBoxCount = 1;
+            ApproachBoxes[0] = MakeSubBox(-0.6, 0.6, -0.6, 0.6);
+
             if (Controller == null || Drills.Count == 0)
             {
-                AutoShaftSpacing = 3.2;
+                double defSp = cfg.ShaftSpacingOverride > 0.5 ? cfg.ShaftSpacingOverride : 3.2;
+                AutoShaftSpacing = defSp;
+                AutoSpacingX = defSp;
+                AutoSpacingY = defSp;
                 return;
             }
 
             MatrixD m = Controller.WorldMatrix;
             Vector3D origin = Controller.GetPosition();
+            _drillLocalBuf.Clear();
             double minR = double.MaxValue, maxR = double.MinValue;
             double minU = double.MaxValue, maxU = double.MinValue;
 
             for (int i = 0; i < Drills.Count; i++)
             {
-                Vector3D rel = Drills[i].GetPosition() - origin;
+                IMyShipDrill d = Drills[i];
+                if (d == null || d.Closed || !d.IsFunctional) continue;
+                Vector3D rel = d.GetPosition() - origin;
                 double r = Vector3D.Dot(rel, m.Right);
                 double u = Vector3D.Dot(rel, m.Up);
+                _drillLocalBuf.Add(new Vector2D(r, u));
                 if (r < minR) minR = r;
                 if (r > maxR) maxR = r;
                 if (u < minU) minU = u;
                 if (u > maxU) maxU = u;
             }
 
-            // Add single small-grid drill excavation radius (~1.5m each side)
-            double drillDiam = (Controller.CubeGrid.GridSizeEnum == VRage.Game.MyCubeSize.Large) ? 4.5 : 2.6;
+            if (_drillLocalBuf.Count == 0)
+            {
+                double defSp = cfg.ShaftSpacingOverride > 0.5 ? cfg.ShaftSpacingOverride : 3.2;
+                AutoShaftSpacing = defSp;
+                AutoSpacingX = defSp;
+                AutoSpacingY = defSp;
+                return;
+            }
+
+            bool isLarge = Controller.CubeGrid.GridSizeEnum == VRage.Game.MyCubeSize.Large;
+            double drillDiam = isLarge ? 4.5 : 2.6;
+            double drillRad = drillDiam * 0.5;
+            double drillStep = isLarge ? 2.5 : 1.5;
+
             double spanR = (maxR - minR) + drillDiam;
             double spanU = (maxU - minU) + drillDiam;
-            double minSpan = Math.Min(spanR, spanU);
-            AutoShaftSpacing = FlightMath.Clamp(minSpan * 0.80, 2.2, 20.0);
+
+            // Detect non-rectangular (e.g. 6-drill quasi-hex / cross / diamond) heads via missing bounding-box corners
+            if (_drillLocalBuf.Count >= 3 && (maxR - minR) > 0.25 && (maxU - minU) > 0.25)
+            {
+                double cornerThreshSq = (drillStep * 0.42) * (drillStep * 0.42);
+                int missingCorners = 0;
+                for (int cx = 0; cx < 2; cx++)
+                {
+                    double cr = cx == 0 ? minR : maxR;
+                    for (int cy = 0; cy < 2; cy++)
+                    {
+                        double cu = cy == 0 ? minU : maxU;
+                        double bestSq = double.MaxValue;
+                        for (int i = 0; i < _drillLocalBuf.Count; i++)
+                        {
+                            double dr = _drillLocalBuf[i].X - cr;
+                            double du = _drillLocalBuf[i].Y - cu;
+                            double dsq = dr * dr + du * du;
+                            if (dsq < bestSq) bestSq = dsq;
+                        }
+                        if (bestSq > cornerThreshSq) missingCorners++;
+                    }
+                }
+                IsHexDrillHead = (missingCorners >= 2);
+            }
+
+            if (cfg.ShaftSpacingOverride > 0.5)
+            {
+                AutoShaftSpacing = cfg.ShaftSpacingOverride;
+                AutoSpacingX = cfg.ShaftSpacingOverride;
+                AutoSpacingY = cfg.ShaftSpacingOverride;
+            }
+            else
+            {
+                double overlap = IsHexDrillHead ? 0.82 : 0.85;
+                AutoSpacingX = FlightMath.Clamp(spanR * overlap, 2.2, 20.0);
+                AutoSpacingY = FlightMath.Clamp(spanU * overlap, 2.2, 20.0);
+                AutoShaftSpacing = Math.Min(AutoSpacingX, AutoSpacingY);
+            }
+
+            // Build inset approach sensor box(es) strictly inside the drill cutout envelope (sqrt(2)*0.65 = 0.92 < 1.0)
+            double insetRad = drillRad * 0.65;
+            if (!IsHexDrillHead)
+            {
+                ApproachBoxCount = 1;
+                ApproachBoxes[0] = MakeSubBox(minR - insetRad, maxR + insetRad, minU - insetRad, maxU + insetRad);
+            }
+            else
+            {
+                double midR = (minR + maxR) * 0.5;
+                double midU = (minU + maxU) * 0.5;
+                double halfR = (maxR - minR) * 0.5;
+                double halfU = (maxU - minU) * 0.5;
+
+                // Box 0: wide-short middle band (drills near vertical middle)
+                double b0MinR = double.MaxValue, b0MaxR = double.MinValue, b0MinU = double.MaxValue, b0MaxU = double.MinValue;
+                int b0Count = 0;
+                // Box 1: tall-narrow center band (drills near horizontal middle)
+                double b1MinR = double.MaxValue, b1MaxR = double.MinValue, b1MinU = double.MaxValue, b1MaxU = double.MinValue;
+                int b1Count = 0;
+
+                for (int i = 0; i < _drillLocalBuf.Count; i++)
+                {
+                    double r = _drillLocalBuf[i].X;
+                    double u = _drillLocalBuf[i].Y;
+                    if (Math.Abs(u - midU) <= halfU * 0.65)
+                    {
+                        b0Count++;
+                        if (r < b0MinR) b0MinR = r;
+                        if (r > b0MaxR) b0MaxR = r;
+                        if (u < b0MinU) b0MinU = u;
+                        if (u > b0MaxU) b0MaxU = u;
+                    }
+                    if (Math.Abs(r - midR) <= halfR * 0.65)
+                    {
+                        b1Count++;
+                        if (r < b1MinR) b1MinR = r;
+                        if (r > b1MaxR) b1MaxR = r;
+                        if (u < b1MinU) b1MinU = u;
+                        if (u > b1MaxU) b1MaxU = u;
+                    }
+                }
+
+                if (b0Count > 0 && b1Count > 0)
+                {
+                    SensorSubBox b0 = MakeSubBox(b0MinR - insetRad, b0MaxR + insetRad, b0MinU - insetRad, b0MaxU + insetRad);
+                    SensorSubBox b1 = MakeSubBox(b1MinR - insetRad, b1MaxR + insetRad, b1MinU - insetRad, b1MaxU + insetRad);
+                    bool distinct = Math.Abs(b0.MaxX - b1.MaxX) > 0.25 || Math.Abs(b0.MinX - b1.MinX) > 0.25
+                        || Math.Abs(b0.MaxY - b1.MaxY) > 0.25 || Math.Abs(b0.MinY - b1.MinY) > 0.25;
+                    ApproachBoxes[0] = b0;
+                    if (distinct)
+                    {
+                        ApproachBoxes[1] = b1;
+                        ApproachBoxCount = 2;
+                    }
+                    else
+                    {
+                        ApproachBoxCount = 1;
+                    }
+                }
+                else
+                {
+                    // Fallback: single conservative inner core box strictly inside the cluster
+                    double coreHalfR = Math.Max(insetRad, halfR * 0.65 + insetRad * 0.5);
+                    double coreHalfU = Math.Max(insetRad, halfU * 0.65 + insetRad * 0.5);
+                    ApproachBoxes[0] = MakeSubBox(midR - coreHalfR, midR + coreHalfR, midU - coreHalfU, midU + coreHalfU);
+                    ApproachBoxCount = 1;
+                }
+            }
         }
 
         static double DistToGridEdge(MatrixD gridWm, Vector3D gridCenter, Vector3D halfExt, Vector3D fromPos, Vector3D unitDir)
@@ -539,6 +688,41 @@ namespace IngameScript
             if (Math.Abs(AvoidSensor.LeftExtend - wantLeft) > 0.25f) AvoidSensor.LeftExtend = wantLeft;
             if (Math.Abs(AvoidSensor.TopExtend - wantTop) > 0.25f) AvoidSensor.TopExtend = wantTop;
             if (Math.Abs(AvoidSensor.BottomExtend - wantBottom) > 0.25f) AvoidSensor.BottomExtend = wantBottom;
+        }
+
+        // Sizes the approach sensor to inset sub-box [boxIndex] (strictly inside the drill footprint) with forward lookahead
+        public void SetSensorApproachBox(int boxIndex, double lookahead)
+        {
+            if (AvoidSensor == null || AvoidSensor.Closed) return;
+            if (boxIndex < 0 || boxIndex >= ApproachBoxCount) boxIndex = 0;
+            SensorSubBox box = ApproachBoxes[boxIndex];
+
+            MatrixD sm = AvoidSensor.WorldMatrix;
+            MatrixD refMat = Controller != null && !Controller.Closed ? Controller.WorldMatrix : sm;
+            Vector3D sRel = AvoidSensor.GetPosition() - refMat.Translation;
+            double sX = Vector3D.Dot(sRel, refMat.Right);
+            double sY = Vector3D.Dot(sRel, refMat.Up);
+
+            float extFwd = (float)FlightMath.Clamp(SensorNoseOffset + lookahead, 1.0, 50.0);
+            float extBack = 0.2f;
+            float extRight = (float)FlightMath.Clamp(box.MaxX - sX, 0.1, 50.0);
+            float extLeft = (float)FlightMath.Clamp(sX - box.MinX, 0.1, 50.0);
+            float extUp = (float)FlightMath.Clamp(box.MaxY - sY, 0.1, 50.0);
+            float extDown = (float)FlightMath.Clamp(sY - box.MinY, 0.1, 50.0);
+
+            float wantFront = MapFaceExtent(sm.Forward, refMat, extFwd, extBack, extLeft, extRight, extUp, extDown);
+            float wantBack = MapFaceExtent(sm.Backward, refMat, extFwd, extBack, extLeft, extRight, extUp, extDown);
+            float wantLeft = MapFaceExtent(sm.Left, refMat, extFwd, extBack, extLeft, extRight, extUp, extDown);
+            float wantRight = MapFaceExtent(sm.Right, refMat, extFwd, extBack, extLeft, extRight, extUp, extDown);
+            float wantTop = MapFaceExtent(sm.Up, refMat, extFwd, extBack, extLeft, extRight, extUp, extDown);
+            float wantBottom = MapFaceExtent(sm.Down, refMat, extFwd, extBack, extLeft, extRight, extUp, extDown);
+
+            if (Math.Abs(AvoidSensor.FrontExtend - wantFront) > 0.15f) AvoidSensor.FrontExtend = wantFront;
+            if (Math.Abs(AvoidSensor.BackExtend - wantBack) > 0.15f) AvoidSensor.BackExtend = wantBack;
+            if (Math.Abs(AvoidSensor.RightExtend - wantRight) > 0.15f) AvoidSensor.RightExtend = wantRight;
+            if (Math.Abs(AvoidSensor.LeftExtend - wantLeft) > 0.15f) AvoidSensor.LeftExtend = wantLeft;
+            if (Math.Abs(AvoidSensor.TopExtend - wantTop) > 0.15f) AvoidSensor.TopExtend = wantTop;
+            if (Math.Abs(AvoidSensor.BottomExtend - wantBottom) > 0.15f) AvoidSensor.BottomExtend = wantBottom;
         }
 
         readonly double[] _dmgAxis = new double[6];

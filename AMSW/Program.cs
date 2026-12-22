@@ -57,7 +57,8 @@ namespace IngameScript
             if (_state == next) return;
             _avoid.Reset();
             _state = next;
-            if (next != MinerState.BoringToOre && next != MinerState.MiningOre) _blocks.SetSensorBox(50, _cfg.SensorMargin);
+            if (next != MinerState.BoringToOre && next != MinerState.MiningOre) { _blocks.SetSensorBox(50, _cfg.SensorMargin); _rockAheadSlowing = false; }
+            if (next < MinerState.AlignDigVector || next > MinerState.BackingOut) { _backoutWedged = false; _shaftNote = ""; }
             if (next == MinerState.Idle) { _flight.StopAllMotion(_blocks); _flight.EnableStoneEjector(_blocks, false); }
             _displayDirty = true;
             SendStatus();

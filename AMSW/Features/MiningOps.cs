@@ -7,6 +7,16 @@ namespace IngameScript
 {
     partial class Program
     {
+        const double ShaftFwdTolRad = 2.5 * Math.PI / 180.0;
+        const double ShaftRollTolRad = 3.0 * Math.PI / 180.0;
+        const double ShaftLatTol = 0.35;
+        const double ShaftFwdClearRad = 1.5 * Math.PI / 180.0;
+        const double ShaftRollClearRad = 2.0 * Math.PI / 180.0;
+        const double ShaftLatClear = 0.20;
+        const int ApproachCycleTicks = 12;
+        const int StallDetectTicks = 120;
+        const int WiggleStageTicks = 90;
+
         Vector3D _undockStartPos;
         Vector3D _undockAxis;
         Vector3D _undockFwd;
@@ -35,6 +45,8 @@ namespace IngameScript
         }
 
         bool _rockContacted;
+        bool _rockAheadSlowing;
+        int _rockSeenTick = -9999;
         double _approachFill;
         readonly List<MyDetectedEntityInfo> _rockBuf = new List<MyDetectedEntityInfo>(8);
 
@@ -48,6 +60,18 @@ namespace IngameScript
         int _stuckTicks;
         RtbReason _lastRtb = RtbReason.None;
 
+        // Shaft lock, alignment-first recovery, and last-resort wiggle state
+        bool _shaftAligning;
+        double _stallRefDepth;
+        int _stallTicks;
+        int _recoverStage; // 0=normal, 1=re-align/center, 2=wiggle
+        int _recoverTicks;
+        int _recoverAttempts;
+        int _wiggleStep;
+        int _wiggleCycles;
+        bool _backoutWedged;
+        string _shaftNote = "";
+
         // Auto unload-and-resume after CargoFull / LowBattery / LowH2 returns
         bool _resumeJobPending;
         bool _resumeShaftHadOre;
@@ -58,6 +82,27 @@ namespace IngameScript
         string _resumeWhy = "";
         bool _hasDockRef;
         MatrixD _dockRefMat;
+
+        void SetShaftNote(string note)
+        {
+            if (note == _shaftNote) return;
+            _shaftNote = note;
+            _displayDirty = true;
+        }
+
+        void ResetShaftRecovery(double depth)
+        {
+            _shaftAligning = false;
+            _stallRefDepth = depth;
+            _stallTicks = 0;
+            _recoverStage = 0;
+            _recoverTicks = 0;
+            _recoverAttempts = 0;
+            _wiggleStep = 0;
+            _wiggleCycles = 0;
+            _backoutWedged = false;
+            SetShaftNote("");
+        }
 
         static bool IsResumableRtb(RtbReason r)
         {
@@ -261,16 +306,23 @@ namespace IngameScript
         {
             if (CheckSafetyRtb(false)) return;
 
+            double capPct = _cfg.ShaftThrustCapPct / 100.0;
+            double capAccel = _cfg.ShaftMaxAccel;
             Vector3D target = _blocks.ControllerTargetForDrillPoint(_vein.CurrentStandoffPos(), _vein.DigDir, _vein.UpAxis);
             Vector3D pos = _blocks.Controller.GetPosition();
             _flight.FlyPointTo(_blocks, pos, target, Vector3D.Zero, 4.0,
-                _blocks.Controller.WorldMatrix, _vein.DigDir, _vein.UpAxis, true, 1.2, 2.2);
+                _blocks.Controller.WorldMatrix, _vein.DigDir, _vein.UpAxis, true, 1.2, 2.2, capPct, capAccel);
 
             double speed = _blocks.Controller.GetShipVelocities().LinearVelocity.Length();
-            if (Vector3D.Distance(pos, target) < 1.2 && _flight.LastAlignErrRad < 0.04 && speed < 0.35)
+            if (Vector3D.Distance(pos, target) < 0.5
+                && _flight.LastFwdErrRad < ShaftFwdClearRad
+                && _flight.LastRollErrRad < ShaftRollClearRad
+                && speed < 0.35)
             {
                 _shaftFoundOre = false;
                 _rockContacted = false;
+                _rockAheadSlowing = false;
+                _rockSeenTick = -9999;
                 _approachFill = _inv.GetCargoFillRatio(_blocks);
                 _currentDepth = 0;
                 _lastOreDepth = 0;
@@ -282,8 +334,10 @@ namespace IngameScript
                     _lastOreDepth = _resumeShaftDepth;
                     digState = MinerState.MiningOre;
                 }
-                _stuckRefDepth = Vector3D.Dot(_blocks.GetDrillCenterWorld() - _vein.CurrentEntryPos(), _vein.DigDir);
+                double startDepth = Vector3D.Dot(_blocks.GetDrillCenterWorld() - _vein.CurrentEntryPos(), _vein.DigDir);
+                _stuckRefDepth = startDepth;
                 _stuckTicks = 0;
+                ResetShaftRecovery(startDepth);
                 _lastNonStoneOre = _inv.GetNonStoneOreAmount(_blocks);
                 _inv.ResetEjectorCounters();
                 if (_blocks.HasStoneEjector) _flight.EnableStoneEjector(_blocks, true);
@@ -340,8 +394,7 @@ namespace IngameScript
                 _lastNonStoneOre = oreNow;
             }
 
-            // Stuck guard: needs 0.25 m of dig progress within StuckSec (Update1 = 60 ticks/s);
-            // drills slow down hard against fresh voxel, so the window must be generous.
+            // Overall net progress guard (StuckSec)
             if (_currentDepth - _stuckRefDepth >= 0.25)
             {
                 _stuckRefDepth = _currentDepth;
@@ -364,6 +417,7 @@ namespace IngameScript
                 {
                     // No ore found in this shaft
                     _flight.SetDrills(_blocks, false);
+                    ResetShaftRecovery(_currentDepth);
                     SetState(MinerState.BackingOut);
                     return;
                 }
@@ -374,48 +428,244 @@ namespace IngameScript
                 if (sinceOre >= _cfg.DepleteDist || _currentDepth >= _vein.MaxDepth + 30.0)
                 {
                     _flight.SetDrills(_blocks, false);
+                    ResetShaftRecovery(_currentDepth);
                     SetState(MinerState.BackingOut);
                     return;
                 }
             }
 
-            // Hold lateral centerline + advance smoothly along DigDir
+            // Sensor-managed approach speed (6 m/s through open/already-mined tunnel) or locked MineSpeed
             double fwdSpeed = _rockContacted ? _cfg.MineSpeed : RockApproachSpeed();
-            Vector3D centerline = entry + _vein.DigDir * _currentDepth;
-            Vector3D latErr = centerline - pos;
-            Vector3D desVel = _vein.DigDir * fwdSpeed + latErr * 1.4;
-
-            _flight.FlyVelocity(_blocks, desVel, _blocks.Controller.WorldMatrix, _vein.DigDir, _vein.UpAxis, true, 2.5);
+            TickShaftMotion(pos, _currentDepth, fwdSpeed, +1, true);
         }
 
-        // Fast approach until the forward sensor sweep (ahead of the drill tips) sees rock, drills gain items, or a resumed tunnel nears its old face
+        // Parallel lidar-line shaft flight with low thrust cap, alignment-first recovery, and last-resort wiggle.
+        void TickShaftMotion(Vector3D drillPos, double depth, double desiredAxialSpeed, int axialSign, bool isForwardDig)
+        {
+            double capPct = _cfg.ShaftThrustCapPct / 100.0;
+            double capAccel = _cfg.ShaftMaxAccel;
+            MatrixD ctrlMat = _blocks.Controller.WorldMatrix;
+
+            Vector3D entry = _vein.CurrentEntryPos();
+            Vector3D nearestOnLine = entry + _vein.DigDir * depth;
+            Vector3D latErr = nearestOnLine - drillPos;
+            double latDist = latErr.Length();
+
+            double fwdErr, rollErr;
+            FlightMath.ComputeAlignmentErrors(ctrlMat, _vein.DigDir, _vein.UpAxis, true, out fwdErr, out rollErr);
+
+            // Track axial progress (< 0.05 m/s over 2s = < 0.10 m) when trying to advance axially
+            double axialProgress = (depth - _stallRefDepth) * axialSign;
+            if (axialProgress >= 0.10)
+            {
+                _stallRefDepth = depth;
+                _stallTicks = 0;
+                _recoverAttempts = 0;
+                _wiggleCycles = 0;
+                if (_recoverStage == 2)
+                {
+                    _recoverStage = 0;
+                    _wiggleStep = 0;
+                }
+            }
+            else if (_recoverStage == 0 && !_shaftAligning && desiredAxialSpeed >= 0.2)
+            {
+                _stallTicks++;
+                if (_stallTicks >= StallDetectTicks)
+                {
+                    _stallTicks = 0;
+                    if (_recoverAttempts == 0)
+                    {
+                        // Step 1: Always re-align & center onto the exact parallel shaft line first
+                        _recoverStage = 1;
+                        _recoverTicks = 0;
+                        _recoverAttempts++;
+                        _shaftAligning = true;
+                    }
+                    else if (_wiggleCycles < 2)
+                    {
+                        // Step 2: Last-resort gentle low-thrust lateral wiggle + short opposite nudge
+                        _recoverStage = 2;
+                        _recoverTicks = 0;
+                        _wiggleStep = 0;
+                    }
+                    else
+                    {
+                        // Step 3: Still wedged after wiggle attempts
+                        if (isForwardDig)
+                        {
+                            TriggerRtb(RtbReason.Stuck, true);
+                        }
+                        else
+                        {
+                            _backoutWedged = true;
+                            _rtb = RtbReason.Stuck;
+                            SetShaftNote("WEDGED in shaft (thrusters off)");
+                            _flight.HoldAlignmentOnly(_blocks, ctrlMat, _vein.DigDir, _vein.UpAxis);
+                            SendStatus();
+                        }
+                        return;
+                    }
+                }
+            }
+
+            // Continuous shaft-line & orientation lock (never veer off; zero axial thrust until squared up & centered)
+            if (_recoverStage != 2)
+            {
+                if (!_shaftAligning && (fwdErr > ShaftFwdTolRad || rollErr > ShaftRollTolRad || latDist > ShaftLatTol))
+                    _shaftAligning = true;
+                else if (_shaftAligning && fwdErr < ShaftFwdClearRad && rollErr < ShaftRollClearRad && latDist < ShaftLatClear)
+                    _shaftAligning = false;
+            }
+
+            if (_shaftAligning || _recoverStage == 1)
+            {
+                Vector3D desVel = Vector3D.Zero;
+                bool angOff = fwdErr > (2.0 * Math.PI / 180.0) || rollErr > (2.5 * Math.PI / 180.0);
+                if (angOff)
+                {
+                    // Pure gyro re-alignment with zero linear thrust
+                    SetShaftNote("Re-aligning");
+                }
+                else
+                {
+                    // Pull gently back onto exact parallel shaft centerline
+                    Vector3D pull = latErr * 1.2;
+                    double pLen = pull.Length();
+                    if (pLen > 1.0) pull *= (1.0 / pLen);
+                    desVel = pull;
+                    SetShaftNote("Centering");
+                }
+
+                _flight.FlyVelocity(_blocks, desVel, ctrlMat, _vein.DigDir, _vein.UpAxis, true, 2.0, capPct, capAccel);
+
+                if (_recoverStage == 1)
+                {
+                    _recoverTicks++;
+                    if (!_shaftAligning || _recoverTicks >= 180)
+                    {
+                        _recoverStage = 0;
+                        _recoverTicks = 0;
+                        _stallRefDepth = depth;
+                        _stallTicks = 0;
+                    }
+                }
+                return;
+            }
+
+            // Last-resort gentle low-thrust wiggle while holding (DigDir, UpAxis) orientation
+            if (_recoverStage == 2)
+            {
+                _recoverTicks++;
+                Vector3D targetOffset = Vector3D.Zero;
+                double nudgeAxial = -axialSign * 0.35;
+                switch (_wiggleStep)
+                {
+                    case 0: targetOffset = _vein.RightAxis * 0.45; break;
+                    case 1: targetOffset = -_vein.RightAxis * 0.45; break;
+                    case 2: targetOffset = _vein.UpAxis * 0.45; break;
+                    case 3: targetOffset = -_vein.UpAxis * 0.45; break;
+                    default:
+                        // Short opposite-direction nudge (1-2 m) back along centerline
+                        targetOffset = Vector3D.Zero;
+                        nudgeAxial = -axialSign * 0.9;
+                        break;
+                }
+
+                SetShaftNote("Wiggle " + (_wiggleStep + 1) + "/5");
+                Vector3D wTarget = nearestOnLine + targetOffset;
+                Vector3D wLat = (wTarget - drillPos) * 1.2;
+                double wLen = wLat.Length();
+                if (wLen > 0.6) wLat *= (0.6 / wLen);
+                Vector3D wVel = _vein.DigDir * nudgeAxial + wLat;
+
+                _flight.FlyVelocity(_blocks, wVel, ctrlMat, _vein.DigDir, _vein.UpAxis, true, 2.0, capPct, capAccel);
+
+                if (_recoverTicks >= WiggleStageTicks)
+                {
+                    _recoverTicks = 0;
+                    _wiggleStep++;
+                    if (_wiggleStep >= 5)
+                    {
+                        _wiggleStep = 0;
+                        _wiggleCycles++;
+                        // Re-align & center onto shaft line before retrying axial travel
+                        _recoverStage = 1;
+                        _shaftAligning = true;
+                    }
+                }
+                return;
+            }
+
+            // Normal locked axial flight along the parallel shaft line under low thrust cap
+            SetShaftNote("");
+            Vector3D latVel = latErr * 1.4;
+            double lMag = latVel.Length();
+            if (lMag > 1.2) latVel *= (1.2 / lMag);
+            Vector3D normalVel = _vein.DigDir * (desiredAxialSpeed * axialSign) + latVel;
+            _flight.FlyVelocity(_blocks, normalVel, ctrlMat, _vein.DigDir, _vein.UpAxis, true, 2.2, capPct, capAccel);
+        }
+
+        // Sensor-managed 6 m/s approach through open space & already-mined tunnels.
+        // Dynamically slows when any inset approach sub-box sees rock, speeds back up if clear,
+        // and locks permanently into MineSpeed only once drills pick up voxel/ore or within 3 m of previous max depth.
         double RockApproachSpeed()
         {
             IMySensorBlock sn = _blocks.AvoidSensor;
-            double v = _cfg.RockApproachSpeed, a = _flight.ForwardBrakeAccel(_blocks);
-            double look = FlightMath.Clamp(v * v / (2.0 * a) + 3.0, 4.0, 15.0);
-            bool hit = !_blocks.SensorOk() || (_shaftFoundOre && _resumeShaftDepth <= 2.0)
+            double v = _cfg.RockApproachSpeed;
+            double aBrake = _flight.ShaftBrakeAccel(_blocks, _cfg);
+            double safeA = Math.Max(0.4, aBrake * 0.70);
+            int boxCount = _blocks.ApproachBoxCount > 0 ? _blocks.ApproachBoxCount : 1;
+            double cycleSec = boxCount <= 1 ? 0.15 : (boxCount * ApproachCycleTicks / 60.0 + 0.15);
+            double look = FlightMath.Clamp((v * v) / (2.0 * safeA) + v * cycleSec + 2.0, 4.0, 28.0);
+
+            bool lockMine = !_blocks.SensorOk()
+                || (_shaftFoundOre && _resumeShaftDepth <= 2.0)
                 || (_resumeShaftDepth > 2.0 && _currentDepth >= _resumeShaftDepth - 3.0);
+
             double fill = _inv.GetCargoFillRatio(_blocks);
-            if (fill > _approachFill + 0.0005) hit = true;
+            if (fill > _approachFill + 0.0005) lockMine = true;
             else if (fill < _approachFill) _approachFill = fill;
-            if (!hit)
+
+            if (lockMine)
             {
-                _blocks.SetSensorBox(_blocks.SensorNoseOffset + look, 0.3);
-                if (!sn.Enabled) sn.Enabled = true;
-                if (sn.IsActive)
+                _rockContacted = true;
+                _rockAheadSlowing = false;
+                _blocks.SetSensorBox(50, _cfg.SensorMargin);
+                _displayDirty = true;
+                return _cfg.MineSpeed;
+            }
+
+            int boxIdx = boxCount > 1 ? ((_tick / ApproachCycleTicks) % boxCount) : 0;
+            _blocks.SetSensorApproachBox(boxIdx, look);
+            if (!sn.Enabled) sn.Enabled = true;
+
+            if (sn.IsActive)
+            {
+                _rockBuf.Clear();
+                sn.DetectedEntities(_rockBuf);
+                for (int i = 0; i < _rockBuf.Count; i++)
                 {
-                    _rockBuf.Clear();
-                    sn.DetectedEntities(_rockBuf);
-                    for (int i = 0; i < _rockBuf.Count; i++)
-                        if (_rockBuf[i].Type == MyDetectedEntityType.Asteroid) hit = true;
+                    if (_rockBuf[i].Type == MyDetectedEntityType.Asteroid)
+                    {
+                        _rockSeenTick = _tick;
+                        break;
+                    }
                 }
             }
-            if (!hit) return Math.Min(v, Math.Sqrt(1.6 * a * (look - 1.0)));
-            _rockContacted = true;
-            _blocks.SetSensorBox(50, _cfg.SensorMargin);
-            _displayDirty = true;
-            return _cfg.MineSpeed;
+
+            int holdTicks = boxCount > 1 ? (boxCount * ApproachCycleTicks + 6) : 12;
+            bool rockAhead = (_tick - _rockSeenTick) <= holdTicks;
+            if (rockAhead != _rockAheadSlowing)
+            {
+                _rockAheadSlowing = rockAhead;
+                _displayDirty = true;
+            }
+
+            if (rockAhead) return _cfg.MineSpeed;
+
+            double clearLook = Math.Max(1.0, look - 1.5 - v * cycleSec);
+            return Math.Min(v, Math.Sqrt(2.0 * safeA * clearLook));
         }
 
         void TickEjectingStone()
@@ -425,13 +675,15 @@ namespace IngameScript
             _flight.SetDrills(_blocks, false);
             _flight.EnableStoneEjector(_blocks, true);
 
-            // Hold drill center smoothly on tunnel centerline
+            // Hold drill center smoothly on tunnel centerline under low thrust cap
+            double capPct = _cfg.ShaftThrustCapPct / 100.0;
+            double capAccel = _cfg.ShaftMaxAccel;
             Vector3D pos = _blocks.GetDrillCenterWorld();
             Vector3D entry = _vein.CurrentEntryPos();
             double d = Vector3D.Dot(pos - entry, _vein.DigDir);
             Vector3D holdPos = entry + _vein.DigDir * d;
             _flight.FlyPointTo(_blocks, pos, holdPos, Vector3D.Zero, 1.5,
-                _blocks.Controller.WorldMatrix, _vein.DigDir, _vein.UpAxis, true, 1.2, 2.5);
+                _blocks.Controller.WorldMatrix, _vein.DigDir, _vein.UpAxis, true, 1.2, 2.5, capPct, capAccel);
 
             _inv.TickEjectorState(_blocks);
 
@@ -451,6 +703,7 @@ namespace IngameScript
                     // Space freed up -> resume mining!
                     _stuckTicks = 0;
                     _stuckRefDepth = d;
+                    ResetShaftRecovery(d);
                     SetState(_resumeAfterEject);
                 }
             }
@@ -461,23 +714,26 @@ namespace IngameScript
             if (_blocks.Controller == null) { SetState(MinerState.Stopped); return; }
             _flight.SetDrills(_blocks, false);
 
+            if (_backoutWedged)
+            {
+                _flight.HoldAlignmentOnly(_blocks, _blocks.Controller.WorldMatrix, _vein.DigDir, _vein.UpAxis);
+                return;
+            }
+
             Vector3D pos = _blocks.GetDrillCenterWorld();
             Vector3D entry = _vein.CurrentEntryPos();
-            Vector3D standoff = _vein.CurrentStandoffPos();
             double depth = Vector3D.Dot(pos - entry, _vein.DigDir);
             _currentDepth = depth;
 
-            // Keep alignment strictly along DigDir while reversing straight out of the tunnel!
+            // Keep alignment strictly along locked parallel DigDir while reversing straight out of the tunnel
             if (depth > -_vein.StandoffDist + 1.5)
             {
-                Vector3D centerline = entry + _vein.DigDir * depth;
-                Vector3D latErr = centerline - pos;
-                Vector3D desVel = -_vein.DigDir * _cfg.BackoutSpeed + latErr * 1.4;
-                _flight.FlyVelocity(_blocks, desVel, _blocks.Controller.WorldMatrix, _vein.DigDir, _vein.UpAxis, true, 2.5);
+                TickShaftMotion(pos, depth, _cfg.BackoutSpeed, -1, false);
                 return;
             }
 
             // Reached standoff plane safely outside the asteroid!
+            ResetShaftRecovery(depth);
             if (_rtb != RtbReason.None)
             {
                 BeginRequestDock();
@@ -547,9 +803,14 @@ namespace IngameScript
             }
             _flight.SetDrills(_blocks, false);
             if (insideTunnel)
+            {
+                ResetShaftRecovery(_currentDepth);
                 SetState(MinerState.BackingOut);
+            }
             else
+            {
                 BeginRequestDock();
+            }
         }
     }
 }

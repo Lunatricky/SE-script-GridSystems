@@ -7,6 +7,8 @@ namespace IngameScript
     sealed class WorkerFlight
     {
         public double LastAlignErrRad;
+        public double LastFwdErrRad;
+        public double LastRollErrRad;
         public double LastBrakeAccel;
         public double LastTransitSpeedCap;
 
@@ -22,6 +24,16 @@ namespace IngameScript
             if (revForce <= 1.0) return 0.5;
             LastBrakeAccel = FlightMath.Clamp(revForce / mass, 0.5, 25.0);
             return LastBrakeAccel;
+        }
+
+        // Effective reverse braking acceleration under the shaft thrust/accel cap.
+        public double ShaftBrakeAccel(WorkerBlocks b, WorkerSettings cfg)
+        {
+            double raw = ForwardBrakeAccel(b);
+            double capPct = FlightMath.Clamp(cfg.ShaftThrustCapPct / 100.0, 0.1, 1.0);
+            double capped = raw * capPct;
+            if (cfg.ShaftMaxAccel > 0.1 && capped > cfg.ShaftMaxAccel) capped = cfg.ShaftMaxAccel;
+            return Math.Max(0.4, capped);
         }
 
         // Caps transit cruise speed so the miner can always brake inside its sensor cone.
@@ -67,7 +79,9 @@ namespace IngameScript
             Vector3D desiredUp,
             bool matchRoll,
             double posGain,
-            double velGain)
+            double velGain,
+            double maxThrustPct = 1.0,
+            double maxLinearAccel = 0.0)
         {
             if (b.Controller == null || b.Controller.Closed) return;
             if (!b.Controller.DampenersOverride) b.Controller.DampenersOverride = true;
@@ -75,13 +89,15 @@ namespace IngameScript
             MyShipMass m = b.Controller.CalculateShipMass();
             double mass = m.PhysicalMass > 1.0 ? m.PhysicalMass : (m.TotalMass > 1.0 ? m.TotalMass : 1000.0);
             double brakeAccel = SafeBrakeAccel(b);
+            if (maxThrustPct < 0.99) brakeAccel *= FlightMath.Clamp(maxThrustPct, 0.1, 1.0);
+            if (maxLinearAccel > 0.1 && brakeAccel > maxLinearAccel) brakeAccel = maxLinearAccel;
 
             Vector3D curVel = b.Controller.GetShipVelocities().LinearVelocity;
             Vector3D grav = b.Controller.GetNaturalGravity();
             Vector3D desVel = FlightMath.ComputeApproachVelocity(refPos, targetPos, targetVel, maxSpeed, brakeAccel, posGain);
 
-            FlightMath.ApplyVelocityControl(b.Thrusters, b.Controller.WorldMatrix, mass, curVel, desVel, grav, b.AxisForce, velGain);
-            LastAlignErrRad = FlightMath.ApplyGyroAlignment(b.Gyros, alignRefMatrix, desiredFwd, desiredUp, matchRoll, 2.2, 18.0);
+            FlightMath.ApplyVelocityControl(b.Thrusters, b.Controller.WorldMatrix, mass, curVel, desVel, grav, b.AxisForce, velGain, maxThrustPct, maxLinearAccel);
+            LastAlignErrRad = FlightMath.ApplyGyroAlignment(b.Gyros, alignRefMatrix, desiredFwd, desiredUp, matchRoll, 2.2, 18.0, out LastFwdErrRad, out LastRollErrRad);
         }
 
         public void FlyVelocity(
@@ -91,7 +107,9 @@ namespace IngameScript
             Vector3D desiredFwd,
             Vector3D desiredUp,
             bool matchRoll,
-            double velGain)
+            double velGain,
+            double maxThrustPct = 1.0,
+            double maxLinearAccel = 0.0)
         {
             if (b.Controller == null || b.Controller.Closed) return;
             if (!b.Controller.DampenersOverride) b.Controller.DampenersOverride = true;
@@ -103,8 +121,22 @@ namespace IngameScript
             Vector3D curVel = b.Controller.GetShipVelocities().LinearVelocity;
             Vector3D grav = b.Controller.GetNaturalGravity();
 
-            FlightMath.ApplyVelocityControl(b.Thrusters, b.Controller.WorldMatrix, mass, curVel, desiredWorldVel, grav, b.AxisForce, velGain);
-            LastAlignErrRad = FlightMath.ApplyGyroAlignment(b.Gyros, alignRefMatrix, desiredFwd, desiredUp, matchRoll, 2.2, 15.0);
+            FlightMath.ApplyVelocityControl(b.Thrusters, b.Controller.WorldMatrix, mass, curVel, desiredWorldVel, grav, b.AxisForce, velGain, maxThrustPct, maxLinearAccel);
+            LastAlignErrRad = FlightMath.ApplyGyroAlignment(b.Gyros, alignRefMatrix, desiredFwd, desiredUp, matchRoll, 2.2, 15.0, out LastFwdErrRad, out LastRollErrRad);
+        }
+
+        // Clears all linear thruster overrides while holding shaft orientation via gyros (used when wedged in shaft).
+        public void HoldAlignmentOnly(
+            WorkerBlocks b,
+            MatrixD alignRefMatrix,
+            Vector3D desiredFwd,
+            Vector3D desiredUp)
+        {
+            if (b.Controller == null || b.Controller.Closed) return;
+            SetDrills(b, false);
+            FlightMath.ClearThrustOverrides(b.Thrusters);
+            if (!b.Controller.DampenersOverride) b.Controller.DampenersOverride = true;
+            LastAlignErrRad = FlightMath.ApplyGyroAlignment(b.Gyros, alignRefMatrix, desiredFwd, desiredUp, true, 2.0, 12.0, out LastFwdErrRad, out LastRollErrRad);
         }
 
         public void SetDrills(WorkerBlocks b, bool on)
