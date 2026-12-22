@@ -557,6 +557,10 @@ namespace IngameScript
             _motherDodgeNote = "";
             _transitSpeedNote = "";
             _dockNote = "Docked";
+            // Safely docked: the return reason is history now, not a live fault.
+            if (_rtb != RtbReason.None) _lastRtb = _rtb;
+            _rtb = RtbReason.None;
+            _stuckTicks = 0;
             SetState(MinerState.Docked);
             SendRegistration();
             Save();

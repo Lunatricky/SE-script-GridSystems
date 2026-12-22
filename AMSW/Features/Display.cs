@@ -20,6 +20,8 @@ namespace IngameScript
             _sb.Append("State: ").Append(MinerLabels.StateLabel(_state)).Append("\n");
             if (_rtb != RtbReason.None)
                 _sb.Append("RTB: ").Append(MinerLabels.RtbLabel(_rtb)).Append("\n");
+            else if (_lastRtb != RtbReason.None && (_state == MinerState.Docked || _state == MinerState.Idle))
+                _sb.Append("Last return: ").Append(MinerLabels.RtbLabel(_lastRtb)).Append("\n");
             if (_motherDodgeActive && _motherDodgeNote.Length > 0)
                 _sb.Append("EVADE: ").Append(_motherDodgeNote).Append("\n");
             if (_avoid.IsAvoiding && _avoid.StatusNote.Length > 0)

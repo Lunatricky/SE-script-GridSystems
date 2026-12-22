@@ -41,10 +41,12 @@ namespace IngameScript
 
         double _stuckRefDepth;
         int _stuckTicks;
+        RtbReason _lastRtb = RtbReason.None;
 
         void BeginUndock()
         {
             _rtb = RtbReason.None;
+            _lastRtb = RtbReason.None;
             _flight.ExitDockedPowerMode(_blocks);
             _undockWarmupTicks = 10;
             _didPostUndockReload = false;
@@ -217,8 +219,9 @@ namespace IngameScript
                 _lastNonStoneOre = oreNow;
             }
 
-            // Stuck guard
-            if (_currentDepth - _stuckRefDepth >= 0.15)
+            // Stuck guard: needs 0.25 m of dig progress within StuckSec (Update1 = 60 ticks/s);
+            // drills slow down hard against fresh voxel, so the window must be generous.
+            if (_currentDepth - _stuckRefDepth >= 0.25)
             {
                 _stuckRefDepth = _currentDepth;
                 _stuckTicks = 0;
@@ -226,7 +229,7 @@ namespace IngameScript
             else
             {
                 _stuckTicks++;
-                if (_stuckTicks >= 480)
+                if (_stuckTicks >= (int)(_cfg.StuckSec * 60.0))
                 {
                     TriggerRtb(RtbReason.Stuck, true);
                     return;
