@@ -128,7 +128,9 @@ namespace IngameScript
                 IMyShipConnector c = b.EjectConnectors[i];
                 if (c == null || c.Closed) continue;
                 if (c.Enabled != on) c.Enabled = on;
-                if (c.ThrowOut != on) c.ThrowOut = on;
+                if (!on) continue;
+                if (!c.ThrowOut) c.ThrowOut = true;
+                if (!c.CollectAll) c.CollectAll = true;
             }
         }
 
