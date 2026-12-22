@@ -54,6 +54,11 @@ namespace IngameScript
                 _sb.Append("Sensor: DAMAGED - Need Sensor\n");
             else if (!sn.Enabled)
                 _sb.Append(_state == MinerState.Docked ? "Sensor: OFF (docked)\n" : "Sensor: OFF\n");
+            else if (!_rockContacted && (_state == MinerState.BoringToOre || _state == MinerState.MiningOre) && _lastApproachLook > 0.1)
+            {
+                _sb.Append("Approach: ").Append(_lastApproachTargetSpeed.ToString("0.0")).Append(" m/s  Look: ")
+                   .Append(_lastApproachLook.ToString("0.0")).Append(_rockAheadSlowing ? "m (ROCK)\n" : "m (clear)\n");
+            }
             else
             {
                 if (_flight.LastTransitSpeedCap > 0.1)

@@ -48,8 +48,12 @@ namespace IngameScript
 
         bool _rockContacted;
         bool _rockAheadSlowing;
+        bool _approachSensorArmed;
+        int _approachSensorSettleUntil;
         int _rockSeenTick = -9999;
         double _approachFill;
+        double _lastApproachLook;
+        double _lastApproachTargetSpeed;
         readonly List<MyDetectedEntityInfo> _rockBuf = new List<MyDetectedEntityInfo>(8);
 
         double _currentDepth;
@@ -419,8 +423,16 @@ namespace IngameScript
             _flight.FlyPointTo(_blocks, pos, target, Vector3D.Zero, 4.0,
                 _blocks.Controller.WorldMatrix, _vein.DigDir, _vein.UpAxis, true, 1.2, 2.2, capPct, capAccel);
 
+            double distToStandoff = Vector3D.Distance(pos, target);
+            if (!_approachSensorArmed && distToStandoff < 4.0 && _blocks.SensorOk())
+            {
+                _blocks.SetSensorApproachBox(0, 2.5);
+                _approachSensorArmed = true;
+                _approachSensorSettleUntil = _tick + 6;
+            }
+
             double speed = _blocks.Controller.GetShipVelocities().LinearVelocity.Length();
-            if (Vector3D.Distance(pos, target) < 0.5
+            if (distToStandoff < 0.5
                 && _flight.LastFwdErrRad < ShaftFwdClearRad
                 && _flight.LastRollErrRad < ShaftRollClearRad
                 && speed < 0.35)
@@ -743,12 +755,21 @@ namespace IngameScript
         double RockApproachSpeed()
         {
             IMySensorBlock sn = _blocks.AvoidSensor;
-            double v = _cfg.RockApproachSpeed;
+            double vMax = _cfg.RockApproachSpeed;
             double aBrake = _flight.ShaftBrakeAccel(_blocks, _cfg);
-            double safeA = Math.Max(0.4, aBrake * 0.70);
+            double safeA = Math.Max(0.4, aBrake * 0.85);
             int boxCount = _blocks.ApproachBoxCount > 0 ? _blocks.ApproachBoxCount : 1;
-            double cycleSec = boxCount <= 1 ? 0.15 : (boxCount * ApproachCycleTicks / 60.0 + 0.15);
-            double look = FlightMath.Clamp((v * v) / (2.0 * safeA) + v * cycleSec + 2.0, 4.0, 28.0);
+            double cycleSec = boxCount <= 1 ? 0.18 : (boxCount * ApproachCycleTicks / 60.0 + 0.12);
+
+            double curFwd = 0.0;
+            if (_blocks.Controller != null && !_blocks.Controller.Closed)
+            {
+                double fwd = Vector3D.Dot(_blocks.Controller.GetShipVelocities().LinearVelocity, _vein.DigDir);
+                if (fwd > 0.0) curFwd = fwd;
+            }
+            double vEnv = Math.Min(vMax, curFwd + 0.6);
+            double look = FlightMath.Clamp((vEnv * vEnv) / (2.0 * safeA) + vEnv * cycleSec + 1.5, 2.5, 28.0);
+            _lastApproachLook = look;
 
             bool lockMine = !_blocks.SensorOk()
                 || (_shaftFoundOre && _resumeShaftDepth <= 2.0)
@@ -762,22 +783,31 @@ namespace IngameScript
             {
                 _rockContacted = true;
                 _rockAheadSlowing = false;
+                _approachSensorArmed = false;
+                _lastApproachLook = 0;
+                _lastApproachTargetSpeed = _cfg.MineSpeed;
                 _blocks.SetSensorBox(50, _cfg.SensorMargin);
                 _displayDirty = true;
                 return _cfg.MineSpeed;
             }
 
             int boxIdx = boxCount > 1 ? ((_tick / ApproachCycleTicks) % boxCount) : 0;
+            if (!_approachSensorArmed)
+            {
+                _approachSensorArmed = true;
+                _approachSensorSettleUntil = _tick + 6;
+            }
             _blocks.SetSensorApproachBox(boxIdx, look);
             if (!sn.Enabled) sn.Enabled = true;
 
-            if (sn.IsActive)
+            if (_tick >= _approachSensorSettleUntil && sn.IsActive)
             {
                 _rockBuf.Clear();
                 sn.DetectedEntities(_rockBuf);
                 for (int i = 0; i < _rockBuf.Count; i++)
                 {
-                    if (_rockBuf[i].Type == MyDetectedEntityType.Asteroid)
+                    MyDetectedEntityType t = _rockBuf[i].Type;
+                    if (t == MyDetectedEntityType.Asteroid || t == MyDetectedEntityType.Planet)
                     {
                         _rockSeenTick = _tick;
                         break;
@@ -793,10 +823,9 @@ namespace IngameScript
                 _displayDirty = true;
             }
 
-            if (rockAhead) return _cfg.MineSpeed;
-
-            double clearLook = Math.Max(1.0, look - 1.5 - v * cycleSec);
-            return Math.Min(v, Math.Sqrt(2.0 * safeA * clearLook));
+            double target = rockAhead ? _cfg.MineSpeed : vMax;
+            _lastApproachTargetSpeed = target;
+            return target;
         }
 
         void TickEjectingStone()

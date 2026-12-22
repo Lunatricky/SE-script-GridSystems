@@ -111,6 +111,10 @@ namespace IngameScript
                 _displayDirty = false;
                 UpdateDisplay();
             }
+            else if (!string.IsNullOrEmpty(_lastText))
+            {
+                Echo(_lastText);
+            }
         }
     }
 }
