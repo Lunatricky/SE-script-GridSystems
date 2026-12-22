@@ -59,6 +59,7 @@ namespace IngameScript
             if (arg == "reset")
             {
                 _flight.StopAllMotion(_blocks);
+                ClearSavedJob();
                 _rtb = RtbReason.None;
                 _hasBeacon = false;
                 if (_blocks.DockConnector != null && _blocks.DockConnector.Status == MyShipConnectorStatus.Connected)

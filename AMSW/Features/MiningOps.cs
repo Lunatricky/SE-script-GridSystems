@@ -122,6 +122,107 @@ namespace IngameScript
             ResetResumeWait();
         }
 
+        void ClearSavedJob()
+        {
+            _vein.Clear();
+            _currentDepth = 0;
+            _lastOreDepth = 0;
+            _shaftFoundOre = false;
+            _hasAsteroidPos = false;
+            CancelResume();
+        }
+
+        void BeginJob(Vector3D hit, Vector3D dir, double standoff, double maxDepth)
+        {
+            bool isDocked = (_state == MinerState.Docked)
+                || (_blocks.DockConnector != null && _blocks.DockConnector.Status == MyShipConnectorStatus.Connected);
+            bool matchesSaved = _vein.MatchesTarget(hit, dir);
+
+            if (matchesSaved)
+            {
+                if (maxDepth >= 5.0) _vein.MaxDepth = maxDepth;
+                if (standoff > 6.0) _vein.StandoffDist = standoff;
+
+                bool savedHadOre = _shaftFoundOre || _resumeShaftHadOre;
+                double savedDepth = Math.Max(_currentDepth, _resumeShaftDepth);
+                if (savedDepth < 0) savedDepth = 0;
+                double savedOreDepth = _lastOreDepth > 0 ? _lastOreDepth : (savedHadOre ? savedDepth : 0);
+
+                _hasAsteroidPos = true;
+                _asteroidPos = _vein.OriginHit;
+                _rtb = RtbReason.None;
+                _lastRtb = RtbReason.None;
+                _resumeJobPending = false;
+                ResetResumeWait();
+                _resumeShaftHadOre = savedHadOre;
+                _resumeShaftDepth = savedDepth;
+
+                if (isDocked)
+                {
+                    BeginUndock();
+                    return;
+                }
+
+                _flight.ExitDockedPowerMode(_blocks);
+                Vector3D drillPos = _blocks.GetDrillCenterWorld();
+                Vector3D entry = _vein.CurrentEntryPos();
+                Vector3D rel = drillPos - entry;
+                double depth = Vector3D.Dot(rel, _vein.DigDir);
+                Vector3D latErr = rel - _vein.DigDir * depth;
+                double latDist = latErr.Length();
+
+                if (depth > 0.5 && latDist < 2.5)
+                {
+                    _currentDepth = depth;
+                    _shaftFoundOre = savedHadOre;
+                    _lastOreDepth = savedHadOre ? (savedOreDepth > 0 ? savedOreDepth : depth) : 0;
+                    _rockContacted = false;
+                    _rockAheadSlowing = false;
+                    _rockSeenTick = -9999;
+                    _approachFill = _inv.GetCargoFillRatio(_blocks);
+                    _stuckRefDepth = depth;
+                    _stuckTicks = 0;
+                    ResetShaftRecovery(depth);
+                    _shaftAligning = true;
+                    double initOre, initStone;
+                    _inv.GetOreAndStoneAmounts(_blocks, out initOre, out initStone);
+                    _lastNonStoneOre = initOre;
+                    _lastStoneAmount = initStone;
+                    _lastStoneSeenTick = -9999;
+                    _stoneOnlyTicks = 0;
+                    _inv.ResetEjectorCounters();
+                    if (_blocks.HasStoneEjector) _flight.EnableStoneEjector(_blocks, true);
+                    SetState(savedHadOre ? MinerState.MiningOre : MinerState.BoringToOre);
+                }
+                else if (depth > -_vein.StandoffDist - 3.0 && depth <= 0.5 && latDist < 2.5)
+                {
+                    SetState(MinerState.AlignDigVector);
+                }
+                else
+                {
+                    SetState(MinerState.TransitToStandoff);
+                }
+                return;
+            }
+
+            // New scan / non-matching target: fresh start
+            ClearSavedJob();
+            _hasAsteroidPos = true;
+            _asteroidPos = hit;
+            _vein.Reset(hit, dir, _blocks.AutoSpacingX, _blocks.AutoSpacingY, _blocks.IsHexDrillHead, standoff, maxDepth, _cfg.MaxShafts);
+            if (isDocked)
+            {
+                BeginUndock();
+            }
+            else
+            {
+                _rtb = RtbReason.None;
+                _lastRtb = RtbReason.None;
+                _flight.ExitDockedPowerMode(_blocks);
+                SetState(MinerState.TransitToStandoff);
+            }
+        }
+
         void ResetResumeWait()
         {
             _resumeReadyTick = -1;
@@ -399,6 +500,7 @@ namespace IngameScript
                 if (!_shaftFoundOre)
                 {
                     _shaftFoundOre = true;
+                    Save();
                     if (!isMiningOre) SetState(MinerState.MiningOre);
                 }
             }
@@ -781,6 +883,10 @@ namespace IngameScript
 
             if (_vein.TrySelectNextShaft())
             {
+                _currentDepth = 0;
+                _lastOreDepth = 0;
+                _shaftFoundOre = false;
+                Save();
                 SetState(MinerState.TransitToStandoff);
             }
             else
@@ -825,10 +931,16 @@ namespace IngameScript
                     if (_shaftFoundOre) _resumeShaftHadOre = true;
                     if (_currentDepth > _resumeShaftDepth) _resumeShaftDepth = _currentDepth;
                 }
+                Save();
             }
             else
             {
                 CancelResume();
+                if (reason == RtbReason.VeinExhausted || reason == RtbReason.NoOreFound)
+                {
+                    ClearSavedJob();
+                    Save();
+                }
             }
             _flight.SetDrills(_blocks, false);
             if (insideTunnel)

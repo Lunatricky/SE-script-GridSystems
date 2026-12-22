@@ -123,10 +123,10 @@ namespace IngameScript
                 return;
             }
 
-            WorkerEntry w = _registry.PickReadyDockedWorker(_blocks);
+            WorkerEntry w = _registry.PickReadyWorker(_blocks, _tick);
             if (w == null)
             {
-                _lastAction = "No ready docked worker registered";
+                _lastAction = "No ready worker registered";
                 return;
             }
 
@@ -170,7 +170,7 @@ namespace IngameScript
                 halfExt);
 
             _tx.EnqueueUnicast("JOB_" + w.WorkerPbId, w.WorkerPbId, _cfg.ChannelTag, payload, _cfg.TxTicks);
-            _lastAction = "Dispatched " + w.Name + " (depth " + _cfg.MaxDepth.ToString("0") + "m)";
+            _lastAction = "Dispatched " + w.Name + (conn == null ? " [idle]" : "") + " (depth " + _cfg.MaxDepth.ToString("0") + "m)";
             Save();
         }
     }

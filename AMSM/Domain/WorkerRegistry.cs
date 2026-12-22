@@ -23,7 +23,7 @@ namespace IngameScript
         public int DrillPct;
         public int BattPct;
         public int H2Pct;
-        public int LastSeenTick;
+        public int LastSeenTick = -1;
         public bool WantsBeacon;
         public int LastBeaconTick;
         public int ActiveJobId;
@@ -58,8 +58,20 @@ namespace IngameScript
             return null;
         }
 
-        public WorkerEntry PickReadyDockedWorker(MotherBlocks blocks)
+        public WorkerEntry PickReadyWorker(MotherBlocks blocks, int nowTick)
         {
+            // Prefer live Idle/Stopped undocked workers first (e.g. freshly recompiled at asteroid)
+            for (int i = 0; i < Workers.Count; i++)
+            {
+                WorkerEntry w = Workers[i];
+                if ((w.StateCode == 0 || w.StateCode == 14)
+                    && w.LastSeenTick >= 0 && (nowTick - w.LastSeenTick) <= 600
+                    && blocks.FindConnectorForGrid(w.WorkerGridId) == null)
+                {
+                    return w;
+                }
+            }
+            // Otherwise pick a ready docked worker
             for (int i = 0; i < Workers.Count; i++)
             {
                 WorkerEntry w = Workers[i];

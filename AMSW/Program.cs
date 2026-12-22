@@ -1,3 +1,4 @@
+using System;
 using System.Text;
 using Sandbox.ModAPI.Ingame;
 using VRageMath;
@@ -97,12 +98,57 @@ namespace IngameScript
                         _workerDockUpAxis = (wUp >= 0 && wUp <= 5) ? wUp : 2;
                     }
                 }
+                else if (line.StartsWith("A|"))
+                {
+                    string[] ap = line.Split('|');
+                    int hasA;
+                    double ax, ay, az;
+                    if (ap.Length >= 5
+                        && AmsProtocol.TryParseInt(ap[1], out hasA) && hasA != 0
+                        && AmsProtocol.TryParseDouble(ap[2], out ax)
+                        && AmsProtocol.TryParseDouble(ap[3], out ay)
+                        && AmsProtocol.TryParseDouble(ap[4], out az))
+                    {
+                        _hasAsteroidPos = true;
+                        _asteroidPos = new Vector3D(ax, ay, az);
+                    }
+                }
+                else if (line.StartsWith("J|"))
+                {
+                    string[] jp = line.Split('|');
+                    double sDepth, sOreDepth;
+                    int sOre;
+                    if (jp.Length >= 4
+                        && AmsProtocol.TryParseDouble(jp[1], out sDepth)
+                        && AmsProtocol.TryParseInt(jp[2], out sOre)
+                        && AmsProtocol.TryParseDouble(jp[3], out sOreDepth))
+                    {
+                        _resumeShaftDepth = sDepth > 0 ? sDepth : 0;
+                        _resumeShaftHadOre = (sOre != 0);
+                        _currentDepth = _resumeShaftDepth;
+                        _shaftFoundOre = _resumeShaftHadOre;
+                        _lastOreDepth = sOreDepth > 0 ? sOreDepth : 0;
+                    }
+                }
+                else if (line.StartsWith("V|"))
+                {
+                    if (!_vein.DeserializeLine(line))
+                        _vein.Clear();
+                }
+            }
+            if (!_vein.HasPlan)
+            {
+                _resumeShaftDepth = 0;
+                _resumeShaftHadOre = false;
+                _currentDepth = 0;
+                _shaftFoundOre = false;
+                _lastOreDepth = 0;
             }
         }
 
         public void Save()
         {
-            StringBuilder sb = new StringBuilder(64);
+            StringBuilder sb = new StringBuilder(256);
             sb.Append("C|").Append(_blocks.SavedDockConnId).Append('\n');
             sb.Append("M|").Append(_motherPbId).Append('\n');
             sb.Append("F|").Append(_hasWorkerDockFrame ? 1 : 0).Append('|')
@@ -112,6 +158,17 @@ namespace IngameScript
                 sb.Append("A|1|").Append(AmsProtocol.FmtD(_asteroidPos.X)).Append('|')
                   .Append(AmsProtocol.FmtD(_asteroidPos.Y)).Append('|')
                   .Append(AmsProtocol.FmtD(_asteroidPos.Z)).Append('\n');
+            if (_vein.HasPlan)
+            {
+                double savedDepth = Math.Max(_currentDepth, _resumeShaftDepth);
+                if (savedDepth < 0) savedDepth = 0;
+                bool savedOre = _shaftFoundOre || _resumeShaftHadOre;
+                double savedOreDepth = _lastOreDepth > 0 ? _lastOreDepth : (savedOre ? savedDepth : 0);
+                sb.Append("J|").Append(AmsProtocol.FmtD(savedDepth)).Append('|')
+                  .Append(savedOre ? 1 : 0).Append('|')
+                  .Append(AmsProtocol.FmtD(savedOreDepth)).Append('\n');
+                _vein.Serialize(sb);
+            }
             Storage = sb.ToString();
         }
 

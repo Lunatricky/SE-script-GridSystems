@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Text;
 using VRageMath;
 
 namespace IngameScript
@@ -37,6 +38,40 @@ namespace IngameScript
         public int ShaftIndex;
         public bool AnyOreFoundInVein;
 
+        public bool HasPlan
+        {
+            get { return ShaftIndex > 0 && _visited.Count > 0 && DigDir.LengthSquared() > 0.5; }
+        }
+
+        public void Clear()
+        {
+            _visited.Clear();
+            _frontier.Clear();
+            OriginHit = Vector3D.Zero;
+            DigDir = Vector3D.Zero;
+            RightAxis = Vector3D.Zero;
+            UpAxis = Vector3D.Zero;
+            CurrentQ = 0;
+            CurrentR = 0;
+            ShaftIndex = 0;
+            AnyOreFoundInVein = false;
+        }
+
+        public bool MatchesTarget(Vector3D hit, Vector3D digDir)
+        {
+            if (!HasPlan || digDir.LengthSquared() < 0.01) return false;
+            Vector3D nd = Vector3D.Normalize(digDir);
+            return Vector3D.DistanceSquared(OriginHit, hit) <= 1.0 && Vector3D.Dot(DigDir, nd) > 0.999;
+        }
+
+        void ComputeAxes()
+        {
+            // Deterministic locked orthonormal frame from camera->lidar DigDir; constant across all shafts and resumes
+            Vector3D upRef = Math.Abs(Vector3D.Dot(DigDir, Vector3D.Up)) < 0.9 ? Vector3D.Up : Vector3D.Right;
+            RightAxis = Vector3D.Normalize(Vector3D.Cross(DigDir, upRef));
+            UpAxis = Vector3D.Normalize(Vector3D.Cross(RightAxis, DigDir));
+        }
+
         public void Reset(Vector3D hit, Vector3D digDir, double spacingX, double spacingY, bool hexPacking, double standoff, double maxDepth, int maxShafts)
         {
             _visited.Clear();
@@ -51,16 +86,116 @@ namespace IngameScript
             MaxDepth = maxDepth >= 5.0 ? maxDepth : 10.0;
             MaxShafts = maxShafts > 0 ? maxShafts : 19;
 
-            // Deterministic locked orthonormal frame from camera->lidar DigDir; constant across all shafts and resumes
-            Vector3D upRef = Math.Abs(Vector3D.Dot(DigDir, Vector3D.Up)) < 0.9 ? Vector3D.Up : Vector3D.Right;
-            RightAxis = Vector3D.Normalize(Vector3D.Cross(DigDir, upRef));
-            UpAxis = Vector3D.Normalize(Vector3D.Cross(RightAxis, DigDir));
+            ComputeAxes();
 
             CurrentQ = 0;
             CurrentR = 0;
             ShaftIndex = 1;
             AnyOreFoundInVein = false;
             MarkVisited(0, 0);
+        }
+
+        public void Serialize(StringBuilder sb)
+        {
+            if (!HasPlan) return;
+            sb.Append("V|")
+              .Append(AmsProtocol.FmtD(OriginHit.X)).Append('|')
+              .Append(AmsProtocol.FmtD(OriginHit.Y)).Append('|')
+              .Append(AmsProtocol.FmtD(OriginHit.Z)).Append('|')
+              .Append(DigDir.X.ToString("0.#####")).Append('|')
+              .Append(DigDir.Y.ToString("0.#####")).Append('|')
+              .Append(DigDir.Z.ToString("0.#####")).Append('|')
+              .Append(AmsProtocol.FmtD(SpacingX)).Append('|')
+              .Append(AmsProtocol.FmtD(SpacingY)).Append('|')
+              .Append(HexPacking ? 1 : 0).Append('|')
+              .Append(AmsProtocol.FmtD(StandoffDist)).Append('|')
+              .Append(AmsProtocol.FmtD(MaxDepth)).Append('|')
+              .Append(MaxShafts).Append('|')
+              .Append(CurrentQ).Append('|')
+              .Append(CurrentR).Append('|')
+              .Append(ShaftIndex).Append('|')
+              .Append(AnyOreFoundInVein ? 1 : 0).Append('|');
+            AppendCellList(sb, _visited);
+            sb.Append('|');
+            AppendCellList(sb, _frontier);
+            sb.Append('\n');
+        }
+
+        public bool DeserializeLine(string line)
+        {
+            string[] p = line.Split('|');
+            if (p.Length < 19 || p[0] != "V") return false;
+
+            double ox, oy, oz, dx, dy, dz, sx, sy, standoff, maxDepth;
+            int hex, maxShafts, curQ, curR, shaftIdx, anyOre;
+            if (!AmsProtocol.TryParseDouble(p[1], out ox)) return false;
+            if (!AmsProtocol.TryParseDouble(p[2], out oy)) return false;
+            if (!AmsProtocol.TryParseDouble(p[3], out oz)) return false;
+            if (!AmsProtocol.TryParseDouble(p[4], out dx)) return false;
+            if (!AmsProtocol.TryParseDouble(p[5], out dy)) return false;
+            if (!AmsProtocol.TryParseDouble(p[6], out dz)) return false;
+            if (!AmsProtocol.TryParseDouble(p[7], out sx)) return false;
+            if (!AmsProtocol.TryParseDouble(p[8], out sy)) return false;
+            if (!AmsProtocol.TryParseInt(p[9], out hex)) return false;
+            if (!AmsProtocol.TryParseDouble(p[10], out standoff)) return false;
+            if (!AmsProtocol.TryParseDouble(p[11], out maxDepth)) return false;
+            if (!AmsProtocol.TryParseInt(p[12], out maxShafts)) return false;
+            if (!AmsProtocol.TryParseInt(p[13], out curQ)) return false;
+            if (!AmsProtocol.TryParseInt(p[14], out curR)) return false;
+            if (!AmsProtocol.TryParseInt(p[15], out shaftIdx)) return false;
+            if (!AmsProtocol.TryParseInt(p[16], out anyOre)) return false;
+
+            Vector3D dir = new Vector3D(dx, dy, dz);
+            if (dir.LengthSquared() < 0.01) return false;
+
+            _visited.Clear();
+            _frontier.Clear();
+            OriginHit = new Vector3D(ox, oy, oz);
+            DigDir = Vector3D.Normalize(dir);
+            SpacingX = sx > 1.5 ? sx : 3.2;
+            SpacingY = sy > 1.5 ? sy : 3.2;
+            HexPacking = (hex != 0);
+            StandoffDist = standoff > 6.0 ? standoff : 16.0;
+            MaxDepth = maxDepth >= 5.0 ? maxDepth : 10.0;
+            MaxShafts = maxShafts > 0 ? maxShafts : 19;
+            CurrentQ = curQ;
+            CurrentR = curR;
+            ShaftIndex = shaftIdx > 0 ? shaftIdx : 1;
+            AnyOreFoundInVein = (anyOre != 0);
+            ComputeAxes();
+
+            ParseCellList(p[17], _visited);
+            ParseCellList(p[18], _frontier);
+            if (_visited.Count == 0) MarkVisited(CurrentQ, CurrentR);
+            if (ShaftIndex < _visited.Count) ShaftIndex = _visited.Count;
+            return true;
+        }
+
+        static void AppendCellList(StringBuilder sb, List<ShaftCell> list)
+        {
+            for (int i = 0; i < list.Count; i++)
+            {
+                if (i > 0) sb.Append(';');
+                sb.Append(list[i].Q).Append(',').Append(list[i].R);
+            }
+        }
+
+        static void ParseCellList(string s, List<ShaftCell> dst)
+        {
+            if (string.IsNullOrEmpty(s)) return;
+            string[] items = s.Split(';');
+            for (int i = 0; i < items.Length; i++)
+            {
+                string[] qr = items[i].Split(',');
+                int q, r;
+                if (qr.Length == 2 && AmsProtocol.TryParseInt(qr[0], out q) && AmsProtocol.TryParseInt(qr[1], out r))
+                {
+                    ShaftCell c;
+                    c.Q = q;
+                    c.R = r;
+                    dst.Add(c);
+                }
+            }
         }
 
         public Vector3D CurrentEntryPos()

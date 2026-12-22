@@ -92,11 +92,7 @@ namespace IngameScript
                 bool hasObb = hasBounds && AmsProtocol.TryParseObb(p, 19, out oF, out oU, out oH);
                 SetJobMotherBounds(hasBounds, mCenter, mRadius, mClear, hasObb, oF, oU, oH);
                 if (!_blocks.SensorOk()) { Echo("Need Sensor: JOB refused"); _displayDirty = true; return; }
-                _hasAsteroidPos = true;
-                _asteroidPos = hit;
-                CancelResume();
-                _vein.Reset(hit, dir, _blocks.AutoSpacingX, _blocks.AutoSpacingY, _blocks.IsHexDrillHead, standoff, maxDepth, _cfg.MaxShafts);
-                BeginUndock();
+                BeginJob(hit, dir, standoff, maxDepth);
                 SendAck();
                 Save();
                 return;
