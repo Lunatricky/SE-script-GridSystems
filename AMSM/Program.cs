@@ -22,6 +22,18 @@ namespace IngameScript
             _cfg.Load(Me.CustomData);
             _tx.DefaultTicks = _cfg.TxTicks;
             _alert = _blocks.Scan(GridTerminalSystem, Me, _cfg);
+            bool capturedAny = false;
+            for (int i = 0; i < _registry.Workers.Count; i++)
+            {
+                WorkerEntry w = _registry.Workers[i];
+                IMyShipConnector c = _blocks.FindConnectorForGrid(w.WorkerGridId);
+                if (c != null)
+                {
+                    if (w.MotherConnId != c.EntityId) { w.MotherConnId = c.EntityId; capturedAny = true; }
+                    if (CaptureMotherDockFrame(w, c)) capturedAny = true;
+                }
+            }
+            if (capturedAny) Save();
 
             _bcastListener = IGC.RegisterBroadcastListener(_cfg.ChannelTag);
             _bcastListener.SetMessageCallback(_cfg.ChannelTag);

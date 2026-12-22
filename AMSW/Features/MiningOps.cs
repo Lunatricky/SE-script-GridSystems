@@ -8,6 +8,7 @@ namespace IngameScript
     {
         Vector3D _undockStartPos;
         Vector3D _undockAxis;
+        Vector3D _undockFwd;
         Vector3D _undockUp;
         double _undockTargetDist;
         int _undockWarmupTicks;
@@ -42,18 +43,19 @@ namespace IngameScript
             _undockWarmupTicks = 10;
             _didPostUndockReload = false;
 
+            CaptureWorkerDockFrame();
+            _undockFwd = _blocks.Controller != null ? _blocks.Controller.WorldMatrix.Forward : Vector3D.Forward;
+            _undockUp = _blocks.Controller != null ? _blocks.Controller.WorldMatrix.Up : Vector3D.Up;
             if (_blocks.DockConnector != null && !_blocks.DockConnector.Closed)
             {
                 _undockStartPos = _blocks.Controller != null ? _blocks.Controller.GetPosition() : Me.GetPosition();
-                // Back away opposite the docking connector's face (which points into mother's connector)
-                _undockAxis = -_blocks.DockConnector.WorldMatrix.Forward;
-                _undockUp = _blocks.Controller != null ? _blocks.Controller.WorldMatrix.Up : Vector3D.Up;
+                // Back away opposite the docking connector's true outward face (which points into mother's connector)
+                _undockAxis = -GetWorkerDockOutwardDir();
             }
             else
             {
                 _undockStartPos = _blocks.Controller != null ? _blocks.Controller.GetPosition() : Me.GetPosition();
-                _undockAxis = _blocks.Controller != null ? _blocks.Controller.WorldMatrix.Forward : Vector3D.Forward;
-                _undockUp = Vector3D.Up;
+                _undockAxis = _undockFwd;
             }
 
             _undockTargetDist = _cfg.UndockDist;
@@ -85,7 +87,7 @@ namespace IngameScript
             double backedOut = Vector3D.Dot(pos - _undockStartPos, _undockAxis);
             double undockSpeed = backedOut > 6.0 ? 6.5 : 3.5;
             _flight.FlyPointTo(_blocks, pos, target, Vector3D.Zero, undockSpeed,
-                _blocks.Controller.WorldMatrix, _blocks.Controller.WorldMatrix.Forward, _undockUp, false, 1.0, 2.0);
+                _blocks.Controller.WorldMatrix, _undockFwd, _undockUp, true, 1.0, 2.0);
 
             if (Vector3D.Distance(pos, target) < 2.0)
             {

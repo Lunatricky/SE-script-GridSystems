@@ -130,7 +130,11 @@ namespace IngameScript
             }
 
             IMyShipConnector conn = _blocks.FindConnectorForGrid(w.WorkerGridId);
-            if (conn != null) w.MotherConnId = conn.EntityId;
+            if (conn != null)
+            {
+                w.MotherConnId = conn.EntityId;
+                CaptureMotherDockFrame(w, conn);
+            }
 
             _jobCounter++;
             w.ActiveJobId = _jobCounter;
@@ -141,7 +145,11 @@ namespace IngameScript
             AmsProtocol.ComputeGridBounds(Me.CubeGrid, out motherCenter, out halfExt, out motherRadius);
             double clearDist = _cfg.MotherClearanceMargin;
             if (conn != null)
-                clearDist = AmsProtocol.ComputeClearApproachDist(Me.CubeGrid, conn.GetPosition(), conn.WorldMatrix.Forward, _cfg.MotherClearanceMargin);
+            {
+                Vector3D dockPos, approachFwd, approachUp;
+                ResolveMotherDockPose(w, conn, out dockPos, out approachFwd, out approachUp);
+                clearDist = AmsProtocol.ComputeClearApproachDist(Me.CubeGrid, dockPos, approachFwd, _cfg.MotherClearanceMargin);
+            }
 
             int seq = _tx.NextSeq();
             string payload = AmsProtocol.EncodeJob(

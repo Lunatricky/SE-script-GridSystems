@@ -26,6 +26,50 @@ namespace IngameScript
         int _lastDockReqTick;
         string _dockNote = "";
 
+        bool _hasWorkerDockFrame;
+        int _workerDockAxis;
+        int _workerDockUpAxis = 2;
+
+        bool CaptureWorkerDockFrame()
+        {
+            IMyShipConnector wc = _blocks.DockConnector;
+            if (wc == null || wc.Closed) return false;
+            if (wc.Status != MyShipConnectorStatus.Connected || wc.OtherConnector == null) return false;
+
+            IMyShipConnector mc = wc.OtherConnector;
+            Vector3D toMother = mc.GetPosition() - wc.GetPosition();
+            if (toMother.LengthSquared() < 0.0025) return false;
+
+            int wAxis = AmsProtocol.SnapToCardinalAxis(wc.WorldMatrix, toMother);
+            int mAxis = AmsProtocol.SnapToCardinalAxis(mc.WorldMatrix, -toMother);
+            int mUpAxis = AmsProtocol.GetPerpCardinalAxisIndex(mAxis);
+            Vector3D mUpWorld = AmsProtocol.GetCardinalAxis(mc.WorldMatrix, mUpAxis);
+            int wUpAxis = AmsProtocol.SnapToPerpCardinalAxis(wc.WorldMatrix, mUpWorld, wAxis);
+
+            bool changed = !_hasWorkerDockFrame || _workerDockAxis != wAxis || _workerDockUpAxis != wUpAxis;
+            _hasWorkerDockFrame = true;
+            _workerDockAxis = wAxis;
+            _workerDockUpAxis = wUpAxis;
+            return changed;
+        }
+
+        Vector3D GetWorkerDockOutwardDir()
+        {
+            IMyShipConnector wc = _blocks.DockConnector;
+            if (wc == null || wc.Closed) return Vector3D.Forward;
+            int axis = _hasWorkerDockFrame ? _workerDockAxis : AmsProtocol.GuessDefaultConnectorAxis(wc);
+            return AmsProtocol.GetCardinalAxis(wc.WorldMatrix, axis);
+        }
+
+        MatrixD GetWorkerDockAlignMatrix()
+        {
+            IMyShipConnector wc = _blocks.DockConnector;
+            if (wc == null || wc.Closed) return _blocks.Controller.WorldMatrix;
+            int axis = _hasWorkerDockFrame ? _workerDockAxis : AmsProtocol.GuessDefaultConnectorAxis(wc);
+            int upAxis = _hasWorkerDockFrame ? _workerDockUpAxis : AmsProtocol.GetPerpCardinalAxisIndex(axis);
+            return AmsProtocol.BuildAlignedMatrix(wc.WorldMatrix, axis, upAxis);
+        }
+
         void BeginRequestDock()
         {
             _hasBeacon = false;
@@ -167,7 +211,7 @@ namespace IngameScript
 
             bool finalAlign = !isDetour && goalDist <= 25.0;
             Vector3D desFwd = finalAlign ? -_bcnFwd : travelDir;
-            MatrixD alignRef = finalAlign ? _blocks.DockConnector.WorldMatrix : _blocks.Controller.WorldMatrix;
+            MatrixD alignRef = finalAlign ? GetWorkerDockAlignMatrix() : _blocks.Controller.WorldMatrix;
 
             _flight.FlyPointTo(_blocks, pos, navTarget, _bcnVel, safeSpeed,
                 alignRef, desFwd, _bcnUp, finalAlign, 0.85, 1.8);
@@ -203,7 +247,7 @@ namespace IngameScript
 
             double maxSpd = Math.Max(8.0, _bcnVel.Length() + 8.0);
             _flight.FlyPointTo(_blocks, connPos, navTarget, _bcnVel, maxSpd,
-                _blocks.DockConnector.WorldMatrix, -_bcnFwd, _bcnUp, true, 1.1, 2.2);
+                GetWorkerDockAlignMatrix(), -_bcnFwd, _bcnUp, true, 1.1, 2.2);
 
             if (isDetour)
             {
@@ -285,14 +329,15 @@ namespace IngameScript
             }
 
             double closeSpeed = along > 18.0 ? 5.5 : (along > 6.0 ? 2.5 : (along > 1.8 ? 1.0 : 0.45));
-            Vector3D target = estConn + _bcnFwd * 0.25;
+            Vector3D target = estConn - _bcnFwd * 0.05;
 
             _flight.FlyPointTo(_blocks, connPos, target, _bcnVel, closeSpeed,
-                _blocks.DockConnector.WorldMatrix, -_bcnFwd, _bcnUp, true, 1.3, 2.6);
+                GetWorkerDockAlignMatrix(), -_bcnFwd, _bcnUp, true, 1.3, 2.6);
         }
 
         void CompleteDocking()
         {
+            CaptureWorkerDockFrame();
             _flight.EnterDockedPowerMode(_blocks);
             _hasBeacon = false;
             _dockNote = "Docked";

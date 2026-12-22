@@ -9,6 +9,11 @@ namespace IngameScript
         public long WorkerPbId;
         public long WorkerGridId;
         public long MotherConnId;
+        public bool HasDockFrame;
+        public int LocalApproachAxis;
+        public double LocalOffX;
+        public double LocalOffY;
+        public double LocalOffZ;
         public string Name = "Miner";
         public int StateCode;
         public int RtbCode;
@@ -88,7 +93,12 @@ namespace IngameScript
                   .Append(w.WorkerPbId).Append('|')
                   .Append(w.WorkerGridId).Append('|')
                   .Append(w.MotherConnId).Append('|')
-                  .Append(AmsProtocol.SanitizeName(w.Name)).Append('\n');
+                  .Append(AmsProtocol.SanitizeName(w.Name)).Append('|')
+                  .Append(w.HasDockFrame ? 1 : 0).Append('|')
+                  .Append(w.LocalApproachAxis).Append('|')
+                  .Append(AmsProtocol.FmtD(w.LocalOffX)).Append('|')
+                  .Append(AmsProtocol.FmtD(w.LocalOffY)).Append('|')
+                  .Append(AmsProtocol.FmtD(w.LocalOffZ)).Append('\n');
             }
         }
 
@@ -105,6 +115,23 @@ namespace IngameScript
             w.WorkerGridId = gridId;
             w.MotherConnId = connId;
             w.Name = p[4];
+            if (p.Length >= 10)
+            {
+                int hasF, axis;
+                double ox, oy, oz;
+                if (AmsProtocol.TryParseInt(p[5], out hasF)
+                    && AmsProtocol.TryParseInt(p[6], out axis)
+                    && AmsProtocol.TryParseDouble(p[7], out ox)
+                    && AmsProtocol.TryParseDouble(p[8], out oy)
+                    && AmsProtocol.TryParseDouble(p[9], out oz))
+                {
+                    w.HasDockFrame = (hasF != 0);
+                    w.LocalApproachAxis = (axis >= 0 && axis <= 5) ? axis : 0;
+                    w.LocalOffX = ox;
+                    w.LocalOffY = oy;
+                    w.LocalOffZ = oz;
+                }
+            }
         }
     }
 }

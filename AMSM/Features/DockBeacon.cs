@@ -1,3 +1,4 @@
+using System;
 using Sandbox.ModAPI.Ingame;
 using VRageMath;
 
@@ -56,11 +57,10 @@ namespace IngameScript
                 IMyShipConnector c = _blocks.FindConnectorForGrid(gridId);
                 if (c != null)
                 {
-                    if (w.MotherConnId != c.EntityId)
-                    {
-                        w.MotherConnId = c.EntityId;
-                        Save();
-                    }
+                    bool changed = (w.MotherConnId != c.EntityId);
+                    w.MotherConnId = c.EntityId;
+                    if (CaptureMotherDockFrame(w, c)) changed = true;
+                    if (changed) Save();
                     if (st == 1) w.WantsBeacon = false;
                 }
                 _displayDirty = true;
@@ -145,7 +145,10 @@ namespace IngameScript
                 IMyShipConnector connected = _blocks.FindConnectorForGrid(w.WorkerGridId);
                 if (connected != null)
                 {
+                    bool changed = (w.MotherConnId != connected.EntityId);
                     w.MotherConnId = connected.EntityId;
+                    if (CaptureMotherDockFrame(w, connected)) changed = true;
+                    if (changed) Save();
                     w.WantsBeacon = false;
                     _displayDirty = true;
                     continue;
@@ -156,13 +159,62 @@ namespace IngameScript
             }
         }
 
+        bool CaptureMotherDockFrame(WorkerEntry w, IMyShipConnector conn)
+        {
+            if (w == null || conn == null || conn.Closed) return false;
+            if (conn.Status != MyShipConnectorStatus.Connected || conn.OtherConnector == null) return false;
+
+            Vector3D rawOut = conn.OtherConnector.GetPosition() - conn.GetPosition();
+            if (rawOut.LengthSquared() < 0.0025) return false;
+
+            MatrixD wm = conn.WorldMatrix;
+            int axis = AmsProtocol.SnapToCardinalAxis(wm, rawOut);
+            double lx = Vector3D.Dot(rawOut, wm.Right);
+            double ly = Vector3D.Dot(rawOut, wm.Up);
+            double lz = Vector3D.Dot(rawOut, wm.Backward);
+
+            bool changed = !w.HasDockFrame
+                || w.LocalApproachAxis != axis
+                || Math.Abs(w.LocalOffX - lx) > 0.02
+                || Math.Abs(w.LocalOffY - ly) > 0.02
+                || Math.Abs(w.LocalOffZ - lz) > 0.02;
+
+            w.HasDockFrame = true;
+            w.LocalApproachAxis = axis;
+            w.LocalOffX = lx;
+            w.LocalOffY = ly;
+            w.LocalOffZ = lz;
+            return changed;
+        }
+
+        void ResolveMotherDockPose(WorkerEntry w, IMyShipConnector conn, out Vector3D dockPos, out Vector3D approachFwd, out Vector3D approachUp)
+        {
+            if (conn.Status == MyShipConnectorStatus.Connected && conn.OtherConnector != null)
+                CaptureMotherDockFrame(w, conn);
+
+            MatrixD wm = conn.WorldMatrix;
+            int axis = (w != null && w.HasDockFrame) ? w.LocalApproachAxis : AmsProtocol.GuessDefaultConnectorAxis(conn);
+            int upAxis = AmsProtocol.GetPerpCardinalAxisIndex(axis);
+            approachFwd = AmsProtocol.GetCardinalAxis(wm, axis);
+            approachUp = AmsProtocol.GetCardinalAxis(wm, upAxis);
+
+            if (w != null && w.HasDockFrame)
+                dockPos = conn.GetPosition() + wm.Right * w.LocalOffX + wm.Up * w.LocalOffY + wm.Backward * w.LocalOffZ;
+            else
+                dockPos = conn.GetPosition() + approachFwd * 0.30;
+        }
+
         void SendDockBeaconNow(WorkerEntry w)
         {
             IMyShipConnector conn = _blocks.FindConnectorById(w.MotherConnId);
             if (conn == null || !conn.IsWorking)
             {
                 conn = _blocks.FindFallbackFreeConnector();
-                if (conn != null) w.MotherConnId = conn.EntityId;
+                if (conn != null)
+                {
+                    if (w.MotherConnId != conn.EntityId) w.HasDockFrame = false;
+                    w.MotherConnId = conn.EntityId;
+                }
             }
             if (conn == null) return;
 
@@ -175,18 +227,21 @@ namespace IngameScript
                 angSpeed = v.AngularVelocity.Length();
             }
 
+            Vector3D dockPos, approachFwd, approachUp;
+            ResolveMotherDockPose(w, conn, out dockPos, out approachFwd, out approachUp);
+
             Vector3D motherCenter, halfExt;
             double motherRadius;
             AmsProtocol.ComputeGridBounds(Me.CubeGrid, out motherCenter, out halfExt, out motherRadius);
-            double clearDist = AmsProtocol.ComputeClearApproachDist(Me.CubeGrid, conn.GetPosition(), conn.WorldMatrix.Forward, _cfg.MotherClearanceMargin);
+            double clearDist = AmsProtocol.ComputeClearApproachDist(Me.CubeGrid, dockPos, approachFwd, _cfg.MotherClearanceMargin);
 
             int ready = (conn.IsWorking && conn.Status != MyShipConnectorStatus.Connected) ? 1 : 0;
             int seq = _tx.NextSeq();
             string payload = AmsProtocol.EncodeDockBcn(
                 seq,
-                conn.GetPosition(),
-                conn.WorldMatrix.Forward,
-                conn.WorldMatrix.Up,
+                dockPos,
+                approachFwd,
+                approachUp,
                 linVel,
                 angSpeed,
                 ready,

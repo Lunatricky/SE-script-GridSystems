@@ -64,6 +64,95 @@ namespace IngameScript
             radius = halfExtents.Length();
         }
 
+        // Snaps a world direction to the nearest cardinal local axis of wm:
+        // 0=Forward, 1=Backward, 2=Up, 3=Down, 4=Right, 5=Left
+        public static int SnapToCardinalAxis(MatrixD wm, Vector3D worldDir)
+        {
+            if (worldDir.LengthSquared() < 1e-6) return 0;
+            Vector3D d = Vector3D.Normalize(worldDir);
+            double best = -2.0;
+            int bestAxis = 0;
+            for (int i = 0; i < 6; i++)
+            {
+                double dot = Vector3D.Dot(GetCardinalAxis(wm, i), d);
+                if (dot > best) { best = dot; bestAxis = i; }
+            }
+            return bestAxis;
+        }
+
+        public static Vector3D GetCardinalAxis(MatrixD wm, int axis)
+        {
+            switch (axis)
+            {
+                case 1: return wm.Backward;
+                case 2: return wm.Up;
+                case 3: return wm.Down;
+                case 4: return wm.Right;
+                case 5: return wm.Left;
+                default: return wm.Forward;
+            }
+        }
+
+        public static int OppositeCardinalAxis(int axis)
+        {
+            switch (axis)
+            {
+                case 0: return 1;
+                case 1: return 0;
+                case 2: return 3;
+                case 3: return 2;
+                case 4: return 5;
+                case 5: return 4;
+                default: return 1;
+            }
+        }
+
+        public static int GetPerpCardinalAxisIndex(int axis)
+        {
+            return (axis == 2 || axis == 3) ? 0 : 2;
+        }
+
+        public static int SnapToPerpCardinalAxis(MatrixD wm, Vector3D worldDir, int excludeAxis)
+        {
+            int opp = OppositeCardinalAxis(excludeAxis);
+            if (worldDir.LengthSquared() < 1e-6) return GetPerpCardinalAxisIndex(excludeAxis);
+            Vector3D d = Vector3D.Normalize(worldDir);
+            double best = -2.0;
+            int bestAxis = GetPerpCardinalAxisIndex(excludeAxis);
+            for (int i = 0; i < 6; i++)
+            {
+                if (i == excludeAxis || i == opp) continue;
+                double dot = Vector3D.Dot(GetCardinalAxis(wm, i), d);
+                if (dot > best) { best = dot; bestAxis = i; }
+            }
+            return bestAxis;
+        }
+
+        public static MatrixD BuildAlignedMatrix(MatrixD wm, int fwdAxis, int upAxis)
+        {
+            if (upAxis == fwdAxis || upAxis == OppositeCardinalAxis(fwdAxis))
+                upAxis = GetPerpCardinalAxisIndex(fwdAxis);
+            Vector3D fwd = GetCardinalAxis(wm, fwdAxis);
+            Vector3D up = GetCardinalAxis(wm, upAxis);
+            return MatrixD.CreateWorld(wm.Translation, fwd, up);
+        }
+
+        // Heuristic fallback when a connector has never had a docked grid captured yet.
+        public static int GuessDefaultConnectorAxis(IMyCubeBlock conn)
+        {
+            if (conn != null)
+            {
+                string sub = conn.BlockDefinition.SubtypeName;
+                if (!string.IsNullOrEmpty(sub))
+                {
+                    string lo = sub.ToLowerInvariant();
+                    if (lo.Contains("platform") || lo.Contains("pad") || lo.Contains("deck") || lo.Contains("flat"))
+                        return 2; // Up
+                }
+            }
+            return 0; // Forward
+        }
+
         // Distance along connector's outward approachFwd from connPos to clear the grid's bounding box + safetyMargin.
         public static double ComputeClearApproachDist(IMyCubeGrid grid, Vector3D connPos, Vector3D approachFwd, double safetyMargin)
         {

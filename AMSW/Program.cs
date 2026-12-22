@@ -35,6 +35,7 @@ namespace IngameScript
 
             if (_blocks.DockConnector != null && _blocks.DockConnector.Status == MyShipConnectorStatus.Connected)
             {
+                if (CaptureWorkerDockFrame()) Save();
                 _flight.EnterDockedPowerMode(_blocks);
                 _state = MinerState.Docked;
             }
@@ -76,6 +77,20 @@ namespace IngameScript
                     if (AmsProtocol.TryParseLong(line.Substring(2), out id))
                         _motherPbId = id;
                 }
+                else if (line.StartsWith("F|"))
+                {
+                    string[] fp = line.Split('|');
+                    int hasF, wAxis, wUp;
+                    if (fp.Length >= 4
+                        && AmsProtocol.TryParseInt(fp[1], out hasF)
+                        && AmsProtocol.TryParseInt(fp[2], out wAxis)
+                        && AmsProtocol.TryParseInt(fp[3], out wUp))
+                    {
+                        _hasWorkerDockFrame = (hasF != 0);
+                        _workerDockAxis = (wAxis >= 0 && wAxis <= 5) ? wAxis : 0;
+                        _workerDockUpAxis = (wUp >= 0 && wUp <= 5) ? wUp : 2;
+                    }
+                }
             }
         }
 
@@ -84,6 +99,9 @@ namespace IngameScript
             StringBuilder sb = new StringBuilder(64);
             sb.Append("C|").Append(_blocks.SavedDockConnId).Append('\n');
             sb.Append("M|").Append(_motherPbId).Append('\n');
+            sb.Append("F|").Append(_hasWorkerDockFrame ? 1 : 0).Append('|')
+              .Append(_workerDockAxis).Append('|')
+              .Append(_workerDockUpAxis).Append('\n');
             Storage = sb.ToString();
         }
 
