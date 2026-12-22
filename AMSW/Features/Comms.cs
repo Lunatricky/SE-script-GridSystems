@@ -93,6 +93,7 @@ namespace IngameScript
                 SetJobMotherBounds(hasBounds, mCenter, mRadius, mClear, hasObb, oF, oU, oH);
                 _hasAsteroidPos = true;
                 _asteroidPos = hit;
+                CancelResume();
                 _vein.Reset(hit, dir, _blocks.AutoShaftSpacing, standoff, maxDepth, _cfg.MaxShafts);
                 BeginUndock();
                 SendAck();
@@ -165,6 +166,7 @@ namespace IngameScript
                 AmsProtocol.TryParseLong(p[2], out target);
                 if (target != 0 && target != Me.EntityId) return;
 
+                CancelResume();
                 bool inside = (_state == MinerState.BoringToOre || _state == MinerState.MiningOre || _state == MinerState.EjectingStone);
                 if (_state != MinerState.Docked && _state != MinerState.Idle)
                     TriggerRtb(RtbReason.Recalled, inside);
@@ -177,6 +179,7 @@ namespace IngameScript
                 AmsProtocol.TryParseLong(p[2], out target);
                 if (target != 0 && target != Me.EntityId) return;
 
+                CancelResume();
                 _flight.StopAllMotion(_blocks);
                 SetState(MinerState.Stopped);
             }

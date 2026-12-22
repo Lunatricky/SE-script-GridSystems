@@ -43,6 +43,78 @@ namespace IngameScript
         int _stuckTicks;
         RtbReason _lastRtb = RtbReason.None;
 
+        // Auto unload-and-resume after CargoFull / LowBattery / LowH2 returns
+        bool _resumeJobPending;
+        bool _resumeShaftHadOre;
+        double _resumeShaftDepth;
+        int _resumeReadyTick = -1;
+        int _resumeCargo, _resumeBatt, _resumeH2 = -1;
+        bool _hasDockRef;
+        MatrixD _dockRefMat;
+
+        static bool IsResumableRtb(RtbReason r)
+        {
+            return r == RtbReason.CargoFull || r == RtbReason.LowBattery || r == RtbReason.LowH2;
+        }
+
+        void CancelResume()
+        {
+            _resumeJobPending = false;
+            _resumeShaftHadOre = false;
+            _resumeShaftDepth = 0;
+            _resumeReadyTick = -1;
+            _displayDirty = true;
+        }
+
+        void TickDockedResume()
+        {
+            if (!_resumeJobPending || _state != MinerState.Docked) return;
+            if (_blocks.HasCriticalDamage() || _blocks.Controller == null) { CancelResume(); return; }
+
+            _resumeCargo = (int)Math.Round(_inv.GetCargoFillRatio(_blocks) * 100.0);
+            _resumeBatt = _inv.GetBatteryPct(_blocks);
+            _resumeH2 = _blocks.HasH2 ? _inv.GetH2Pct(_blocks) : -1;
+
+            bool ready = _resumeCargo <= _cfg.ResumeCargoPct
+                && _resumeBatt >= _cfg.ResumeBattPct
+                && (_resumeH2 < 0 || _resumeH2 >= _cfg.ResumeH2Pct);
+            if (!ready)
+            {
+                _resumeReadyTick = -1;
+                return;
+            }
+            if (_resumeReadyTick < 0) { _resumeReadyTick = _tick; _displayDirty = true; }
+            if (_tick - _resumeReadyTick < 120) return; // let sorters pull the last items
+
+            RefreshJobBoundsForResume();
+            _resumeJobPending = false;
+            _resumeReadyTick = -1;
+            BeginUndock();
+        }
+
+        // Mother may have moved/turned while docked: carry the job's mother centre + OBB axes along with the docked pose
+        void RefreshJobBoundsForResume()
+        {
+            if (_hasBeacon && (_tick - _bcnTick) < 180 && _bcnHasObb)
+            {
+                _jobMotherCenter = EstimateMotherCenter();
+                _hasJobObb = true;
+                _jobObbF = _bcnObbF;
+                _jobObbU = _bcnObbU;
+                _jobObbH = _bcnObbH;
+                return;
+            }
+            if (!_hasDockRef || _blocks.Controller == null) return;
+            MatrixD delta = MatrixD.Invert(_dockRefMat) * _blocks.Controller.WorldMatrix;
+            _jobMotherCenter = Vector3D.Transform(_jobMotherCenter, delta);
+            if (_hasJobObb)
+            {
+                _jobObbF = Vector3D.TransformNormal(_jobObbF, delta);
+                _jobObbU = Vector3D.TransformNormal(_jobObbU, delta);
+            }
+            _dockRefMat = _blocks.Controller.WorldMatrix;
+        }
+
         void BeginUndock()
         {
             _rtb = RtbReason.None;
@@ -161,12 +233,20 @@ namespace IngameScript
                 _shaftFoundOre = false;
                 _currentDepth = 0;
                 _lastOreDepth = 0;
+                MinerState digState = MinerState.BoringToOre;
+                if (_resumeShaftHadOre)
+                {
+                    // Re-entering an interrupted ore shaft: the tunnel is open up to where it filled, keep mining from there
+                    _shaftFoundOre = true;
+                    _lastOreDepth = _resumeShaftDepth;
+                    digState = MinerState.MiningOre;
+                }
                 _stuckRefDepth = Vector3D.Dot(_blocks.GetDrillCenterWorld() - _vein.CurrentEntryPos(), _vein.DigDir);
                 _stuckTicks = 0;
                 _lastNonStoneOre = _inv.GetNonStoneOreAmount(_blocks);
                 _inv.ResetEjectorCounters();
                 if (_blocks.HasStoneEjector) _flight.EnableStoneEjector(_blocks, true);
-                SetState(MinerState.BoringToOre);
+                SetState(digState);
             }
         }
 
@@ -260,6 +340,8 @@ namespace IngameScript
 
             // Hold lateral centerline + advance smoothly along DigDir
             double fwdSpeed = _cfg.MineSpeed;
+            if (_resumeShaftDepth > 2.0 && _currentDepth < _resumeShaftDepth - 2.0)
+                fwdSpeed = Math.Max(fwdSpeed, 1.0); // already-drilled tunnel section
             Vector3D centerline = entry + _vein.DigDir * _currentDepth;
             Vector3D latErr = centerline - pos;
             Vector3D desVel = _vein.DigDir * fwdSpeed + latErr * 1.4;
@@ -333,7 +415,9 @@ namespace IngameScript
                 return;
             }
 
-            _vein.ReportCurrentShaftResult(_shaftFoundOre);
+            _vein.ReportCurrentShaftResult(_shaftFoundOre || _resumeShaftHadOre);
+            _resumeShaftHadOre = false;
+            _resumeShaftDepth = 0;
 
             if (!_vein.AnyOreFoundInVein)
             {
@@ -379,6 +463,19 @@ namespace IngameScript
         void TriggerRtb(RtbReason reason, bool insideTunnel)
         {
             if (_rtb == RtbReason.None) _rtb = reason;
+            if (IsResumableRtb(reason) && IsResumableRtb(_rtb) && _vein.ShaftIndex > 0)
+            {
+                _resumeJobPending = true;
+                if (insideTunnel)
+                {
+                    if (_shaftFoundOre) _resumeShaftHadOre = true;
+                    if (_currentDepth > _resumeShaftDepth) _resumeShaftDepth = _currentDepth;
+                }
+            }
+            else
+            {
+                CancelResume();
+            }
             _flight.SetDrills(_blocks, false);
             if (insideTunnel)
                 SetState(MinerState.BackingOut);

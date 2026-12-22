@@ -38,6 +38,9 @@ namespace IngameScript
         public int StoneStallTicks = 180;
         public double LowBattPct = 20.0;
         public double LowH2Pct = 20.0;
+        public double ResumeCargoPct = 5.0;
+        public double ResumeBattPct = 80.0;
+        public double ResumeH2Pct = 80.0;
         public int MaxShafts = 19;
         public double ShaftSpacingOverride = 0.0;
 
@@ -83,6 +86,9 @@ namespace IngameScript
             StoneStallTicks = 180;
             LowBattPct = 20.0;
             LowH2Pct = 20.0;
+            ResumeCargoPct = 5.0;
+            ResumeBattPct = 80.0;
+            ResumeH2Pct = 80.0;
             MaxShafts = 19;
             ShaftSpacingOverride = 0.0;
 
@@ -126,6 +132,9 @@ namespace IngameScript
             sb.AppendLine("DrillFullPct=95");
             sb.AppendLine("LowBattPct=20");
             sb.AppendLine("LowH2Pct=20");
+            sb.AppendLine("ResumeCargoPct=5");
+            sb.AppendLine("ResumeBattPct=80");
+            sb.AppendLine("ResumeH2Pct=80");
             sb.AppendLine("MaxShafts=19");
             sb.AppendLine("SensorMargin=4");
             sb.AppendLine("HullMargin=5");
@@ -212,6 +221,15 @@ namespace IngameScript
 
                 double lh = _ini.Get(Sec, "LowH2Pct").ToDouble(LowH2Pct);
                 if (lh >= 5 && lh <= 60) LowH2Pct = lh;
+
+                double rc = _ini.Get(Sec, "ResumeCargoPct").ToDouble(ResumeCargoPct);
+                if (rc >= 0 && rc <= 50) ResumeCargoPct = rc;
+
+                double rb = _ini.Get(Sec, "ResumeBattPct").ToDouble(ResumeBattPct);
+                if (rb >= 10 && rb <= 100) ResumeBattPct = rb;
+
+                double rh = _ini.Get(Sec, "ResumeH2Pct").ToDouble(ResumeH2Pct);
+                if (rh >= 10 && rh <= 100) ResumeH2Pct = rh;
 
                 int maxS = _ini.Get(Sec, "MaxShafts").ToInt32(MaxShafts);
                 if (maxS >= 1 && maxS <= 61) MaxShafts = maxS;

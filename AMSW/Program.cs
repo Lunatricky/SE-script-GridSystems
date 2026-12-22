@@ -126,11 +126,13 @@ namespace IngameScript
                 _tick++;
                 _tx.Tick(IGC);
                 StepStateMachine();
+                TickDockedResume();
                 TickHeartbeats();
             }
             else if (isU10)
             {
                 _tick += 10;
+                TickDockedResume();
                 TickHeartbeats();
             }
 

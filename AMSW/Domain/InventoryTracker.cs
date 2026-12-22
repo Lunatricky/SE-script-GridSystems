@@ -36,6 +36,24 @@ namespace IngameScript
             return max > 0.0001 ? (cur / max) : 0.0;
         }
 
+        // Combined drill + cargo fill (used to detect the mothership's sorters finished unloading)
+        public double GetCargoFillRatio(WorkerBlocks blocks)
+        {
+            double cur = 0, max = 0;
+            for (int i = 0; i < blocks.Drills.Count; i++) AddVol(blocks.Drills[i], ref cur, ref max);
+            for (int i = 0; i < blocks.Cargo.Count; i++) AddVol(blocks.Cargo[i], ref cur, ref max);
+            return max > 0.0001 ? (cur / max) : 0.0;
+        }
+
+        static void AddVol(IMyTerminalBlock b, ref double cur, ref double max)
+        {
+            if (b == null || b.Closed || !b.IsFunctional || b.InventoryCount == 0) return;
+            IMyInventory inv = b.GetInventory(0);
+            if (inv == null) return;
+            cur += (double)inv.CurrentVolume;
+            max += (double)inv.MaxVolume;
+        }
+
         // Sums non-stone Ore items across drills, cargo containers, and docking connector
         public double GetNonStoneOreAmount(WorkerBlocks blocks)
         {

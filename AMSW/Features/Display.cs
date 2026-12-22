@@ -43,7 +43,14 @@ namespace IngameScript
             _sb.Append("\n");
             _sb.Append("Spacing: ").Append(_blocks.AutoShaftSpacing.ToString("0.0")).Append("m")
                .Append("  Drills: ").Append(_blocks.Drills.Count).Append("\n");
-            if (_blocks.AvoidSensor != null && !_blocks.AvoidSensor.Closed && _blocks.AvoidSensor.IsWorking)
+            IMySensorBlock sn = _blocks.AvoidSensor;
+            if (sn == null || sn.Closed)
+                _sb.Append("Sensor: NONE\n");
+            else if (!sn.IsFunctional)
+                _sb.Append("Sensor: DAMAGED\n");
+            else if (!sn.Enabled)
+                _sb.Append(_state == MinerState.Docked ? "Sensor: OFF (docked)\n" : "Sensor: OFF\n");
+            else
             {
                 if (_flight.LastTransitSpeedCap > 0.1)
                 {
@@ -56,9 +63,12 @@ namespace IngameScript
                     _sb.Append("Sensor: ON (ready)\n");
                 }
             }
-            else
+            if (_state == MinerState.Docked && _resumeJobPending)
             {
-                _sb.Append("Sensor: NONE\n");
+                _sb.Append(_resumeReadyTick >= 0 ? "Resume: ready -> launching" : "Resume: waiting")
+                   .Append(" (Cargo ").Append(_resumeCargo).Append("%, Bat ").Append(_resumeBatt).Append("%");
+                if (_resumeH2 >= 0) _sb.Append(", H2 ").Append(_resumeH2).Append("%");
+                _sb.Append(")\n");
             }
 
             string text = _sb.ToString();

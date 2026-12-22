@@ -10,6 +10,9 @@ namespace IngameScript
             string arg = (rawArg ?? "").Trim().ToLowerInvariant();
             if (arg.Length == 0) return;
 
+            if (arg == "stop" || arg == "recall" || arg == "dock" || arg == "reset")
+                CancelResume();
+
             if (arg == "stop")
             {
                 _flight.StopAllMotion(_blocks);
