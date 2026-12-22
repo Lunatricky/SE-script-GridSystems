@@ -16,14 +16,14 @@ namespace IngameScript
 
         // Computes available effective thrust along each of the 6 local axes of refMatrix:
         // [0]=+Right, [1]=-Right, [2]=+Up, [3]=-Up, [4]=+Backward, [5]=-Backward (Forward)
-        public static void SumThrustAxes(List<IMyThrust> thrusters, MatrixD refMatrix, double[] axisForce)
+        public static void SumThrustAxes(List<IMyThrust> thrusters, MatrixD refMatrix, double[] axisForce, bool includeOff = false)
         {
             for (int i = 0; i < 6; i++) axisForce[i] = 0;
             for (int i = 0; i < thrusters.Count; i++)
             {
                 IMyThrust t = thrusters[i];
-                if (t == null || t.Closed || !t.IsFunctional || !t.Enabled) continue;
-                double force = t.MaxEffectiveThrust;
+                if (t == null || t.Closed || !t.IsFunctional || (!includeOff && !t.Enabled)) continue;
+                double force = includeOff ? t.MaxThrust : t.MaxEffectiveThrust;
                 if (force <= 0) continue;
                 // Thrust pushes the ship in -t.WorldMatrix.Forward direction
                 Vector3D pushDir = -t.WorldMatrix.Forward;

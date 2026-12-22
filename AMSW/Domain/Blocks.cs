@@ -541,6 +541,8 @@ namespace IngameScript
             if (Math.Abs(AvoidSensor.BottomExtend - wantBottom) > 0.25f) AvoidSensor.BottomExtend = wantBottom;
         }
 
+        readonly double[] _dmgAxis = new double[6];
+
         public bool HasCriticalDamage()
         {
             if (Controller == null || Controller.Closed || !Controller.IsFunctional) return true;
@@ -562,7 +564,9 @@ namespace IngameScript
             if (workingGyros == 0) return true;
 
             FlightMath.SumThrustAxes(Thrusters, Controller.WorldMatrix, AxisForce);
-            if (!FlightMath.HasAllSixThrustAxes(AxisForce)) return true;
+            // Damage check counts switched-off thrusters: docked power-down turns them off, which was cancelling the auto-resume
+            FlightMath.SumThrustAxes(Thrusters, Controller.WorldMatrix, _dmgAxis, true);
+            if (!FlightMath.HasAllSixThrustAxes(_dmgAxis)) return true;
 
             return false;
         }
