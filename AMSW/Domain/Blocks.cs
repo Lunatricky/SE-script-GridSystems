@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Sandbox.ModAPI.Ingame;
+using SpaceEngineers.Game.ModAPI.Ingame;
 using VRage.Game;
 using VRage.Game.ModAPI.Ingame;
 using VRageMath;
@@ -10,13 +11,21 @@ namespace IngameScript
     sealed class WorkerBlocks
     {
         readonly List<IMyTerminalBlock> _scanBuf = new List<IMyTerminalBlock>(128);
+        readonly List<IMyShipController> _allCtrls = new List<IMyShipController>(8);
+        readonly List<IMyShipController> _filtCtrls = new List<IMyShipController>(8);
+        readonly List<IMyShipDrill> _allDrills = new List<IMyShipDrill>(16);
+        readonly List<IMyCargoContainer> _allCargo = new List<IMyCargoContainer>(16);
         readonly List<IMyShipConnector> _allConns = new List<IMyShipConnector>(8);
-        readonly List<IMySensorBlock> _sensors = new List<IMySensorBlock>(4);
+        readonly List<IMyShipConnector> _nonEjectConns = new List<IMyShipConnector>(8);
+        readonly List<IMyShipConnector> _dockCandidates = new List<IMyShipConnector>(8);
+        readonly List<IMySensorBlock> _allSensors = new List<IMySensorBlock>(4);
+        readonly List<IMySensorBlock> _filtSensors = new List<IMySensorBlock>(4);
         readonly List<MyInventoryItemFilter> _filterBuf = new List<MyInventoryItemFilter>(16);
 
         public IMyShipController Controller;
         public IMyShipConnector DockConnector;
         public IMySensorBlock AvoidSensor;
+        public IMyBatteryBlock BackupBattery;
         public long SavedDockConnId;
         public double MinerRadius = 4.0;
         public double SensorNoseOffset = 2.0;
@@ -29,7 +38,10 @@ namespace IngameScript
         public readonly List<IMyGyro> Gyros = new List<IMyGyro>(8);
         public readonly List<IMyBatteryBlock> Batteries = new List<IMyBatteryBlock>(8);
         public readonly List<IMyGasTank> H2Tanks = new List<IMyGasTank>(8);
+        public readonly List<IMyGasTank> AllGasTanks = new List<IMyGasTank>(8);
         public readonly List<IMyTextPanel> Lcds = new List<IMyTextPanel>(4);
+        public readonly List<IMyFunctionalBlock> DockedOffBlocks = new List<IMyFunctionalBlock>(64);
+        public readonly List<IMyShipToolBase> DockedToolBlocks = new List<IMyShipToolBase>(16);
 
         public double AutoShaftSpacing = 3.2;
         public readonly double[] AxisForce = new double[6];
@@ -44,11 +56,80 @@ namespace IngameScript
             get { return H2Tanks.Count > 0; }
         }
 
+        static bool HasTag(string text, string tag)
+        {
+            return !string.IsNullOrEmpty(tag) && !string.IsNullOrEmpty(text)
+                && text.IndexOf(tag, StringComparison.OrdinalIgnoreCase) >= 0;
+        }
+
+        static void ApplyTagFilter<T>(List<T> all, List<T> dest, string tag) where T : class, IMyTerminalBlock
+        {
+            dest.Clear();
+            if (!string.IsNullOrEmpty(tag))
+            {
+                for (int i = 0; i < all.Count; i++)
+                {
+                    if (HasTag(all[i].CustomName, tag))
+                        dest.Add(all[i]);
+                }
+                if (dest.Count > 0) return;
+            }
+            for (int i = 0; i < all.Count; i++)
+                dest.Add(all[i]);
+        }
+
+        static IMyShipController PickController(List<IMyShipController> list)
+        {
+            IMyShipController mainCockpit = null;
+            IMyShipController cockpit = null;
+            IMyShipController remote = null;
+            IMyShipController first = null;
+
+            for (int i = 0; i < list.Count; i++)
+            {
+                IMyShipController sc = list[i];
+                if (first == null) first = sc;
+                if (sc.IsMainCockpit && mainCockpit == null) mainCockpit = sc;
+                if (cockpit == null && (sc is IMyCockpit)) cockpit = sc;
+                if (remote == null && (sc is IMyRemoteControl)) remote = sc;
+            }
+
+            if (mainCockpit != null) return mainCockpit;
+            if (cockpit != null) return cockpit;
+            if (remote != null) return remote;
+            return first;
+        }
+
+        static bool IsDockedManagedType(IMyFunctionalBlock fb, bool isAmsLcd)
+        {
+            if (fb is IMyThrust) return true;
+            if (fb is IMyGyro) return true;
+            if (fb is IMyMechanicalConnectionBlock) return true;
+            if (fb is IMyReflectorLight) return true;
+            if (fb is IMySearchlight) return true;
+            if (fb is IMySensorBlock) return true;
+            if (fb is IMyLaserAntenna) return true;
+            if (fb is IMyBeacon) return true;
+            if (fb is IMyOreDetector) return true;
+            if (fb is IMyEmotionControllerBlock) return true;
+            if (fb is IMyProgrammableBlock) return true;
+            if (fb is IMyTextPanel) return !isAmsLcd;
+            return false;
+        }
+
         public void Scan(IMyGridTerminalSystem gts, IMyProgrammableBlock me, WorkerSettings cfg)
         {
             _scanBuf.Clear();
+            _allCtrls.Clear();
+            _filtCtrls.Clear();
+            _allDrills.Clear();
+            _allCargo.Clear();
             _allConns.Clear();
-            _sensors.Clear();
+            _nonEjectConns.Clear();
+            _dockCandidates.Clear();
+            _allSensors.Clear();
+            _filtSensors.Clear();
+
             Drills.Clear();
             Cargo.Clear();
             EjectConnectors.Clear();
@@ -57,12 +138,16 @@ namespace IngameScript
             Gyros.Clear();
             Batteries.Clear();
             H2Tanks.Clear();
+            AllGasTanks.Clear();
             Lcds.Clear();
+            DockedOffBlocks.Clear();
+            DockedToolBlocks.Clear();
+
             Controller = null;
             DockConnector = null;
             AvoidSensor = null;
+            BackupBattery = null;
 
-            IMyShipController firstCtrl = null;
             gts.GetBlocksOfType<IMyTerminalBlock>(_scanBuf);
 
             for (int i = 0; i < _scanBuf.Count; i++)
@@ -70,19 +155,37 @@ namespace IngameScript
                 IMyTerminalBlock b = _scanBuf[i];
                 if (b == null || b.Closed || b.CubeGrid != me.CubeGrid) continue;
 
-                IMyShipController sc = b as IMyShipController;
-                if (sc != null)
+                bool isAmsLcd = false;
+                IMyTextPanel lcd = b as IMyTextPanel;
+                if (lcd != null && HasTag(lcd.CustomName, cfg.LcdTag))
                 {
-                    if (firstCtrl == null) firstCtrl = sc;
-                    if (sc.IsMainCockpit || Controller == null) Controller = sc;
-                    continue;
+                    Lcds.Add(lcd);
+                    isAmsLcd = true;
                 }
 
+                // Collect FS-style docked power-down blocks (never Me, never IMyRadioAntenna so IGC always wakes worker)
+                IMyFunctionalBlock fb = b as IMyFunctionalBlock;
+                if (fb != null && fb != me)
+                {
+                    bool ignored = HasTag(fb.CustomName, cfg.IgnoreTag) || HasTag(fb.CustomData, cfg.IgnoreTag);
+                    if (!ignored)
+                    {
+                        IMyShipToolBase tool = fb as IMyShipToolBase;
+                        if (tool != null)
+                            DockedToolBlocks.Add(tool);
+                        else if (!(fb is IMyRadioAntenna) && IsDockedManagedType(fb, isAmsLcd))
+                            DockedOffBlocks.Add(fb);
+                    }
+                }
+
+                IMyShipController sc = b as IMyShipController;
+                if (sc != null) { _allCtrls.Add(sc); continue; }
+
                 IMyShipDrill d = b as IMyShipDrill;
-                if (d != null) { Drills.Add(d); continue; }
+                if (d != null) { _allDrills.Add(d); continue; }
 
                 IMyCargoContainer cc = b as IMyCargoContainer;
-                if (cc != null) { Cargo.Add(cc); continue; }
+                if (cc != null) { _allCargo.Add(cc); continue; }
 
                 IMyShipConnector conn = b as IMyShipConnector;
                 if (conn != null) { _allConns.Add(conn); continue; }
@@ -101,28 +204,42 @@ namespace IngameScript
                 if (gy != null) { Gyros.Add(gy); continue; }
 
                 IMyBatteryBlock bat = b as IMyBatteryBlock;
-                if (bat != null) { Batteries.Add(bat); continue; }
+                if (bat != null)
+                {
+                    if (BackupBattery == null && HasTag(bat.CustomName, "backup"))
+                        BackupBattery = bat;
+                    else
+                        Batteries.Add(bat);
+                    continue;
+                }
 
                 IMyGasTank tank = b as IMyGasTank;
                 if (tank != null)
                 {
+                    AllGasTanks.Add(tank);
                     if (tank.BlockDefinition.SubtypeName.IndexOf("Hydrogen", StringComparison.OrdinalIgnoreCase) >= 0)
                         H2Tanks.Add(tank);
                     continue;
                 }
 
                 IMySensorBlock sens = b as IMySensorBlock;
-                if (sens != null) { _sensors.Add(sens); continue; }
-
-                IMyTextPanel lcd = b as IMyTextPanel;
-                if (lcd != null && cfg.LcdTag.Length > 0 && lcd.CustomName.IndexOf(cfg.LcdTag, StringComparison.OrdinalIgnoreCase) >= 0)
-                {
-                    Lcds.Add(lcd);
-                }
+                if (sens != null) { _allSensors.Add(sens); continue; }
             }
 
-            if (Controller == null) Controller = firstCtrl;
-            ClassifyConnectors();
+            // If only a backup battery exists on the grid, keep it in main Batteries list
+            if (BackupBattery != null && Batteries.Count == 0)
+            {
+                Batteries.Add(BackupBattery);
+                BackupBattery = null;
+            }
+
+            ApplyTagFilter(_allCtrls, _filtCtrls, cfg.ReferenceTag);
+            Controller = PickController(_filtCtrls);
+
+            ApplyTagFilter(_allDrills, Drills, cfg.DrillTag);
+            ApplyTagFilter(_allCargo, Cargo, cfg.CargoTag);
+
+            ClassifyConnectors(cfg);
             ComputeDrillSpacing(cfg);
             ComputeBoundsAndSensor(me, cfg);
             if (Controller != null)
@@ -143,26 +260,47 @@ namespace IngameScript
             return false;
         }
 
-        void ClassifyConnectors()
+        void ClassifyConnectors(WorkerSettings cfg)
         {
-            // First identify stone ejectors
+            // First identify stone ejectors: explicit Ejector tag if any match, else ThrowOut / name heuristic
+            if (!string.IsNullOrEmpty(cfg.EjectorTag))
+            {
+                for (int i = 0; i < _allConns.Count; i++)
+                {
+                    if (HasTag(_allConns[i].CustomName, cfg.EjectorTag))
+                        EjectConnectors.Add(_allConns[i]);
+                }
+            }
+
+            if (EjectConnectors.Count == 0)
+            {
+                for (int i = 0; i < _allConns.Count; i++)
+                {
+                    IMyShipConnector c = _allConns[i];
+                    bool namedEject = c.CustomName.IndexOf("eject", StringComparison.OrdinalIgnoreCase) >= 0
+                        || c.CustomName.IndexOf("stone", StringComparison.OrdinalIgnoreCase) >= 0;
+                    if (c.ThrowOut || namedEject)
+                        EjectConnectors.Add(c);
+                }
+            }
+
             for (int i = 0; i < _allConns.Count; i++)
             {
                 IMyShipConnector c = _allConns[i];
-                bool namedEject = c.CustomName.IndexOf("eject", StringComparison.OrdinalIgnoreCase) >= 0
-                    || c.CustomName.IndexOf("stone", StringComparison.OrdinalIgnoreCase) >= 0;
-                if (c.ThrowOut || namedEject)
-                    EjectConnectors.Add(c);
+                if (!EjectConnectors.Contains(c))
+                    _nonEjectConns.Add(c);
             }
 
-            // Pick docking connector: saved ID > currently connected non-ejector > first non-ejector
+            ApplyTagFilter(_nonEjectConns, _dockCandidates, cfg.DockConnectorTag);
+
+            // Pick docking connector: saved ID > currently connected > first candidate
             if (SavedDockConnId != 0)
             {
-                for (int i = 0; i < _allConns.Count; i++)
+                for (int i = 0; i < _dockCandidates.Count; i++)
                 {
-                    if (_allConns[i].EntityId == SavedDockConnId && !EjectConnectors.Contains(_allConns[i]))
+                    if (_dockCandidates[i].EntityId == SavedDockConnId)
                     {
-                        DockConnector = _allConns[i];
+                        DockConnector = _dockCandidates[i];
                         break;
                     }
                 }
@@ -170,30 +308,18 @@ namespace IngameScript
 
             if (DockConnector == null)
             {
-                for (int i = 0; i < _allConns.Count; i++)
+                for (int i = 0; i < _dockCandidates.Count; i++)
                 {
-                    IMyShipConnector c = _allConns[i];
-                    if (EjectConnectors.Contains(c)) continue;
-                    if (c.Status == MyShipConnectorStatus.Connected)
+                    if (_dockCandidates[i].Status == MyShipConnectorStatus.Connected)
                     {
-                        DockConnector = c;
+                        DockConnector = _dockCandidates[i];
                         break;
                     }
                 }
             }
 
-            if (DockConnector == null)
-            {
-                for (int i = 0; i < _allConns.Count; i++)
-                {
-                    IMyShipConnector c = _allConns[i];
-                    if (!EjectConnectors.Contains(c))
-                    {
-                        DockConnector = c;
-                        break;
-                    }
-                }
-            }
+            if (DockConnector == null && _dockCandidates.Count > 0)
+                DockConnector = _dockCandidates[0];
 
             if (DockConnector != null)
                 SavedDockConnId = DockConnector.EntityId;
@@ -236,34 +362,80 @@ namespace IngameScript
             AutoShaftSpacing = FlightMath.Clamp(minSpan * 0.80, 2.2, 20.0);
         }
 
+        static double DistToGridEdge(MatrixD gridWm, Vector3D gridCenter, Vector3D halfExt, Vector3D fromPos, Vector3D unitDir)
+        {
+            double projHalf = Math.Abs(Vector3D.Dot(gridWm.Right, unitDir)) * halfExt.X
+                + Math.Abs(Vector3D.Dot(gridWm.Up, unitDir)) * halfExt.Y
+                + Math.Abs(Vector3D.Dot(gridWm.Backward, unitDir)) * halfExt.Z;
+            double centerAlong = Vector3D.Dot(gridCenter - fromPos, unitDir);
+            return Math.Max(0.0, centerAlong + projHalf);
+        }
+
+        static float MapFaceExtent(
+            Vector3D sensorFaceDir,
+            MatrixD refMat,
+            float extFwd,
+            float extBack,
+            float extLeft,
+            float extRight,
+            float extUp,
+            float extDown)
+        {
+            if (Vector3D.Dot(sensorFaceDir, refMat.Forward) > 0.5) return extFwd;
+            if (Vector3D.Dot(sensorFaceDir, refMat.Backward) > 0.5) return extBack;
+            if (Vector3D.Dot(sensorFaceDir, refMat.Left) > 0.5) return extLeft;
+            if (Vector3D.Dot(sensorFaceDir, refMat.Right) > 0.5) return extRight;
+            if (Vector3D.Dot(sensorFaceDir, refMat.Up) > 0.5) return extUp;
+            return extDown;
+        }
+
+        public float GetSensorForwardExtend()
+        {
+            if (AvoidSensor == null || AvoidSensor.Closed) return 50.0f;
+            MatrixD sm = AvoidSensor.WorldMatrix;
+            Vector3D shipFwd = Controller != null && !Controller.Closed ? Controller.WorldMatrix.Forward : sm.Forward;
+
+            if (Vector3D.Dot(sm.Forward, shipFwd) > 0.5) return AvoidSensor.FrontExtend;
+            if (Vector3D.Dot(sm.Backward, shipFwd) > 0.5) return AvoidSensor.BackExtend;
+            if (Vector3D.Dot(sm.Left, shipFwd) > 0.5) return AvoidSensor.LeftExtend;
+            if (Vector3D.Dot(sm.Right, shipFwd) > 0.5) return AvoidSensor.RightExtend;
+            if (Vector3D.Dot(sm.Up, shipFwd) > 0.5) return AvoidSensor.TopExtend;
+            return AvoidSensor.BottomExtend;
+        }
+
         void ComputeBoundsAndSensor(IMyProgrammableBlock me, WorkerSettings cfg)
         {
             Vector3D gridCenter, halfExt;
             AmsProtocol.ComputeGridBounds(me.CubeGrid, out gridCenter, out halfExt, out MinerRadius);
             SensorNoseOffset = 2.0;
 
-            if (_sensors.Count == 0) return;
+            ApplyTagFilter(_allSensors, _filtSensors, cfg.SensorTag);
+            if (_filtSensors.Count == 0) return;
 
-            // Prefer forward-facing working sensor, else first working sensor
+            MatrixD refMat = Controller != null ? Controller.WorldMatrix : me.WorldMatrix;
+
+            // Accept ANY sensor orientation: prefer working > functional, tie-break by closest to nose
             IMySensorBlock best = null;
-            double bestDot = -2.0;
-            Vector3D refFwd = Controller != null ? Controller.WorldMatrix.Forward : me.WorldMatrix.Forward;
-            for (int i = 0; i < _sensors.Count; i++)
+            bool bestWorking = false;
+            double bestFwdPos = double.MinValue;
+
+            for (int i = 0; i < _filtSensors.Count; i++)
             {
-                IMySensorBlock s = _sensors[i];
+                IMySensorBlock s = _filtSensors[i];
                 if (s == null || s.Closed || !s.IsFunctional) continue;
-                double d = Vector3D.Dot(s.WorldMatrix.Forward, refFwd);
-                if (best == null || d > bestDot)
+                bool working = s.IsWorking;
+                double fwdPos = Vector3D.Dot(s.GetPosition() - gridCenter, refMat.Forward);
+                if (best == null || (working && !bestWorking) || (working == bestWorking && fwdPos > bestFwdPos))
                 {
                     best = s;
-                    bestDot = d;
+                    bestWorking = working;
+                    bestFwdPos = fwdPos;
                 }
             }
             AvoidSensor = best;
             if (AvoidSensor == null) return;
 
-            // Dirty-checked one-time sensor setup
-            if (!AvoidSensor.Enabled) AvoidSensor.Enabled = true;
+            // Dirty-checked sensor detection flags (do not force Enabled here if docked power-down will turn it off)
             if (!AvoidSensor.DetectAsteroids) AvoidSensor.DetectAsteroids = true;
             if (!AvoidSensor.DetectSmallShips) AvoidSensor.DetectSmallShips = true;
             if (!AvoidSensor.DetectLargeShips) AvoidSensor.DetectLargeShips = true;
@@ -278,31 +450,33 @@ namespace IngameScript
 
             MatrixD wm = me.CubeGrid.WorldMatrix;
             MatrixD sm = AvoidSensor.WorldMatrix;
-            Vector3D toCenter = gridCenter - AvoidSensor.GetPosition();
+            Vector3D sensorPos = AvoidSensor.GetPosition();
 
-            double projR = Math.Abs(Vector3D.Dot(wm.Right, sm.Right)) * halfExt.X
-                + Math.Abs(Vector3D.Dot(wm.Up, sm.Right)) * halfExt.Y
-                + Math.Abs(Vector3D.Dot(wm.Backward, sm.Right)) * halfExt.Z;
-            double projU = Math.Abs(Vector3D.Dot(wm.Right, sm.Up)) * halfExt.X
-                + Math.Abs(Vector3D.Dot(wm.Up, sm.Up)) * halfExt.Y
-                + Math.Abs(Vector3D.Dot(wm.Backward, sm.Up)) * halfExt.Z;
-            double projF = Math.Abs(Vector3D.Dot(wm.Right, sm.Forward)) * halfExt.X
-                + Math.Abs(Vector3D.Dot(wm.Up, sm.Forward)) * halfExt.Y
-                + Math.Abs(Vector3D.Dot(wm.Backward, sm.Forward)) * halfExt.Z;
+            // Compute ship extents from sensor position in the reference controller's frame
+            double distFwd = DistToGridEdge(wm, gridCenter, halfExt, sensorPos, refMat.Forward);
+            double distBack = DistToGridEdge(wm, gridCenter, halfExt, sensorPos, refMat.Backward);
+            double distRight = DistToGridEdge(wm, gridCenter, halfExt, sensorPos, refMat.Right);
+            double distLeft = DistToGridEdge(wm, gridCenter, halfExt, sensorPos, refMat.Left);
+            double distUp = DistToGridEdge(wm, gridCenter, halfExt, sensorPos, refMat.Up);
+            double distDown = DistToGridEdge(wm, gridCenter, halfExt, sensorPos, refMat.Down);
 
-            double cR = Vector3D.Dot(toCenter, sm.Right);
-            double cU = Vector3D.Dot(toCenter, sm.Up);
-            double cF = Vector3D.Dot(toCenter, sm.Forward);
-
-            SensorNoseOffset = Math.Max(0.0, projF + cF);
+            SensorNoseOffset = distFwd;
 
             double margin = cfg.SensorMargin;
-            float wantRight = (float)FlightMath.Clamp(projR + cR + margin, 1.0, 50.0);
-            float wantLeft = (float)FlightMath.Clamp(projR - cR + margin, 1.0, 50.0);
-            float wantTop = (float)FlightMath.Clamp(projU + cU + margin, 1.0, 50.0);
-            float wantBottom = (float)FlightMath.Clamp(projU - cU + margin, 1.0, 50.0);
-            float wantFront = 50.0f;
-            float wantBack = 2.0f;
+            float extFwd = 50.0f;
+            float extBack = (float)FlightMath.Clamp(Math.Max(2.0, distBack + 1.0), 1.0, 50.0);
+            float extLeft = (float)FlightMath.Clamp(distLeft + margin, 1.0, 50.0);
+            float extRight = (float)FlightMath.Clamp(distRight + margin, 1.0, 50.0);
+            float extUp = (float)FlightMath.Clamp(distUp + margin, 1.0, 50.0);
+            float extDown = (float)FlightMath.Clamp(distDown + margin, 1.0, 50.0);
+
+            // Map ship-frame extents onto the sensor block's local faces (supports any sensor orientation)
+            float wantFront = MapFaceExtent(sm.Forward, refMat, extFwd, extBack, extLeft, extRight, extUp, extDown);
+            float wantBack = MapFaceExtent(sm.Backward, refMat, extFwd, extBack, extLeft, extRight, extUp, extDown);
+            float wantLeft = MapFaceExtent(sm.Left, refMat, extFwd, extBack, extLeft, extRight, extUp, extDown);
+            float wantRight = MapFaceExtent(sm.Right, refMat, extFwd, extBack, extLeft, extRight, extUp, extDown);
+            float wantTop = MapFaceExtent(sm.Up, refMat, extFwd, extBack, extLeft, extRight, extUp, extDown);
+            float wantBottom = MapFaceExtent(sm.Down, refMat, extFwd, extBack, extLeft, extRight, extUp, extDown);
 
             if (Math.Abs(AvoidSensor.FrontExtend - wantFront) > 0.25f) AvoidSensor.FrontExtend = wantFront;
             if (Math.Abs(AvoidSensor.BackExtend - wantBack) > 0.25f) AvoidSensor.BackExtend = wantBack;

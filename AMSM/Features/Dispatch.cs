@@ -87,7 +87,7 @@ namespace IngameScript
 
             if (cmd == "reload")
             {
-                _cfg.Load(Me.CustomData);
+                string seeded = _cfg.LoadOrSeed(Me.CustomData); if (seeded != null) Me.CustomData = seeded;
                 _alert = _blocks.Scan(GridTerminalSystem, Me, _cfg);
                 _lastAction = "Blocks reloaded";
                 _displayDirty = true;

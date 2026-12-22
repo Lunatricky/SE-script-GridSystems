@@ -8,23 +8,74 @@ namespace IngameScript
     sealed class MotherBlocks
     {
         readonly List<IMyTerminalBlock> _scanBuf = new List<IMyTerminalBlock>(128);
+        readonly List<IMyShipController> _allCtrls = new List<IMyShipController>(8);
+        readonly List<IMyShipController> _filtCtrls = new List<IMyShipController>(8);
         readonly List<IMyCameraBlock> _allCams = new List<IMyCameraBlock>(16);
+        readonly List<IMyCameraBlock> _filtCams = new List<IMyCameraBlock>(16);
+        readonly List<IMyShipConnector> _allConns = new List<IMyShipConnector>(16);
 
         public IMyShipController Controller;
         public IMyCameraBlock LidarCamera;
         public readonly List<IMyShipConnector> Connectors = new List<IMyShipConnector>(16);
         public readonly List<IMyTextPanel> Lcds = new List<IMyTextPanel>(8);
 
+        static bool HasTag(string text, string tag)
+        {
+            return !string.IsNullOrEmpty(tag) && !string.IsNullOrEmpty(text)
+                && text.IndexOf(tag, StringComparison.OrdinalIgnoreCase) >= 0;
+        }
+
+        static void ApplyTagFilter<T>(List<T> all, List<T> dest, string tag) where T : class, IMyTerminalBlock
+        {
+            dest.Clear();
+            if (!string.IsNullOrEmpty(tag))
+            {
+                for (int i = 0; i < all.Count; i++)
+                {
+                    if (HasTag(all[i].CustomName, tag))
+                        dest.Add(all[i]);
+                }
+                if (dest.Count > 0) return;
+            }
+            for (int i = 0; i < all.Count; i++)
+                dest.Add(all[i]);
+        }
+
+        static IMyShipController PickController(List<IMyShipController> list)
+        {
+            IMyShipController mainCockpit = null;
+            IMyShipController cockpit = null;
+            IMyShipController remote = null;
+            IMyShipController first = null;
+
+            for (int i = 0; i < list.Count; i++)
+            {
+                IMyShipController sc = list[i];
+                if (first == null) first = sc;
+                if (sc.IsMainCockpit && mainCockpit == null) mainCockpit = sc;
+                if (cockpit == null && (sc is IMyCockpit)) cockpit = sc;
+                if (remote == null && (sc is IMyRemoteControl)) remote = sc;
+            }
+
+            if (mainCockpit != null) return mainCockpit;
+            if (cockpit != null) return cockpit;
+            if (remote != null) return remote;
+            return first;
+        }
+
         public MotherAlert Scan(IMyGridTerminalSystem gts, IMyProgrammableBlock me, MotherSettings cfg)
         {
             _scanBuf.Clear();
+            _allCtrls.Clear();
+            _filtCtrls.Clear();
             _allCams.Clear();
+            _filtCams.Clear();
+            _allConns.Clear();
             Connectors.Clear();
             Lcds.Clear();
             Controller = null;
             LidarCamera = null;
 
-            IMyShipController firstCtrl = null;
             gts.GetBlocksOfType<IMyTerminalBlock>(_scanBuf);
 
             for (int i = 0; i < _scanBuf.Count; i++)
@@ -33,37 +84,26 @@ namespace IngameScript
                 if (b == null || b.Closed || b.CubeGrid != me.CubeGrid) continue;
 
                 IMyShipController sc = b as IMyShipController;
-                if (sc != null)
-                {
-                    if (firstCtrl == null) firstCtrl = sc;
-                    if (sc.IsMainCockpit || Controller == null)
-                        Controller = sc;
-                    continue;
-                }
+                if (sc != null) { _allCtrls.Add(sc); continue; }
 
                 IMyCameraBlock cam = b as IMyCameraBlock;
-                if (cam != null)
-                {
-                    _allCams.Add(cam);
-                    continue;
-                }
+                if (cam != null) { _allCams.Add(cam); continue; }
 
                 IMyShipConnector conn = b as IMyShipConnector;
-                if (conn != null)
-                {
-                    Connectors.Add(conn);
-                    continue;
-                }
+                if (conn != null) { _allConns.Add(conn); continue; }
 
                 IMyTextPanel lcd = b as IMyTextPanel;
-                if (lcd != null && cfg.LcdTag.Length > 0 && lcd.CustomName.IndexOf(cfg.LcdTag, StringComparison.OrdinalIgnoreCase) >= 0)
-                {
+                if (lcd != null && HasTag(lcd.CustomName, cfg.LcdTag))
                     Lcds.Add(lcd);
-                }
             }
 
-            if (Controller == null) Controller = firstCtrl;
-            LidarCamera = PickCamera(cfg);
+            ApplyTagFilter(_allCtrls, _filtCtrls, cfg.ReferenceTag);
+            Controller = PickController(_filtCtrls);
+
+            ApplyTagFilter(_allConns, Connectors, cfg.ConnectorTag);
+
+            ApplyTagFilter(_allCams, _filtCams, cfg.CameraTag);
+            LidarCamera = PickCamera(_filtCams);
             if (LidarCamera != null && !LidarCamera.EnableRaycast)
                 LidarCamera.EnableRaycast = true;
 
@@ -73,24 +113,19 @@ namespace IngameScript
             return MotherAlert.None;
         }
 
-        IMyCameraBlock PickCamera(MotherSettings cfg)
+        IMyCameraBlock PickCamera(List<IMyCameraBlock> cams)
         {
-            IMyCameraBlock tagged = null;
             IMyCameraBlock lidarNamed = null;
             IMyCameraBlock forwardCam = null;
             IMyCameraBlock firstWorking = null;
             double bestDot = -2.0;
 
-            for (int i = 0; i < _allCams.Count; i++)
+            for (int i = 0; i < cams.Count; i++)
             {
-                IMyCameraBlock c = _allCams[i];
+                IMyCameraBlock c = cams[i];
                 if (!c.IsWorking) continue;
                 if (firstWorking == null) firstWorking = c;
 
-                if (cfg.CameraTag.Length > 0 && c.CustomName.IndexOf(cfg.CameraTag, StringComparison.OrdinalIgnoreCase) >= 0)
-                {
-                    if (tagged == null) tagged = c;
-                }
                 if (c.CustomName.IndexOf("LIDAR", StringComparison.OrdinalIgnoreCase) >= 0)
                 {
                     if (lidarNamed == null) lidarNamed = c;
@@ -106,11 +141,10 @@ namespace IngameScript
                 }
             }
 
-            if (tagged != null) return tagged;
             if (lidarNamed != null) return lidarNamed;
             if (forwardCam != null && bestDot > 0.7) return forwardCam;
             if (firstWorking != null) return firstWorking;
-            return _allCams.Count > 0 ? _allCams[0] : null;
+            return cams.Count > 0 ? cams[0] : null;
         }
 
         public IMyShipConnector FindConnectorById(long id)

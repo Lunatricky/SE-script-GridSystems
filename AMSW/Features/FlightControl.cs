@@ -33,7 +33,8 @@ namespace IngameScript
                 return cfg.CruiseSpeed;
             }
             double aBrake = ForwardBrakeAccel(b);
-            double usableRange = Math.Max(10.0, b.AvoidSensor.FrontExtend - b.SensorNoseOffset - 4.0);
+            double fwdExtend = b.GetSensorForwardExtend();
+            double usableRange = Math.Max(10.0, fwdExtend - b.SensorNoseOffset - 4.0);
             double vSafe = Math.Sqrt(2.0 * aBrake * 0.65 * usableRange);
             double minCap = Math.Min(8.0, cfg.CruiseSpeed);
             LastTransitSpeedCap = FlightMath.Clamp(vSafe, minCap, cfg.CruiseSpeed);
@@ -138,44 +139,80 @@ namespace IngameScript
             FlightMath.ClearThrustOverrides(b.Thrusters);
             FlightMath.ClearGyroOverrides(b.Gyros);
 
-            for (int i = 0; i < b.Thrusters.Count; i++)
+            for (int i = 0; i < b.DockedToolBlocks.Count; i++)
             {
-                IMyThrust t = b.Thrusters[i];
-                if (t != null && !t.Closed && t.Enabled) t.Enabled = false;
+                IMyShipToolBase tool = b.DockedToolBlocks[i];
+                if (tool != null && !tool.Closed && tool.Enabled)
+                    tool.Enabled = false;
             }
-            for (int i = 0; i < b.Gyros.Count; i++)
+
+            for (int i = 0; i < b.DockedOffBlocks.Count; i++)
             {
-                IMyGyro g = b.Gyros[i];
-                if (g != null && !g.Closed && g.Enabled) g.Enabled = false;
+                IMyFunctionalBlock fb = b.DockedOffBlocks[i];
+                if (fb != null && !fb.Closed && fb.Enabled)
+                    fb.Enabled = false;
             }
+
+            if (b.BackupBattery != null && !b.BackupBattery.Closed)
+            {
+                if (!b.BackupBattery.Enabled) b.BackupBattery.Enabled = true;
+                if (b.BackupBattery.ChargeMode != ChargeMode.Auto)
+                    b.BackupBattery.ChargeMode = ChargeMode.Auto;
+            }
+
             for (int i = 0; i < b.Batteries.Count; i++)
             {
                 IMyBatteryBlock bat = b.Batteries[i];
                 if (bat != null && !bat.Closed && bat.ChargeMode != ChargeMode.Recharge)
                     bat.ChargeMode = ChargeMode.Recharge;
             }
-            for (int i = 0; i < b.H2Tanks.Count; i++)
+
+            for (int i = 0; i < b.AllGasTanks.Count; i++)
             {
-                IMyGasTank tank = b.H2Tanks[i];
-                if (tank != null && !tank.Closed && !tank.Stockpile)
+                IMyGasTank tank = b.AllGasTanks[i];
+                if (tank != null && !tank.Closed && tank.IsFunctional && !tank.Stockpile)
                     tank.Stockpile = true;
             }
         }
 
         public void ExitDockedPowerMode(WorkerBlocks b)
         {
+            if (b.BackupBattery != null && !b.BackupBattery.Closed)
+            {
+                if (!b.BackupBattery.Enabled) b.BackupBattery.Enabled = true;
+                if (b.BackupBattery.ChargeMode != ChargeMode.Recharge)
+                    b.BackupBattery.ChargeMode = ChargeMode.Recharge;
+            }
+
             for (int i = 0; i < b.Batteries.Count; i++)
             {
                 IMyBatteryBlock bat = b.Batteries[i];
                 if (bat != null && !bat.Closed && bat.ChargeMode != ChargeMode.Auto)
                     bat.ChargeMode = ChargeMode.Auto;
             }
-            for (int i = 0; i < b.H2Tanks.Count; i++)
+
+            for (int i = 0; i < b.AllGasTanks.Count; i++)
             {
-                IMyGasTank tank = b.H2Tanks[i];
-                if (tank != null && !tank.Closed && tank.Stockpile)
+                IMyGasTank tank = b.AllGasTanks[i];
+                if (tank != null && !tank.Closed && tank.IsFunctional && tank.Stockpile)
                     tank.Stockpile = false;
             }
+
+            // Always keep tools off on undock (mirrors Flight Systems)
+            for (int i = 0; i < b.DockedToolBlocks.Count; i++)
+            {
+                IMyShipToolBase tool = b.DockedToolBlocks[i];
+                if (tool != null && !tool.Closed && tool.Enabled)
+                    tool.Enabled = false;
+            }
+
+            for (int i = 0; i < b.DockedOffBlocks.Count; i++)
+            {
+                IMyFunctionalBlock fb = b.DockedOffBlocks[i];
+                if (fb != null && !fb.Closed && !fb.Enabled)
+                    fb.Enabled = true;
+            }
+
             for (int i = 0; i < b.Thrusters.Count; i++)
             {
                 IMyThrust t = b.Thrusters[i];
