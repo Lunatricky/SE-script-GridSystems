@@ -42,6 +42,8 @@ namespace IngameScript
             }
             else
             {
+                _flight.StopAllMotion(_blocks);
+                _flight.EnableStoneEjector(_blocks, false);
                 _state = MinerState.Idle;
             }
 
@@ -55,6 +57,7 @@ namespace IngameScript
             if (_state == next) return;
             _avoid.Reset();
             _state = next;
+            if (next == MinerState.Idle) { _flight.StopAllMotion(_blocks); _flight.EnableStoneEjector(_blocks, false); }
             _displayDirty = true;
             SendStatus();
         }

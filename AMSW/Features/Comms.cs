@@ -168,8 +168,7 @@ namespace IngameScript
 
                 CancelResume();
                 bool inside = (_state == MinerState.BoringToOre || _state == MinerState.MiningOre || _state == MinerState.EjectingStone);
-                if (_state != MinerState.Docked && _state != MinerState.Idle)
-                    TriggerRtb(RtbReason.Recalled, inside);
+                DoRecall(inside);
                 return;
             }
 

@@ -5,6 +5,19 @@ namespace IngameScript
 {
     partial class Program
     {
+        void DoRecall(bool inside)
+        {
+            if (_state == MinerState.Docked) return;
+            if (_blocks.DockConnector != null && _blocks.DockConnector.Status == MyShipConnectorStatus.Connected)
+            {
+                _flight.StopAllMotion(_blocks);
+                _flight.EnterDockedPowerMode(_blocks);
+                SetState(MinerState.Docked);
+                return;
+            }
+            TriggerRtb(RtbReason.Recalled, inside);
+        }
+
         void HandleCommand(string rawArg)
         {
             string arg = (rawArg ?? "").Trim().ToLowerInvariant();
@@ -24,8 +37,7 @@ namespace IngameScript
             if (arg == "recall")
             {
                 bool inside = (_state == MinerState.BoringToOre || _state == MinerState.MiningOre || _state == MinerState.EjectingStone);
-                if (_state != MinerState.Docked)
-                    TriggerRtb(RtbReason.Recalled, inside);
+                DoRecall(inside);
                 return;
             }
 
