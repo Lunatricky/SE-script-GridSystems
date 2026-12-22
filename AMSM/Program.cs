@@ -1,0 +1,101 @@
+using System.Text;
+using Sandbox.ModAPI.Ingame;
+
+namespace IngameScript
+{
+    partial class Program : MyGridProgram
+    {
+        readonly MotherSettings _cfg = new MotherSettings();
+        readonly MotherBlocks _blocks = new MotherBlocks();
+        readonly WorkerRegistry _registry = new WorkerRegistry();
+        readonly MotherLidar _lidar = new MotherLidar();
+        readonly RepeatIgcSender _tx = new RepeatIgcSender();
+        readonly IgcDedup _dedup = new IgcDedup(64);
+
+        IMyBroadcastListener _bcastListener;
+        IMyUnicastListener _unicastListener;
+        MotherAlert _alert = MotherAlert.None;
+        int _tick;
+
+        public Program()
+        {
+            _cfg.Load(Me.CustomData);
+            _tx.DefaultTicks = _cfg.TxTicks;
+            _alert = _blocks.Scan(GridTerminalSystem, Me, _cfg);
+
+            _bcastListener = IGC.RegisterBroadcastListener(_cfg.ChannelTag);
+            _bcastListener.SetMessageCallback(_cfg.ChannelTag);
+            _unicastListener = IGC.UnicastListener;
+            _unicastListener.SetMessageCallback("UNI");
+
+            LoadStorage();
+            Runtime.UpdateFrequency = UpdateFrequency.Update10;
+            UpdateDisplay();
+        }
+
+        void LoadStorage()
+        {
+            if (string.IsNullOrEmpty(Storage)) return;
+            string[] lines = Storage.Split('\n');
+            for (int i = 0; i < lines.Length; i++)
+            {
+                string line = lines[i].Trim();
+                if (line.Length == 0) continue;
+                if (line.StartsWith("D|"))
+                {
+                    double d;
+                    if (AmsProtocol.TryParseDouble(line.Substring(2), out d) && d >= 5.0 && d <= 500.0)
+                        _cfg.MaxDepth = d;
+                }
+                else if (line.StartsWith("T|"))
+                    _lidar.DeserializeLine(line);
+                else if (line.StartsWith("W|"))
+                    _registry.DeserializeLine(line);
+            }
+        }
+
+        public void Save()
+        {
+            StringBuilder sb = new StringBuilder(256);
+            sb.Append("D|").Append(AmsProtocol.FmtD(_cfg.MaxDepth)).Append('\n');
+            _lidar.Serialize(sb);
+            _registry.Serialize(sb);
+            Storage = sb.ToString();
+        }
+
+        public void Main(string argument, UpdateType updateSource)
+        {
+            if ((updateSource & (UpdateType.Terminal | UpdateType.Trigger | UpdateType.Script)) != 0 && !string.IsNullOrEmpty(argument))
+                HandleCommand(argument);
+
+            if ((updateSource & UpdateType.IGC) != 0)
+                ProcessIncomingIgc();
+
+            bool isU1 = (updateSource & UpdateType.Update1) != 0;
+            bool isU10 = (updateSource & UpdateType.Update10) != 0;
+
+            if (isU1)
+            {
+                _tick++;
+                _tx.Tick(IGC);
+                TickDockBeacons();
+            }
+            else if (isU10)
+            {
+                _tick += 10;
+                TickDockBeacons();
+                _displayDirty = true;
+            }
+
+            UpdateFrequency want = _tx.HasActive ? UpdateFrequency.Update1 : UpdateFrequency.Update10;
+            if (Runtime.UpdateFrequency != want)
+                Runtime.UpdateFrequency = want;
+
+            if (_displayDirty || (_tick % 30 == 0))
+            {
+                _displayDirty = false;
+                UpdateDisplay();
+            }
+        }
+    }
+}

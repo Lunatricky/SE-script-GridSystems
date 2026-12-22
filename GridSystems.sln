@@ -1,0 +1,41 @@
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.14.36518.9
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AMSM", "AMSM\AMSM.csproj", "{A1B2C3D4-1111-4A11-9001-000000000001}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AMSW", "AMSW\AMSW.csproj", "{A1B2C3D4-2222-4A22-9002-000000000002}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Shared", "Shared", "{A1B2C3D4-3333-4A33-9003-000000000003}"
+	ProjectSection(SolutionItems) = preProject
+		Shared\AmsProtocol.cs = Shared\AmsProtocol.cs
+		Shared\RepeatIgcSender.cs = Shared\RepeatIgcSender.cs
+		Shared\FlightMath.cs = Shared\FlightMath.cs
+	EndProjectSection
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Solution Items", "Solution Items", "{A1B2C3D4-4444-4A44-9004-000000000004}"
+	ProjectSection(SolutionItems) = preProject
+		.editorconfig = .editorconfig
+		nuget.config = nuget.config
+		README.md = README.md
+	EndProjectSection
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|x64 = Debug|x64
+		Release|x64 = Release|x64
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{A1B2C3D4-1111-4A11-9001-000000000001}.Debug|x64.ActiveCfg = Debug|x64
+		{A1B2C3D4-1111-4A11-9001-000000000001}.Debug|x64.Build.0 = Debug|x64
+		{A1B2C3D4-1111-4A11-9001-000000000001}.Release|x64.ActiveCfg = Release|x64
+		{A1B2C3D4-1111-4A11-9001-000000000001}.Release|x64.Build.0 = Release|x64
+		{A1B2C3D4-2222-4A22-9002-000000000002}.Debug|x64.ActiveCfg = Debug|x64
+		{A1B2C3D4-2222-4A22-9002-000000000002}.Debug|x64.Build.0 = Debug|x64
+		{A1B2C3D4-2222-4A22-9002-000000000002}.Release|x64.ActiveCfg = Release|x64
+		{A1B2C3D4-2222-4A22-9002-000000000002}.Release|x64.Build.0 = Release|x64
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+EndGlobal

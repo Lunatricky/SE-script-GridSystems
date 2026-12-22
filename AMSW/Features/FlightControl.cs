@@ -1,0 +1,170 @@
+using System;
+using Sandbox.ModAPI.Ingame;
+using VRageMath;
+
+namespace IngameScript
+{
+    sealed class WorkerFlight
+    {
+        public double LastAlignErrRad;
+
+        public double SafeBrakeAccel(WorkerBlocks b)
+        {
+            if (b.Controller == null) return 2.0;
+            MyShipMass m = b.Controller.CalculateShipMass();
+            double mass = m.PhysicalMass > 1.0 ? m.PhysicalMass : (m.TotalMass > 1.0 ? m.TotalMass : 1000.0);
+            FlightMath.SumThrustAxes(b.Thrusters, b.Controller.WorldMatrix, b.AxisForce);
+
+            double minF = double.MaxValue;
+            for (int i = 0; i < 6; i++)
+                if (b.AxisForce[i] > 1.0 && b.AxisForce[i] < minF) minF = b.AxisForce[i];
+            if (minF == double.MaxValue) return 1.0;
+            return FlightMath.Clamp(minF / mass, 0.5, 25.0);
+        }
+
+        public void FlyPointTo(
+            WorkerBlocks b,
+            Vector3D refPos,
+            Vector3D targetPos,
+            Vector3D targetVel,
+            double maxSpeed,
+            MatrixD alignRefMatrix,
+            Vector3D desiredFwd,
+            Vector3D desiredUp,
+            bool matchRoll,
+            double posGain,
+            double velGain)
+        {
+            if (b.Controller == null || b.Controller.Closed) return;
+            if (!b.Controller.DampenersOverride) b.Controller.DampenersOverride = true;
+
+            MyShipMass m = b.Controller.CalculateShipMass();
+            double mass = m.PhysicalMass > 1.0 ? m.PhysicalMass : (m.TotalMass > 1.0 ? m.TotalMass : 1000.0);
+            double brakeAccel = SafeBrakeAccel(b);
+
+            Vector3D curVel = b.Controller.GetShipVelocities().LinearVelocity;
+            Vector3D grav = b.Controller.GetNaturalGravity();
+            Vector3D desVel = FlightMath.ComputeApproachVelocity(refPos, targetPos, targetVel, maxSpeed, brakeAccel, posGain);
+
+            FlightMath.ApplyVelocityControl(b.Thrusters, b.Controller.WorldMatrix, mass, curVel, desVel, grav, b.AxisForce, velGain);
+            LastAlignErrRad = FlightMath.ApplyGyroAlignment(b.Gyros, alignRefMatrix, desiredFwd, desiredUp, matchRoll, 2.2, 18.0);
+        }
+
+        public void FlyVelocity(
+            WorkerBlocks b,
+            Vector3D desiredWorldVel,
+            MatrixD alignRefMatrix,
+            Vector3D desiredFwd,
+            Vector3D desiredUp,
+            bool matchRoll,
+            double velGain)
+        {
+            if (b.Controller == null || b.Controller.Closed) return;
+            if (!b.Controller.DampenersOverride) b.Controller.DampenersOverride = true;
+
+            MyShipMass m = b.Controller.CalculateShipMass();
+            double mass = m.PhysicalMass > 1.0 ? m.PhysicalMass : (m.TotalMass > 1.0 ? m.TotalMass : 1000.0);
+            FlightMath.SumThrustAxes(b.Thrusters, b.Controller.WorldMatrix, b.AxisForce);
+
+            Vector3D curVel = b.Controller.GetShipVelocities().LinearVelocity;
+            Vector3D grav = b.Controller.GetNaturalGravity();
+
+            FlightMath.ApplyVelocityControl(b.Thrusters, b.Controller.WorldMatrix, mass, curVel, desiredWorldVel, grav, b.AxisForce, velGain);
+            LastAlignErrRad = FlightMath.ApplyGyroAlignment(b.Gyros, alignRefMatrix, desiredFwd, desiredUp, matchRoll, 2.2, 15.0);
+        }
+
+        public void SetDrills(WorkerBlocks b, bool on)
+        {
+            for (int i = 0; i < b.Drills.Count; i++)
+            {
+                IMyShipDrill d = b.Drills[i];
+                if (d == null || d.Closed) continue;
+                if (d.Enabled != on) d.Enabled = on;
+            }
+        }
+
+        public void EnableStoneEjector(WorkerBlocks b, bool on)
+        {
+            for (int i = 0; i < b.StoneSorters.Count; i++)
+            {
+                IMyConveyorSorter s = b.StoneSorters[i];
+                if (s != null && !s.Closed && s.Enabled != on) s.Enabled = on;
+            }
+            for (int i = 0; i < b.EjectConnectors.Count; i++)
+            {
+                IMyShipConnector c = b.EjectConnectors[i];
+                if (c == null || c.Closed) continue;
+                if (c.Enabled != on) c.Enabled = on;
+                if (c.ThrowOut != on) c.ThrowOut = on;
+            }
+        }
+
+        public void EnterDockedPowerMode(WorkerBlocks b)
+        {
+            SetDrills(b, false);
+            EnableStoneEjector(b, false);
+            FlightMath.ClearThrustOverrides(b.Thrusters);
+            FlightMath.ClearGyroOverrides(b.Gyros);
+
+            for (int i = 0; i < b.Thrusters.Count; i++)
+            {
+                IMyThrust t = b.Thrusters[i];
+                if (t != null && !t.Closed && t.Enabled) t.Enabled = false;
+            }
+            for (int i = 0; i < b.Gyros.Count; i++)
+            {
+                IMyGyro g = b.Gyros[i];
+                if (g != null && !g.Closed && g.Enabled) g.Enabled = false;
+            }
+            for (int i = 0; i < b.Batteries.Count; i++)
+            {
+                IMyBatteryBlock bat = b.Batteries[i];
+                if (bat != null && !bat.Closed && bat.ChargeMode != ChargeMode.Recharge)
+                    bat.ChargeMode = ChargeMode.Recharge;
+            }
+            for (int i = 0; i < b.H2Tanks.Count; i++)
+            {
+                IMyGasTank tank = b.H2Tanks[i];
+                if (tank != null && !tank.Closed && !tank.Stockpile)
+                    tank.Stockpile = true;
+            }
+        }
+
+        public void ExitDockedPowerMode(WorkerBlocks b)
+        {
+            for (int i = 0; i < b.Batteries.Count; i++)
+            {
+                IMyBatteryBlock bat = b.Batteries[i];
+                if (bat != null && !bat.Closed && bat.ChargeMode != ChargeMode.Auto)
+                    bat.ChargeMode = ChargeMode.Auto;
+            }
+            for (int i = 0; i < b.H2Tanks.Count; i++)
+            {
+                IMyGasTank tank = b.H2Tanks[i];
+                if (tank != null && !tank.Closed && tank.Stockpile)
+                    tank.Stockpile = false;
+            }
+            for (int i = 0; i < b.Thrusters.Count; i++)
+            {
+                IMyThrust t = b.Thrusters[i];
+                if (t != null && !t.Closed && !t.Enabled) t.Enabled = true;
+            }
+            for (int i = 0; i < b.Gyros.Count; i++)
+            {
+                IMyGyro g = b.Gyros[i];
+                if (g != null && !g.Closed && !g.Enabled) g.Enabled = true;
+            }
+            FlightMath.ClearThrustOverrides(b.Thrusters);
+            FlightMath.ClearGyroOverrides(b.Gyros);
+        }
+
+        public void StopAllMotion(WorkerBlocks b)
+        {
+            SetDrills(b, false);
+            FlightMath.ClearThrustOverrides(b.Thrusters);
+            FlightMath.ClearGyroOverrides(b.Gyros);
+            if (b.Controller != null && !b.Controller.Closed && !b.Controller.DampenersOverride)
+                b.Controller.DampenersOverride = true;
+        }
+    }
+}

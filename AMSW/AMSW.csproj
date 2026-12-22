@@ -1,0 +1,44 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>netframework48</TargetFramework>
+    <RootNamespace>IngameScript</RootNamespace>
+    <AssemblyName>AMSW</AssemblyName>
+    <LangVersion>6</LangVersion>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <Configurations>Release;Debug</Configurations>
+    <Platforms>x64</Platforms>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Mal.Mdk2.PbAnalyzers" Version="2.2.1">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+    <PackageReference Include="Mal.Mdk2.PbPackager" Version="2.3.3">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+    <PackageReference Include="Mal.Mdk2.References" Version="2.2.9" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="..\Shared\AmsProtocol.cs" Link="Shared\AmsProtocol.cs" />
+    <Compile Include="..\Shared\RepeatIgcSender.cs" Link="Shared\RepeatIgcSender.cs" />
+    <Compile Include="..\Shared\FlightMath.cs" Link="Shared\FlightMath.cs" />
+    <Compile Include="Program.cs" />
+    <Compile Include="Enums\Kinds.cs" />
+    <Compile Include="Domain\Settings.cs" />
+    <Compile Include="Domain\Blocks.cs" />
+    <Compile Include="Domain\VeinPlanner.cs" />
+    <Compile Include="Domain\InventoryTracker.cs" />
+    <Compile Include="Features\FlightControl.cs" />
+    <Compile Include="Features\MiningOps.cs" />
+    <Compile Include="Features\DockingOps.cs" />
+    <Compile Include="Features\Comms.cs" />
+    <Compile Include="Features\Commands.cs" />
+    <Compile Include="Features\Display.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Remove="Instructions.readme" />
+    <AdditionalFiles Include="Instructions.readme" />
+  </ItemGroup>
+</Project>

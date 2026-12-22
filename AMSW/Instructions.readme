@@ -1,0 +1,9 @@
+AMSW - Automated Mining Systems Worker (Grid Systems)
+Zero-setup autonomous small-grid miner paired with AMSM.
+Commands (plain PB arguments):
+  status - Refresh status display
+  recall - Back out safely and return to original mothership connector
+  dock   - Request docking immediately
+  stop   - Halt movement and turn drills off
+  reload - Rescan miner blocks
+  reset  - Reset job state to Docked/Idle

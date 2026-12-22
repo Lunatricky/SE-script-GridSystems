@@ -1,0 +1,10 @@
+AMSM - Automated Mining Systems Mother (Grid Systems)
+Commands (plain PB arguments):
+  scan [range]   - LIDAR scan asteroid; shows surface distance
+  depth <meters> - Set max bore depth into asteroid
+  mine [depth]   - Dispatch stored LIDAR target to a ready docked worker
+  recall         - Recall all active workers to their original connectors
+  stop           - Halt all active workers in place
+  status         - Refresh status display
+  reload         - Rescan mothership blocks
+  reset          - Clear stored target and stale worker entries

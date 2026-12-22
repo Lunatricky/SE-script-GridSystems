@@ -1,0 +1,332 @@
+using System;
+using Sandbox.ModAPI.Ingame;
+using VRageMath;
+
+namespace IngameScript
+{
+    partial class Program
+    {
+        Vector3D _undockStartPos;
+        Vector3D _undockAxis;
+        Vector3D _undockUp;
+        int _undockWarmupTicks;
+        bool _didPostUndockReload;
+
+        double _currentDepth;
+        double _lastOreDepth;
+        double _lastNonStoneOre;
+        bool _shaftFoundOre;
+        MinerState _resumeAfterEject = MinerState.BoringToOre;
+
+        double _stuckRefDepth;
+        int _stuckTicks;
+
+        void BeginUndock()
+        {
+            _rtb = RtbReason.None;
+            _flight.ExitDockedPowerMode(_blocks);
+            _undockWarmupTicks = 10;
+            _didPostUndockReload = false;
+
+            if (_blocks.DockConnector != null && !_blocks.DockConnector.Closed)
+            {
+                _undockStartPos = _blocks.Controller != null ? _blocks.Controller.GetPosition() : Me.GetPosition();
+                // Back away opposite the docking connector's face (which points into mother's connector)
+                _undockAxis = -_blocks.DockConnector.WorldMatrix.Forward;
+                _undockUp = _blocks.Controller != null ? _blocks.Controller.WorldMatrix.Up : Vector3D.Up;
+            }
+            else
+            {
+                _undockStartPos = _blocks.Controller != null ? _blocks.Controller.GetPosition() : Me.GetPosition();
+                _undockAxis = _blocks.Controller != null ? _blocks.Controller.WorldMatrix.Forward : Vector3D.Forward;
+                _undockUp = Vector3D.Up;
+            }
+
+            SetState(MinerState.Undocking);
+        }
+
+        void TickUndocking()
+        {
+            if (_undockWarmupTicks > 0)
+            {
+                _undockWarmupTicks--;
+                if (_undockWarmupTicks == 0 && _blocks.DockConnector != null && _blocks.DockConnector.Status == MyShipConnectorStatus.Connected)
+                    _blocks.DockConnector.Disconnect();
+                return;
+            }
+
+            if (_blocks.Controller == null) { TriggerRtb(RtbReason.Damaged, false); return; }
+
+            Vector3D target = _undockStartPos + _undockAxis * _cfg.UndockDist;
+            Vector3D pos = _blocks.Controller.GetPosition();
+            _flight.FlyPointTo(_blocks, pos, target, Vector3D.Zero, 5.0,
+                _blocks.Controller.WorldMatrix, _blocks.Controller.WorldMatrix.Forward, _undockUp, false, 1.0, 2.0);
+
+            if (Vector3D.Distance(pos, target) < 1.5)
+            {
+                if (!_didPostUndockReload)
+                {
+                    _didPostUndockReload = true;
+                    _blocks.Scan(GridTerminalSystem, Me, _cfg);
+                }
+                SetState(MinerState.TransitToStandoff);
+            }
+        }
+
+        void TickTransitToStandoff()
+        {
+            if (CheckSafetyRtb(false)) return;
+
+            Vector3D target = _vein.CurrentStandoffPos();
+            Vector3D pos = _blocks.Controller.GetPosition();
+            Vector3D toTarget = target - pos;
+            double dist = toTarget.Length();
+
+            Vector3D fwd = dist > 20.0 ? (toTarget / dist) : _vein.DigDir;
+            _flight.FlyPointTo(_blocks, pos, target, Vector3D.Zero, _cfg.CruiseSpeed,
+                _blocks.Controller.WorldMatrix, fwd, _vein.UpAxis, dist <= 20.0, 0.9, 1.8);
+
+            if (dist < 1.5 && _blocks.Controller.GetShipVelocities().LinearVelocity.Length() < 0.6)
+                SetState(MinerState.AlignDigVector);
+        }
+
+        void TickAlignDigVector()
+        {
+            if (CheckSafetyRtb(false)) return;
+
+            Vector3D target = _vein.CurrentStandoffPos();
+            Vector3D pos = _blocks.Controller.GetPosition();
+            _flight.FlyPointTo(_blocks, pos, target, Vector3D.Zero, 4.0,
+                _blocks.Controller.WorldMatrix, _vein.DigDir, _vein.UpAxis, true, 1.2, 2.2);
+
+            double speed = _blocks.Controller.GetShipVelocities().LinearVelocity.Length();
+            if (Vector3D.Distance(pos, target) < 1.2 && _flight.LastAlignErrRad < 0.04 && speed < 0.35)
+            {
+                _shaftFoundOre = false;
+                _currentDepth = 0;
+                _lastOreDepth = 0;
+                _stuckRefDepth = Vector3D.Dot(pos - _vein.CurrentEntryPos(), _vein.DigDir);
+                _stuckTicks = 0;
+                _lastNonStoneOre = _inv.GetNonStoneOreAmount(_blocks);
+                _inv.ResetEjectorCounters();
+                if (_blocks.HasStoneEjector) _flight.EnableStoneEjector(_blocks, true);
+                SetState(MinerState.BoringToOre);
+            }
+        }
+
+        void TickBoringOrMining(bool isMiningOre)
+        {
+            if (CheckSafetyRtb(true)) return;
+
+            _flight.SetDrills(_blocks, true);
+            if (_blocks.HasStoneEjector) _flight.EnableStoneEjector(_blocks, true);
+
+            // Check drill fullness (drills fill last)
+            double drillFill = _inv.GetDrillFillRatio(_blocks) * 100.0;
+            if (drillFill >= _cfg.DrillFullPct)
+            {
+                if (_blocks.HasStoneEjector)
+                {
+                    _resumeAfterEject = isMiningOre ? MinerState.MiningOre : MinerState.BoringToOre;
+                    _inv.ResetEjectorCounters();
+                    _flight.SetDrills(_blocks, false);
+                    SetState(MinerState.EjectingStone);
+                    return;
+                }
+                else
+                {
+                    TriggerRtb(RtbReason.CargoFull, true);
+                    return;
+                }
+            }
+
+            // Compute depth along DigDir relative to CurrentEntryPos
+            Vector3D pos = _blocks.Controller.GetPosition();
+            Vector3D entry = _vein.CurrentEntryPos();
+            Vector3D rel = pos - entry;
+            _currentDepth = Vector3D.Dot(rel, _vein.DigDir);
+
+            // Check non-stone ore delta
+            double oreNow = _inv.GetNonStoneOreAmount(_blocks);
+            if (oreNow > _lastNonStoneOre + 0.5)
+            {
+                _lastNonStoneOre = oreNow;
+                _lastOreDepth = _currentDepth;
+                if (!_shaftFoundOre)
+                {
+                    _shaftFoundOre = true;
+                    if (!isMiningOre) SetState(MinerState.MiningOre);
+                }
+            }
+            else if (oreNow < _lastNonStoneOre)
+            {
+                _lastNonStoneOre = oreNow;
+            }
+
+            // Stuck guard
+            if (_currentDepth - _stuckRefDepth >= 0.15)
+            {
+                _stuckRefDepth = _currentDepth;
+                _stuckTicks = 0;
+            }
+            else
+            {
+                _stuckTicks++;
+                if (_stuckTicks >= 480)
+                {
+                    TriggerRtb(RtbReason.Stuck, true);
+                    return;
+                }
+            }
+
+            // Depth / depletion checks
+            if (!_shaftFoundOre)
+            {
+                if (_currentDepth >= _vein.MaxDepth)
+                {
+                    // No ore found in this shaft
+                    _flight.SetDrills(_blocks, false);
+                    SetState(MinerState.BackingOut);
+                    return;
+                }
+            }
+            else
+            {
+                double sinceOre = _currentDepth - _lastOreDepth;
+                if (sinceOre >= _cfg.DepleteDist || _currentDepth >= _vein.MaxDepth + 30.0)
+                {
+                    _flight.SetDrills(_blocks, false);
+                    SetState(MinerState.BackingOut);
+                    return;
+                }
+            }
+
+            // Hold lateral centerline + advance smoothly along DigDir
+            double fwdSpeed = _shaftFoundOre ? _cfg.MineSpeed : _cfg.BoreSpeed;
+            Vector3D centerline = entry + _vein.DigDir * _currentDepth;
+            Vector3D latErr = centerline - pos;
+            Vector3D desVel = _vein.DigDir * fwdSpeed + latErr * 1.4;
+
+            _flight.FlyVelocity(_blocks, desVel, _blocks.Controller.WorldMatrix, _vein.DigDir, _vein.UpAxis, true, 2.5);
+        }
+
+        void TickEjectingStone()
+        {
+            if (CheckSafetyRtb(true)) return;
+
+            _flight.SetDrills(_blocks, false);
+            _flight.EnableStoneEjector(_blocks, true);
+
+            // Hold position smoothly on tunnel centerline
+            Vector3D pos = _blocks.Controller.GetPosition();
+            Vector3D entry = _vein.CurrentEntryPos();
+            double d = Vector3D.Dot(pos - entry, _vein.DigDir);
+            Vector3D holdPos = entry + _vein.DigDir * d;
+            _flight.FlyPointTo(_blocks, pos, holdPos, Vector3D.Zero, 1.5,
+                _blocks.Controller.WorldMatrix, _vein.DigDir, _vein.UpAxis, true, 1.2, 2.5);
+
+            _inv.TickEjectorState(_blocks);
+
+            bool drained = _inv.EjectorEmptyTicks >= _cfg.StoneEmptyTicks;
+            bool stalled = _inv.EjectorStallTicks >= _cfg.StoneStallTicks;
+
+            if (drained || stalled)
+            {
+                double drillFill = _inv.GetDrillFillRatio(_blocks) * 100.0;
+                if (drillFill >= _cfg.DrillFullPct)
+                {
+                    // Still full of pure ore (or stalled full) -> return to mothership
+                    TriggerRtb(RtbReason.CargoFull, true);
+                }
+                else
+                {
+                    // Space freed up -> resume mining!
+                    _stuckTicks = 0;
+                    _stuckRefDepth = d;
+                    SetState(_resumeAfterEject);
+                }
+            }
+        }
+
+        void TickBackingOut()
+        {
+            if (_blocks.Controller == null) { SetState(MinerState.Stopped); return; }
+            _flight.SetDrills(_blocks, false);
+
+            Vector3D pos = _blocks.Controller.GetPosition();
+            Vector3D entry = _vein.CurrentEntryPos();
+            Vector3D standoff = _vein.CurrentStandoffPos();
+            double depth = Vector3D.Dot(pos - entry, _vein.DigDir);
+            _currentDepth = depth;
+
+            // Keep alignment strictly along DigDir while reversing straight out of the tunnel!
+            if (depth > -_vein.StandoffDist + 1.5)
+            {
+                Vector3D centerline = entry + _vein.DigDir * depth;
+                Vector3D latErr = centerline - pos;
+                Vector3D desVel = -_vein.DigDir * _cfg.BackoutSpeed + latErr * 1.4;
+                _flight.FlyVelocity(_blocks, desVel, _blocks.Controller.WorldMatrix, _vein.DigDir, _vein.UpAxis, true, 2.5);
+                return;
+            }
+
+            // Reached standoff plane safely outside the asteroid!
+            if (_rtb != RtbReason.None)
+            {
+                BeginRequestDock();
+                return;
+            }
+
+            _vein.ReportCurrentShaftResult(_shaftFoundOre);
+
+            if (!_vein.AnyOreFoundInVein)
+            {
+                TriggerRtb(RtbReason.NoOreFound, false);
+                return;
+            }
+
+            if (_vein.TrySelectNextShaft())
+            {
+                SetState(MinerState.TransitToStandoff);
+            }
+            else
+            {
+                TriggerRtb(RtbReason.VeinExhausted, false);
+            }
+        }
+
+        bool CheckSafetyRtb(bool insideTunnel)
+        {
+            if (_blocks.HasCriticalDamage())
+            {
+                TriggerRtb(RtbReason.Damaged, insideTunnel);
+                return true;
+            }
+            int batt = _inv.GetBatteryPct(_blocks);
+            if (batt <= _cfg.LowBattPct)
+            {
+                TriggerRtb(RtbReason.LowBattery, insideTunnel);
+                return true;
+            }
+            if (_blocks.HasH2)
+            {
+                int h2 = _inv.GetH2Pct(_blocks);
+                if (h2 >= 0 && h2 <= _cfg.LowH2Pct)
+                {
+                    TriggerRtb(RtbReason.LowH2, insideTunnel);
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        void TriggerRtb(RtbReason reason, bool insideTunnel)
+        {
+            if (_rtb == RtbReason.None) _rtb = reason;
+            _flight.SetDrills(_blocks, false);
+            if (insideTunnel)
+                SetState(MinerState.BackingOut);
+            else
+                BeginRequestDock();
+        }
+    }
+}

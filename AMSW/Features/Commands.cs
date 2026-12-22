@@ -1,0 +1,69 @@
+using System;
+using Sandbox.ModAPI.Ingame;
+
+namespace IngameScript
+{
+    partial class Program
+    {
+        void HandleCommand(string rawArg)
+        {
+            string arg = (rawArg ?? "").Trim().ToLowerInvariant();
+            if (arg.Length == 0) return;
+
+            if (arg == "stop")
+            {
+                _flight.StopAllMotion(_blocks);
+                SetState(MinerState.Stopped);
+                SendStatus();
+                return;
+            }
+
+            if (arg == "recall")
+            {
+                bool inside = (_state == MinerState.BoringToOre || _state == MinerState.MiningOre || _state == MinerState.EjectingStone);
+                if (_state != MinerState.Docked)
+                    TriggerRtb(RtbReason.Recalled, inside);
+                return;
+            }
+
+            if (arg == "dock")
+            {
+                bool inside = (_state == MinerState.BoringToOre || _state == MinerState.MiningOre || _state == MinerState.EjectingStone);
+                TriggerRtb(RtbReason.ManualDock, inside);
+                return;
+            }
+
+            if (arg == "reload")
+            {
+                _cfg.Load(Me.CustomData);
+                _blocks.Scan(GridTerminalSystem, Me, _cfg);
+                _displayDirty = true;
+                return;
+            }
+
+            if (arg == "reset")
+            {
+                _flight.StopAllMotion(_blocks);
+                _rtb = RtbReason.None;
+                _hasBeacon = false;
+                if (_blocks.DockConnector != null && _blocks.DockConnector.Status == MyShipConnectorStatus.Connected)
+                {
+                    _flight.EnterDockedPowerMode(_blocks);
+                    SetState(MinerState.Docked);
+                }
+                else
+                {
+                    SetState(MinerState.Idle);
+                }
+                SendRegistration();
+                Save();
+                return;
+            }
+
+            if (arg == "status")
+            {
+                _displayDirty = true;
+            }
+        }
+    }
+}

@@ -1,0 +1,64 @@
+using System.Text;
+using Sandbox.ModAPI.Ingame;
+using VRage.Game.GUI.TextPanel;
+
+namespace IngameScript
+{
+    partial class Program
+    {
+        readonly StringBuilder _sb = new StringBuilder(512);
+        string _lastText = "";
+        bool _displayDirty = true;
+
+        void UpdateDisplay()
+        {
+            _sb.Clear();
+            _sb.Append("=== AMSW (Mining Worker) ===\n");
+            if (_cfg.BadCustomData)
+                _sb.Append("WARN: Bad custom data (using last good)\n");
+
+            _sb.Append("State: ").Append(MinerLabels.StateLabel(_state)).Append("\n");
+            if (_rtb != RtbReason.None)
+                _sb.Append("RTB: ").Append(MinerLabels.RtbLabel(_rtb)).Append("\n");
+            if (_dockNote.Length > 0 && (_state >= MinerState.RequestingDock && _state <= MinerState.FinalDocking))
+                _sb.Append("Dock: ").Append(_dockNote).Append("\n");
+
+            int drillPct = (int)(_inv.GetDrillFillRatio(_blocks) * 100.0);
+            int battPct = _inv.GetBatteryPct(_blocks);
+            int h2Pct = _inv.GetH2Pct(_blocks);
+
+            _sb.Append("Shaft: #").Append(_vein.ShaftIndex)
+               .Append("  Depth: ").Append(_currentDepth.ToString("0.0"))
+               .Append(" / ").Append(_vein.MaxDepth.ToString("0")).Append(" m\n");
+            _sb.Append("Drills: ").Append(drillPct).Append("%")
+               .Append("  Ejector: ").Append(_blocks.HasStoneEjector ? "YES" : "NO").Append("\n");
+            _sb.Append("Batt: ").Append(battPct).Append("%");
+            if (h2Pct >= 0) _sb.Append("  H2: ").Append(h2Pct).Append("%");
+            _sb.Append("\n");
+            _sb.Append("Spacing: ").Append(_blocks.AutoShaftSpacing.ToString("0.0")).Append("m")
+               .Append("  Drills: ").Append(_blocks.Drills.Count).Append("\n");
+
+            string text = _sb.ToString();
+            Echo(text);
+
+            if (text == _lastText) return;
+            _lastText = text;
+
+            WriteSurface(Me.GetSurface(0), text);
+            for (int i = 0; i < _blocks.Lcds.Count; i++)
+            {
+                IMyTextPanel lcd = _blocks.Lcds[i];
+                if (lcd != null && !lcd.Closed)
+                    WriteSurface(lcd, text);
+            }
+        }
+
+        static void WriteSurface(IMyTextSurface surf, string text)
+        {
+            if (surf == null) return;
+            if (surf.ContentType != ContentType.TEXT_AND_IMAGE)
+                surf.ContentType = ContentType.TEXT_AND_IMAGE;
+            surf.WriteText(text, false);
+        }
+    }
+}
