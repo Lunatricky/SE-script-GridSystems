@@ -91,11 +91,13 @@ namespace IngameScript
                 _tick++;
                 _tx.Tick(IGC);
                 TickDockBeacons();
+                TickCollisionWarning();
             }
             else if (isU10)
             {
                 _tick += 10;
                 TickDockBeacons();
+                TickCollisionWarning();
                 _displayDirty = true;
             }
 

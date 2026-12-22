@@ -91,6 +91,8 @@ namespace IngameScript
                 Vector3D oF = Vector3D.Zero, oU = oF, oH = oF;
                 bool hasObb = hasBounds && AmsProtocol.TryParseObb(p, 19, out oF, out oU, out oH);
                 SetJobMotherBounds(hasBounds, mCenter, mRadius, mClear, hasObb, oF, oU, oH);
+                _hasAsteroidPos = true;
+                _asteroidPos = hit;
                 _vein.Reset(hit, dir, _blocks.AutoShaftSpacing, standoff, maxDepth, _cfg.MaxShafts);
                 BeginUndock();
                 SendAck();
@@ -208,8 +210,11 @@ namespace IngameScript
             int h2 = _inv.GetH2Pct(_blocks);
             int drill = (int)(_inv.GetDrillFillRatio(_blocks) * 100.0);
             int seq = _tx.NextSeq();
+            Vector3D wPos = _blocks.Controller != null && !_blocks.Controller.Closed ? _blocks.Controller.GetPosition() : Me.GetPosition();
+            Vector3D wVel = _blocks.Controller != null && !_blocks.Controller.Closed ? _blocks.Controller.GetShipVelocities().LinearVelocity : Vector3D.Zero;
             string payload = AmsProtocol.EncodeStat(
-                seq, Me.CubeGrid.EntityId, (int)_state, (int)_rtb, _vein.ShaftIndex, _currentDepth, drill, batt, h2);
+                seq, Me.CubeGrid.EntityId, (int)_state, (int)_rtb, _vein.ShaftIndex, _currentDepth, drill, batt, h2,
+                wPos, wVel, _blocks.MinerRadius);
             _tx.EnqueueUnicast("STAT", _motherPbId, _cfg.ChannelTag, payload, _cfg.TxTicks);
             _lastStatTick = _tick;
         }
@@ -233,7 +238,8 @@ namespace IngameScript
             }
             else
             {
-                if (_tick - _lastStatTick >= 120)
+                int statInterval = (_state >= MinerState.Undocking && _state <= MinerState.FinalDocking) ? 30 : 120;
+                if (_tick - _lastStatTick >= statInterval)
                     SendStatus();
             }
         }

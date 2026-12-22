@@ -7,8 +7,8 @@ Space Engineers in-game automation scripts (MDK2 / C# 6).
 ### Automated Mining Systems (`AMSM` + `AMSW`)
 A two-script autonomous mining system for small-grid miners docked to a mothership:
 
-- **`AMSM` (Automated Mining Systems Mother)** — Runs on the mothership. Performs camera LIDAR scans of asteroids, reports the exact surface distance, tracks each worker's original docking connector, dispatches mining jobs, and sends low-frequency live docking beacons (supporting a gently moving mothership).
-- **`AMSW` (Automated Mining Systems Worker)** — Runs on small-grid miners with zero Custom Data setup required. Undocks, flies to the LIDAR standoff, bores along the mothership-to-LIDAR line until non-stone ore is detected, ejects stone while mining (waiting for the stone ejector to drain when full, with a stall guard), steps automatically across concentric parallel shafts until the vein is exhausted, backs out cleanly, and docks back to its original mothership connector (aborting to standoff shadow if the mothership moves or turns too fast).
+- **`AMSM` (Automated Mining Systems Mother)** — Runs on the mothership. Performs camera LIDAR scans of asteroids, reports the exact surface distance, tracks each worker's original docking connector, dispatches mining jobs, sends live docking beacons with mothership OBB dimensions, and displays Flight Systems-style worker collision warnings (orange caution at `< 4x` stopping distance, red danger at `< 2x` stopping distance, optional tagged `[AMS]` sound block; never overrides pilot controls).
+- **`AMSW` (Automated Mining Systems Worker)** — Runs on small-grid miners with zero Custom Data setup required. Undocks along the connector axis to `25 m + minerRadius` outside the mothership OBB (capped to `3.5 m/s` while inside the OBB), flies straight to the LIDAR standoff (only hopping a hull face if the line clips the OBB), bores along the mothership-to-LIDAR line until non-stone ore is detected, ejects stone while mining, steps across concentric parallel shafts until the vein is exhausted, backs out cleanly, lifts the near-asteroid speed cap to open-space speed once `> 150 m` clear of the asteroid and outside the OBB, dodges perpendicularly if a faster mothership closes on its corridor, dynamically scales shadowing standoff from live braking acceleration if the mothership moves or turns too fast, and powers down like Flight Systems when docked.
 
 ## Quick Start
 
@@ -42,6 +42,8 @@ A two-script autonomous mining system for small-grid miners docked to a mothersh
 
 ## Optional Custom Data (`MyIni`)
 
-Both scripts work out of the box with empty Custom Data. Optional overrides:
-- **AMSM** `[AMSM]`: `ChannelTag`, `CameraTag`, `LcdTag`, `ScanRange`, `MaxDepth`, `StandoffDist`, `TxTicks`, `BeaconIntervalTicks`
-- **AMSW** `[AMSW]`: `ChannelTag`, `LcdTag`, `TxTicks`, `CruiseSpeed`, `BoreSpeed`, `MineSpeed`, `BackoutSpeed`, `HoverDist` (default 50 m above the dock connector), `HullMargin` (default 5 m), `DepleteDist`, `DrillFullPct`, `StoneEmptyTicks`, `StoneStallTicks`, `LowBattPct`, `LowH2Pct`, `MaxShafts`, `ShaftSpacing`, `MaxDockMotherSpeed`, `MaxDockMotherAngSpeed`, `MaxDockMotherAccel`, `DockSettleTicks`
+Both scripts work out of the box with empty Custom Data (and seed defaults automatically). Optional overrides:
+- **AMSM** `[AMSM]`: `ChannelTag`, `ScanRange`, `MaxDepth`, `StandoffDist`, `TxTicks`, `BeaconIntervalTicks`, `MotherClearanceMargin`
+- **AMSM** `[Tags]`: `Reference`, `Camera` (default `[AMS]`), `Connector`, `Lcd` (tagged-only, default `[AMS]`), `Sound` (tagged-only, default `[AMS]`)
+- **AMSW** `[AMSW]`: `ChannelTag`, `TxTicks`, `CruiseSpeed` (default `20` m/s near asteroid), `OpenSpaceSpeed` (default `80` m/s when `> AsteroidClearDist` from asteroid and outside mothership OBB), `InsideObbMaxSpeed` (default `3.5` m/s inside mothership OBB), `BoreSpeed`, `MineSpeed`, `BackoutSpeed`, `HoverClearance` (default `25` m + miner radius outside mothership OBB face; falls back to `HoverDist` = `50` m without OBB), `ShadowMinClearance` (default `40` m), `ShadowMaxClearance` (default `150` m), `AsteroidClearDist` (default `150` m), `HullMargin` (default `5` m), `SensorMargin` (default `4` m), `DepleteDist`, `DrillFullPct`, `LowBattPct`, `LowH2Pct`, `MaxShafts`, `ShaftSpacing`, `MaxDockMotherSpeed`, `MaxDockMotherAngSpeed`, `MaxDockMotherAccel`, `DockSettleTicks`
+- **AMSW** `[Tags]`: `Reference`, `Sensor`, `DockConnector`, `Ejector`, `Drill`, `Cargo`, `Lcd` (tagged-only, default `[AMS]`), `Ignore` (default `ignore`)

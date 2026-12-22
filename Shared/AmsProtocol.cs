@@ -191,9 +191,14 @@ namespace IngameScript
             return MsgAck + "|" + seq + "|" + jobId + "|" + workerGridId + "|" + stateCode;
         }
 
-        public static string EncodeStat(int seq, long workerGridId, int stateCode, int rtbCode, int shaftIdx, double depthM, int drillPct, int battPct, int h2Pct)
+        public static string EncodeStat(
+            int seq, long workerGridId, int stateCode, int rtbCode, int shaftIdx, double depthM, int drillPct, int battPct, int h2Pct,
+            Vector3D pos, Vector3D vel, double minerRadius)
         {
-            return MsgStat + "|" + seq + "|" + workerGridId + "|" + stateCode + "|" + rtbCode + "|" + shaftIdx + "|" + FmtD(depthM) + "|" + drillPct + "|" + battPct + "|" + h2Pct;
+            return MsgStat + "|" + seq + "|" + workerGridId + "|" + stateCode + "|" + rtbCode + "|" + shaftIdx + "|" + FmtD(depthM) + "|" + drillPct + "|" + battPct + "|" + h2Pct + "|"
+                + FmtD(pos.X) + "|" + FmtD(pos.Y) + "|" + FmtD(pos.Z) + "|"
+                + FmtD(vel.X) + "|" + FmtD(vel.Y) + "|" + FmtD(vel.Z) + "|"
+                + FmtD(minerRadius);
         }
 
         public static string EncodeDockReq(int seq, long workerGridId, int rtbCode)

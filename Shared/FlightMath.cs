@@ -223,6 +223,22 @@ namespace IngameScript
             return c + Vector3D.Cross(f, u) * l.X + u * l.Y + f * l.Z;
         }
 
+        public static bool IsInsideBox(Vector3D pos, Vector3D c, Vector3D f, Vector3D u, Vector3D h)
+        {
+            Vector3D lp = ToBox(pos, c, f, u);
+            return Math.Abs(lp.X) <= h.X && Math.Abs(lp.Y) <= h.Y && Math.Abs(lp.Z) <= h.Z;
+        }
+
+        // Shortest distance from pos to the OBB surface (0 if inside).
+        public static double DistanceToBox(Vector3D pos, Vector3D c, Vector3D f, Vector3D u, Vector3D h)
+        {
+            Vector3D lp = ToBox(pos, c, f, u);
+            double dx = Math.Max(0.0, Math.Abs(lp.X) - h.X);
+            double dy = Math.Max(0.0, Math.Abs(lp.Y) - h.Y);
+            double dz = Math.Max(0.0, Math.Abs(lp.Z) - h.Z);
+            return Math.Sqrt(dx * dx + dy * dy + dz * dz);
+        }
+
         // How far the box reaches past 'from' along unit 'axis' (0 if entirely behind).
         public static double BoxExtentAlong(Vector3D from, Vector3D axis, Vector3D c, Vector3D f, Vector3D u, Vector3D h)
         {

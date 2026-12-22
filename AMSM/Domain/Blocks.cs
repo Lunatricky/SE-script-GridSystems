@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Sandbox.ModAPI.Ingame;
+using SpaceEngineers.Game.ModAPI.Ingame;
 using VRageMath;
 
 namespace IngameScript
@@ -18,6 +19,9 @@ namespace IngameScript
         public IMyCameraBlock LidarCamera;
         public readonly List<IMyShipConnector> Connectors = new List<IMyShipConnector>(16);
         public readonly List<IMyTextPanel> Lcds = new List<IMyTextPanel>(8);
+        public readonly List<IMyThrust> Thrusters = new List<IMyThrust>(64);
+        public readonly List<IMySoundBlock> SoundBlocks = new List<IMySoundBlock>(4);
+        public readonly double[] AxisForce = new double[6];
 
         static bool HasTag(string text, string tag)
         {
@@ -73,6 +77,8 @@ namespace IngameScript
             _allConns.Clear();
             Connectors.Clear();
             Lcds.Clear();
+            Thrusters.Clear();
+            SoundBlocks.Clear();
             Controller = null;
             LidarCamera = null;
 
@@ -91,6 +97,12 @@ namespace IngameScript
 
                 IMyShipConnector conn = b as IMyShipConnector;
                 if (conn != null) { _allConns.Add(conn); continue; }
+
+                IMyThrust thr = b as IMyThrust;
+                if (thr != null) { Thrusters.Add(thr); continue; }
+
+                IMySoundBlock snd = b as IMySoundBlock;
+                if (snd != null && HasTag(snd.CustomName, cfg.SoundTag)) { SoundBlocks.Add(snd); continue; }
 
                 IMyTextPanel lcd = b as IMyTextPanel;
                 if (lcd != null && HasTag(lcd.CustomName, cfg.LcdTag))

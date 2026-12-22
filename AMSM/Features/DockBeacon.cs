@@ -109,6 +109,25 @@ namespace IngameScript
                 w.H2Pct = h2;
                 w.LastSeenTick = _tick;
 
+                if (p.Length >= 17)
+                {
+                    double px, py, pz, vx, vy, vz, wrad;
+                    if (AmsProtocol.TryParseDouble(p[10], out px)
+                        && AmsProtocol.TryParseDouble(p[11], out py)
+                        && AmsProtocol.TryParseDouble(p[12], out pz)
+                        && AmsProtocol.TryParseDouble(p[13], out vx)
+                        && AmsProtocol.TryParseDouble(p[14], out vy)
+                        && AmsProtocol.TryParseDouble(p[15], out vz)
+                        && AmsProtocol.TryParseDouble(p[16], out wrad))
+                    {
+                        w.Pos = new Vector3D(px, py, pz);
+                        w.Vel = new Vector3D(vx, vy, vz);
+                        w.MinerRadius = wrad > 0.5 ? wrad : 5.0;
+                        w.HasTelemetry = true;
+                        w.TelemetryTick = _tick;
+                    }
+                }
+
                 if (st == 1 || st == 0 || st == 14)
                     w.WantsBeacon = false;
                 else if (st >= 9 && st <= 13)
@@ -137,10 +156,15 @@ namespace IngameScript
 
         void TickDockBeacons()
         {
+            double motherSpd = (_blocks.Controller != null && !_blocks.Controller.Closed)
+                ? _blocks.Controller.GetShipVelocities().LinearVelocity.Length() : 0.0;
+            Vector3D motherPos = Me.CubeGrid.WorldVolume.Center;
             for (int i = 0; i < _registry.Workers.Count; i++)
             {
                 WorkerEntry w = _registry.Workers[i];
-                if (!w.WantsBeacon) continue;
+                bool airborne = (w.StateCode >= 2 && w.StateCode <= 13);
+                bool closeOrMoving = airborne && (motherSpd > 2.5 || (w.HasTelemetry && Vector3D.DistanceSquared(w.Pos, motherPos) < 250000.0));
+                if (!w.WantsBeacon && !closeOrMoving) continue;
 
                 IMyShipConnector connected = _blocks.FindConnectorForGrid(w.WorkerGridId);
                 if (connected != null)

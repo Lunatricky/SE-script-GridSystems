@@ -14,6 +14,7 @@ namespace IngameScript
         public string CameraTag = "[AMS]";
         public string ConnectorTag = "";
         public string LcdTag = "[AMS]";
+        public string SoundTag = "[AMS]";
         public double ScanRange = 2000.0;
         public double MaxDepth = 60.0;
         public double StandoffDist = 16.0;
@@ -30,6 +31,7 @@ namespace IngameScript
             CameraTag = "[AMS]";
             ConnectorTag = "";
             LcdTag = "[AMS]";
+            SoundTag = "[AMS]";
             ScanRange = 2000.0;
             MaxDepth = 60.0;
             StandoffDist = 16.0;
@@ -67,6 +69,7 @@ namespace IngameScript
             sb.AppendLine("Camera=[AMS]");
             sb.AppendLine("Connector=");
             sb.AppendLine("Lcd=[AMS]");
+            sb.AppendLine("Sound=[AMS]");
             return sb.ToString();
         }
 
@@ -121,6 +124,8 @@ namespace IngameScript
                     ConnectorTag = _ini.Get(TagSec, "Connector").ToString("").Trim();
                 if (_ini.ContainsKey(TagSec, "Lcd"))
                     LcdTag = _ini.Get(TagSec, "Lcd").ToString("").Trim();
+                if (_ini.ContainsKey(TagSec, "Sound"))
+                    SoundTag = _ini.Get(TagSec, "Sound").ToString("").Trim();
             }
         }
     }

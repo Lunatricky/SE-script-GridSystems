@@ -20,6 +20,8 @@ namespace IngameScript
             _sb.Append("State: ").Append(MinerLabels.StateLabel(_state)).Append("\n");
             if (_rtb != RtbReason.None)
                 _sb.Append("RTB: ").Append(MinerLabels.RtbLabel(_rtb)).Append("\n");
+            if (_motherDodgeActive && _motherDodgeNote.Length > 0)
+                _sb.Append("EVADE: ").Append(_motherDodgeNote).Append("\n");
             if (_avoid.IsAvoiding && _avoid.StatusNote.Length > 0)
                 _sb.Append("Avoid: ").Append(_avoid.StatusNote).Append("\n");
             if (_dockNote.Length > 0 && (_state >= MinerState.RequestingDock && _state <= MinerState.FinalDocking))
@@ -42,12 +44,20 @@ namespace IngameScript
             if (_blocks.AvoidSensor != null && !_blocks.AvoidSensor.Closed && _blocks.AvoidSensor.IsWorking)
             {
                 if (_flight.LastTransitSpeedCap > 0.1)
-                    _sb.Append("Sensor: ON  Cap: ").Append(_flight.LastTransitSpeedCap.ToString("0.0")).Append(" m/s\n");
+                {
+                    _sb.Append("Sensor: ON  Cap: ").Append(_flight.LastTransitSpeedCap.ToString("0.0")).Append(" m/s");
+                    if (_transitSpeedNote.Length > 0) _sb.Append(" [").Append(_transitSpeedNote).Append("]");
+                    _sb.Append("\n");
+                }
                 else
+                {
                     _sb.Append("Sensor: ON (ready)\n");
+                }
             }
             else
+            {
                 _sb.Append("Sensor: NONE\n");
+            }
 
             string text = _sb.ToString();
             Echo(text);

@@ -1,5 +1,6 @@
 using System.Text;
 using Sandbox.ModAPI.Ingame;
+using VRageMath;
 
 namespace IngameScript
 {
@@ -102,6 +103,10 @@ namespace IngameScript
             sb.Append("F|").Append(_hasWorkerDockFrame ? 1 : 0).Append('|')
               .Append(_workerDockAxis).Append('|')
               .Append(_workerDockUpAxis).Append('\n');
+            if (_hasAsteroidPos)
+                sb.Append("A|1|").Append(AmsProtocol.FmtD(_asteroidPos.X)).Append('|')
+                  .Append(AmsProtocol.FmtD(_asteroidPos.Y)).Append('|')
+                  .Append(AmsProtocol.FmtD(_asteroidPos.Z)).Append('\n');
             Storage = sb.ToString();
         }
 

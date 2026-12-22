@@ -21,10 +21,16 @@ namespace IngameScript
         public int TxTicks = 12;
 
         public double CruiseSpeed = 20.0;
+        public double OpenSpaceSpeed = 80.0;
+        public double InsideObbMaxSpeed = 3.5;
         public double BoreSpeed = 1.6;
         public double MineSpeed = 1.1;
         public double BackoutSpeed = 3.0;
         public double ApproachDist = 50.0;
+        public double HoverClearance = 25.0;
+        public double ShadowMinClearance = 40.0;
+        public double ShadowMaxClearance = 150.0;
+        public double AsteroidClearDist = 150.0;
         public double UndockDist = 14.0;
         public double DepleteDist = 9.0;
         public double DrillFullPct = 95.0;
@@ -60,10 +66,16 @@ namespace IngameScript
             TxTicks = 12;
 
             CruiseSpeed = 20.0;
+            OpenSpaceSpeed = 80.0;
+            InsideObbMaxSpeed = 3.5;
             BoreSpeed = 1.6;
             MineSpeed = 1.1;
             BackoutSpeed = 3.0;
             ApproachDist = 50.0;
+            HoverClearance = 25.0;
+            ShadowMinClearance = 40.0;
+            ShadowMaxClearance = 150.0;
+            AsteroidClearDist = 150.0;
             UndockDist = 14.0;
             DepleteDist = 9.0;
             DrillFullPct = 95.0;
@@ -97,14 +109,19 @@ namespace IngameScript
 
         public string BuildDefaultIni()
         {
-            StringBuilder sb = new StringBuilder(512);
+            StringBuilder sb = new StringBuilder(640);
             sb.AppendLine("[AMSW]");
             sb.AppendLine("ChannelTag=" + AmsProtocol.DefaultTag);
             sb.AppendLine("CruiseSpeed=20");
+            sb.AppendLine("OpenSpaceSpeed=80");
+            sb.AppendLine("InsideObbMaxSpeed=3.5");
             sb.AppendLine("BoreSpeed=1.6");
             sb.AppendLine("MineSpeed=1.1");
             sb.AppendLine("BackoutSpeed=3");
-            sb.AppendLine("HoverDist=50");
+            sb.AppendLine("HoverClearance=25");
+            sb.AppendLine("ShadowMinClearance=40");
+            sb.AppendLine("ShadowMaxClearance=150");
+            sb.AppendLine("AsteroidClearDist=150");
             sb.AppendLine("DepleteDist=9");
             sb.AppendLine("DrillFullPct=95");
             sb.AppendLine("LowBattPct=20");
@@ -152,44 +169,59 @@ namespace IngameScript
                 double cs = _ini.Get(Sec, "CruiseSpeed").ToDouble(CruiseSpeed);
                 if (cs >= 3 && cs <= 80) CruiseSpeed = cs;
 
+                double oss = _ini.Get(Sec, "OpenSpaceSpeed").ToDouble(OpenSpaceSpeed);
+                if (oss >= 10 && oss <= 100) OpenSpaceSpeed = oss;
+
+                double iom = _ini.Get(Sec, "InsideObbMaxSpeed").ToDouble(InsideObbMaxSpeed);
+                if (iom >= 1.0 && iom <= 10.0) InsideObbMaxSpeed = iom;
+
                 double bs = _ini.Get(Sec, "BoreSpeed").ToDouble(BoreSpeed);
                 if (bs >= 0.3 && bs <= 5) BoreSpeed = bs;
 
                 double ms = _ini.Get(Sec, "MineSpeed").ToDouble(MineSpeed);
                 if (ms >= 0.3 && ms <= 4) MineSpeed = ms;
 
-                double bo = _ini.Get(Sec, "BackoutSpeed").ToDouble(BackoutSpeed);
-                if (bo >= 0.5 && bo <= 10) BackoutSpeed = bo;
+                double bks = _ini.Get(Sec, "BackoutSpeed").ToDouble(BackoutSpeed);
+                if (bks >= 0.5 && bks <= 12) BackoutSpeed = bks;
 
-                double ad = _ini.Get(Sec, "HoverDist").ToDouble(ApproachDist);
-                if (ad >= 20 && ad <= 200) ApproachDist = ad;
+                double ad = _ini.Get(Sec, "HoverDist").ToDouble(_ini.Get(Sec, "ApproachDist").ToDouble(ApproachDist));
+                if (ad >= 15 && ad <= 120) ApproachDist = ad;
+
+                double hc = _ini.Get(Sec, "HoverClearance").ToDouble(HoverClearance);
+                if (hc >= 5 && hc <= 150) HoverClearance = hc;
+
+                double smin = _ini.Get(Sec, "ShadowMinClearance").ToDouble(ShadowMinClearance);
+                if (smin >= 15 && smin <= 150) ShadowMinClearance = smin;
+
+                double smax = _ini.Get(Sec, "ShadowMaxClearance").ToDouble(ShadowMaxClearance);
+                if (smax >= ShadowMinClearance && smax <= 300) ShadowMaxClearance = smax;
+
+                double acd = _ini.Get(Sec, "AsteroidClearDist").ToDouble(AsteroidClearDist);
+                if (acd >= 30 && acd <= 600) AsteroidClearDist = acd;
+
+                double ud = _ini.Get(Sec, "UndockDist").ToDouble(UndockDist);
+                if (ud >= 5 && ud <= 40) UndockDist = ud;
 
                 double dd = _ini.Get(Sec, "DepleteDist").ToDouble(DepleteDist);
-                if (dd >= 3 && dd <= 40) DepleteDist = dd;
+                if (dd >= 3 && dd <= 30) DepleteDist = dd;
 
                 double df = _ini.Get(Sec, "DrillFullPct").ToDouble(DrillFullPct);
                 if (df >= 50 && df <= 99.5) DrillFullPct = df;
 
-                int se = _ini.Get(Sec, "StoneEmptyTicks").ToInt32(StoneEmptyTicks);
-                if (se >= 5 && se <= 120) StoneEmptyTicks = se;
-
-                int ss = _ini.Get(Sec, "StoneStallTicks").ToInt32(StoneStallTicks);
-                if (ss >= 60 && ss <= 600) StoneStallTicks = ss;
-
                 double lb = _ini.Get(Sec, "LowBattPct").ToDouble(LowBattPct);
-                if (lb >= 5 && lb <= 50) LowBattPct = lb;
+                if (lb >= 5 && lb <= 60) LowBattPct = lb;
 
                 double lh = _ini.Get(Sec, "LowH2Pct").ToDouble(LowH2Pct);
-                if (lh >= 5 && lh <= 50) LowH2Pct = lh;
+                if (lh >= 5 && lh <= 60) LowH2Pct = lh;
 
-                int sh = _ini.Get(Sec, "MaxShafts").ToInt32(MaxShafts);
-                if (sh >= 1 && sh <= 61) MaxShafts = sh;
+                int maxS = _ini.Get(Sec, "MaxShafts").ToInt32(MaxShafts);
+                if (maxS >= 1 && maxS <= 61) MaxShafts = maxS;
 
                 double sp = _ini.Get(Sec, "ShaftSpacing").ToDouble(ShaftSpacingOverride);
-                if (sp >= 1.5 && sp <= 30) ShaftSpacingOverride = sp;
+                if (sp >= 1.5 && sp <= 20) ShaftSpacingOverride = sp;
 
                 double mds = _ini.Get(Sec, "MaxDockMotherSpeed").ToDouble(MaxDockMotherSpeed);
-                if (mds >= 0.5 && mds <= 50) MaxDockMotherSpeed = mds;
+                if (mds >= 0.5 && mds <= 40) MaxDockMotherSpeed = mds;
 
                 double mda = _ini.Get(Sec, "MaxDockMotherAngSpeed").ToDouble(MaxDockMotherAngSpeed);
                 if (mda >= 0.01 && mda <= 0.5) MaxDockMotherAngSpeed = mda;

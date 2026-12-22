@@ -86,7 +86,9 @@ namespace IngameScript
             Vector3D target = _undockStartPos + _undockAxis * _undockTargetDist;
             Vector3D pos = _blocks.Controller.GetPosition();
             double backedOut = Vector3D.Dot(pos - _undockStartPos, _undockAxis);
-            double undockSpeed = backedOut > 6.0 ? 6.5 : 3.5;
+            double undockSpeed = backedOut > 6.0 ? 6.5 : _cfg.InsideObbMaxSpeed;
+            if (IsInsideMotherObb(pos, _jobMotherCenter, _hasJobObb, _jobObbF, _jobObbU, _jobObbH))
+                undockSpeed = Math.Min(undockSpeed, _cfg.InsideObbMaxSpeed);
             _flight.FlyPointTo(_blocks, pos, target, Vector3D.Zero, undockSpeed,
                 _blocks.Controller.WorldMatrix, _undockFwd, _undockUp, true, 1.0, 2.0);
 
@@ -105,13 +107,21 @@ namespace IngameScript
         {
             if (CheckSafetyRtb(false)) return;
 
+            if (TickMotherDodge()) return;
+
             Vector3D target = _vein.CurrentStandoffPos();
             Vector3D pos = _blocks.Controller.GetPosition();
-            double safeSpeed = _flight.ComputeSafeTransitSpeed(_blocks, _cfg);
+            bool liveBcn = _hasBeacon && (_tick - _bcnTick) < 180 && _bcnHasObb;
+            Vector3D mCenter = liveBcn ? EstimateMotherCenter() : _jobMotherCenter;
+            bool mHasObb = liveBcn ? _bcnHasObb : _hasJobObb;
+            Vector3D mF = liveBcn ? _bcnObbF : _jobObbF;
+            Vector3D mU = liveBcn ? _bcnObbU : _jobObbU;
+            Vector3D mH = liveBcn ? _bcnObbH : _jobObbH;
+            double safeSpeed = ComputeTransitSpeed(pos, mCenter, mHasObb, mF, mU, mH);
 
             // From the hover point aim straight at the current lane's entry standoff; only hop a hull face if that line clips the mothership OBB
             bool isDetour;
-            Vector3D navTarget = RouteAroundMother(pos, target, _jobMotherCenter, _hasJobObb, _jobObbF, _jobObbU, _jobObbH, out isDetour);
+            Vector3D navTarget = RouteAroundMother(pos, target, mCenter, mHasObb, mF, mU, mH, out isDetour);
 
             Vector3D toNav = navTarget - pos;
             double navDist = toNav.Length();

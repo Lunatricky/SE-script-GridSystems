@@ -1,18 +1,39 @@
+using System.Collections.Generic;
 using System.Text;
 using Sandbox.ModAPI.Ingame;
 using VRage.Game.GUI.TextPanel;
+using VRageMath;
 
 namespace IngameScript
 {
     partial class Program
     {
         readonly StringBuilder _sb = new StringBuilder(512);
+        readonly Dictionary<long, Color> _savedLcdBg = new Dictionary<long, Color>(8);
         string _lastText = "";
+        int _lastWarnDisplayed = -1;
         bool _displayDirty = true;
 
         void UpdateDisplay()
         {
             _sb.Clear();
+            if (_warnLevel == 2)
+            {
+                _sb.Append("!!! COLLISION DANGER !!!\n")
+                   .Append("  ").Append(_warnWorkerName)
+                   .Append(" ").Append(_warnDist.ToString("0")).Append("m (Stop ")
+                   .Append(_warnStopDist.ToString("0")).Append("m, ")
+                   .Append(_warnCloseSpeed.ToString("0.0")).Append("m/s)\n");
+            }
+            else if (_warnLevel == 1)
+            {
+                _sb.Append("! COLLISION CAUTION !\n")
+                   .Append("  ").Append(_warnWorkerName)
+                   .Append(" ").Append(_warnDist.ToString("0")).Append("m (Stop ")
+                   .Append(_warnStopDist.ToString("0")).Append("m, ")
+                   .Append(_warnCloseSpeed.ToString("0.0")).Append("m/s)\n");
+            }
+
             _sb.Append("=== AMSM (Mining Mother) ===\n");
             if (_cfg.BadCustomData)
                 _sb.Append("WARN: Bad custom data (using last good)\n");
@@ -70,23 +91,43 @@ namespace IngameScript
             string text = _sb.ToString();
             Echo(text);
 
-            if (text == _lastText) return;
+            bool changed = (text != _lastText) || (_warnLevel != _lastWarnDisplayed);
+            if (!changed) return;
             _lastText = text;
+            _lastWarnDisplayed = _warnLevel;
 
-            WriteSurface(Me.GetSurface(0), text);
+            WriteSurface(Me.GetSurface(0), text, Me.EntityId, _warnLevel);
             for (int i = 0; i < _blocks.Lcds.Count; i++)
             {
                 IMyTextPanel lcd = _blocks.Lcds[i];
                 if (lcd != null && !lcd.Closed)
-                    WriteSurface(lcd, text);
+                    WriteSurface(lcd, text, lcd.EntityId, _warnLevel);
             }
         }
 
-        static void WriteSurface(IMyTextSurface surf, string text)
+        void WriteSurface(IMyTextSurface surf, string text, long id, int warnLevel)
         {
             if (surf == null) return;
             if (surf.ContentType != ContentType.TEXT_AND_IMAGE)
                 surf.ContentType = ContentType.TEXT_AND_IMAGE;
+            if (warnLevel > 0)
+            {
+                if (!_savedLcdBg.ContainsKey(id))
+                    _savedLcdBg[id] = surf.BackgroundColor;
+                Color bg = warnLevel == 2 ? Color.DarkRed : Color.DarkOrange;
+                if (surf.BackgroundColor != bg)
+                    surf.BackgroundColor = bg;
+            }
+            else
+            {
+                Color orig;
+                if (_savedLcdBg.TryGetValue(id, out orig))
+                {
+                    if (surf.BackgroundColor != orig)
+                        surf.BackgroundColor = orig;
+                    _savedLcdBg.Remove(id);
+                }
+            }
             surf.WriteText(text, false);
         }
     }

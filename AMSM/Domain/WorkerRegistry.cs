@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Text;
 using Sandbox.ModAPI.Ingame;
+using VRageMath;
 
 namespace IngameScript
 {
@@ -26,6 +27,11 @@ namespace IngameScript
         public bool WantsBeacon;
         public int LastBeaconTick;
         public int ActiveJobId;
+        public bool HasTelemetry;
+        public Vector3D Pos;
+        public Vector3D Vel;
+        public double MinerRadius;
+        public int TelemetryTick;
     }
 
     sealed class WorkerRegistry
