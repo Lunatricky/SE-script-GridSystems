@@ -17,7 +17,7 @@ namespace IngameScript
         public string SoundTag = "[AMS]";
         public double ScanRange = 2000.0;
         public double MaxChargeDist = 5000.0;
-        public double MaxDepth = 60.0;
+        public double MaxDepth = 10.0;
         public double StandoffDist = 16.0;
         public int TxTicks = 12;
         public int BeaconIntervalTicks = 75;
@@ -35,7 +35,7 @@ namespace IngameScript
             SoundTag = "[AMS]";
             ScanRange = 2000.0;
             MaxChargeDist = 5000.0;
-            MaxDepth = 60.0;
+            MaxDepth = 10.0;
             StandoffDist = 16.0;
             TxTicks = 12;
             BeaconIntervalTicks = 75;
@@ -61,7 +61,7 @@ namespace IngameScript
             sb.AppendLine("ChannelTag=" + AmsProtocol.DefaultTag);
             sb.AppendLine("ScanRange=2000");
             sb.AppendLine("MaxChargeDist=5000");
-            sb.AppendLine("MaxDepth=60");
+            sb.AppendLine("MaxDepth=10");
             sb.AppendLine("StandoffDist=16");
             sb.AppendLine("TxTicks=12");
             sb.AppendLine("BeaconIntervalTicks=75");

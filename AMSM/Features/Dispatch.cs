@@ -90,6 +90,7 @@ namespace IngameScript
                 string seeded = _cfg.LoadOrSeed(Me.CustomData); if (seeded != null) Me.CustomData = seeded;
                 _alert = _blocks.Scan(GridTerminalSystem, Me, _cfg);
                 _lastAction = "Blocks reloaded";
+                Save();
                 _displayDirty = true;
                 return;
             }

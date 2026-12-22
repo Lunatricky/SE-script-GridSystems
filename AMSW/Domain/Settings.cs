@@ -34,7 +34,8 @@ namespace IngameScript
         public double ShadowMaxClearance = 150.0;
         public double AsteroidClearDist = 150.0;
         public double UndockDist = 14.0;
-        public double DepleteDist = 9.0;
+        public double DepleteDist = 3.0;
+        public double StoneOnlyDist = 1.5;
         public double StuckSec = 20.0;
         public double DrillFullPct = 95.0;
         public int StoneEmptyTicks = 20;
@@ -85,7 +86,8 @@ namespace IngameScript
             ShadowMaxClearance = 150.0;
             AsteroidClearDist = 150.0;
             UndockDist = 14.0;
-            DepleteDist = 9.0;
+            DepleteDist = 3.0;
+            StoneOnlyDist = 1.5;
             StuckSec = 20.0;
             DrillFullPct = 95.0;
             StoneEmptyTicks = 20;
@@ -136,7 +138,8 @@ namespace IngameScript
             sb.AppendLine("ShadowMinClearance=40");
             sb.AppendLine("ShadowMaxClearance=150");
             sb.AppendLine("AsteroidClearDist=150");
-            sb.AppendLine("DepleteDist=9");
+            sb.AppendLine("DepleteDist=3");
+            sb.AppendLine("StoneOnlyDist=1.5");
             sb.AppendLine("StuckSec=20");
             sb.AppendLine("DrillFullPct=95");
             sb.AppendLine("LowBattPct=20");
@@ -226,7 +229,9 @@ namespace IngameScript
                 if (ud >= 5 && ud <= 40) UndockDist = ud;
 
                 double dd = _ini.Get(Sec, "DepleteDist").ToDouble(DepleteDist);
-                if (dd >= 3 && dd <= 30) DepleteDist = dd;
+                if (dd >= 1.5 && dd <= 30) DepleteDist = dd;
+                double sod = _ini.Get(Sec, "StoneOnlyDist").ToDouble(StoneOnlyDist);
+                if (sod >= 0.5 && sod <= 15) StoneOnlyDist = sod;
                 double ss = _ini.Get(Sec, "StuckSec").ToDouble(StuckSec);
                 if (ss >= 5 && ss <= 120) StuckSec = ss;
 

@@ -29,7 +29,7 @@ namespace IngameScript
         public double SpacingY = 3.2;
         public bool HexPacking = true;
         public double StandoffDist = 16.0;
-        public double MaxDepth = 60.0;
+        public double MaxDepth = 10.0;
         public int MaxShafts = 19;
 
         public int CurrentQ;
@@ -48,7 +48,7 @@ namespace IngameScript
             SpacingY = spacingY > 1.5 ? spacingY : 3.2;
             HexPacking = hexPacking;
             StandoffDist = standoff > 6.0 ? standoff : 16.0;
-            MaxDepth = maxDepth > 5.0 ? maxDepth : 60.0;
+            MaxDepth = maxDepth >= 5.0 ? maxDepth : 10.0;
             MaxShafts = maxShafts > 0 ? maxShafts : 19;
 
             // Deterministic locked orthonormal frame from camera->lidar DigDir; constant across all shafts and resumes

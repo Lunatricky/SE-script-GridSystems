@@ -16,6 +16,8 @@ namespace IngameScript
         const int ApproachCycleTicks = 12;
         const int StallDetectTicks = 120;
         const int WiggleStageTicks = 90;
+        const int StoneOnlyExitTicks = 180;
+        const int StoneSeenBridgeTicks = 90;
 
         Vector3D _undockStartPos;
         Vector3D _undockAxis;
@@ -53,6 +55,9 @@ namespace IngameScript
         double _currentDepth;
         double _lastOreDepth;
         double _lastNonStoneOre;
+        double _lastStoneAmount;
+        int _lastStoneSeenTick = -9999;
+        int _stoneOnlyTicks;
         bool _shaftFoundOre;
         MinerState _resumeAfterEject = MinerState.BoringToOre;
 
@@ -338,7 +343,12 @@ namespace IngameScript
                 _stuckRefDepth = startDepth;
                 _stuckTicks = 0;
                 ResetShaftRecovery(startDepth);
-                _lastNonStoneOre = _inv.GetNonStoneOreAmount(_blocks);
+                double initOre, initStone;
+                _inv.GetOreAndStoneAmounts(_blocks, out initOre, out initStone);
+                _lastNonStoneOre = initOre;
+                _lastStoneAmount = initStone;
+                _lastStoneSeenTick = -9999;
+                _stoneOnlyTicks = 0;
                 _inv.ResetEjectorCounters();
                 if (_blocks.HasStoneEjector) _flight.EnableStoneEjector(_blocks, true);
                 SetState(digState);
@@ -377,12 +387,15 @@ namespace IngameScript
             Vector3D rel = pos - entry;
             _currentDepth = Vector3D.Dot(rel, _vein.DigDir);
 
-            // Check non-stone ore delta
-            double oreNow = _inv.GetNonStoneOreAmount(_blocks);
-            if (oreNow > _lastNonStoneOre + 0.5)
+            // Check non-stone ore and stone deltas (handles both accumulating and actively ejected stone)
+            double oreNow, stoneNow;
+            _inv.GetOreAndStoneAmounts(_blocks, out oreNow, out stoneNow);
+            bool gotOre = oreNow > _lastNonStoneOre + 0.5;
+            if (gotOre)
             {
                 _lastNonStoneOre = oreNow;
                 _lastOreDepth = _currentDepth;
+                _stoneOnlyTicks = 0;
                 if (!_shaftFoundOre)
                 {
                     _shaftFoundOre = true;
@@ -392,6 +405,19 @@ namespace IngameScript
             else if (oreNow < _lastNonStoneOre)
             {
                 _lastNonStoneOre = oreNow;
+            }
+
+            bool stoneGained = stoneNow > _lastStoneAmount + 0.5;
+            if (stoneGained || stoneNow < _lastStoneAmount)
+                _lastStoneAmount = stoneNow;
+            bool ejectorActive = _blocks.HasStoneEjector && _inv.GetEjectorVolume(_blocks) > 0.0001;
+            if (stoneGained || ejectorActive)
+                _lastStoneSeenTick = _tick;
+
+            if (!gotOre && _shaftFoundOre && _rockContacted)
+            {
+                if ((_tick - _lastStoneSeenTick) <= StoneSeenBridgeTicks)
+                    _stoneOnlyTicks++;
             }
 
             // Overall net progress guard (StuckSec)
@@ -425,7 +451,10 @@ namespace IngameScript
             else
             {
                 double sinceOre = _currentDepth - _lastOreDepth;
-                if (sinceOre >= _cfg.DepleteDist || _currentDepth >= _vein.MaxDepth + 30.0)
+                bool stoneOnlyExit = _rockContacted
+                    && sinceOre >= _cfg.StoneOnlyDist
+                    && _stoneOnlyTicks >= StoneOnlyExitTicks;
+                if (stoneOnlyExit || sinceOre >= _cfg.DepleteDist || _currentDepth >= _vein.MaxDepth + 30.0)
                 {
                     _flight.SetDrills(_blocks, false);
                     ResetShaftRecovery(_currentDepth);

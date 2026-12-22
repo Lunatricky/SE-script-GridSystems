@@ -81,34 +81,37 @@ namespace IngameScript
             max += (double)inv.MaxVolume;
         }
 
-        // Sums non-stone Ore items across drills, cargo containers, and docking connector
-        public double GetNonStoneOreAmount(WorkerBlocks blocks)
+        // Sums non-stone Ore and Stone across drills, cargo containers, docking connector, and ejectors
+        public void GetOreAndStoneAmounts(WorkerBlocks blocks, out double nonStoneOre, out double stone)
         {
-            double total = 0;
+            nonStoneOre = 0;
+            stone = 0;
             for (int i = 0; i < blocks.Drills.Count; i++)
-                total += SumNonStoneOre(blocks.Drills[i]);
+                AddOreAndStone(blocks.Drills[i], ref nonStoneOre, ref stone, true);
             for (int i = 0; i < blocks.Cargo.Count; i++)
-                total += SumNonStoneOre(blocks.Cargo[i]);
+                AddOreAndStone(blocks.Cargo[i], ref nonStoneOre, ref stone, true);
             if (blocks.DockConnector != null)
-                total += SumNonStoneOre(blocks.DockConnector);
-            return total;
+                AddOreAndStone(blocks.DockConnector, ref nonStoneOre, ref stone, true);
+            for (int i = 0; i < blocks.EjectConnectors.Count; i++)
+                AddOreAndStone(blocks.EjectConnectors[i], ref nonStoneOre, ref stone, false);
         }
 
-        double SumNonStoneOre(IMyTerminalBlock b)
+        void AddOreAndStone(IMyTerminalBlock b, ref double nonStoneOre, ref double stone, bool countNonStone)
         {
-            if (b == null || b.Closed || b.InventoryCount == 0) return 0;
+            if (b == null || b.Closed || b.InventoryCount == 0) return;
             IMyInventory inv = b.GetInventory(0);
-            if (inv == null) return 0;
+            if (inv == null) return;
             _items.Clear();
             inv.GetItems(_items);
-            double sum = 0;
             for (int i = 0; i < _items.Count; i++)
             {
                 MyItemType t = _items[i].Type;
-                if (t.TypeId == "MyObjectBuilder_Ore" && t.SubtypeId != "Stone")
-                    sum += (double)_items[i].Amount;
+                if (t.TypeId != "MyObjectBuilder_Ore") continue;
+                if (t.SubtypeId == "Stone")
+                    stone += (double)_items[i].Amount;
+                else if (countNonStone)
+                    nonStoneOre += (double)_items[i].Amount;
             }
-            return sum;
         }
 
         public double GetEjectorVolume(WorkerBlocks blocks)
