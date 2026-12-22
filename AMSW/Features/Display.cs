@@ -17,7 +17,7 @@ namespace IngameScript
             if (_cfg.BadCustomData)
                 _sb.Append("WARN: Bad custom data (using last good)\n");
 
-            _sb.Append("State: ").Append(MinerLabels.StateLabel(_state)).Append(!_rockContacted && (_state == MinerState.BoringToOre || _state == MinerState.MiningOre) ? (_rockAheadSlowing ? " (approach: rock)" : " (approach)") : "").Append("\n");
+            _sb.Append("State: ").Append(MinerLabels.StateLabel(_state)).Append(!_rockContacted && (_state == MinerState.BoringToOre || _state == MinerState.MiningOre) ? (_rockAheadSlowing ? " (approach: rock)" : " (approach)") : (_clearingOverburden ? " (clearing)" : "")).Append("\n");
             if (_rtb != RtbReason.None)
                 _sb.Append("RTB: ").Append(MinerLabels.RtbLabel(_rtb)).Append("\n");
             else if (_lastRtb != RtbReason.None && (_state == MinerState.Docked || _state == MinerState.Idle))

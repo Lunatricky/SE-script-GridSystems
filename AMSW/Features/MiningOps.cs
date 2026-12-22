@@ -63,6 +63,15 @@ namespace IngameScript
         int _lastStoneSeenTick = -9999;
         int _stoneOnlyTicks;
         bool _shaftFoundOre;
+        bool _clearingOverburden;
+
+        double EffectiveClearMargin()
+        {
+            if (_cfg.ClearMargin > 0.1) return _cfg.ClearMargin;
+            bool isLarge = _blocks.Controller != null && !_blocks.Controller.Closed
+                && _blocks.Controller.CubeGrid.GridSizeEnum == VRage.Game.MyCubeSize.Large;
+            return isLarge ? 7.0 : 4.0;
+        }
         MinerState _resumeAfterEject = MinerState.BoringToOre;
 
         double _stuckRefDepth;
@@ -196,6 +205,9 @@ namespace IngameScript
                     _stoneOnlyTicks = 0;
                     _inv.ResetEjectorCounters();
                     if (_blocks.HasStoneEjector) _flight.EnableStoneEjector(_blocks, true);
+                    _blocks.SetSensorApproachBox(0, 2.0);
+                    _approachSensorArmed = true;
+                    _approachSensorSettleUntil = _tick + 6;
                     SetState(savedHadOre ? MinerState.MiningOre : MinerState.BoringToOre);
                 }
                 else if (depth > -_vein.StandoffDist - 3.0 && depth <= 0.5 && latDist < 2.5)
@@ -424,9 +436,9 @@ namespace IngameScript
                 _blocks.Controller.WorldMatrix, _vein.DigDir, _vein.UpAxis, true, 1.2, 2.2, capPct, capAccel);
 
             double distToStandoff = Vector3D.Distance(pos, target);
-            if (!_approachSensorArmed && distToStandoff < 4.0 && _blocks.SensorOk())
+            if (!_approachSensorArmed && _blocks.SensorOk())
             {
-                _blocks.SetSensorApproachBox(0, 2.5);
+                _blocks.SetSensorApproachBox(0, 2.0);
                 _approachSensorArmed = true;
                 _approachSensorSettleUntil = _tick + 6;
             }
@@ -472,7 +484,6 @@ namespace IngameScript
         {
             if (CheckSafetyRtb(true)) return;
 
-            _flight.SetDrills(_blocks, true);
             if (_blocks.HasStoneEjector) _flight.EnableStoneEjector(_blocks, true);
 
             // Check drill fullness (drills fill last)
@@ -512,6 +523,7 @@ namespace IngameScript
                 if (!_shaftFoundOre)
                 {
                     _shaftFoundOre = true;
+                    _vein.NoteOreStartDepth(_currentDepth);
                     Save();
                     if (!isMiningOre) SetState(MinerState.MiningOre);
                 }
@@ -577,8 +589,14 @@ namespace IngameScript
                 }
             }
 
-            // Sensor-managed approach speed (6 m/s through open/already-mined tunnel) or locked MineSpeed
-            double fwdSpeed = _rockContacted ? _cfg.MineSpeed : RockApproachSpeed();
+            // Fast TerrainClearingMode overburden clearing until MinOreStartDepth - EffectiveClearMargin()
+            double clearStop = _vein.HasOreStartDepth ? (_vein.MinOreStartDepth - EffectiveClearMargin()) : -1.0;
+            bool clearOverburden = _rockContacted && !_shaftFoundOre && _vein.HasOreStartDepth && clearStop > 0.5 && _currentDepth < clearStop;
+            if (clearOverburden != _clearingOverburden) { _clearingOverburden = clearOverburden; _displayDirty = true; }
+            _flight.SetDrills(_blocks, true, clearOverburden);
+
+            // Sensor-managed approach speed (6 m/s through open/already-mined tunnel), fast overburden clearing, or locked MineSpeed
+            double fwdSpeed = _rockContacted ? (clearOverburden ? _cfg.ClearSpeed : _cfg.MineSpeed) : RockApproachSpeed();
             TickShaftMotion(pos, _currentDepth, fwdSpeed, +1, true);
         }
 
@@ -786,7 +804,7 @@ namespace IngameScript
                 _approachSensorArmed = false;
                 _lastApproachLook = 0;
                 _lastApproachTargetSpeed = _cfg.MineSpeed;
-                _blocks.SetSensorBox(50, _cfg.SensorMargin);
+                _blocks.SetSensorApproachBox(0, 1.5);
                 _displayDirty = true;
                 return _cfg.MineSpeed;
             }

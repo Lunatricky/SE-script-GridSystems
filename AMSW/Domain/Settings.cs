@@ -25,6 +25,8 @@ namespace IngameScript
         public double InsideObbMaxSpeed = 3.5;
                 public double MineSpeed = 0.3;
         public double RockApproachSpeed = 6.0;
+        public double ClearSpeed = 1.2;
+        public double ClearMargin = 0.0;
         public double BackoutSpeed = 3.0;
         public double ShaftThrustCapPct = 25.0;
         public double ShaftMaxAccel = 2.5;
@@ -77,6 +79,8 @@ namespace IngameScript
             InsideObbMaxSpeed = 3.5;
                         MineSpeed = 0.3;
                         RockApproachSpeed = 6.0;
+            ClearSpeed = 1.2;
+            ClearMargin = 0.0;
             BackoutSpeed = 3.0;
             ShaftThrustCapPct = 25.0;
             ShaftMaxAccel = 2.5;
@@ -131,6 +135,8 @@ namespace IngameScript
             sb.AppendLine("InsideObbMaxSpeed=3.5");
                         sb.AppendLine("MineSpeed=0.3");
                         sb.AppendLine("RockApproachSpeed=6");
+            sb.AppendLine("ClearSpeed=1.2");
+            sb.AppendLine("ClearMargin=0");
             sb.AppendLine("BackoutSpeed=3");
             sb.AppendLine("ShaftThrustCapPct=25");
             sb.AppendLine("ShaftMaxAccel=2.5");
@@ -200,6 +206,10 @@ namespace IngameScript
                 if (ms >= 0.1 && ms <= 4) MineSpeed = ms;
                 double ra = _ini.Get(Sec, "RockApproachSpeed").ToDouble(RockApproachSpeed);
                 if (ra >= 0.5 && ra <= 15) RockApproachSpeed = ra;
+                double clr = _ini.Get(Sec, "ClearSpeed").ToDouble(ClearSpeed);
+                if (clr >= 0.3 && clr <= 3.0) ClearSpeed = clr;
+                double clm = _ini.Get(Sec, "ClearMargin").ToDouble(ClearMargin);
+                if (clm == 0.0 || (clm >= 2.0 && clm <= 20.0)) ClearMargin = clm;
 
                 double bks = _ini.Get(Sec, "BackoutSpeed").ToDouble(BackoutSpeed);
                 if (bks >= 0.5 && bks <= 12) BackoutSpeed = bks;

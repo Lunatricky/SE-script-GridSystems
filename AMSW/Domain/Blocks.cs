@@ -29,6 +29,7 @@ namespace IngameScript
         public long SavedDockConnId;
         public double MinerRadius = 4.0;
         public double SensorNoseOffset = 2.0;
+        public double SensorDrillTipOffset = 2.0;
 
         public readonly List<IMyShipDrill> Drills = new List<IMyShipDrill>(16);
         // Drill-array geometric center in controller-local axes: X=Right, Y=Up, Z=Forward
@@ -478,8 +479,8 @@ namespace IngameScript
                 AutoShaftSpacing = Math.Min(AutoSpacingX, AutoSpacingY);
             }
 
-            // Build inset approach sensor box(es) strictly inside the drill cutout envelope (sqrt(2)*0.65 = 0.92 < 1.0)
-            double insetRad = drillRad * 0.65;
+            // Build inset approach sensor box(es) strictly inside the physical drill head silhouette (0.30m/0.40m inside outer drill faces)
+            double insetRad = isLarge ? 0.85 : 0.45;
             if (!IsHexDrillHead)
             {
                 ApproachBoxCount = 1;
@@ -595,6 +596,7 @@ namespace IngameScript
             Vector3D gridCenter, halfExt;
             AmsProtocol.ComputeGridBounds(me.CubeGrid, out gridCenter, out halfExt, out MinerRadius);
             SensorNoseOffset = 2.0;
+            SensorDrillTipOffset = 2.0;
 
             ApplyTagFilter(_allSensors, _filtSensors, cfg.SensorTag);
             if (_filtSensors.Count == 0) return;
@@ -648,6 +650,16 @@ namespace IngameScript
             double distDown = DistToGridEdge(wm, gridCenter, halfExt, sensorPos, refMat.Down);
 
             SensorNoseOffset = distFwd;
+            double drillTipFwd = double.MinValue;
+            double drillHalfLen = (me.CubeGrid.GridSizeEnum == VRage.Game.MyCubeSize.Large) ? 2.5 : 1.5;
+            for (int i = 0; i < Drills.Count; i++)
+            {
+                IMyShipDrill d = Drills[i];
+                if (d == null || d.Closed || !d.IsFunctional) continue;
+                double tip = Vector3D.Dot(d.GetPosition() - sensorPos, refMat.Forward) + drillHalfLen;
+                if (tip > drillTipFwd) drillTipFwd = tip;
+            }
+            SensorDrillTipOffset = drillTipFwd > double.MinValue ? Math.Max(0.1, drillTipFwd) : Math.Max(0.1, distFwd);
 
             _sB = distBack; _sL = distLeft; _sR = distRight; _sU = distUp; _sD = distDown;
             SetSensorBox(50, cfg.SensorMargin);
@@ -703,8 +715,8 @@ namespace IngameScript
             double sX = Vector3D.Dot(sRel, refMat.Right);
             double sY = Vector3D.Dot(sRel, refMat.Up);
 
-            float extFwd = (float)FlightMath.Clamp(SensorNoseOffset + lookahead, 1.0, 50.0);
-            float extBack = 0.2f;
+            float extFwd = (float)FlightMath.Clamp(SensorDrillTipOffset + lookahead, 0.5, 50.0);
+            float extBack = 0.1f;
             float extRight = (float)FlightMath.Clamp(box.MaxX - sX, 0.1, 50.0);
             float extLeft = (float)FlightMath.Clamp(sX - box.MinX, 0.1, 50.0);
             float extUp = (float)FlightMath.Clamp(box.MaxY - sY, 0.1, 50.0);
@@ -717,12 +729,12 @@ namespace IngameScript
             float wantTop = MapFaceExtent(sm.Up, refMat, extFwd, extBack, extLeft, extRight, extUp, extDown);
             float wantBottom = MapFaceExtent(sm.Down, refMat, extFwd, extBack, extLeft, extRight, extUp, extDown);
 
-            if (Math.Abs(AvoidSensor.FrontExtend - wantFront) > 0.15f) AvoidSensor.FrontExtend = wantFront;
-            if (Math.Abs(AvoidSensor.BackExtend - wantBack) > 0.15f) AvoidSensor.BackExtend = wantBack;
-            if (Math.Abs(AvoidSensor.RightExtend - wantRight) > 0.15f) AvoidSensor.RightExtend = wantRight;
-            if (Math.Abs(AvoidSensor.LeftExtend - wantLeft) > 0.15f) AvoidSensor.LeftExtend = wantLeft;
-            if (Math.Abs(AvoidSensor.TopExtend - wantTop) > 0.15f) AvoidSensor.TopExtend = wantTop;
-            if (Math.Abs(AvoidSensor.BottomExtend - wantBottom) > 0.15f) AvoidSensor.BottomExtend = wantBottom;
+            if (Math.Abs(AvoidSensor.FrontExtend - wantFront) > 0.1f) AvoidSensor.FrontExtend = wantFront;
+            if (Math.Abs(AvoidSensor.BackExtend - wantBack) > 0.1f) AvoidSensor.BackExtend = wantBack;
+            if (Math.Abs(AvoidSensor.RightExtend - wantRight) > 0.1f) AvoidSensor.RightExtend = wantRight;
+            if (Math.Abs(AvoidSensor.LeftExtend - wantLeft) > 0.1f) AvoidSensor.LeftExtend = wantLeft;
+            if (Math.Abs(AvoidSensor.TopExtend - wantTop) > 0.1f) AvoidSensor.TopExtend = wantTop;
+            if (Math.Abs(AvoidSensor.BottomExtend - wantBottom) > 0.1f) AvoidSensor.BottomExtend = wantBottom;
         }
 
         readonly double[] _dmgAxis = new double[6];

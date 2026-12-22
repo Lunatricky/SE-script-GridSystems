@@ -139,12 +139,14 @@ namespace IngameScript
             LastAlignErrRad = FlightMath.ApplyGyroAlignment(b.Gyros, alignRefMatrix, desiredFwd, desiredUp, true, 2.0, 12.0, out LastFwdErrRad, out LastRollErrRad);
         }
 
-        public void SetDrills(WorkerBlocks b, bool on)
+        public void SetDrills(WorkerBlocks b, bool on, bool terrainClearing = false)
         {
+            bool wantClear = on && terrainClearing;
             for (int i = 0; i < b.Drills.Count; i++)
             {
                 IMyShipDrill d = b.Drills[i];
                 if (d == null || d.Closed) continue;
+                if (d.TerrainClearingMode != wantClear) d.TerrainClearingMode = wantClear;
                 if (d.Enabled != on) d.Enabled = on;
             }
         }

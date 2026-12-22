@@ -37,6 +37,19 @@ namespace IngameScript
         public int CurrentR;
         public int ShaftIndex;
         public bool AnyOreFoundInVein;
+        public double MinOreStartDepth = -1.0;
+
+        public bool HasOreStartDepth
+        {
+            get { return MinOreStartDepth >= 0.0; }
+        }
+
+        public void NoteOreStartDepth(double depth)
+        {
+            double d = depth > 0.0 ? depth : 0.0;
+            if (MinOreStartDepth < 0.0 || d < MinOreStartDepth)
+                MinOreStartDepth = d;
+        }
 
         public bool HasPlan
         {
@@ -55,6 +68,7 @@ namespace IngameScript
             CurrentR = 0;
             ShaftIndex = 0;
             AnyOreFoundInVein = false;
+            MinOreStartDepth = -1.0;
         }
 
         public bool MatchesTarget(Vector3D hit, Vector3D digDir)
@@ -92,6 +106,7 @@ namespace IngameScript
             CurrentR = 0;
             ShaftIndex = 1;
             AnyOreFoundInVein = false;
+            MinOreStartDepth = -1.0;
             MarkVisited(0, 0);
         }
 
@@ -118,6 +133,7 @@ namespace IngameScript
             AppendCellList(sb, _visited);
             sb.Append('|');
             AppendCellList(sb, _frontier);
+            sb.Append('|').Append(AmsProtocol.FmtD(MinOreStartDepth));
             sb.Append('\n');
         }
 
@@ -166,6 +182,10 @@ namespace IngameScript
 
             ParseCellList(p[17], _visited);
             ParseCellList(p[18], _frontier);
+            MinOreStartDepth = -1.0;
+            double minOre;
+            if (p.Length >= 20 && AmsProtocol.TryParseDouble(p[19], out minOre) && minOre >= 0.0)
+                MinOreStartDepth = minOre;
             if (_visited.Count == 0) MarkVisited(CurrentQ, CurrentR);
             if (ShaftIndex < _visited.Count) ShaftIndex = _visited.Count;
             return true;
