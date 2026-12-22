@@ -111,7 +111,7 @@ namespace IngameScript
 
             if (TickMotherDodge()) return;
 
-            Vector3D target = _vein.CurrentStandoffPos();
+            Vector3D target = _blocks.ControllerTargetForDrillPoint(_vein.CurrentStandoffPos(), _vein.DigDir, _vein.UpAxis);
             Vector3D pos = _blocks.Controller.GetPosition();
             bool liveBcn = _hasBeacon && (_tick - _bcnTick) < 180 && _bcnHasObb;
             Vector3D mCenter = liveBcn ? EstimateMotherCenter() : _jobMotherCenter;
@@ -150,7 +150,7 @@ namespace IngameScript
         {
             if (CheckSafetyRtb(false)) return;
 
-            Vector3D target = _vein.CurrentStandoffPos();
+            Vector3D target = _blocks.ControllerTargetForDrillPoint(_vein.CurrentStandoffPos(), _vein.DigDir, _vein.UpAxis);
             Vector3D pos = _blocks.Controller.GetPosition();
             _flight.FlyPointTo(_blocks, pos, target, Vector3D.Zero, 4.0,
                 _blocks.Controller.WorldMatrix, _vein.DigDir, _vein.UpAxis, true, 1.2, 2.2);
@@ -161,7 +161,7 @@ namespace IngameScript
                 _shaftFoundOre = false;
                 _currentDepth = 0;
                 _lastOreDepth = 0;
-                _stuckRefDepth = Vector3D.Dot(pos - _vein.CurrentEntryPos(), _vein.DigDir);
+                _stuckRefDepth = Vector3D.Dot(_blocks.GetDrillCenterWorld() - _vein.CurrentEntryPos(), _vein.DigDir);
                 _stuckTicks = 0;
                 _lastNonStoneOre = _inv.GetNonStoneOreAmount(_blocks);
                 _inv.ResetEjectorCounters();
@@ -196,8 +196,8 @@ namespace IngameScript
                 }
             }
 
-            // Compute depth along DigDir relative to CurrentEntryPos
-            Vector3D pos = _blocks.Controller.GetPosition();
+            // Compute drill-center depth along DigDir relative to CurrentEntryPos
+            Vector3D pos = _blocks.GetDrillCenterWorld();
             Vector3D entry = _vein.CurrentEntryPos();
             Vector3D rel = pos - entry;
             _currentDepth = Vector3D.Dot(rel, _vein.DigDir);
@@ -259,7 +259,7 @@ namespace IngameScript
             }
 
             // Hold lateral centerline + advance smoothly along DigDir
-            double fwdSpeed = _shaftFoundOre ? _cfg.MineSpeed : _cfg.BoreSpeed;
+            double fwdSpeed = _cfg.MineSpeed;
             Vector3D centerline = entry + _vein.DigDir * _currentDepth;
             Vector3D latErr = centerline - pos;
             Vector3D desVel = _vein.DigDir * fwdSpeed + latErr * 1.4;
@@ -274,8 +274,8 @@ namespace IngameScript
             _flight.SetDrills(_blocks, false);
             _flight.EnableStoneEjector(_blocks, true);
 
-            // Hold position smoothly on tunnel centerline
-            Vector3D pos = _blocks.Controller.GetPosition();
+            // Hold drill center smoothly on tunnel centerline
+            Vector3D pos = _blocks.GetDrillCenterWorld();
             Vector3D entry = _vein.CurrentEntryPos();
             double d = Vector3D.Dot(pos - entry, _vein.DigDir);
             Vector3D holdPos = entry + _vein.DigDir * d;
@@ -310,7 +310,7 @@ namespace IngameScript
             if (_blocks.Controller == null) { SetState(MinerState.Stopped); return; }
             _flight.SetDrills(_blocks, false);
 
-            Vector3D pos = _blocks.Controller.GetPosition();
+            Vector3D pos = _blocks.GetDrillCenterWorld();
             Vector3D entry = _vein.CurrentEntryPos();
             Vector3D standoff = _vein.CurrentStandoffPos();
             double depth = Vector3D.Dot(pos - entry, _vein.DigDir);

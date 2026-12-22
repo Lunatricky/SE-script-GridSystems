@@ -31,6 +31,8 @@ namespace IngameScript
         public double SensorNoseOffset = 2.0;
 
         public readonly List<IMyShipDrill> Drills = new List<IMyShipDrill>(16);
+        // Drill-array geometric center in controller-local axes: X=Right, Y=Up, Z=Forward
+        public Vector3D DrillCenterLocal;
         public readonly List<IMyCargoContainer> Cargo = new List<IMyCargoContainer>(16);
         public readonly List<IMyShipConnector> EjectConnectors = new List<IMyShipConnector>(4);
         public readonly List<IMyConveyorSorter> StoneSorters = new List<IMyConveyorSorter>(4);
@@ -325,8 +327,43 @@ namespace IngameScript
                 SavedDockConnId = DockConnector.EntityId;
         }
 
+        void ComputeDrillCenter()
+        {
+            DrillCenterLocal = Vector3D.Zero;
+            if (Controller == null) return;
+            MatrixD m = Controller.WorldMatrix;
+            Vector3D sum = Vector3D.Zero;
+            int n = 0;
+            for (int i = 0; i < Drills.Count; i++)
+            {
+                IMyShipDrill d = Drills[i];
+                if (d == null || d.Closed || !d.IsFunctional) continue;
+                sum += d.GetPosition();
+                n++;
+            }
+            if (n == 0) return;
+            Vector3D off = sum / n - m.Translation;
+            DrillCenterLocal = new Vector3D(Vector3D.Dot(off, m.Right), Vector3D.Dot(off, m.Up), Vector3D.Dot(off, m.Forward));
+        }
+
+        public Vector3D GetDrillCenterWorld()
+        {
+            if (Controller == null) return Vector3D.Zero;
+            MatrixD m = Controller.WorldMatrix;
+            return m.Translation + m.Right * DrillCenterLocal.X + m.Up * DrillCenterLocal.Y + m.Forward * DrillCenterLocal.Z;
+        }
+
+        // Controller position that puts the drill center on drillTarget once aligned to (shaftFwd, shaftUp); Cross(Fwd, Up) == Right
+        public Vector3D ControllerTargetForDrillPoint(Vector3D drillTarget, Vector3D shaftFwd, Vector3D shaftUp)
+        {
+            Vector3D right = Vector3D.Normalize(Vector3D.Cross(shaftFwd, shaftUp));
+            Vector3D up = Vector3D.Cross(right, shaftFwd);
+            return drillTarget - (right * DrillCenterLocal.X + up * DrillCenterLocal.Y + shaftFwd * DrillCenterLocal.Z);
+        }
+
         void ComputeDrillSpacing(WorkerSettings cfg)
         {
+            ComputeDrillCenter();
             if (cfg.ShaftSpacingOverride > 0.5)
             {
                 AutoShaftSpacing = cfg.ShaftSpacingOverride;
