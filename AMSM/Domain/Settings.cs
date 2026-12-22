@@ -16,6 +16,7 @@ namespace IngameScript
         public string LcdTag = "[AMS]";
         public string SoundTag = "[AMS]";
         public double ScanRange = 2000.0;
+        public double MaxChargeDist = 5000.0;
         public double MaxDepth = 60.0;
         public double StandoffDist = 16.0;
         public int TxTicks = 12;
@@ -33,6 +34,7 @@ namespace IngameScript
             LcdTag = "[AMS]";
             SoundTag = "[AMS]";
             ScanRange = 2000.0;
+            MaxChargeDist = 5000.0;
             MaxDepth = 60.0;
             StandoffDist = 16.0;
             TxTicks = 12;
@@ -58,6 +60,7 @@ namespace IngameScript
             sb.AppendLine("[AMSM]");
             sb.AppendLine("ChannelTag=" + AmsProtocol.DefaultTag);
             sb.AppendLine("ScanRange=2000");
+            sb.AppendLine("MaxChargeDist=5000");
             sb.AppendLine("MaxDepth=60");
             sb.AppendLine("StandoffDist=16");
             sb.AppendLine("TxTicks=12");
@@ -97,6 +100,8 @@ namespace IngameScript
 
                 double sr = _ini.Get(Sec, "ScanRange").ToDouble(ScanRange);
                 if (sr >= 50 && sr <= 20000) ScanRange = sr;
+                double mcd = _ini.Get(Sec, "MaxChargeDist").ToDouble(MaxChargeDist);
+                if (mcd >= 100 && mcd <= 50000) MaxChargeDist = mcd;
 
                 double md = _ini.Get(Sec, "MaxDepth").ToDouble(MaxDepth);
                 if (md >= 5 && md <= 500) MaxDepth = md;

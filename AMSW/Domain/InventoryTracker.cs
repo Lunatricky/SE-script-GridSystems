@@ -45,6 +45,33 @@ namespace IngameScript
             return max > 0.0001 ? (cur / max) : 0.0;
         }
 
+        // Drill + cargo fill ignoring Stone (resume check after unloading)
+        public double GetResumeFillRatio(WorkerBlocks blocks)
+        {
+            double cur = 0, max = 0;
+            for (int i = 0; i < blocks.Drills.Count; i++) AddNonStoneVol(blocks.Drills[i], ref cur, ref max);
+            for (int i = 0; i < blocks.Cargo.Count; i++) AddNonStoneVol(blocks.Cargo[i], ref cur, ref max);
+            return max > 0.0001 ? (cur / max) : 0.0;
+        }
+
+        void AddNonStoneVol(IMyTerminalBlock b, ref double cur, ref double max)
+        {
+            if (b == null || b.Closed || !b.IsFunctional || b.InventoryCount == 0) return;
+            IMyInventory inv = b.GetInventory(0);
+            if (inv == null) return;
+            double v = (double)inv.CurrentVolume;
+            _items.Clear();
+            inv.GetItems(_items);
+            for (int i = 0; i < _items.Count; i++)
+            {
+                MyItemType t = _items[i].Type;
+                if (t.TypeId == "MyObjectBuilder_Ore" && t.SubtypeId == "Stone")
+                    v -= (double)_items[i].Amount * t.GetItemInfo().Volume;
+            }
+            cur += v > 0 ? v : 0;
+            max += (double)inv.MaxVolume;
+        }
+
         static void AddVol(IMyTerminalBlock b, ref double cur, ref double max)
         {
             if (b == null || b.Closed || !b.IsFunctional || b.InventoryCount == 0) return;

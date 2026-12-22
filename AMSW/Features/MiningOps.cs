@@ -49,6 +49,8 @@ namespace IngameScript
         double _resumeShaftDepth;
         int _resumeReadyTick = -1;
         int _resumeCargo, _resumeBatt, _resumeH2 = -1;
+        int _resumeBestBatt = -1, _resumeBestH2 = -1, _resumeProgTick = -1;
+        string _resumeWhy = "";
         bool _hasDockRef;
         MatrixD _dockRefMat;
 
@@ -62,7 +64,23 @@ namespace IngameScript
             _resumeJobPending = false;
             _resumeShaftHadOre = false;
             _resumeShaftDepth = 0;
+            ResetResumeWait();
+        }
+
+        void ResetResumeWait()
+        {
             _resumeReadyTick = -1;
+            _resumeBestBatt = -1;
+            _resumeBestH2 = -1;
+            _resumeProgTick = -1;
+            _resumeWhy = "";
+            _displayDirty = true;
+        }
+
+        void SetResumeWhy(string why)
+        {
+            if (why == _resumeWhy) return;
+            _resumeWhy = why;
             _displayDirty = true;
         }
 
@@ -71,20 +89,35 @@ namespace IngameScript
             if (!_resumeJobPending || _state != MinerState.Docked) return;
             if (_blocks.HasCriticalDamage() || _blocks.Controller == null) { CancelResume(); return; }
 
-            _resumeCargo = (int)Math.Round(_inv.GetCargoFillRatio(_blocks) * 100.0);
+            // Stone is ejected at the site anyway, so leftover stone the mother won't take must not block the resume
+            _resumeCargo = (int)Math.Round(_inv.GetResumeFillRatio(_blocks) * 100.0);
             _resumeBatt = _inv.GetBatteryPct(_blocks);
             _resumeH2 = _blocks.HasH2 ? _inv.GetH2Pct(_blocks) : -1;
 
-            bool ready = _resumeCargo <= _cfg.ResumeCargoPct
-                && _resumeBatt >= _cfg.ResumeBattPct
-                && (_resumeH2 < 0 || _resumeH2 >= _cfg.ResumeH2Pct);
-            if (!ready)
+            if (_resumeProgTick < 0 || _resumeBatt > _resumeBestBatt || _resumeH2 > _resumeBestH2)
+            {
+                if (_resumeBatt > _resumeBestBatt) _resumeBestBatt = _resumeBatt;
+                if (_resumeH2 > _resumeBestH2) _resumeBestH2 = _resumeH2;
+                _resumeProgTick = _tick;
+            }
+            // Mother can't charge/fill any further: after 30 s without progress accept a level safely above the RTB thresholds
+            bool stalled = _tick - _resumeProgTick > 1800;
+            string why = null;
+            if (_resumeCargo > _cfg.ResumeCargoPct)
+                why = "wait Cargo " + _resumeCargo + "%>" + _cfg.ResumeCargoPct.ToString("0") + "%";
+            else if (_resumeBatt < _cfg.ResumeBattPct && !(stalled && _resumeBatt >= _cfg.LowBattPct + 10))
+                why = "wait Batt " + _resumeBatt + "%<" + _cfg.ResumeBattPct.ToString("0") + "%";
+            else if (_resumeH2 >= 0 && _resumeH2 < _cfg.ResumeH2Pct && !(stalled && _resumeH2 >= _cfg.LowH2Pct + 10))
+                why = "wait H2 " + _resumeH2 + "%<" + _cfg.ResumeH2Pct.ToString("0") + "%";
+            if (why != null)
             {
                 _resumeReadyTick = -1;
+                SetResumeWhy(why);
                 return;
             }
-            if (_resumeReadyTick < 0) { _resumeReadyTick = _tick; _displayDirty = true; }
-            if (_tick - _resumeReadyTick < 120) return; // let sorters pull the last items
+            if (_resumeReadyTick < 0) _resumeReadyTick = _tick;
+            int left = 120 - (_tick - _resumeReadyTick); // let sorters pull the last items
+            if (left > 0) { SetResumeWhy("ready in " + ((left + 59) / 60) + "s"); return; }
 
             RefreshJobBoundsForResume();
             _resumeJobPending = false;

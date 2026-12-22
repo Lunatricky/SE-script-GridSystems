@@ -555,7 +555,7 @@ namespace IngameScript
             if (!_resumeJobPending) _hasAsteroidPos = false;
             _hasDockRef = _blocks.Controller != null;
             if (_hasDockRef) _dockRefMat = _blocks.Controller.WorldMatrix;
-            _resumeReadyTick = -1;
+            ResetResumeWait();
             _motherDodgeActive = false;
             _motherDodgeNote = "";
             _transitSpeedNote = "";

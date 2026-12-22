@@ -14,6 +14,20 @@ namespace IngameScript
         public string HitLabel = "";
         public string LastScanStatus = "Ready (run: scan)";
 
+        // SE freezes AvailableScanRange while EnableRaycast is off (the PB setter resets the charge clock), so stop charging at the cap.
+        public static double ChargeCap(MotherSettings cfg)
+        {
+            return cfg.MaxChargeDist > cfg.ScanRange ? cfg.MaxChargeDist : cfg.ScanRange;
+        }
+
+        public void TickCharge(MotherBlocks blocks, MotherSettings cfg)
+        {
+            IMyCameraBlock cam = blocks.LidarCamera;
+            if (cam == null || cam.Closed) return;
+            bool want = cam.AvailableScanRange < ChargeCap(cfg);
+            if (cam.EnableRaycast != want) cam.EnableRaycast = want;
+        }
+
         public bool Scan(MotherBlocks blocks, MotherSettings cfg, double rangeOverride)
         {
             IMyCameraBlock cam = blocks.LidarCamera;

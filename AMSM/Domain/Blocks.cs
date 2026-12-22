@@ -116,8 +116,6 @@ namespace IngameScript
 
             ApplyTagFilter(_allCams, _filtCams, cfg.CameraTag);
             LidarCamera = PickCamera(_filtCams);
-            if (LidarCamera != null && !LidarCamera.EnableRaycast)
-                LidarCamera.EnableRaycast = true;
 
             if (LidarCamera == null) return MotherAlert.NoCamera;
             if (Connectors.Count == 0) return MotherAlert.NoConnector;

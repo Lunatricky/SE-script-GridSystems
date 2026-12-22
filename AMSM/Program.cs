@@ -100,6 +100,7 @@ namespace IngameScript
                 TickCollisionWarning();
                 _displayDirty = true;
             }
+            if (isU1 || isU10) _lidar.TickCharge(_blocks, _cfg);
 
             UpdateFrequency want = _tx.HasActive ? UpdateFrequency.Update1 : UpdateFrequency.Update10;
             if (Runtime.UpdateFrequency != want)

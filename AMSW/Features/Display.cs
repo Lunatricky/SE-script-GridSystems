@@ -65,11 +65,13 @@ namespace IngameScript
             }
             if (_state == MinerState.Docked && _resumeJobPending)
             {
-                _sb.Append(_resumeReadyTick >= 0 ? "Resume: ready -> launching" : "Resume: waiting")
+                _sb.Append("Resume: ").Append(_resumeWhy.Length > 0 ? _resumeWhy : "checking")
                    .Append(" (Cargo ").Append(_resumeCargo).Append("%, Bat ").Append(_resumeBatt).Append("%");
                 if (_resumeH2 >= 0) _sb.Append(", H2 ").Append(_resumeH2).Append("%");
                 _sb.Append(")\n");
             }
+            else if (_state == MinerState.Docked && IsResumableRtb(_lastRtb))
+                _sb.Append("Resume: none (no job to resume)\n");
 
             string text = _sb.ToString();
             Echo(text);

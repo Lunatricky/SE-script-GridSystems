@@ -43,7 +43,8 @@ namespace IngameScript
             if (_blocks.LidarCamera != null && !_blocks.LidarCamera.Closed)
             {
                 double avail = _blocks.LidarCamera.AvailableScanRange;
-                _sb.Append("LIDAR: ").Append(avail.ToString("0")).Append(" / ").Append(_cfg.ScanRange.ToString("0")).Append(" m\n");
+                double cap = MotherLidar.ChargeCap(_cfg);
+                _sb.Append("LIDAR: ").Append(avail.ToString("0")).Append(" / ").Append(cap.ToString("0")).Append(avail >= cap ? " m (MAX)\n" : " m\n");
             }
             else
             {
