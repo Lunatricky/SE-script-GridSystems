@@ -17,7 +17,7 @@ namespace IngameScript
             if (_cfg.BadCustomData)
                 _sb.Append("WARN: Bad custom data (using last good)\n");
 
-            _sb.Append("State: ").Append(MinerLabels.StateLabel(_state)).Append("\n");
+            _sb.Append("State: ").Append(MinerLabels.StateLabel(_state)).Append(!_rockContacted && (_state == MinerState.BoringToOre || _state == MinerState.MiningOre) ? " (approach)" : "").Append("\n");
             if (_rtb != RtbReason.None)
                 _sb.Append("RTB: ").Append(MinerLabels.RtbLabel(_rtb)).Append("\n");
             else if (_lastRtb != RtbReason.None && (_state == MinerState.Docked || _state == MinerState.Idle))
@@ -45,9 +45,9 @@ namespace IngameScript
                .Append("  Drills: ").Append(_blocks.Drills.Count).Append("\n");
             IMySensorBlock sn = _blocks.AvoidSensor;
             if (sn == null || sn.Closed)
-                _sb.Append("Sensor: NONE\n");
+                _sb.Append("Sensor: NONE - Need Sensor\n");
             else if (!sn.IsFunctional)
-                _sb.Append("Sensor: DAMAGED\n");
+                _sb.Append("Sensor: DAMAGED - Need Sensor\n");
             else if (!sn.Enabled)
                 _sb.Append(_state == MinerState.Docked ? "Sensor: OFF (docked)\n" : "Sensor: OFF\n");
             else

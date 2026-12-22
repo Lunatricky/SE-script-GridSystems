@@ -24,6 +24,7 @@ namespace IngameScript
         public double OpenSpaceSpeed = 80.0;
         public double InsideObbMaxSpeed = 3.5;
                 public double MineSpeed = 0.3;
+        public double RockApproachSpeed = 6.0;
         public double BackoutSpeed = 3.0;
         public double ApproachDist = 50.0;
         public double HoverClearance = 25.0;
@@ -72,6 +73,7 @@ namespace IngameScript
             OpenSpaceSpeed = 80.0;
             InsideObbMaxSpeed = 3.5;
                         MineSpeed = 0.3;
+                        RockApproachSpeed = 6.0;
             BackoutSpeed = 3.0;
             ApproachDist = 50.0;
             HoverClearance = 25.0;
@@ -122,6 +124,7 @@ namespace IngameScript
             sb.AppendLine("OpenSpaceSpeed=80");
             sb.AppendLine("InsideObbMaxSpeed=3.5");
                         sb.AppendLine("MineSpeed=0.3");
+                        sb.AppendLine("RockApproachSpeed=6");
             sb.AppendLine("BackoutSpeed=3");
             sb.AppendLine("HoverClearance=25");
             sb.AppendLine("ShadowMinClearance=40");
@@ -186,6 +189,8 @@ namespace IngameScript
 
                 double ms = _ini.Get(Sec, "MineSpeed").ToDouble(MineSpeed);
                 if (ms >= 0.1 && ms <= 4) MineSpeed = ms;
+                double ra = _ini.Get(Sec, "RockApproachSpeed").ToDouble(RockApproachSpeed);
+                if (ra >= 0.5 && ra <= 15) RockApproachSpeed = ra;
 
                 double bks = _ini.Get(Sec, "BackoutSpeed").ToDouble(BackoutSpeed);
                 if (bks >= 0.5 && bks <= 12) BackoutSpeed = bks;

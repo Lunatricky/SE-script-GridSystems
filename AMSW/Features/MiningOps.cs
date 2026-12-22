@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Sandbox.ModAPI.Ingame;
 using VRageMath;
 
@@ -32,6 +33,10 @@ namespace IngameScript
             _jobMotherRadius = radius;
             _jobClearDist = clearDist;
         }
+
+        bool _rockContacted;
+        double _approachFill;
+        readonly List<MyDetectedEntityInfo> _rockBuf = new List<MyDetectedEntityInfo>(8);
 
         double _currentDepth;
         double _lastOreDepth;
@@ -87,6 +92,7 @@ namespace IngameScript
         void TickDockedResume()
         {
             if (!_resumeJobPending || _state != MinerState.Docked) return;
+            if (!_blocks.SensorOk()) { SetResumeWhy("Need Sensor"); return; }
             if (_blocks.HasCriticalDamage() || _blocks.Controller == null) { CancelResume(); return; }
 
             // Stone is ejected at the site anyway, so leftover stone the mother won't take must not block the resume
@@ -264,6 +270,8 @@ namespace IngameScript
             if (Vector3D.Distance(pos, target) < 1.2 && _flight.LastAlignErrRad < 0.04 && speed < 0.35)
             {
                 _shaftFoundOre = false;
+                _rockContacted = false;
+                _approachFill = _inv.GetCargoFillRatio(_blocks);
                 _currentDepth = 0;
                 _lastOreDepth = 0;
                 MinerState digState = MinerState.BoringToOre;
@@ -372,14 +380,42 @@ namespace IngameScript
             }
 
             // Hold lateral centerline + advance smoothly along DigDir
-            double fwdSpeed = _cfg.MineSpeed;
-            if (_resumeShaftDepth > 2.0 && _currentDepth < _resumeShaftDepth - 2.0)
-                fwdSpeed = Math.Max(fwdSpeed, 1.0); // already-drilled tunnel section
+            double fwdSpeed = _rockContacted ? _cfg.MineSpeed : RockApproachSpeed();
             Vector3D centerline = entry + _vein.DigDir * _currentDepth;
             Vector3D latErr = centerline - pos;
             Vector3D desVel = _vein.DigDir * fwdSpeed + latErr * 1.4;
 
             _flight.FlyVelocity(_blocks, desVel, _blocks.Controller.WorldMatrix, _vein.DigDir, _vein.UpAxis, true, 2.5);
+        }
+
+        // Fast approach until the forward sensor sweep (ahead of the drill tips) sees rock, drills gain items, or a resumed tunnel nears its old face
+        double RockApproachSpeed()
+        {
+            IMySensorBlock sn = _blocks.AvoidSensor;
+            double v = _cfg.RockApproachSpeed, a = _flight.ForwardBrakeAccel(_blocks);
+            double look = FlightMath.Clamp(v * v / (2.0 * a) + 3.0, 4.0, 15.0);
+            bool hit = !_blocks.SensorOk() || (_shaftFoundOre && _resumeShaftDepth <= 2.0)
+                || (_resumeShaftDepth > 2.0 && _currentDepth >= _resumeShaftDepth - 3.0);
+            double fill = _inv.GetCargoFillRatio(_blocks);
+            if (fill > _approachFill + 0.0005) hit = true;
+            else if (fill < _approachFill) _approachFill = fill;
+            if (!hit)
+            {
+                _blocks.SetSensorBox(_blocks.SensorNoseOffset + look, 0.3);
+                if (!sn.Enabled) sn.Enabled = true;
+                if (sn.IsActive)
+                {
+                    _rockBuf.Clear();
+                    sn.DetectedEntities(_rockBuf);
+                    for (int i = 0; i < _rockBuf.Count; i++)
+                        if (_rockBuf[i].Type == MyDetectedEntityType.Asteroid) hit = true;
+                }
+            }
+            if (!hit) return Math.Min(v, Math.Sqrt(1.6 * a * (look - 1.0)));
+            _rockContacted = true;
+            _blocks.SetSensorBox(50, _cfg.SensorMargin);
+            _displayDirty = true;
+            return _cfg.MineSpeed;
         }
 
         void TickEjectingStone()

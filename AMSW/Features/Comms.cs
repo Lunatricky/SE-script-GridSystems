@@ -91,6 +91,7 @@ namespace IngameScript
                 Vector3D oF = Vector3D.Zero, oU = oF, oH = oF;
                 bool hasObb = hasBounds && AmsProtocol.TryParseObb(p, 19, out oF, out oU, out oH);
                 SetJobMotherBounds(hasBounds, mCenter, mRadius, mClear, hasObb, oF, oU, oH);
+                if (!_blocks.SensorOk()) { Echo("Need Sensor: JOB refused"); _displayDirty = true; return; }
                 _hasAsteroidPos = true;
                 _asteroidPos = hit;
                 CancelResume();

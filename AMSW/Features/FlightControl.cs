@@ -29,8 +29,9 @@ namespace IngameScript
         {
             if (b.AvoidSensor == null || b.AvoidSensor.Closed || !b.AvoidSensor.IsWorking)
             {
-                LastTransitSpeedCap = cfg.CruiseSpeed;
-                return cfg.CruiseSpeed;
+                // Sensor lost/off: crawl home at a safe speed instead of cruising blind
+                LastTransitSpeedCap = Math.Min(cfg.CruiseSpeed, b.SensorOk() ? cfg.CruiseSpeed : 10.0);
+                return LastTransitSpeedCap;
             }
             double aBrake = ForwardBrakeAccel(b);
             double fwdExtend = b.GetSensorForwardExtend();

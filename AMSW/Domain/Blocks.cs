@@ -500,13 +500,30 @@ namespace IngameScript
 
             SensorNoseOffset = distFwd;
 
-            double margin = cfg.SensorMargin;
-            float extFwd = 50.0f;
-            float extBack = (float)FlightMath.Clamp(Math.Max(2.0, distBack + 1.0), 1.0, 50.0);
-            float extLeft = (float)FlightMath.Clamp(distLeft + margin, 1.0, 50.0);
-            float extRight = (float)FlightMath.Clamp(distRight + margin, 1.0, 50.0);
-            float extUp = (float)FlightMath.Clamp(distUp + margin, 1.0, 50.0);
-            float extDown = (float)FlightMath.Clamp(distDown + margin, 1.0, 50.0);
+            _sB = distBack; _sL = distLeft; _sR = distRight; _sU = distUp; _sD = distDown;
+            SetSensorBox(50, cfg.SensorMargin);
+        }
+
+        double _sB, _sL, _sR, _sU, _sD;
+
+        // Sensor is required for jobs; docked power-down may switch it off, so check functional, not working
+        public bool SensorOk()
+        {
+            return AvoidSensor != null && !AvoidSensor.Closed && AvoidSensor.IsFunctional;
+        }
+
+        // Sizes the sensor box in the controller frame (fwd = forward reach from sensor), mapped onto any sensor orientation
+        public void SetSensorBox(double fwd, double margin)
+        {
+            if (AvoidSensor == null || AvoidSensor.Closed) return;
+            MatrixD sm = AvoidSensor.WorldMatrix;
+            MatrixD refMat = Controller != null && !Controller.Closed ? Controller.WorldMatrix : sm;
+            float extFwd = (float)FlightMath.Clamp(fwd, 1.0, 50.0);
+            float extBack = (float)FlightMath.Clamp(Math.Max(2.0, _sB + 1.0), 1.0, 50.0);
+            float extLeft = (float)FlightMath.Clamp(_sL + margin, 1.0, 50.0);
+            float extRight = (float)FlightMath.Clamp(_sR + margin, 1.0, 50.0);
+            float extUp = (float)FlightMath.Clamp(_sU + margin, 1.0, 50.0);
+            float extDown = (float)FlightMath.Clamp(_sD + margin, 1.0, 50.0);
 
             // Map ship-frame extents onto the sensor block's local faces (supports any sensor orientation)
             float wantFront = MapFaceExtent(sm.Forward, refMat, extFwd, extBack, extLeft, extRight, extUp, extDown);
@@ -537,6 +554,7 @@ namespace IngameScript
                 workingDrills++;
             }
             if (workingDrills == 0) return true;
+            if (!SensorOk()) return true;
 
             int workingGyros = 0;
             for (int i = 0; i < Gyros.Count; i++)
