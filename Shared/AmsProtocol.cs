@@ -176,14 +176,16 @@ namespace IngameScript
 
         public static string EncodeJob(
             int seq, int jobId, long motherPbId, Vector3D hit, Vector3D dir, double maxDepth, double standoff, long motherConnId,
-            Vector3D motherCenter, double motherRadius, double clearApproachDist, long motherGridId, MatrixD gridWm, Vector3D halfExt)
+            Vector3D motherCenter, double motherRadius, double clearApproachDist, long motherGridId, MatrixD gridWm, Vector3D halfExt,
+            Vector3D scanUp = default(Vector3D))
         {
             return MsgJob + "|" + seq + "|" + jobId + "|" + motherPbId + "|"
                 + FmtD(hit.X) + "|" + FmtD(hit.Y) + "|" + FmtD(hit.Z) + "|"
                 + FmtD(dir.X) + "|" + FmtD(dir.Y) + "|" + FmtD(dir.Z) + "|"
                 + FmtD(maxDepth) + "|" + FmtD(standoff) + "|" + motherConnId + "|"
                 + FmtD(motherCenter.X) + "|" + FmtD(motherCenter.Y) + "|" + FmtD(motherCenter.Z) + "|"
-                + FmtD(motherRadius) + "|" + FmtD(clearApproachDist) + "|" + motherGridId + FmtObb(gridWm, halfExt);
+                + FmtD(motherRadius) + "|" + FmtD(clearApproachDist) + "|" + motherGridId + FmtObb(gridWm, halfExt)
+                + "|" + FmtD(scanUp.X) + "|" + FmtD(scanUp.Y) + "|" + FmtD(scanUp.Z);
         }
 
         public static string EncodeAck(int seq, int jobId, long workerGridId, int stateCode)

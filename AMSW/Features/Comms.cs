@@ -92,7 +92,11 @@ namespace IngameScript
                 bool hasObb = hasBounds && AmsProtocol.TryParseObb(p, 19, out oF, out oU, out oH);
                 SetJobMotherBounds(hasBounds, mCenter, mRadius, mClear, hasObb, oF, oU, oH);
                 if (!_blocks.SensorOk()) { Echo("Need Sensor: JOB refused"); _displayDirty = true; return; }
-                BeginJob(hit, dir, standoff, maxDepth);
+                Vector3D motherUp = Vector3D.Zero;
+                double mux, muy, muz;
+                if (p.Length >= 31 && AmsProtocol.TryParseDouble(p[28], out mux) && AmsProtocol.TryParseDouble(p[29], out muy) && AmsProtocol.TryParseDouble(p[30], out muz))
+                    motherUp = new Vector3D(mux, muy, muz);
+                BeginJob(hit, dir, standoff, maxDepth, motherUp);
                 SendAck();
                 Save();
                 return;

@@ -91,6 +91,7 @@ namespace IngameScript
         {
             if (string.IsNullOrEmpty(Storage)) return;
             string[] lines = Storage.Split('\n');
+            Vector3D savedMotherUp = Vector3D.Zero;
             for (int i = 0; i < lines.Length; i++)
             {
                 string line = lines[i].Trim();
@@ -150,6 +151,9 @@ namespace IngameScript
                         _currentDepth = _resumeShaftDepth;
                         _shaftFoundOre = _resumeShaftHadOre;
                         _lastOreDepth = sOreDepth > 0 ? sOreDepth : 0;
+                        double mux, muy, muz;
+                        if (jp.Length >= 7 && AmsProtocol.TryParseDouble(jp[4], out mux) && AmsProtocol.TryParseDouble(jp[5], out muy) && AmsProtocol.TryParseDouble(jp[6], out muz))
+                            savedMotherUp = new Vector3D(mux, muy, muz);
                     }
                 }
                 else if (line.StartsWith("V|"))
@@ -158,6 +162,8 @@ namespace IngameScript
                         _vein.Clear();
                 }
             }
+            if (_vein.HasPlan && savedMotherUp.LengthSquared() > 1e-4)
+                _vein.SetMotherUp(savedMotherUp);
             if (!_vein.HasPlan)
             {
                 _resumeShaftDepth = 0;
@@ -188,7 +194,10 @@ namespace IngameScript
                 double savedOreDepth = _lastOreDepth > 0 ? _lastOreDepth : (savedOre ? savedDepth : 0);
                 sb.Append("J|").Append(AmsProtocol.FmtD(savedDepth)).Append('|')
                   .Append(savedOre ? 1 : 0).Append('|')
-                  .Append(AmsProtocol.FmtD(savedOreDepth)).Append('\n');
+                  .Append(AmsProtocol.FmtD(savedOreDepth)).Append('|')
+                  .Append(AmsProtocol.FmtD(_vein.MotherUp.X)).Append('|')
+                  .Append(AmsProtocol.FmtD(_vein.MotherUp.Y)).Append('|')
+                  .Append(AmsProtocol.FmtD(_vein.MotherUp.Z)).Append('\n');
                 _vein.Serialize(sb);
             }
             Storage = sb.ToString();

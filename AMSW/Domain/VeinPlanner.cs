@@ -26,6 +26,7 @@ namespace IngameScript
         public Vector3D DigDir;
         public Vector3D RightAxis;
         public Vector3D UpAxis;
+        public Vector3D MotherUp;
         public double SpacingX = 3.2;
         public double SpacingY = 3.2;
         public bool HexPacking = true;
@@ -76,6 +77,7 @@ namespace IngameScript
             DigDir = Vector3D.Zero;
             RightAxis = Vector3D.Zero;
             UpAxis = Vector3D.Zero;
+            MotherUp = Vector3D.Zero;
             CurrentQ = 0;
             CurrentR = 0;
             ShaftIndex = 0;
@@ -91,15 +93,31 @@ namespace IngameScript
             return Vector3D.DistanceSquared(OriginHit, hit) <= 1.0 && Vector3D.Dot(DigDir, nd) > 0.999;
         }
 
+        public void SetMotherUp(Vector3D motherUp)
+        {
+            MotherUp = motherUp.LengthSquared() > 1e-4 ? Vector3D.Normalize(motherUp) : Vector3D.Zero;
+            if (DigDir.LengthSquared() > 0.5) ComputeAxes();
+        }
+
         void ComputeAxes()
         {
-            // Deterministic locked orthonormal frame from camera->lidar DigDir; constant across all shafts and resumes
+            // Locked orthonormal frame from camera->lidar DigDir, roll-aligned to mother controller Up when available
+            if (MotherUp.LengthSquared() > 1e-4)
+            {
+                Vector3D projUp = MotherUp - DigDir * Vector3D.Dot(MotherUp, DigDir);
+                if (projUp.LengthSquared() > 1e-4)
+                {
+                    UpAxis = Vector3D.Normalize(projUp);
+                    RightAxis = Vector3D.Normalize(Vector3D.Cross(DigDir, UpAxis));
+                    return;
+                }
+            }
             Vector3D upRef = Math.Abs(Vector3D.Dot(DigDir, Vector3D.Up)) < 0.9 ? Vector3D.Up : Vector3D.Right;
             RightAxis = Vector3D.Normalize(Vector3D.Cross(DigDir, upRef));
             UpAxis = Vector3D.Normalize(Vector3D.Cross(RightAxis, DigDir));
         }
 
-        public void Reset(Vector3D hit, Vector3D digDir, double spacingX, double spacingY, bool hexPacking, double standoff, double maxDepth, int maxShafts)
+        public void Reset(Vector3D hit, Vector3D digDir, double spacingX, double spacingY, bool hexPacking, double standoff, double maxDepth, int maxShafts, Vector3D motherUp = default(Vector3D))
         {
             _visited.Clear();
             _frontier.Clear();
@@ -112,6 +130,7 @@ namespace IngameScript
             StandoffDist = standoff > 6.0 ? standoff : 16.0;
             MaxDepth = maxDepth >= 5.0 ? maxDepth : 10.0;
             MaxShafts = maxShafts > 0 ? maxShafts : 19;
+            MotherUp = motherUp.LengthSquared() > 1e-4 ? Vector3D.Normalize(motherUp) : Vector3D.Zero;
 
             ComputeAxes();
 

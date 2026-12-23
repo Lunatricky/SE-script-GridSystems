@@ -167,7 +167,8 @@ namespace IngameScript
                 clearDist,
                 Me.CubeGrid.EntityId,
                 Me.CubeGrid.WorldMatrix,
-                halfExt);
+                halfExt,
+                _lidar.ScanUp.LengthSquared() > 0.01 ? _lidar.ScanUp : (_blocks.Controller != null && !_blocks.Controller.Closed ? _blocks.Controller.WorldMatrix.Up : Vector3D.Zero));
 
             _tx.EnqueueUnicast("JOB_" + w.WorkerPbId, w.WorkerPbId, _cfg.ChannelTag, payload, _cfg.TxTicks);
             _lastAction = "Dispatched " + w.Name + (conn == null ? " [idle]" : "") + " (depth " + _cfg.MaxDepth.ToString("0") + "m)";

@@ -10,6 +10,7 @@ namespace IngameScript
         public Vector3D HitPos;
         public Vector3D CameraPos;
         public Vector3D DigDir;
+        public Vector3D ScanUp;
         public double SurfaceDistance;
         public string HitLabel = "";
         public string LastScanStatus = "Ready (run: scan)";
@@ -76,6 +77,9 @@ namespace IngameScript
             HitPos = hit;
             SurfaceDistance = dist;
             DigDir = delta / dist;
+            IMyShipController ctrl = blocks.Controller;
+            Vector3D up = (ctrl != null && !ctrl.Closed) ? ctrl.WorldMatrix.Up : cam.WorldMatrix.Up;
+            ScanUp = up.LengthSquared() > 0.01 ? Vector3D.Normalize(up) : Vector3D.Up;
             HitLabel = DetectedTypeLabel(h.Type);
             LastScanStatus = "Hit " + HitLabel + " @ " + dist.ToString("0.0") + "m";
             return true;
@@ -84,6 +88,7 @@ namespace IngameScript
         public void Clear()
         {
             HasTarget = false;
+            ScanUp = Vector3D.Zero;
             SurfaceDistance = 0;
             HitLabel = "";
             LastScanStatus = "Target cleared";
@@ -100,7 +105,10 @@ namespace IngameScript
               .Append(AmsProtocol.FmtD(DigDir.Y)).Append('|')
               .Append(AmsProtocol.FmtD(DigDir.Z)).Append('|')
               .Append(AmsProtocol.FmtD(SurfaceDistance)).Append('|')
-              .Append(HitLabel).Append('\n');
+              .Append(HitLabel).Append('|')
+              .Append(AmsProtocol.FmtD(ScanUp.X)).Append('|')
+              .Append(AmsProtocol.FmtD(ScanUp.Y)).Append('|')
+              .Append(AmsProtocol.FmtD(ScanUp.Z)).Append('\n');
         }
 
         public void DeserializeLine(string line)
@@ -122,6 +130,13 @@ namespace IngameScript
             DigDir.Normalize();
             SurfaceDistance = sd;
             HitLabel = p[8];
+            ScanUp = Vector3D.Zero;
+            double ux, uy, uz;
+            if (p.Length >= 12 && AmsProtocol.TryParseDouble(p[9], out ux) && AmsProtocol.TryParseDouble(p[10], out uy) && AmsProtocol.TryParseDouble(p[11], out uz))
+            {
+                Vector3D su = new Vector3D(ux, uy, uz);
+                if (su.LengthSquared() > 0.01) ScanUp = Vector3D.Normalize(su);
+            }
             HasTarget = true;
             LastScanStatus = "Restored " + HitLabel + " @ " + sd.ToString("0.0") + "m";
         }

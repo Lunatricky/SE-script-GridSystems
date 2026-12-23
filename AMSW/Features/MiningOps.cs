@@ -145,7 +145,7 @@ namespace IngameScript
             CancelResume();
         }
 
-        void BeginJob(Vector3D hit, Vector3D dir, double standoff, double maxDepth)
+        void BeginJob(Vector3D hit, Vector3D dir, double standoff, double maxDepth, Vector3D motherUp = default(Vector3D))
         {
             bool isDocked = (_state == MinerState.Docked)
                 || (_blocks.DockConnector != null && _blocks.DockConnector.Status == MyShipConnectorStatus.Connected);
@@ -155,6 +155,7 @@ namespace IngameScript
             {
                 if (maxDepth >= 5.0) _vein.MaxDepth = maxDepth;
                 if (standoff > 6.0) _vein.StandoffDist = standoff;
+                if (_vein.MotherUp.LengthSquared() < 1e-4 && motherUp.LengthSquared() > 1e-4) _vein.SetMotherUp(motherUp);
 
                 bool savedHadOre = _shaftFoundOre || _resumeShaftHadOre;
                 double savedDepth = Math.Max(_currentDepth, _resumeShaftDepth);
@@ -225,7 +226,7 @@ namespace IngameScript
             ClearSavedJob();
             _hasAsteroidPos = true;
             _asteroidPos = hit;
-            _vein.Reset(hit, dir, _blocks.AutoSpacingX, _blocks.AutoSpacingY, _blocks.IsHexDrillHead, standoff, maxDepth, _cfg.MaxShafts);
+            _vein.Reset(hit, dir, _blocks.AutoSpacingX, _blocks.AutoSpacingY, _blocks.IsHexDrillHead, standoff, maxDepth, _cfg.MaxShafts, motherUp);
             if (isDocked)
             {
                 BeginUndock();
