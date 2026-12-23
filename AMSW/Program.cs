@@ -80,7 +80,9 @@ namespace IngameScript
                 _rockAheadSlowing = false;
                 _approachSensorArmed = false;
                 _lastApproachLook = 0;
+                _transitSensorSettleUntil = _tick + 12;
             }
+            if (next != MinerState.BackingOut) { _backoutClearanceArmed = false; _backoutClearTicks = 0; }
             if (next < MinerState.AlignDigVector || next > MinerState.BackingOut) { _backoutWedged = false; _shaftNote = ""; }
             if (next == MinerState.Idle) { _flight.StopAllMotion(_blocks); _flight.EnableStoneEjector(_blocks, false); }
             _displayDirty = true;

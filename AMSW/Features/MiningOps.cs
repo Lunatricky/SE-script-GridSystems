@@ -88,6 +88,24 @@ namespace IngameScript
         int _wiggleStep;
         int _wiggleCycles;
         bool _backoutWedged;
+        bool _backoutClearanceArmed;
+        int _backoutClearanceSettleUntil;
+        int _backoutClearTicks;
+        int _transitSensorSettleUntil;
+
+        static bool SensorDetectsAsteroid(IMySensorBlock sn, List<MyDetectedEntityInfo> buf)
+        {
+            if (sn == null || sn.Closed || !sn.IsWorking || !sn.IsActive) return false;
+            buf.Clear();
+            sn.DetectedEntities(buf);
+            for (int i = 0; i < buf.Count; i++)
+            {
+                MyDetectedEntityType t = buf[i].Type;
+                if (t == MyDetectedEntityType.Asteroid || t == MyDetectedEntityType.Planet)
+                    return true;
+            }
+            return false;
+        }
         string _shaftNote = "";
 
         // Auto unload-and-resume after CargoFull / LowBattery / LowH2 returns
@@ -409,6 +427,38 @@ namespace IngameScript
             double goalDist = Vector3D.Distance(pos, target);
             Vector3D travelDir = navDist > 0.5 ? (toNav / navDist) : _vein.DigDir;
 
+            bool nearTarget = !isDetour && goalDist < 40.0;
+            if (nearTarget && _blocks.SensorOk())
+            {
+                // Shrink forward box to reach ~6m past target: normal 16m surface scans stay clear, buried/crater standoffs trigger early
+                double probeFwd = FlightMath.Clamp(goalDist + _blocks.SensorNoseOffset + 6.0, 12.0, 50.0);
+                _blocks.SetSensorBox(probeFwd, _cfg.SensorMargin);
+            }
+
+            bool transitRock = _tick >= _transitSensorSettleUntil && SensorDetectsAsteroid(_blocks.AvoidSensor, _rockBuf);
+            if (nearTarget && transitRock)
+            {
+                double drillDepth = Vector3D.Dot(_blocks.GetDrillCenterWorld() - _vein.CurrentEntryPos(), _vein.DigDir);
+                double alignDot = Vector3D.Dot(travelDir, _vein.DigDir);
+                if (Math.Abs(alignDot) < 0.5 && drillDepth < 2.0)
+                {
+                    // Lateral shaft hop clipped a crater wall: expand SafeStandoff and back straight out along -DigDir first
+                    if (_vein.ExpandSafeStandoff(-drillDepth + _blocks.MinerRadius + 8.0)) Save();
+                    _transitSensorSettleUntil = _tick + 12;
+                    double capPctB = _cfg.ShaftThrustCapPct / 100.0;
+                    _flight.FlyVelocity(_blocks, -_vein.DigDir * _cfg.BackoutSpeed, _blocks.Controller.WorldMatrix, _vein.DigDir, _vein.UpAxis, true, 2.0, capPctB, _cfg.ShaftMaxAccel);
+                    return;
+                }
+                if (alignDot > 0.5 && drillDepth < -4.0 && goalDist < 32.0)
+                {
+                    // Buried standoff (re-scanned inside shaft/crater): pull SafeStandoff out to open space and hand off to tight inset approach
+                    if (_vein.ExpandSafeStandoff(-drillDepth + 2.0)) Save();
+                    SetState(MinerState.AlignDigVector);
+                    return;
+                }
+                safeSpeed = Math.Min(safeSpeed, 4.5);
+            }
+
             bool suppressTargetRock = !isDetour && goalDist < 55.0;
             if (_avoid.TickAvoid(_blocks, _flight, pos, travelDir, safeSpeed,
                 Me.CubeGrid.EntityId, _motherGridId,
@@ -418,8 +468,10 @@ namespace IngameScript
 
             Vector3D fwd = (isDetour || goalDist > 20.0) ? travelDir : _vein.DigDir;
             bool matchRoll = !isDetour && goalDist <= 20.0;
+            double useCapPct = (!isDetour && goalDist < 25.0) ? (_cfg.ShaftThrustCapPct / 100.0) : 1.0;
+            double useCapAccel = (!isDetour && goalDist < 25.0) ? _cfg.ShaftMaxAccel : 0.0;
             _flight.FlyPointTo(_blocks, pos, navTarget, Vector3D.Zero, safeSpeed,
-                _blocks.Controller.WorldMatrix, fwd, _vein.UpAxis, matchRoll, 0.9, 1.8);
+                _blocks.Controller.WorldMatrix, fwd, _vein.UpAxis, matchRoll, 0.9, 1.8, useCapPct, useCapAccel);
 
             if (!isDetour && goalDist < 1.5 && _blocks.Controller.GetShipVelocities().LinearVelocity.Length() < 0.6)
                 SetState(MinerState.AlignDigVector);
@@ -809,6 +861,8 @@ namespace IngameScript
                 _approachSensorArmed = false;
                 _lastApproachLook = 0;
                 _lastApproachTargetSpeed = _cfg.MineSpeed;
+                if (_currentDepth < 0.0 && _vein.ExpandSafeStandoff(-_currentDepth + _blocks.MinerRadius + 8.0))
+                    Save();
                 _blocks.SetSensorApproachBox(0, 1.5);
                 _displayDirty = true;
                 return _cfg.MineSpeed;
@@ -908,14 +962,56 @@ namespace IngameScript
             double depth = Vector3D.Dot(pos - entry, _vein.DigDir);
             _currentDepth = depth;
 
+            double targetStandoff = _vein.SafeStandoff > _vein.StandoffDist ? _vein.SafeStandoff : _vein.StandoffDist;
+            double maxBackoutDepth = -(targetStandoff + 80.0);
+
             // Keep alignment strictly along locked parallel DigDir while reversing straight out of the tunnel
-            if (depth > -_vein.StandoffDist + 1.5)
+            if (depth > -targetStandoff + 1.5)
             {
+                _backoutClearanceArmed = false;
+                _backoutClearTicks = 0;
                 TickShaftMotion(pos, depth, _cfg.BackoutSpeed, -1, false);
                 return;
             }
 
-            // Reached standoff plane safely outside the asteroid!
+            // Verify full-hull asteroid clearance before turning or hopping laterally
+            if (depth > maxBackoutDepth && _blocks.SensorOk())
+            {
+                double hullMargin = _blocks.Controller.CubeGrid.GridSizeEnum == VRage.Game.MyCubeSize.Large ? 6.0 : 4.0;
+                _blocks.SetSensorHullClearanceBox(hullMargin);
+                if (!_blocks.AvoidSensor.Enabled) _blocks.AvoidSensor.Enabled = true;
+                if (!_backoutClearanceArmed)
+                {
+                    _backoutClearanceArmed = true;
+                    _backoutClearanceSettleUntil = _tick + 12;
+                    _backoutClearTicks = 0;
+                }
+                if (_tick < _backoutClearanceSettleUntil)
+                {
+                    SetShaftNote("Checking exit");
+                    TickShaftMotion(pos, depth, 0.0, -1, false);
+                    return;
+                }
+                if (SensorDetectsAsteroid(_blocks.AvoidSensor, _rockBuf))
+                {
+                    _backoutClearTicks = 0;
+                    SetShaftNote("Clearing rock");
+                    TickShaftMotion(pos, depth, _cfg.BackoutSpeed, -1, false);
+                    return;
+                }
+                _backoutClearTicks++;
+                if (_backoutClearTicks < 12)
+                {
+                    SetShaftNote("Checking exit");
+                    TickShaftMotion(pos, depth, 0.0, -1, false);
+                    return;
+                }
+            }
+
+            // Reached verified open space outside the asteroid!
+            if (_vein.ExpandSafeStandoff(-depth + 2.0)) Save();
+            _backoutClearanceArmed = false;
+            _backoutClearTicks = 0;
             ResetShaftRecovery(depth);
             if (_rtb != RtbReason.None)
             {

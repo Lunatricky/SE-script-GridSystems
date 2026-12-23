@@ -702,6 +702,34 @@ namespace IngameScript
             if (Math.Abs(AvoidSensor.BottomExtend - wantBottom) > 0.25f) AvoidSensor.BottomExtend = wantBottom;
         }
 
+        // Sizes the sensor box tightly around the full ship hull + uniform margin on all 6 sides (shaft exit clearance check)
+        public void SetSensorHullClearanceBox(double margin)
+        {
+            if (AvoidSensor == null || AvoidSensor.Closed) return;
+            MatrixD sm = AvoidSensor.WorldMatrix;
+            MatrixD refMat = Controller != null && !Controller.Closed ? Controller.WorldMatrix : sm;
+            float extFwd = (float)FlightMath.Clamp(SensorNoseOffset + margin, 1.0, 50.0);
+            float extBack = (float)FlightMath.Clamp(_sB + margin, 1.0, 50.0);
+            float extLeft = (float)FlightMath.Clamp(_sL + margin, 1.0, 50.0);
+            float extRight = (float)FlightMath.Clamp(_sR + margin, 1.0, 50.0);
+            float extUp = (float)FlightMath.Clamp(_sU + margin, 1.0, 50.0);
+            float extDown = (float)FlightMath.Clamp(_sD + margin, 1.0, 50.0);
+
+            float wantFront = MapFaceExtent(sm.Forward, refMat, extFwd, extBack, extLeft, extRight, extUp, extDown);
+            float wantBack = MapFaceExtent(sm.Backward, refMat, extFwd, extBack, extLeft, extRight, extUp, extDown);
+            float wantLeft = MapFaceExtent(sm.Left, refMat, extFwd, extBack, extLeft, extRight, extUp, extDown);
+            float wantRight = MapFaceExtent(sm.Right, refMat, extFwd, extBack, extLeft, extRight, extUp, extDown);
+            float wantTop = MapFaceExtent(sm.Up, refMat, extFwd, extBack, extLeft, extRight, extUp, extDown);
+            float wantBottom = MapFaceExtent(sm.Down, refMat, extFwd, extBack, extLeft, extRight, extUp, extDown);
+
+            if (Math.Abs(AvoidSensor.FrontExtend - wantFront) > 0.15f) AvoidSensor.FrontExtend = wantFront;
+            if (Math.Abs(AvoidSensor.BackExtend - wantBack) > 0.15f) AvoidSensor.BackExtend = wantBack;
+            if (Math.Abs(AvoidSensor.RightExtend - wantRight) > 0.15f) AvoidSensor.RightExtend = wantRight;
+            if (Math.Abs(AvoidSensor.LeftExtend - wantLeft) > 0.15f) AvoidSensor.LeftExtend = wantLeft;
+            if (Math.Abs(AvoidSensor.TopExtend - wantTop) > 0.15f) AvoidSensor.TopExtend = wantTop;
+            if (Math.Abs(AvoidSensor.BottomExtend - wantBottom) > 0.15f) AvoidSensor.BottomExtend = wantBottom;
+        }
+
         // Sizes the approach sensor to inset sub-box [boxIndex] (strictly inside the drill footprint) with forward lookahead
         public void SetSensorApproachBox(int boxIndex, double lookahead)
         {

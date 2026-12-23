@@ -31,6 +31,7 @@ namespace IngameScript
         public double SpacingY = 3.2;
         public bool HexPacking = true;
         public double StandoffDist = 16.0;
+        public double SafeStandoff = 16.0;
         public double MaxDepth = 10.0;
         public int MaxShafts = 19;
 
@@ -84,6 +85,7 @@ namespace IngameScript
             AnyOreFoundInVein = false;
             MinOreStartDepth = -9999.0;
             MaxOreEndDepth = -9999.0;
+            SafeStandoff = 16.0;
         }
 
         public bool MatchesTarget(Vector3D hit, Vector3D digDir)
@@ -140,6 +142,7 @@ namespace IngameScript
             AnyOreFoundInVein = false;
             MinOreStartDepth = -9999.0;
             MaxOreEndDepth = -9999.0;
+            SafeStandoff = StandoffDist;
             MarkVisited(0, 0);
         }
 
@@ -168,6 +171,7 @@ namespace IngameScript
             AppendCellList(sb, _frontier);
             sb.Append('|').Append(AmsProtocol.FmtD(MinOreStartDepth));
             sb.Append('|').Append(AmsProtocol.FmtD(MaxOreEndDepth));
+            sb.Append('|').Append(AmsProtocol.FmtD(SafeStandoff));
             sb.Append('\n');
         }
 
@@ -223,6 +227,10 @@ namespace IngameScript
                 MinOreStartDepth = minOre;
             if (p.Length >= 21 && AmsProtocol.TryParseDouble(p[20], out maxOre) && maxOre > -9000.0)
                 MaxOreEndDepth = maxOre;
+            SafeStandoff = StandoffDist;
+            double safeSt;
+            if (p.Length >= 22 && AmsProtocol.TryParseDouble(p[21], out safeSt) && safeSt > SafeStandoff && safeSt <= 150.0)
+                SafeStandoff = safeSt;
             if (_visited.Count == 0) MarkVisited(CurrentQ, CurrentR);
             if (ShaftIndex < _visited.Count) ShaftIndex = _visited.Count;
             return true;
@@ -271,9 +279,21 @@ namespace IngameScript
             return OriginHit + RightAxis * x + UpAxis * y;
         }
 
+        public bool ExpandSafeStandoff(double requiredStandoff)
+        {
+            double clamped = FlightMath.Clamp(requiredStandoff, StandoffDist, 150.0);
+            if (clamped > SafeStandoff + 0.25)
+            {
+                SafeStandoff = clamped;
+                return true;
+            }
+            return false;
+        }
+
         public Vector3D CurrentStandoffPos()
         {
-            return CurrentEntryPos() - DigDir * StandoffDist;
+            double s = SafeStandoff > StandoffDist ? SafeStandoff : StandoffDist;
+            return CurrentEntryPos() - DigDir * s;
         }
 
         public void ReportCurrentShaftResult(bool foundOre)
