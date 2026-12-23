@@ -38,6 +38,7 @@ namespace IngameScript
         public double UndockDist = 14.0;
         public double DepleteDist = 3.0;
         public double StoneOnlyDist = 1.5;
+        public double MaxStonePct = 70.0;
         public double StuckSec = 20.0;
         public double DrillFullPct = 95.0;
         public int StoneEmptyTicks = 20;
@@ -92,6 +93,7 @@ namespace IngameScript
             UndockDist = 14.0;
             DepleteDist = 3.0;
             StoneOnlyDist = 1.5;
+            MaxStonePct = 70.0;
             StuckSec = 20.0;
             DrillFullPct = 95.0;
             StoneEmptyTicks = 20;
@@ -146,6 +148,7 @@ namespace IngameScript
             sb.AppendLine("AsteroidClearDist=150");
             sb.AppendLine("DepleteDist=3");
             sb.AppendLine("StoneOnlyDist=1.5");
+            sb.AppendLine("MaxStonePct=70");
             sb.AppendLine("StuckSec=20");
             sb.AppendLine("DrillFullPct=95");
             sb.AppendLine("LowBattPct=20");

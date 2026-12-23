@@ -59,12 +59,42 @@ namespace IngameScript
 
         double _currentDepth;
         double _lastOreDepth;
+        const int IntakeBuckets = 6;
+        const int IntakeBucketTicks = 30;
+        const double MinRatioSampleKg = 20.0;
+        readonly double[] _winOre = new double[IntakeBuckets];
+        readonly double[] _winStone = new double[IntakeBuckets];
+        int _winIdx;
+        int _winBucketTicks;
         double _lastNonStoneOre;
-        double _lastStoneAmount;
+        double _lastShipStone;
+        double _lastEjectStone;
+        double _liveStonePct = -1.0;
         int _lastStoneSeenTick = -9999;
         int _stoneOnlyTicks;
+        bool _sawFringeOre;
+        double _fringeStartDepth;
+        int _fringeHighStoneTicks;
         bool _shaftFoundOre;
         bool _clearingOverburden;
+
+        void ResetIntakeTracking()
+        {
+            double initOre, initShipStone, initEjectStone;
+            _inv.GetOreAndStoneAmounts(_blocks, out initOre, out initShipStone, out initEjectStone);
+            _lastNonStoneOre = initOre;
+            _lastShipStone = initShipStone;
+            _lastEjectStone = initEjectStone;
+            for (int i = 0; i < IntakeBuckets; i++) { _winOre[i] = 0.0; _winStone[i] = 0.0; }
+            _winIdx = 0;
+            _winBucketTicks = 0;
+            _liveStonePct = -1.0;
+            _lastStoneSeenTick = -9999;
+            _stoneOnlyTicks = 0;
+            _sawFringeOre = false;
+            _fringeStartDepth = 0.0;
+            _fringeHighStoneTicks = 0;
+        }
 
         double EffectiveClearMargin()
         {
@@ -270,12 +300,7 @@ namespace IngameScript
                     _stuckTicks = 0;
                     ResetShaftRecovery(depth);
                     _shaftAligning = true;
-                    double initOre, initStone;
-                    _inv.GetOreAndStoneAmounts(_blocks, out initOre, out initStone);
-                    _lastNonStoneOre = initOre;
-                    _lastStoneAmount = initStone;
-                    _lastStoneSeenTick = -9999;
-                    _stoneOnlyTicks = 0;
+                    ResetIntakeTracking();
                     _inv.ResetEjectorCounters();
                     if (_blocks.HasStoneEjector) _flight.EnableStoneEjector(_blocks, true);
                     _blocks.SetSensorApproachBox(0, 1.0);
@@ -476,12 +501,7 @@ namespace IngameScript
             _stuckRefDepth = startDepth;
             _stuckTicks = 0;
             ResetShaftRecovery(startDepth);
-            double initOre, initStone;
-            _inv.GetOreAndStoneAmounts(_blocks, out initOre, out initStone);
-            _lastNonStoneOre = initOre;
-            _lastStoneAmount = initStone;
-            _lastStoneSeenTick = -9999;
-            _stoneOnlyTicks = 0;
+            ResetIntakeTracking();
             _inv.ResetEjectorCounters();
             if (_blocks.HasStoneEjector) _flight.EnableStoneEjector(_blocks, true);
             SetState(digState);
@@ -695,15 +715,57 @@ namespace IngameScript
             Vector3D rel = pos - entry;
             _currentDepth = Vector3D.Dot(rel, _vein.DigDir);
 
-            // Check non-stone ore and stone deltas (handles both accumulating and actively ejected stone)
-            double oreNow, stoneNow;
-            _inv.GetOreAndStoneAmounts(_blocks, out oreNow, out stoneNow);
-            bool gotOre = oreNow > _lastNonStoneOre + 0.5;
-            if (gotOre)
+            // Track non-stone ore and stone intake over a 3s rolling window (accurate even with active stone ejectors)
+            double oreNow, shipStoneNow, ejectStoneNow;
+            _inv.GetOreAndStoneAmounts(_blocks, out oreNow, out shipStoneNow, out ejectStoneNow);
+            double totalStoneNow = shipStoneNow + ejectStoneNow;
+            double lastTotalStone = _lastShipStone + _lastEjectStone;
+
+            double oreDelta = oreNow > _lastNonStoneOre ? (oreNow - _lastNonStoneOre) : 0.0;
+            double dShipStone = shipStoneNow > _lastShipStone ? (shipStoneNow - _lastShipStone) : 0.0;
+            double dTotalStone = totalStoneNow > lastTotalStone ? (totalStoneNow - lastTotalStone) : 0.0;
+            double stoneDelta = dShipStone > dTotalStone ? dShipStone : dTotalStone;
+
+            _lastNonStoneOre = oreNow;
+            _lastShipStone = shipStoneNow;
+            _lastEjectStone = ejectStoneNow;
+
+            _winBucketTicks++;
+            if (_winBucketTicks >= IntakeBucketTicks)
             {
-                _lastNonStoneOre = oreNow;
+                _winBucketTicks = 0;
+                _winIdx = (_winIdx + 1) % IntakeBuckets;
+                _winOre[_winIdx] = 0.0;
+                _winStone[_winIdx] = 0.0;
+            }
+            _winOre[_winIdx] += oreDelta;
+            _winStone[_winIdx] += stoneDelta;
+
+            double winOre = 0.0, winStone = 0.0;
+            for (int i = 0; i < IntakeBuckets; i++) { winOre += _winOre[i]; winStone += _winStone[i]; }
+            double winTotal = winOre + winStone;
+            bool hasRatioSample = winTotal >= MinRatioSampleKg;
+            double stonePct = hasRatioSample ? (winStone / winTotal) * 100.0 : -1.0;
+            _liveStonePct = stonePct;
+            bool highStone = hasRatioSample && (_cfg.MaxStonePct >= 99.9 ? (winOre <= 0.5) : (stonePct > _cfg.MaxStonePct));
+
+            bool gotOre = oreDelta > 0.5;
+            bool stoneGained = stoneDelta > 0.5;
+            bool ejectorActive = _blocks.HasStoneEjector && _inv.GetEjectorVolume(_blocks) > 0.0001;
+            if (stoneGained || ejectorActive)
+                _lastStoneSeenTick = _tick;
+            if (gotOre || stoneGained || ejectorActive)
+                _lastPickupTick = _tick;
+
+            bool richOreHit = (gotOre && ((hasRatioSample && !highStone) || (!hasRatioSample && oreDelta >= MinRatioSampleKg)))
+                || (!_shaftFoundOre && hasRatioSample && !highStone && winOre >= MinRatioSampleKg);
+
+            if (richOreHit)
+            {
                 _lastOreDepth = _currentDepth;
                 _stoneOnlyTicks = 0;
+                _sawFringeOre = false;
+                _fringeHighStoneTicks = 0;
                 _vein.NoteOreDepth(_currentDepth);
                 if (!_shaftFoundOre)
                 {
@@ -712,24 +774,26 @@ namespace IngameScript
                     if (!isMiningOre) SetState(MinerState.MiningOre);
                 }
             }
-            else if (oreNow < _lastNonStoneOre)
+            else if (gotOre && !_shaftFoundOre && highStone && !_sawFringeOre)
             {
-                _lastNonStoneOre = oreNow;
+                // Outer-edge fringe ore (> MaxStonePct stone): do not expand VeinPlanner neighbors
+                _sawFringeOre = true;
+                _fringeStartDepth = _currentDepth;
+                _fringeHighStoneTicks = 0;
             }
 
-            bool stoneGained = stoneNow > _lastStoneAmount + 0.5;
-            if (stoneGained || stoneNow < _lastStoneAmount)
-                _lastStoneAmount = stoneNow;
-            bool ejectorActive = _blocks.HasStoneEjector && _inv.GetEjectorVolume(_blocks) > 0.0001;
-            if (stoneGained || ejectorActive)
-                _lastStoneSeenTick = _tick;
-            if (gotOre || stoneGained || ejectorActive)
-                _lastPickupTick = _tick;
-
-            if (!gotOre && _shaftFoundOre && _digActive)
+            if (_digActive)
             {
-                if ((_tick - _lastStoneSeenTick) <= StoneSeenBridgeTicks)
-                    _stoneOnlyTicks++;
+                if (_shaftFoundOre)
+                {
+                    if (highStone || (!gotOre && !hasRatioSample && (_tick - _lastStoneSeenTick) <= StoneSeenBridgeTicks))
+                        _stoneOnlyTicks++;
+                }
+                else if (_sawFringeOre)
+                {
+                    if (highStone || (!gotOre && (_tick - _lastStoneSeenTick) <= StoneSeenBridgeTicks))
+                        _fringeHighStoneTicks++;
+                }
             }
 
             // Overall net progress guard (StuckSec)
@@ -752,9 +816,14 @@ namespace IngameScript
             double searchDepth = _vein.EffectiveSearchDepth;
             if (!_shaftFoundOre)
             {
-                if (_currentDepth >= searchDepth)
+                bool fringeSkip = _digActive
+                    && _sawFringeOre
+                    && (_currentDepth - _fringeStartDepth) >= _cfg.StoneOnlyDist
+                    && _fringeHighStoneTicks >= StoneOnlyExitTicks
+                    && (!_vein.HasOreStartDepth || _currentDepth >= _vein.MinOreStartDepth);
+                if (fringeSkip || _currentDepth >= searchDepth)
                 {
-                    // No ore found in this shaft
+                    // No rich ore found in this shaft (dry or > MaxStonePct fringe)
                     _flight.SetDrills(_blocks, false);
                     ResetShaftRecovery(_currentDepth);
                     SetState(MinerState.BackingOut);
@@ -996,12 +1065,13 @@ namespace IngameScript
             _blocks.SetSensorApproachBox(boxIdx, look);
             _lastApproachLook = look;
 
-            bool atFace = (rockAhead && look <= 1.3) || activePickup;
+            double digLook = ComputeDynamicLook(digSpeed, safeA, reactionSec, 0.5, 0.8, 28.0);
+            bool atFace = (rockAhead && look <= digLook + 0.5) || activePickup;
             if (atFace != _digActive) { _digActive = atFace; _displayDirty = true; }
-            bool clearNow = atFace && canClear;
+            bool drillsOn = atFace || (rockAhead && look <= Math.Max(2.5, digLook + 1.0));
+            bool clearNow = drillsOn && canClear;
             if (clearNow != _clearingOverburden) { _clearingOverburden = clearNow; _displayDirty = true; }
 
-            bool drillsOn = atFace || (rockAhead && look <= 2.5);
             _flight.SetDrills(_blocks, drillsOn, clearNow);
 
             double target = atFace ? digSpeed : regSpd;

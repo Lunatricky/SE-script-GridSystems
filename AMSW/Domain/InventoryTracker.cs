@@ -81,19 +81,21 @@ namespace IngameScript
             max += (double)inv.MaxVolume;
         }
 
-        // Sums non-stone Ore and Stone across drills, cargo containers, docking connector, and ejectors
-        public void GetOreAndStoneAmounts(WorkerBlocks blocks, out double nonStoneOre, out double stone)
+        // Sums non-stone Ore, ship Stone (drills+cargo+dock), and ejector Stone separately
+        // so mined stone deltas are captured even when ejectors actively throw out stone.
+        public void GetOreAndStoneAmounts(WorkerBlocks blocks, out double nonStoneOre, out double shipStone, out double ejectorStone)
         {
             nonStoneOre = 0;
-            stone = 0;
+            shipStone = 0;
+            ejectorStone = 0;
             for (int i = 0; i < blocks.Drills.Count; i++)
-                AddOreAndStone(blocks.Drills[i], ref nonStoneOre, ref stone, true);
+                AddOreAndStone(blocks.Drills[i], ref nonStoneOre, ref shipStone, true);
             for (int i = 0; i < blocks.Cargo.Count; i++)
-                AddOreAndStone(blocks.Cargo[i], ref nonStoneOre, ref stone, true);
+                AddOreAndStone(blocks.Cargo[i], ref nonStoneOre, ref shipStone, true);
             if (blocks.DockConnector != null)
-                AddOreAndStone(blocks.DockConnector, ref nonStoneOre, ref stone, true);
+                AddOreAndStone(blocks.DockConnector, ref nonStoneOre, ref shipStone, true);
             for (int i = 0; i < blocks.EjectConnectors.Count; i++)
-                AddOreAndStone(blocks.EjectConnectors[i], ref nonStoneOre, ref stone, false);
+                AddOreAndStone(blocks.EjectConnectors[i], ref nonStoneOre, ref ejectorStone, false);
         }
 
         void AddOreAndStone(IMyTerminalBlock b, ref double nonStoneOre, ref double stone, bool countNonStone)

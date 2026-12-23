@@ -73,13 +73,16 @@ namespace IngameScript
                 double digSpd = _clearingOverburden ? _cfg.ClearSpeed : _cfg.MineSpeed;
                 _sb.Append("Dig: ").Append(digSpd.ToString("0.0")).Append(" m/s ");
                 if (_clearingOverburden)
-                    _sb.Append("[CLEAR < ").Append((_vein.MinOreStartDepth - EffectiveClearMargin()).ToString("0.0")).Append("m]\n");
+                    _sb.Append("[CLEAR < ").Append((_vein.MinOreStartDepth - EffectiveClearMargin()).ToString("0.0")).Append("m]");
                 else if (_vein.HasOreStartDepth && _vein.HasOreEndDepth)
-                    _sb.Append("[Ore ").Append(_vein.MinOreStartDepth.ToString("0.0")).Append("..").Append(_vein.MaxOreEndDepth.ToString("0.0")).Append("m]\n");
+                    _sb.Append("[Ore ").Append(_vein.MinOreStartDepth.ToString("0.0")).Append("..").Append(_vein.MaxOreEndDepth.ToString("0.0")).Append("m]");
                 else if (_vein.HasOreStartDepth)
-                    _sb.Append("[MINE  Ore@").Append(_vein.MinOreStartDepth.ToString("0.0")).Append("m]\n");
+                    _sb.Append("[MINE Ore@").Append(_vein.MinOreStartDepth.ToString("0.0")).Append("m]");
                 else
-                    _sb.Append("[MINE  Ore:?]\n");
+                    _sb.Append("[MINE Ore:?]");
+                if (_liveStonePct >= 0.0 && !_clearingOverburden)
+                    _sb.Append(" St:").Append(((int)System.Math.Round(_liveStonePct)).ToString()).Append("%");
+                _sb.Append("\n");
             }
             else
             {
