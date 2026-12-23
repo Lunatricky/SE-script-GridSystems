@@ -36,15 +36,13 @@ namespace IngameScript
 
             if (arg == "recall")
             {
-                bool inside = (_state == MinerState.BoringToOre || _state == MinerState.MiningOre || _state == MinerState.EjectingStone);
-                DoRecall(inside);
+                DoRecall(ShouldBackoutOnRecall());
                 return;
             }
 
             if (arg == "dock")
             {
-                bool inside = (_state == MinerState.BoringToOre || _state == MinerState.MiningOre || _state == MinerState.EjectingStone);
-                TriggerRtb(RtbReason.ManualDock, inside);
+                TriggerRtb(RtbReason.ManualDock, ShouldBackoutOnRecall());
                 return;
             }
 

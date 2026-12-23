@@ -133,6 +133,19 @@ namespace IngameScript
             return _regSpeed;
         }
 
+        bool ShouldBackoutOnRecall()
+        {
+            if (_state == MinerState.AlignDigVector
+                || _state == MinerState.BoringToOre
+                || _state == MinerState.MiningOre
+                || _state == MinerState.EjectingStone
+                || _state == MinerState.BackingOut)
+                return true;
+            if (!_vein.HasPlan || _blocks.Controller == null) return false;
+            if (SensorDetectsAsteroid(_blocks.AvoidSensor, _rockBuf)) return true;
+            return Vector3D.Distance(_blocks.GetDrillCenterWorld(), _vein.CurrentEntryPos()) < 45.0;
+        }
+
         static bool SensorDetectsAsteroid(IMySensorBlock sn, List<MyDetectedEntityInfo> buf)
         {
             if (sn == null || sn.Closed || !sn.IsWorking || !sn.IsActive) return false;
@@ -541,25 +554,34 @@ namespace IngameScript
             double goalDist = Vector3D.Distance(pos, target);
             Vector3D travelDir = navDist > 0.5 ? (toNav / navDist) : _vein.DigDir;
 
-            // Dynamic-sensor closed-loop speed regulator (no suppressTargetRock blind zone)
+            // Cap transit speed near target asteroid so stopping distance always stays strictly inside the 50m sensor range
+            double fullBrakeA = Math.Max(0.8, _flight.ForwardBrakeAccel(_blocks) * 0.70);
+            double distToEntry = Vector3D.Distance(_blocks.GetDrillCenterWorld(), _vein.CurrentEntryPos());
+            if (!isDetour && distToEntry < 180.0)
+            {
+                double sensorSafeV = Math.Sqrt(2.0 * fullBrakeA * 30.0);
+                maxTransitSpd = Math.Min(maxTransitSpd, Math.Min(_cfg.CruiseSpeed, sensorSafeV));
+                if (distToEntry < 80.0)
+                    maxTransitSpd = Math.Min(maxTransitSpd, Math.Min(12.0, sensorSafeV));
+            }
+
+            // Dynamic-sensor closed-loop speed regulator (L always uses actual speed + fullBrakeA, never capped during emergency brake)
             SwitchSensorMode(1);
             double curFwd = Math.Max(0.0, Vector3D.Dot(_blocks.Controller.GetShipVelocities().LinearVelocity, travelDir));
-            double safeA = Math.Max(0.8, _flight.ForwardBrakeAccel(_blocks) * 0.75);
             bool rockNow = _tick >= _sensorSettleUntil && SensorDetectsAsteroid(_blocks.AvoidSensor, _rockBuf);
             if (rockNow) _rockSeenTick = _tick;
             bool rockActive = (_tick - _rockSeenTick) <= 8;
             if (rockActive != _rockAheadSlowing) { _rockAheadSlowing = rockActive; _displayDirty = true; }
 
             double look;
-            double regSpd = StepDynamicSpeed(curFwd, 0.0, maxTransitSpd, safeA, 0.25, 3.0, 6.0, 50.0, rockActive, out look);
+            double regSpd = StepDynamicSpeed(curFwd, 0.0, maxTransitSpd, fullBrakeA, 0.25, 4.0, 8.0, 50.0, rockActive, out look);
             _lastApproachLook = look;
-            _lastApproachTargetSpeed = regSpd;
+            _lastApproachTargetSpeed = rockActive ? 0.0 : regSpd;
             if (_blocks.SensorOk())
-                _blocks.SetSensorBox(FlightMath.Clamp(_blocks.SensorNoseOffset + look, 6.0, 50.0), _cfg.SensorMargin);
+                _blocks.SetSensorBox(FlightMath.Clamp(_blocks.SensorNoseOffset + look, 10.0, 50.0), _cfg.SensorMargin);
 
             // Far from target asteroid: keep full obstacle avoidance for stray grids/asteroids
-            double distToEntry = Vector3D.Distance(_blocks.GetDrillCenterWorld(), _vein.CurrentEntryPos());
-            if (isDetour || distToEntry > 60.0)
+            if (isDetour || distToEntry > 65.0)
             {
                 if (_avoid.TickAvoid(_blocks, _flight, pos, travelDir, maxTransitSpd,
                     Me.CubeGrid.EntityId, _motherGridId,
@@ -568,21 +590,45 @@ namespace IngameScript
                     return;
             }
 
-            double drillDepth = Vector3D.Dot(_blocks.GetDrillCenterWorld() - _vein.CurrentEntryPos(), _vein.DigDir);
+            Vector3D fwd = (isDetour || goalDist > 20.0) ? travelDir : _vein.DigDir;
+            bool matchRoll = !isDetour && goalDist <= 20.0;
             double speed = _blocks.Controller.GetShipVelocities().LinearVelocity.Length();
-            if (!isDetour && distToEntry < 65.0 && drillDepth < -2.0 && rockActive && speed < 1.5 && look <= 8.5)
+
+            if (!isDetour && rockActive)
             {
-                // Stopped cleanly in open space outside asteroid/crater: pull standoff here & align onto shaft line
-                if (_vein.ExpandSafeStandoff(-drillDepth + 1.0)) Save();
-                SetState(MinerState.AlignDigVector);
+                if (speed > 1.2)
+                {
+                    // Full uncapped braking thrust to stop cleanly BEFORE touching the asteroid
+                    _regSpeed = 0.0;
+                    _flight.FlyVelocity(_blocks, Vector3D.Zero, _blocks.Controller.WorldMatrix, fwd, _vein.UpAxis, matchRoll, 2.5, 1.0, 0.0);
+                    return;
+                }
+                // Stopped in front of rock (or against rock): never keep pushing forward into an unreachable point
+                Vector3D drillPos = _blocks.GetDrillCenterWorld();
+                Vector3D entry = _vein.CurrentEntryPos();
+                double drillDepth = Vector3D.Dot(drillPos - entry, _vein.DigDir);
+                double latDistToLine = ((entry + _vein.DigDir * drillDepth) - drillPos).Length();
+                double alignDot = Vector3D.Dot(travelDir, _vein.DigDir);
+                if (latDistToLine < 6.0 && alignDot > 0.25)
+                {
+                    // On the shaft side: pull standoff back to verified open space and hand off to AlignDigVector -> inset shaft controller
+                    if (_vein.ExpandSafeStandoff(Math.Max(0.0, -drillDepth) + 4.0)) Save();
+                    SetState(MinerState.AlignDigVector);
+                    return;
+                }
+                // Off-axis / blocked by asteroid while routing to shaft side: sidestep around instead of ramming
+                if (_avoid.TickAvoid(_blocks, _flight, pos, travelDir, Math.Min(maxTransitSpd, 6.0),
+                    Me.CubeGrid.EntityId, _motherGridId,
+                    _jobMotherCenter, _hasJobMotherBounds ? _jobMotherRadius : 0.0,
+                    entry, false))
+                    return;
+                _flight.FlyVelocity(_blocks, -travelDir * 3.0, _blocks.Controller.WorldMatrix, fwd, _vein.UpAxis, matchRoll, 2.0, 0.5, 2.5);
                 return;
             }
 
-            Vector3D fwd = (isDetour || goalDist > 20.0) ? travelDir : _vein.DigDir;
-            bool matchRoll = !isDetour && goalDist <= 20.0;
-            double cmdSpd = (!isDetour && distToEntry <= 60.0) ? Math.Min(maxTransitSpd, regSpd) : maxTransitSpd;
-            double useCapPct = (!isDetour && (goalDist < 25.0 || rockActive)) ? (_cfg.ShaftThrustCapPct / 100.0) : 1.0;
-            double useCapAccel = (!isDetour && (goalDist < 25.0 || rockActive)) ? _cfg.ShaftMaxAccel : 0.0;
+            double cmdSpd = !isDetour ? Math.Min(maxTransitSpd, regSpd) : maxTransitSpd;
+            double useCapPct = (!isDetour && goalDist < 20.0 && speed < 3.0) ? (_cfg.ShaftThrustCapPct / 100.0) : 1.0;
+            double useCapAccel = (!isDetour && goalDist < 20.0 && speed < 3.0) ? _cfg.ShaftMaxAccel : 0.0;
             _flight.FlyPointTo(_blocks, pos, navTarget, Vector3D.Zero, cmdSpd,
                 _blocks.Controller.WorldMatrix, fwd, _vein.UpAxis, matchRoll, 0.9, 1.8, useCapPct, useCapAccel);
 

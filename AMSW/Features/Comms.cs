@@ -168,7 +168,7 @@ namespace IngameScript
                 if (target != 0 && target != Me.EntityId) return;
 
                 CancelResume();
-                bool inside = (_state == MinerState.BoringToOre || _state == MinerState.MiningOre || _state == MinerState.EjectingStone);
+                bool inside = ShouldBackoutOnRecall();
                 DoRecall(inside);
                 return;
             }
