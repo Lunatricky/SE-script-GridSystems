@@ -78,6 +78,22 @@ namespace IngameScript
         bool _shaftFoundOre;
         bool _clearingOverburden;
 
+        // Shaft #1 overburden clearing pulses (SE MyShipDrill harvests every 90 ticks = 1.5s)
+        const int PulseCheckTicks = 120; // 2.0s at rock face (>= 1 full 90-tick drill harvest cycle)
+        const int PulseClearTicks = 120; // 2.0s right-click clearing pulse (>= 1 full cutout cycle)
+        bool _pulseClearing;
+        int _pulseCheckTicks;
+        int _pulseClearTicks;
+        bool _pulseCheckSawStone;
+
+        void ResetClearingPulse()
+        {
+            _pulseClearing = false;
+            _pulseCheckTicks = 0;
+            _pulseClearTicks = 0;
+            _pulseCheckSawStone = false;
+        }
+
         void ResetIntakeTracking()
         {
             double initOre, initShipStone, initEjectStone;
@@ -95,6 +111,7 @@ namespace IngameScript
             _fringeStartDepth = 0.0;
             _fringeHighStoneTicks = 0;
             ResetEjectShuffle();
+            ResetClearingPulse();
         }
 
         double EffectiveClearMargin()
@@ -762,6 +779,7 @@ namespace IngameScript
                     _resumeAfterEject = isMiningOre ? MinerState.MiningOre : MinerState.BoringToOre;
                     _inv.ResetEjectorCounters();
                     ResetEjectShuffle();
+            ResetClearingPulse();
                     _flight.SetDrills(_blocks, false);
                     SetState(MinerState.EjectingStone);
                     return;
@@ -831,6 +849,7 @@ namespace IngameScript
                 _sawFringeOre = false;
                 _fringeHighStoneTicks = 0;
             ResetEjectShuffle();
+            ResetClearingPulse();
                 _vein.NoteOreDepth(_currentDepth);
                 if (!_shaftFoundOre)
                 {
@@ -846,6 +865,7 @@ namespace IngameScript
                 _fringeStartDepth = _currentDepth;
                 _fringeHighStoneTicks = 0;
             ResetEjectShuffle();
+            ResetClearingPulse();
             }
 
             if (_digActive)
@@ -924,11 +944,47 @@ namespace IngameScript
                     _resumeAfterEject = isMiningOre ? MinerState.MiningOre : MinerState.BoringToOre;
                     _inv.ResetEjectorCounters();
                     ResetEjectShuffle();
+            ResetClearingPulse();
                     StartEjectShuffle(_currentDepth);
                     _flight.SetDrills(_blocks, false);
                     SetState(MinerState.EjectingStone);
                     return;
                 }
+            }
+
+            // Shaft #1 stone-only clearing pulses: alternate 2.0s TerrainClearingMode pulses with 2.0s normal ore checks until ore is hit
+            if (!_shaftFoundOre && !_vein.HasOreStartDepth && !_sawFringeOre && !gotOre)
+            {
+                if (_pulseClearing)
+                {
+                    _pulseClearTicks++;
+                    if (_pulseClearTicks >= PulseClearTicks)
+                    {
+                        _pulseClearing = false;
+                        _pulseClearTicks = 0;
+                        _pulseCheckTicks = 0;
+                        _pulseCheckSawStone = false;
+                        _displayDirty = true;
+                    }
+                }
+                else if (_digActive)
+                {
+                    if (stoneGained || ejectorActive) _pulseCheckSawStone = true;
+                    _pulseCheckTicks++;
+                    if (_pulseCheckTicks >= PulseCheckTicks && _pulseCheckSawStone)
+                    {
+                        _pulseClearing = true;
+                        _pulseClearTicks = 0;
+                        _pulseCheckTicks = 0;
+                        _pulseCheckSawStone = false;
+                        _displayDirty = true;
+                    }
+                }
+            }
+            else if (_pulseClearing || _pulseCheckTicks > 0)
+            {
+                ResetClearingPulse();
+                _displayDirty = true;
             }
 
             // Unified continuous dynamic-sensor forward shaft controller (smoothly rides 6 m/s in open pockets/tunnels & brakes to ClearSpeed/MineSpeed at rock)
@@ -1108,7 +1164,7 @@ namespace IngameScript
         double StepForwardShaftControl()
         {
             double clearStop = _vein.HasOreStartDepth ? (_vein.MinOreStartDepth - EffectiveClearMargin()) : -9999.0;
-            bool canClear = !_shaftFoundOre && _vein.HasOreStartDepth && _currentDepth < clearStop;
+            bool canClear = !_shaftFoundOre && ((_vein.HasOreStartDepth && _currentDepth < clearStop) || _pulseClearing);
             double digSpeed = canClear ? _cfg.ClearSpeed : _cfg.MineSpeed;
 
             if (!_blocks.SensorOk())
@@ -1258,6 +1314,7 @@ namespace IngameScript
             {
                 SetShaftNote("");
                 ResetEjectShuffle();
+            ResetClearingPulse();
                 double drillFill = _inv.GetDrillFillRatio(_blocks) * 100.0;
                 if (drillFill >= _cfg.DrillFullPct)
                 {

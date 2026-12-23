@@ -61,19 +61,20 @@ namespace IngameScript
             else if (_state == MinerState.TransitToStandoff && _lastApproachLook > 0.1)
             {
                 _sb.Append("Transit: ").Append(_lastApproachTargetSpeed.ToString("0.0")).Append(" m/s  Look: ")
-                   .Append(_lastApproachLook.ToString("0.0")).Append(_rockAheadSlowing ? "m (ROCK)\n" : "m (clear)\n");
+                   .Append(_lastApproachLook.ToString("0.0")).Append(_rockAheadSlowing ? "m (ROCK)" : "m (clear)").Append(_pulseClearing ? " [PULSE]\n" : "\n");
             }
             else if (!_digActive && (_state == MinerState.BoringToOre || _state == MinerState.MiningOre) && _lastApproachLook > 0.1)
             {
                 _sb.Append("Approach: ").Append(_lastApproachTargetSpeed.ToString("0.0")).Append(" m/s  Look: ")
-                   .Append(_lastApproachLook.ToString("0.0")).Append(_rockAheadSlowing ? "m (ROCK)\n" : "m (clear)\n");
+                   .Append(_lastApproachLook.ToString("0.0")).Append(_rockAheadSlowing ? "m (ROCK)" : "m (clear)").Append(_pulseClearing ? " [PULSE]\n" : "\n");
             }
             else if (_digActive && (_state == MinerState.BoringToOre || _state == MinerState.MiningOre))
             {
                 double digSpd = _clearingOverburden ? _cfg.ClearSpeed : _cfg.MineSpeed;
                 _sb.Append("Dig: ").Append(digSpd.ToString("0.0")).Append(" m/s ");
                 if (_clearingOverburden)
-                    _sb.Append("[CLEAR < ").Append((_vein.MinOreStartDepth - EffectiveClearMargin()).ToString("0.0")).Append("m]");
+                    if (_pulseClearing) _sb.Append("[CLEAR PULSE]");
+                    else _sb.Append("[CLEAR < ").Append((_vein.MinOreStartDepth - EffectiveClearMargin()).ToString("0.0")).Append("m]");
                 else if (_vein.HasOreStartDepth && _vein.HasOreEndDepth)
                     _sb.Append("[Ore ").Append(_vein.MinOreStartDepth.ToString("0.0")).Append("..").Append(_vein.MaxOreEndDepth.ToString("0.0")).Append("m]");
                 else if (_vein.HasOreStartDepth)
