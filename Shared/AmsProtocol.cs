@@ -17,6 +17,10 @@ namespace IngameScript
         public const string MsgRecall = "RCL";
         public const string MsgStop = "STP";
         public const string MsgSkip = "SKP";
+        public const string MsgShaft = "SHF";
+        public const string MsgResult = "SRES";
+        public const string MsgEnd = "END";
+        public const string MsgHover = "HVR";
 
         public static string FmtD(double v)
         {
@@ -42,6 +46,71 @@ namespace IngameScript
             v = 0;
             if (string.IsNullOrEmpty(s)) return false;
             return int.TryParse(s, out v);
+        }
+
+        public static bool TryVec(string[] p, int i, out Vector3D v)
+        {
+            v = Vector3D.Zero;
+            double x, y, z;
+            if (p == null || p.Length < i + 3) return false;
+            if (!TryParseDouble(p[i], out x)) return false;
+            if (!TryParseDouble(p[i + 1], out y)) return false;
+            if (!TryParseDouble(p[i + 2], out z)) return false;
+            v = new Vector3D(x, y, z);
+            return true;
+        }
+
+        // Shared so a grid-local hover offset round-trips through the OBB forward/up pair.
+        public static void GridAxes(Vector3D gridF, Vector3D gridU, out Vector3D right, out Vector3D up, out Vector3D back)
+        {
+            Vector3D f = gridF.LengthSquared() > 0.25 ? Vector3D.Normalize(gridF) : Vector3D.Forward;
+            Vector3D u0 = gridU.LengthSquared() > 0.25 ? Vector3D.Normalize(gridU) : Vector3D.Up;
+            Vector3D r = Vector3D.Cross(f, u0);
+            if (r.LengthSquared() < 1e-6) r = Vector3D.Cross(f, Vector3D.Up);
+            r.Normalize();
+            Vector3D u = Vector3D.Cross(r, f);
+            if (Vector3D.Dot(u, u0) < 0) u = -u;
+            if (u.LengthSquared() < 1e-6) u = u0;
+            else u.Normalize();
+            right = r;
+            up = u;
+            back = -f;
+        }
+
+        public static Vector3D FromGridLocal(Vector3D origin, Vector3D gridF, Vector3D gridU, double x, double y, double z)
+        {
+            Vector3D right, up, back;
+            GridAxes(gridF, gridU, out right, out up, out back);
+            return origin + right * x + up * y + back * z;
+        }
+
+        public static void ToGridLocal(Vector3D worldDelta, Vector3D gridF, Vector3D gridU, out double x, out double y, out double z)
+        {
+            Vector3D right, up, back;
+            GridAxes(gridF, gridU, out right, out up, out back);
+            x = Vector3D.Dot(worldDelta, right);
+            y = Vector3D.Dot(worldDelta, up);
+            z = Vector3D.Dot(worldDelta, back);
+        }
+
+        // Dig-aligned when digDir is set; otherwise the mother's controller axes.
+        public static void BuildPlanFrame(Vector3D digDir, Vector3D upHint, Vector3D fallbackFwd, Vector3D fallbackUp, out Vector3D fwd, out Vector3D up, out Vector3D right)
+        {
+            Vector3D f = digDir;
+            if (f.LengthSquared() < 0.25) f = fallbackFwd;
+            if (f.LengthSquared() < 0.25) f = Vector3D.Forward;
+            f.Normalize();
+            Vector3D hint = upHint.LengthSquared() > 0.01 ? upHint : fallbackUp;
+            if (hint.LengthSquared() < 0.01) hint = Vector3D.Up;
+            Vector3D proj = hint - f * Vector3D.Dot(hint, f);
+            if (proj.LengthSquared() < 1e-4)
+            {
+                Vector3D alt = Math.Abs(Vector3D.Dot(f, Vector3D.Up)) < 0.9 ? Vector3D.Up : Vector3D.Right;
+                proj = alt - f * Vector3D.Dot(alt, f);
+            }
+            up = Vector3D.Normalize(proj);
+            right = Vector3D.Normalize(Vector3D.Cross(f, up));
+            fwd = f;
         }
 
         public static string SanitizeName(string s)
@@ -170,9 +239,42 @@ namespace IngameScript
             return boxExtentPastConn + safetyMargin;
         }
 
-        public static string EncodeReg(int seq, long workerPbId, long workerGridId, long dockConnId, int stateCode, int battPct, int h2Pct, int drillPct, string name)
+        public static string EncodeReg(int seq, long workerPbId, long workerGridId, long dockConnId, int stateCode, int battPct, int h2Pct, int drillPct, string name, double spacingX, double spacingY, int hex, double hoverClear, double radius)
         {
-            return MsgReg + "|" + seq + "|" + workerPbId + "|" + workerGridId + "|" + dockConnId + "|" + stateCode + "|" + battPct + "|" + h2Pct + "|" + drillPct + "|" + SanitizeName(name);
+            return MsgReg + "|" + seq + "|" + workerPbId + "|" + workerGridId + "|" + dockConnId + "|" + stateCode + "|" + battPct + "|" + h2Pct + "|" + drillPct + "|" + SanitizeName(name)
+                + "|" + FmtD(spacingX) + "|" + FmtD(spacingY) + "|" + hex + "|" + FmtD(hoverClear) + "|" + FmtD(radius);
+        }
+
+        // Appended to EncodeJob. Indices start at 31 (after scan-up).
+        public static string EncodeJobTail(double spX, double spY, int hex, int hasShaft, int shaftIdx, int q, int r, double oreStart, double oreEnd, double safe, double hovR, double hovU, double hovB, double lx, double ly, double lz, int share)
+        {
+            return "|" + FmtD(spX) + "|" + FmtD(spY) + "|" + hex + "|" + hasShaft + "|" + shaftIdx + "|" + q + "|" + r
+                + "|" + FmtD(oreStart) + "|" + FmtD(oreEnd) + "|" + FmtD(safe)
+                + "|" + FmtD(hovR) + "|" + FmtD(hovU) + "|" + FmtD(hovB)
+                + "|" + FmtD(lx) + "|" + FmtD(ly) + "|" + FmtD(lz) + "|" + share;
+        }
+
+        public static string EncodeShaft(int seq, int jobId, int shaftIdx, int q, int r, double oreStart, double oreEnd, double safe, double maxDepth)
+        {
+            return MsgShaft + "|" + seq + "|" + jobId + "|" + shaftIdx + "|" + q + "|" + r + "|"
+                + FmtD(oreStart) + "|" + FmtD(oreEnd) + "|" + FmtD(safe) + "|" + FmtD(maxDepth);
+        }
+
+        public static string EncodeResult(int seq, int jobId, int shaftIdx, int q, int r, int expand, double oreStart, double oreEnd, double safe)
+        {
+            return MsgResult + "|" + seq + "|" + jobId + "|" + shaftIdx + "|" + q + "|" + r + "|" + expand + "|"
+                + FmtD(oreStart) + "|" + FmtD(oreEnd) + "|" + FmtD(safe);
+        }
+
+        public static string EncodeEnd(int seq, int jobId, int stayDock)
+        {
+            return MsgEnd + "|" + seq + "|" + jobId + "|" + stayDock;
+        }
+
+        public static string EncodeHover(int seq, double hovR, double hovU, double hovB, double lx, double ly, double lz, int share)
+        {
+            return MsgHover + "|" + seq + "|" + FmtD(hovR) + "|" + FmtD(hovU) + "|" + FmtD(hovB) + "|"
+                + FmtD(lx) + "|" + FmtD(ly) + "|" + FmtD(lz) + "|" + share;
         }
 
         public static string EncodeJob(
@@ -196,12 +298,12 @@ namespace IngameScript
 
         public static string EncodeStat(
             int seq, long workerGridId, int stateCode, int rtbCode, int shaftIdx, double depthM, int drillPct, int battPct, int h2Pct,
-            Vector3D pos, Vector3D vel, double minerRadius)
+            Vector3D pos, Vector3D vel, double minerRadius, int wantDock)
         {
             return MsgStat + "|" + seq + "|" + workerGridId + "|" + stateCode + "|" + rtbCode + "|" + shaftIdx + "|" + FmtD(depthM) + "|" + drillPct + "|" + battPct + "|" + h2Pct + "|"
                 + FmtD(pos.X) + "|" + FmtD(pos.Y) + "|" + FmtD(pos.Z) + "|"
                 + FmtD(vel.X) + "|" + FmtD(vel.Y) + "|" + FmtD(vel.Z) + "|"
-                + FmtD(minerRadius);
+                + FmtD(minerRadius) + "|" + wantDock;
         }
 
         public static string EncodeDockReq(int seq, long workerGridId, int rtbCode)

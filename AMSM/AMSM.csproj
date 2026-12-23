@@ -28,8 +28,10 @@
     <Compile Include="Domain\Settings.cs" />
     <Compile Include="Domain\Blocks.cs" />
     <Compile Include="Domain\WorkerRegistry.cs" />
+    <Compile Include="Domain\ShaftPlan.cs" />
     <Compile Include="Features\Lidar.cs" />
     <Compile Include="Features\Dispatch.cs" />
+    <Compile Include="Features\MiningCoord.cs" />
     <Compile Include="Features\DockBeacon.cs" />
     <Compile Include="Features\CollisionWarning.cs" />
     <Compile Include="Features\Display.cs" />

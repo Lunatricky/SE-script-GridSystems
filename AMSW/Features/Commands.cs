@@ -5,16 +5,35 @@ namespace IngameScript
 {
     partial class Program
     {
+        void ReleaseCoordHold()
+        {
+            _awaitShaft = false;
+            _hoverHold = false;
+            _endStayDock = -1;
+            _shaftQueued = false;
+            _wantDock = false;
+        }
+
         void DoRecall(bool inside)
         {
-            if (_state == MinerState.Docked) return;
-            if (_blocks.DockConnector != null && _blocks.DockConnector.Status == MyShipConnectorStatus.Connected)
+            bool queued = _shaftQueued;
+            ReleaseCoordHold();
+            bool docked = _state == MinerState.Docked
+                || (_blocks.DockConnector != null && _blocks.DockConnector.Status == MyShipConnectorStatus.Connected);
+            if (docked)
             {
-                _flight.StopAllMotion(_blocks);
-                _flight.EnterDockedPowerMode(_blocks);
-                SetState(MinerState.Docked);
+                _sresPending = false;
+                if (_state != MinerState.Docked)
+                {
+                    _flight.StopAllMotion(_blocks);
+                    _flight.EnterDockedPowerMode(_blocks);
+                    SetState(MinerState.Docked);
+                }
+                Save();
                 return;
             }
+            // A shaft handed over during backout must not be reported as finished.
+            _shaftQueued = queued;
             TriggerRtb(RtbReason.Recalled, inside);
         }
 
@@ -28,8 +47,12 @@ namespace IngameScript
 
             if (arg == "stop")
             {
+                bool queued = _shaftQueued;
+                ReleaseCoordHold();
+                if (!queued && _vein.HasShaft && !_resultSentForShaft) CaptureShaftResult();
                 _flight.StopAllMotion(_blocks);
                 SetState(MinerState.Stopped);
+                Save();
                 SendStatus();
                 return;
             }
@@ -62,8 +85,13 @@ namespace IngameScript
 
             if (arg == "reset")
             {
+                bool queued = _shaftQueued;
+                if (!queued && _vein.HasShaft && !_resultSentForShaft) CaptureShaftResult();
+                bool keepResult = _sresPending;
                 _flight.StopAllMotion(_blocks);
                 ClearSavedJob();
+                if (keepResult) _sresPending = true;
+                _wantDock = false;
                 _rtb = RtbReason.None;
                 _hasBeacon = false;
                 if (_blocks.DockConnector != null && _blocks.DockConnector.Status == MyShipConnectorStatus.Connected)

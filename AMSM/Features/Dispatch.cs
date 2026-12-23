@@ -20,6 +20,12 @@ namespace IngameScript
 
             if (cmd == "scan")
             {
+                if (JobBlocksNewTarget())
+                {
+                    _lastAction = "Job running. recall or stop first.";
+                    _displayDirty = true;
+                    return;
+                }
                 double r = 0;
                 if (parts.Length >= 2) AmsProtocol.TryParseDouble(parts[1], out r);
                 _lidar.Scan(_blocks, _cfg, r);
@@ -35,6 +41,7 @@ namespace IngameScript
                 if (parts.Length >= 2 && AmsProtocol.TryParseDouble(parts[1], out d) && d >= 5.0 && d <= 500.0)
                 {
                     _cfg.MaxDepth = d;
+                    if (_plan.Active) _plan.MaxDepth = d;
                     _lastAction = "Max bore depth set to " + d.ToString("0.0") + "m";
                     Save();
                 }
@@ -48,19 +55,19 @@ namespace IngameScript
 
             if (cmd == "mine")
             {
+                bool setDepth = false;
+                double depth = 0;
                 if (parts.Length >= 2)
                 {
-                    double d;
-                    if (AmsProtocol.TryParseDouble(parts[1], out d) && d >= 5.0 && d <= 500.0)
-                        _cfg.MaxDepth = d;
-                    else
+                    if (!AmsProtocol.TryParseDouble(parts[1], out depth) || depth < 5.0 || depth > 500.0)
                     {
                         _lastAction = "Invalid depth. Usage: mine [depth]";
                         _displayDirty = true;
                         return;
                     }
+                    setDepth = true;
                 }
-                DispatchJob();
+                TryMine(setDepth, depth);
                 _displayDirty = true;
                 return;
             }
@@ -70,6 +77,8 @@ namespace IngameScript
                 int seq = _tx.NextSeq();
                 string payload = AmsProtocol.EncodeCmd(AmsProtocol.MsgRecall, seq, 0);
                 _tx.EnqueueBroadcast("RCL", _cfg.ChannelTag, payload, _cfg.TxTicks);
+                CancelJob();
+                Save();
                 _lastAction = "Recall sent to all workers";
                 _displayDirty = true;
                 return;
@@ -80,6 +89,8 @@ namespace IngameScript
                 int seq = _tx.NextSeq();
                 string payload = AmsProtocol.EncodeCmd(AmsProtocol.MsgStop, seq, 0);
                 _tx.EnqueueBroadcast("STP", _cfg.ChannelTag, payload, _cfg.TxTicks);
+                CancelJob();
+                Save();
                 _lastAction = "Stop sent to all workers";
                 _displayDirty = true;
                 return;
@@ -129,6 +140,7 @@ namespace IngameScript
             {
                 _lidar.Clear();
                 _registry.Clear();
+                CancelJob();
                 _lastAction = "Target & worker list reset";
                 Save();
                 _displayDirty = true;
@@ -143,66 +155,6 @@ namespace IngameScript
 
             _lastAction = "Unknown cmd: " + cmd;
             _displayDirty = true;
-        }
-
-        void DispatchJob()
-        {
-            if (!_lidar.HasTarget)
-            {
-                _lastAction = "Run scan first";
-                return;
-            }
-
-            WorkerEntry w = _registry.PickReadyWorker(_blocks, _tick);
-            if (w == null)
-            {
-                _lastAction = "No ready worker registered";
-                return;
-            }
-
-            IMyShipConnector conn = _blocks.FindConnectorForGrid(w.WorkerGridId);
-            if (conn != null)
-            {
-                w.MotherConnId = conn.EntityId;
-                CaptureMotherDockFrame(w, conn);
-            }
-
-            _jobCounter++;
-            w.ActiveJobId = _jobCounter;
-            w.WantsBeacon = false;
-
-            Vector3D motherCenter, halfExt;
-            double motherRadius;
-            AmsProtocol.ComputeGridBounds(Me.CubeGrid, out motherCenter, out halfExt, out motherRadius);
-            double clearDist = _cfg.MotherClearanceMargin;
-            if (conn != null)
-            {
-                Vector3D dockPos, approachFwd, approachUp;
-                ResolveMotherDockPose(w, conn, out dockPos, out approachFwd, out approachUp);
-                clearDist = AmsProtocol.ComputeClearApproachDist(Me.CubeGrid, dockPos, approachFwd, _cfg.MotherClearanceMargin);
-            }
-
-            int seq = _tx.NextSeq();
-            string payload = AmsProtocol.EncodeJob(
-                seq,
-                _jobCounter,
-                Me.EntityId,
-                _lidar.HitPos,
-                _lidar.DigDir,
-                _cfg.MaxDepth,
-                _cfg.StandoffDist,
-                w.MotherConnId,
-                motherCenter,
-                motherRadius,
-                clearDist,
-                Me.CubeGrid.EntityId,
-                Me.CubeGrid.WorldMatrix,
-                halfExt,
-                _lidar.ScanUp.LengthSquared() > 0.01 ? _lidar.ScanUp : (_blocks.Controller != null && !_blocks.Controller.Closed ? _blocks.Controller.WorldMatrix.Up : Vector3D.Zero));
-
-            _tx.EnqueueUnicast("JOB_" + w.WorkerPbId, w.WorkerPbId, _cfg.ChannelTag, payload, _cfg.TxTicks);
-            _lastAction = "Dispatched " + w.Name + (conn == null ? " [idle]" : "") + " (depth " + _cfg.MaxDepth.ToString("0") + "m)";
-            Save();
         }
     }
 }

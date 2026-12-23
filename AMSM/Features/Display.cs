@@ -65,6 +65,15 @@ namespace IngameScript
             }
 
             _sb.Append("Last: ").Append(_lastAction).Append("\n");
+            if (_plan.Active)
+            {
+                _sb.Append("Job #").Append(_plan.JobId)
+                   .Append(" dug ").Append(_plan.VisitedCount)
+                   .Append(" open ").Append(_plan.OpenCount)
+                   .Append(ShareConnectors() ? " dock:shared\n" : " dock:keep\n");
+            }
+            else if (_jobClosing)
+                _sb.Append("Job: finishing\n");
             _sb.Append("--- Workers (").Append(_registry.Workers.Count).Append(") ---\n");
 
             if (_registry.Workers.Count == 0)
@@ -80,6 +89,7 @@ namespace IngameScript
                        .Append(" [").Append(AmsProtocol.StateCodeLabel(w.StateCode)).Append("]");
                     if (w.RtbCode != 0)
                         _sb.Append(" (").Append(AmsProtocol.RtbCodeLabel(w.RtbCode)).Append(")");
+                    if (w.HeadExcluded) _sb.Append(" held");
                     _sb.Append("\n    S#").Append(w.ShaftIdx)
                        .Append(" D:").Append(w.DepthM.ToString("0")).Append("m")
                        .Append(" Ore:").Append(w.DrillPct).Append("%")

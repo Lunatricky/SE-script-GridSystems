@@ -1,0 +1,556 @@
+using System;
+using Sandbox.ModAPI.Ingame;
+using VRageMath;
+
+namespace IngameScript
+{
+    partial class Program
+    {
+        readonly ShaftPlan _plan = new ShaftPlan();
+        bool _jobClosing;
+
+        // Phase 2 ore quota: return true when the job should stop assigning shafts.
+        bool JobShouldStop()
+        {
+            return false;
+        }
+
+        bool Seen(WorkerEntry w)
+        {
+            return w != null && w.LastSeenTick >= 0 && (_tick - w.LastSeenTick) <= 600;
+        }
+
+        bool ShareConnectors()
+        {
+            int alive = 0;
+            for (int i = 0; i < _registry.Workers.Count; i++)
+                if (Seen(_registry.Workers[i])) alive++;
+            int conns = 0;
+            for (int i = 0; i < _blocks.Connectors.Count; i++)
+            {
+                IMyShipConnector c = _blocks.Connectors[i];
+                if (c != null && !c.Closed && c.IsWorking && !c.ThrowOut) conns++;
+            }
+            return alive > conns;
+        }
+
+        bool JobBlocksNewTarget()
+        {
+            return _plan.Active || _jobClosing;
+        }
+
+        void CancelJob()
+        {
+            _plan.Clear();
+            _jobClosing = false;
+            for (int i = 0; i < _registry.Workers.Count; i++)
+            {
+                WorkerEntry w = _registry.Workers[i];
+                w.SentJob = 0;
+                w.SentQ = -999;
+                w.SentR = -999;
+                w.HeadExcluded = false;
+            }
+        }
+
+        void NoteWorkerHead(WorkerEntry w, double sx, double sy, int hex, double hover, double radius)
+        {
+            if (w == null) return;
+            if (sx > 1.5) w.SpacingX = sx;
+            if (sy > 1.5) w.SpacingY = sy;
+            w.HexHead = hex != 0;
+            if (hover >= 5.0 && hover <= 150.0) w.HoverClearance = hover;
+            if (radius > 0.5 && radius < 80.0) w.ReportedRadius = radius;
+            w.HasHead = w.SpacingX > 1.5 && w.SpacingY > 1.5;
+            EnsureSlot(w);
+        }
+
+        void EnsureSlot(WorkerEntry w)
+        {
+            if (w.HoverSlot >= 0) return;
+            int n = _registry.Workers.Count + 1;
+            for (int s = 0; s < n; s++)
+            {
+                bool used = false;
+                for (int i = 0; i < _registry.Workers.Count; i++)
+                {
+                    WorkerEntry o = _registry.Workers[i];
+                    if (o != w && o.HoverSlot == s) { used = true; break; }
+                }
+                if (!used) { w.HoverSlot = s; return; }
+            }
+        }
+
+        bool TryReadSpacing(out double sx, out double sy, out bool hex, out string why)
+        {
+            sx = 0;
+            sy = 0;
+            hex = true;
+            why = "";
+            bool any = false;
+            for (int i = 0; i < _registry.Workers.Count; i++)
+            {
+                WorkerEntry w = _registry.Workers[i];
+                if (!w.HasHead || !Seen(w)) continue;
+                if (w.SpacingX > sx) sx = w.SpacingX;
+                if (w.SpacingY > sy) sy = w.SpacingY;
+                if (!w.HexHead) hex = false;
+                any = true;
+            }
+            if (!any)
+            {
+                why = "No drill head reported yet";
+                return false;
+            }
+            return true;
+        }
+
+        // Largest head sets spacing. Hex packing only when every head at lock time is hex.
+        // A later larger head, or a rectangular head on a hex job, is held off the lattice.
+        void MarkHeads()
+        {
+            if (!_plan.Active) return;
+            for (int i = 0; i < _registry.Workers.Count; i++)
+            {
+                WorkerEntry w = _registry.Workers[i];
+                if (!w.HasHead)
+                {
+                    w.HeadExcluded = false;
+                    continue;
+                }
+                bool bad = w.SpacingX > _plan.SpacingX + 0.05
+                    || w.SpacingY > _plan.SpacingY + 0.05
+                    || (_plan.Hex && !w.HexHead);
+                if (bad && !w.HeadExcluded)
+                {
+                    w.HeadExcluded = true;
+                    _lastAction = w.Name + " held: drill head does not fit this job";
+                    _displayDirty = true;
+                }
+                else if (!bad)
+                    w.HeadExcluded = false;
+            }
+        }
+
+        void TryMine(bool setDepth, double depth)
+        {
+            if (!_lidar.HasTarget)
+            {
+                _lastAction = "Run scan first";
+                return;
+            }
+            if (_jobClosing)
+            {
+                _lastAction = "Job finishing. recall or stop first.";
+                return;
+            }
+            if (_plan.Active && !_plan.SameTarget(_lidar.HitPos, _lidar.DigDir))
+            {
+                _lastAction = "Job running. recall or stop first.";
+                return;
+            }
+            if (setDepth)
+            {
+                _cfg.MaxDepth = depth;
+                if (_plan.Active) _plan.MaxDepth = depth;
+            }
+
+            if (!_plan.Active)
+            {
+                double sx, sy;
+                bool hex;
+                string why;
+                if (!TryReadSpacing(out sx, out sy, out hex, out why))
+                {
+                    _lastAction = why;
+                    return;
+                }
+                _jobCounter++;
+                Vector3D up = _lidar.ScanUp.LengthSquared() > 0.01 ? _lidar.ScanUp : ControllerUp();
+                _plan.Begin(_jobCounter, _lidar.HitPos, _lidar.DigDir, up, sx, sy, hex, _cfg.StandoffDist, _cfg.MaxDepth);
+            }
+
+            MarkHeads();
+            int sent = LaunchReady();
+            if (sent <= 0)
+                _lastAction = "No ready worker for this job";
+            else
+                _lastAction = "Launched " + sent + " workers (depth " + _cfg.MaxDepth.ToString("0") + "m)";
+            Save();
+        }
+
+        Vector3D ControllerUp()
+        {
+            if (_blocks.Controller != null && !_blocks.Controller.Closed)
+                return _blocks.Controller.WorldMatrix.Up;
+            return Vector3D.Up;
+        }
+
+        int LaunchReady()
+        {
+            int n = 0;
+            for (int i = 0; i < _registry.Workers.Count; i++)
+            {
+                WorkerEntry w = _registry.Workers[i];
+                if (!ReadyForLaunch(w)) continue;
+                int q, r, idx;
+                bool has = _plan.TryGetOwner(w.WorkerPbId, out q, out r, out idx);
+                if (!has) has = _plan.TryAssign(w.WorkerPbId, out q, out r, out idx);
+                SendJob(w, has, q, r, idx);
+                if (has) RememberSent(w, q, r, idx);
+                n++;
+            }
+            return n;
+        }
+
+        bool ReadyForLaunch(WorkerEntry w)
+        {
+            if (!w.HasHead || w.HeadExcluded || !Seen(w)) return false;
+            bool loose = (w.StateCode == 0 || w.StateCode == 14) && _blocks.FindConnectorForGrid(w.WorkerGridId) == null;
+            if (loose) return true;
+            IMyShipConnector c = _blocks.FindConnectorForGrid(w.WorkerGridId);
+            return c != null && (w.StateCode == 0 || w.StateCode == 1 || w.StateCode == 14);
+        }
+
+        void RememberSent(WorkerEntry w, int q, int r, int idx)
+        {
+            w.SentJob = _plan.JobId;
+            w.SentQ = q;
+            w.SentR = r;
+            w.SentIdx = idx;
+        }
+
+        void TickJobCoordination()
+        {
+            if (_jobClosing)
+            {
+                if (!AnyInShaft()) _jobClosing = false;
+                RefreshHoverSends();
+                return;
+            }
+            if (!_plan.Active)
+            {
+                RefreshHoverSends();
+                return;
+            }
+            MarkHeads();
+            if (JobShouldStop())
+            {
+                FinishJob();
+                return;
+            }
+            DeliverShafts();
+            if (!_plan.HasOpenWork())
+                FinishJob();
+            else
+                RefreshHoverSends();
+        }
+
+        bool AnyInShaft()
+        {
+            for (int i = 0; i < _registry.Workers.Count; i++)
+            {
+                int s = _registry.Workers[i].StateCode;
+                if (Seen(_registry.Workers[i]) && s >= 2 && s <= 8) return true;
+            }
+            return false;
+        }
+
+        void DeliverShafts()
+        {
+            for (int i = 0; i < _registry.Workers.Count; i++)
+            {
+                WorkerEntry w = _registry.Workers[i];
+                if (!Seen(w) || !w.HasHead || w.HeadExcluded) continue;
+                int q, r, idx;
+                bool has = _plan.TryGetOwner(w.WorkerPbId, out q, out r, out idx);
+                if (!has)
+                {
+                    if (!CanTakeShaft(w)) continue;
+                    if (!_plan.TryAssign(w.WorkerPbId, out q, out r, out idx)) continue;
+                }
+                if (w.SentJob == _plan.JobId && w.SentQ == q && w.SentR == r) continue;
+                if (!ShouldDeliver(w)) continue;
+                // JOB carries the dig frame. Airborne workers already have it and only accept SHF.
+                bool parked = w.StateCode == 0 || w.StateCode == 1 || w.StateCode == 14;
+                if (w.SentJob != _plan.JobId && parked)
+                    SendJob(w, true, q, r, idx);
+                else
+                    SendShaft(w, q, r, idx);
+                RememberSent(w, q, r, idx);
+            }
+        }
+
+        static bool CanTakeShaft(WorkerEntry w)
+        {
+            int s = w.StateCode;
+            return s == 0 || s == 1 || s == 3 || s == 12 || s == 14;
+        }
+
+        static bool ShouldDeliver(WorkerEntry w)
+        {
+            int s = w.StateCode;
+            if (s >= 4 && s <= 8) return false;
+            if (s == 2 || s == 9 || s == 10 || s == 11 || s == 13) return false;
+            return true;
+        }
+
+        void FinishJob()
+        {
+            bool stay = !ShareConnectors();
+            int jobId = _plan.JobId;
+            for (int i = 0; i < _registry.Workers.Count; i++)
+            {
+                WorkerEntry w = _registry.Workers[i];
+                if (!Seen(w)) continue;
+                int seq = _tx.NextSeq();
+                string payload = AmsProtocol.EncodeEnd(seq, jobId, stay ? 1 : 0);
+                _tx.EnqueueUnicast("END_" + w.WorkerPbId, w.WorkerPbId, _cfg.ChannelTag, payload, _cfg.TxTicks);
+                w.SentJob = 0;
+                w.SentQ = -999;
+                w.SentR = -999;
+            }
+            _plan.Deactivate();
+            _jobClosing = true;
+            _lastAction = stay ? "Job ended. Workers docking." : "Job ended. Workers holding beside mother.";
+            _displayDirty = true;
+            Save();
+        }
+
+        void OnShaftResult(WorkerEntry w, int jobId, int q, int r, int expand, double oreStart, double oreEnd, double safe)
+        {
+            if (!_plan.Active || jobId != _plan.JobId) return;
+            _plan.AcceptResult(q, r, expand != 0, oreStart, oreEnd, safe);
+            if (w != null && w.SentQ == q && w.SentR == r)
+            {
+                w.SentQ = -999;
+                w.SentR = -999;
+            }
+            Save();
+        }
+
+        void SendJob(WorkerEntry w, bool hasShaft, int q, int r, int idx)
+        {
+            ComputeWorkerSpot(w);
+            IMyShipConnector conn = _blocks.FindConnectorForGrid(w.WorkerGridId);
+            if (conn == null) conn = _blocks.FindConnectorById(w.MotherConnId);
+            if (conn != null)
+            {
+                w.MotherConnId = conn.EntityId;
+                CaptureMotherDockFrame(w, conn);
+            }
+            w.ActiveJobId = _plan.JobId;
+            w.WantsBeacon = false;
+
+            Vector3D motherCenter, halfExt;
+            double motherRadius;
+            AmsProtocol.ComputeGridBounds(Me.CubeGrid, out motherCenter, out halfExt, out motherRadius);
+            double clearDist = _cfg.MotherClearanceMargin;
+            if (conn != null)
+            {
+                Vector3D dockPos, approachFwd, approachUp;
+                ResolveMotherDockPose(w, conn, out dockPos, out approachFwd, out approachUp);
+                clearDist = AmsProtocol.ComputeClearApproachDist(Me.CubeGrid, dockPos, approachFwd, _cfg.MotherClearanceMargin);
+            }
+
+            int seq = _tx.NextSeq();
+            int share = ShareConnectors() ? 1 : 0;
+            string payload = AmsProtocol.EncodeJob(
+                seq, _plan.JobId, Me.EntityId, _plan.Origin, _plan.DigDir, _plan.MaxDepth, _plan.Standoff,
+                w.MotherConnId, motherCenter, motherRadius, clearDist, Me.CubeGrid.EntityId,
+                Me.CubeGrid.WorldMatrix, halfExt, _plan.UpHint)
+                + AmsProtocol.EncodeJobTail(
+                    _plan.SpacingX, _plan.SpacingY, _plan.Hex ? 1 : 0, hasShaft ? 1 : 0, hasShaft ? idx : 0,
+                    q, r, _plan.MinOreStart, _plan.MaxOreEnd, _plan.SafeStandoff,
+                    w.HovR, w.HovU, w.HovB, w.Lane.X, w.Lane.Y, w.Lane.Z, share);
+            _tx.EnqueueUnicast("JOB_" + w.WorkerPbId, w.WorkerPbId, _cfg.ChannelTag, payload, _cfg.TxTicks);
+            w.LastHoverTick = _tick;
+            w.SentJob = _plan.JobId;
+        }
+
+        void SendShaft(WorkerEntry w, int q, int r, int idx)
+        {
+            int seq = _tx.NextSeq();
+            string payload = AmsProtocol.EncodeShaft(seq, _plan.JobId, idx, q, r, _plan.MinOreStart, _plan.MaxOreEnd, _plan.SafeStandoff, _plan.MaxDepth);
+            _tx.EnqueueUnicast("SHF_" + w.WorkerPbId, w.WorkerPbId, _cfg.ChannelTag, payload, _cfg.TxTicks);
+            SendHover(w);
+        }
+
+        void RefreshHoverSends()
+        {
+            for (int i = 0; i < _registry.Workers.Count; i++)
+            {
+                WorkerEntry w = _registry.Workers[i];
+                if (w.HoverSlot < 0 || !Seen(w)) continue;
+                int s = w.StateCode;
+                if (s < 2 || s > 13) continue;
+                if (s >= 4 && s <= 7) continue;
+                if (_tick - w.LastHoverTick < _cfg.BeaconIntervalTicks) continue;
+                SendHover(w);
+            }
+        }
+
+        void SendHover(WorkerEntry w)
+        {
+            ComputeWorkerSpot(w);
+            int seq = _tx.NextSeq();
+            int share = ShareConnectors() ? 1 : 0;
+            string payload = AmsProtocol.EncodeHover(seq, w.HovR, w.HovU, w.HovB, w.Lane.X, w.Lane.Y, w.Lane.Z, share);
+            _tx.EnqueueUnicast("HVR_" + w.WorkerPbId, w.WorkerPbId, _cfg.ChannelTag, payload, _cfg.TxTicks);
+            w.LastHoverTick = _tick;
+        }
+
+        void ComputeWorkerSpot(WorkerEntry w)
+        {
+            EnsureSlot(w);
+            Vector3D dig = _plan.HasFrame ? _plan.DigDir : (_lidar.HasTarget ? _lidar.DigDir : Vector3D.Zero);
+            Vector3D upHint = _plan.UpHint;
+            if (upHint.LengthSquared() < 0.01 && _lidar.HasTarget && _lidar.ScanUp.LengthSquared() > 0.01)
+                upHint = _lidar.ScanUp;
+            Vector3D fbF = Vector3D.Forward;
+            Vector3D fbU = Vector3D.Up;
+            if (_blocks.Controller != null && !_blocks.Controller.Closed)
+            {
+                fbF = _blocks.Controller.WorldMatrix.Forward;
+                fbU = _blocks.Controller.WorldMatrix.Up;
+            }
+            Vector3D fwd, up, right;
+            AmsProtocol.BuildPlanFrame(dig, upHint, fbF, fbU, out fwd, out up, out right);
+
+            int slot = w.HoverSlot < 0 ? 0 : w.HoverSlot;
+            int side = (slot % 2 == 0) ? 1 : -1;
+            int tier = (slot / 2) % 3;
+            int ring = slot / 6;
+            Vector3D dir = right * side + up * ((tier - 1) * 0.7) - fwd * (0.2 + ring * 0.45);
+            NudgeOffConnectors(ref dir);
+            if (dir.LengthSquared() < 1e-4) dir = right * side;
+            dir.Normalize();
+
+            Vector3D center, half;
+            double rad;
+            AmsProtocol.ComputeGridBounds(Me.CubeGrid, out center, out half, out rad);
+            MatrixD wm = Me.CubeGrid.WorldMatrix;
+            double support = Math.Abs(Vector3D.Dot(wm.Right, dir)) * half.X
+                + Math.Abs(Vector3D.Dot(wm.Up, dir)) * half.Y
+                + Math.Abs(Vector3D.Dot(wm.Backward, dir)) * half.Z;
+            double minerR = w.ReportedRadius > 0.5 ? w.ReportedRadius : 8.0;
+            double hover = w.HoverClearance >= 5.0 ? w.HoverClearance : 25.0;
+            double gap = hover + _cfg.MotherClearanceMargin + minerR;
+            Vector3D spot = center + dir * (support + gap);
+
+            double lx, ly, lz;
+            AmsProtocol.ToGridLocal(spot - center, wm.Forward, wm.Up, out lx, out ly, out lz);
+            w.HovR = lx;
+            w.HovU = ly;
+            w.HovB = lz;
+
+            Vector3D lateral = spot - center - fwd * Vector3D.Dot(spot - center, fwd);
+            double latLen = lateral.Length();
+            double keep = minerR + _cfg.MotherClearanceMargin;
+            if (latLen * 0.45 > keep) keep = latLen * 0.45;
+            if (latLen > 1.0) lateral *= keep / latLen;
+            else lateral = right * side * keep;
+            Vector3D hit = _plan.HasFrame ? _plan.Origin : (_lidar.HasTarget ? _lidar.HitPos : spot + fwd * 80.0);
+            double stand = _plan.HasFrame && _plan.Standoff > 6.0 ? _plan.Standoff : _cfg.StandoffDist;
+            w.Lane = hit - fwd * stand + lateral;
+            w.HasSpot = true;
+        }
+
+        void NudgeOffConnectors(ref Vector3D dir)
+        {
+            for (int i = 0; i < _blocks.Connectors.Count; i++)
+            {
+                IMyShipConnector c = _blocks.Connectors[i];
+                if (c == null || c.Closed || !c.IsWorking || c.ThrowOut) continue;
+                Vector3D app = AmsProtocol.GetCardinalAxis(c.WorldMatrix, AmsProtocol.GuessDefaultConnectorAxis(c));
+                if (dir.LengthSquared() < 1e-6) return;
+                if (Vector3D.Dot(Vector3D.Normalize(dir), app) > 0.5)
+                    dir = dir - app * Vector3D.Dot(dir, app);
+            }
+        }
+
+        void TickDockGrants()
+        {
+            for (int i = 0; i < _registry.Workers.Count; i++)
+            {
+                WorkerEntry w = _registry.Workers[i];
+                bool docking = w.WantsDock && w.StateCode >= 9 && w.StateCode <= 13;
+                if (!docking)
+                {
+                    w.DockCleared = false;
+                    if (!w.WantsDock) w.DockQueueTick = -1;
+                    continue;
+                }
+                if (!w.DockCleared) continue;
+                IMyShipConnector c = _blocks.FindConnectorById(w.MotherConnId);
+                bool stolen = c == null || !c.IsWorking || c.ThrowOut
+                    || (c.Status == MyShipConnectorStatus.Connected
+                        && (c.OtherConnector == null || c.OtherConnector.CubeGrid.EntityId != w.WorkerGridId));
+                if (stolen) w.DockCleared = false;
+            }
+
+            for (int pass = 0; pass < _blocks.Connectors.Count; pass++)
+            {
+                WorkerEntry best = null;
+                for (int i = 0; i < _registry.Workers.Count; i++)
+                {
+                    WorkerEntry w = _registry.Workers[i];
+                    if (!w.WantsDock || w.DockCleared || w.DockQueueTick < 0) continue;
+                    if (w.StateCode < 9 || w.StateCode > 13) continue;
+                    if (best == null || w.DockQueueTick < best.DockQueueTick) best = w;
+                }
+                if (best == null) return;
+                IMyShipConnector conn = PickFreeConnector(best);
+                if (conn == null) return;
+                if (best.MotherConnId != conn.EntityId) best.HasDockFrame = false;
+                best.MotherConnId = conn.EntityId;
+                best.DockCleared = true;
+            }
+        }
+
+        IMyShipConnector PickFreeConnector(WorkerEntry w)
+        {
+            IMyShipConnector prefer = _blocks.FindConnectorById(w.MotherConnId);
+            if (ConnectorFree(prefer) && !ApproachBusy(prefer)) return prefer;
+            for (int i = 0; i < _blocks.Connectors.Count; i++)
+            {
+                IMyShipConnector c = _blocks.Connectors[i];
+                if (ConnectorFree(c) && !ApproachBusy(c)) return c;
+            }
+            return null;
+        }
+
+        bool ConnectorFree(IMyShipConnector c)
+        {
+            if (c == null || c.Closed || !c.IsWorking || c.ThrowOut) return false;
+            if (c.Status == MyShipConnectorStatus.Connected) return false;
+            for (int i = 0; i < _registry.Workers.Count; i++)
+            {
+                WorkerEntry w = _registry.Workers[i];
+                if (w.DockCleared && w.MotherConnId == c.EntityId) return false;
+            }
+            return true;
+        }
+
+        bool ApproachBusy(IMyShipConnector c)
+        {
+            Vector3D dir = ConnectorApproach(c, null);
+            for (int i = 0; i < _registry.Workers.Count; i++)
+            {
+                WorkerEntry w = _registry.Workers[i];
+                if (!w.DockCleared) continue;
+                IMyShipConnector o = _blocks.FindConnectorById(w.MotherConnId);
+                if (o == null) continue;
+                if (o.EntityId == c.EntityId) return true;
+                if (Vector3D.Dot(dir, ConnectorApproach(o, w)) > 0.72) return true;
+            }
+            return false;
+        }
+
+        static Vector3D ConnectorApproach(IMyShipConnector c, WorkerEntry w)
+        {
+            int axis = (w != null && w.HasDockFrame) ? w.LocalApproachAxis : AmsProtocol.GuessDefaultConnectorAxis(c);
+            return AmsProtocol.GetCardinalAxis(c.WorldMatrix, axis);
+        }
+    }
+}

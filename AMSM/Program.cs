@@ -63,7 +63,12 @@ namespace IngameScript
                     _lidar.DeserializeLine(line);
                 else if (line.StartsWith("W|"))
                     _registry.DeserializeLine(line);
+                else if (line.StartsWith("P|") || line.StartsWith("F|") || line.StartsWith("A|") || line.StartsWith("U|"))
+                    _plan.DeserializeLine(line);
+                else if (line.StartsWith("K|"))
+                    _jobClosing = line.Length > 2 && line[2] == '1';
             }
+            if (_plan.JobId > _jobCounter) _jobCounter = _plan.JobId;
         }
 
         public void Save()
@@ -72,6 +77,8 @@ namespace IngameScript
             sb.Append("D|").Append(AmsProtocol.FmtD(_cfg.MaxDepth)).Append('\n');
             _lidar.Serialize(sb);
             _registry.Serialize(sb);
+            _plan.Serialize(sb);
+            if (_jobClosing) sb.Append("K|1\n");
             Storage = sb.ToString();
         }
 
@@ -90,12 +97,14 @@ namespace IngameScript
             {
                 _tick++;
                 _tx.Tick(IGC);
+                TickJobCoordination();
                 TickDockBeacons();
                 TickCollisionWarning();
             }
             else if (isU10)
             {
                 _tick += 10;
+                TickJobCoordination();
                 TickDockBeacons();
                 TickCollisionWarning();
                 _displayDirty = true;

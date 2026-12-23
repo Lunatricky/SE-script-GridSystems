@@ -64,7 +64,6 @@ namespace IngameScript
         public double ResumeCargoPct = 5.0;
         public double ResumeBattPct = 80.0;
         public double ResumeH2Pct = 80.0;
-        public int MaxShafts = 19;
         public double ShaftSpacingOverride = 0.0;
 
         // Moving-mothership docking safety thresholds
@@ -119,7 +118,6 @@ namespace IngameScript
             ResumeCargoPct = 5.0;
             ResumeBattPct = 80.0;
             ResumeH2Pct = 80.0;
-            MaxShafts = 19;
             ShaftSpacingOverride = 0.0;
 
             MaxDockMotherSpeed = 12.0;
@@ -257,8 +255,6 @@ namespace IngameScript
             if (sod >= 0.5 && sod <= 15) StoneOnlyDist = sod;
             double msp = _ini.Get(sec, "MaxStonePct").ToDouble(MaxStonePct);
             if (msp >= 30 && msp <= 100) MaxStonePct = msp;
-            int maxS = _ini.Get(sec, "MaxShafts").ToInt32(MaxShafts);
-            if (maxS >= 1 && maxS <= 61) MaxShafts = maxS;
             double sp = _ini.Get(sec, "ShaftSpacing").ToDouble(ShaftSpacingOverride);
             if (sp >= 1.5 && sp <= 20) ShaftSpacingOverride = sp;
             double ss = _ini.Get(sec, "StuckSec").ToDouble(StuckSec);
@@ -341,7 +337,6 @@ namespace IngameScript
             SetKept(SecMining, "DepleteDist", AmsProtocol.FmtD(DepleteDist), hasSnap, leg);
             SetKept(SecMining, "StoneOnlyDist", AmsProtocol.FmtD(StoneOnlyDist), hasSnap, leg);
             SetKept(SecMining, "MaxStonePct", AmsProtocol.FmtD(MaxStonePct), hasSnap, leg);
-            SetKept(SecMining, "MaxShafts", MaxShafts.ToString(), hasSnap, leg);
             SetKept(SecMining, "StuckSec", AmsProtocol.FmtD(StuckSec), hasSnap, leg);
 
             SetKept(SecSafety, "DrillFullPct", AmsProtocol.FmtD(DrillFullPct), hasSnap, leg);

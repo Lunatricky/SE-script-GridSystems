@@ -40,6 +40,8 @@ namespace IngameScript
                 if (CaptureWorkerDockFrame()) Save();
                 _flight.EnterDockedPowerMode(_blocks);
                 _state = MinerState.Docked;
+                bool reportedThis = _sresPending && _sresIdx == _vein.ShaftIndex && _sresQ == _vein.CurrentQ && _sresR == _vein.CurrentR;
+                if (_vein.HasShaft && !reportedThis) _resumeJobPending = true;
             }
             else
             {
@@ -165,8 +167,39 @@ namespace IngameScript
                 }
                 else if (line.StartsWith("V|"))
                 {
+                    _vein.Clear();
+                }
+                else if (line.StartsWith("S|"))
+                {
                     if (!_vein.DeserializeLine(line))
                         _vein.Clear();
+                }
+                else if (line.StartsWith("R|"))
+                {
+                    string[] rp = line.Split('|');
+                    int job, idx, q, r, exp;
+                    double oreStart, oreEnd, safe;
+                    if (rp.Length >= 9
+                        && AmsProtocol.TryParseInt(rp[1], out job)
+                        && AmsProtocol.TryParseInt(rp[2], out idx)
+                        && AmsProtocol.TryParseInt(rp[3], out q)
+                        && AmsProtocol.TryParseInt(rp[4], out r)
+                        && AmsProtocol.TryParseInt(rp[5], out exp)
+                        && AmsProtocol.TryParseDouble(rp[6], out oreStart)
+                        && AmsProtocol.TryParseDouble(rp[7], out oreEnd)
+                        && AmsProtocol.TryParseDouble(rp[8], out safe))
+                    {
+                        _activeJobId = job;
+                        _sresIdx = idx;
+                        _sresQ = q;
+                        _sresR = r;
+                        _sresExpand = exp;
+                        _sresStart = oreStart;
+                        _sresEnd = oreEnd;
+                        _sresSafe = safe;
+                        _sresPending = true;
+                        _resultSentForShaft = true;
+                    }
                 }
             }
             if (_vein.HasPlan && savedMotherUp.LengthSquared() > 1e-4)
@@ -206,6 +239,15 @@ namespace IngameScript
                   .Append(AmsProtocol.FmtD(_vein.MotherUp.Y)).Append('|')
                   .Append(AmsProtocol.FmtD(_vein.MotherUp.Z)).Append('\n');
                 _vein.Serialize(sb);
+            }
+            if (_sresPending)
+            {
+                sb.Append("R|").Append(_activeJobId).Append('|')
+                  .Append(_sresIdx).Append('|').Append(_sresQ).Append('|').Append(_sresR).Append('|')
+                  .Append(_sresExpand).Append('|')
+                  .Append(AmsProtocol.FmtD(_sresStart)).Append('|')
+                  .Append(AmsProtocol.FmtD(_sresEnd)).Append('|')
+                  .Append(AmsProtocol.FmtD(_sresSafe)).Append('\n');
             }
             Storage = sb.ToString();
         }

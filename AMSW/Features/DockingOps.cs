@@ -87,8 +87,52 @@ namespace IngameScript
             _hasBeacon = false;
             _dockStableTicks = 0;
             _lastDockReqTick = -9999;
-            _dockNote = "Requesting connector beacon";
+            _wantDock = true;
+            _hoverHold = false;
+            _dockNote = "Waiting for dock clearance";
             SetState(MinerState.RequestingDock);
+        }
+
+        void EnterHoverHold()
+        {
+            _hoverHold = true;
+            _wantDock = false;
+            string note = _awaitShaft ? "Waiting for shaft" : "Holding hover";
+            if (_dockNote != note) { _dockNote = note; _displayDirty = true; }
+            if (_state != MinerState.ShadowingMother)
+                SetState(MinerState.ShadowingMother);
+        }
+
+        void TickHoldHover()
+        {
+            if (_blocks.Controller == null) return;
+            Vector3D pos = _blocks.Controller.GetPosition();
+            bool fresh = _hasBeacon && (_tick - _bcnTick) < 180 && _bcnHasObb;
+            Vector3D center = fresh ? EstimateMotherCenter() : _jobMotherCenter;
+            Vector3D f = fresh ? _bcnObbF : _jobObbF;
+            Vector3D u = fresh ? _bcnObbU : _jobObbU;
+            bool hasObb = fresh ? _bcnHasObb : _hasJobObb;
+            Vector3D h = fresh ? _bcnObbH : _jobObbH;
+            bool toLane = _hasLane && _hasAsteroidPos
+                && Vector3D.Distance(pos, _asteroidPos) < _cfg.AsteroidClearDist
+                && Vector3D.Distance(pos, _lanePos) > 22.0;
+            Vector3D goal = pos;
+            if (toLane) goal = _lanePos;
+            else if (_hasHover)
+            {
+                Vector3D gf = f.LengthSquared() > 0.25 ? f : Vector3D.Forward;
+                Vector3D gu = u.LengthSquared() > 0.25 ? u : Vector3D.Up;
+                goal = AmsProtocol.FromGridLocal(center, gf, gu, _hovR, _hovU, _hovB);
+            }
+            bool isDetour;
+            Vector3D nav = RouteAroundMother(pos, goal, center, hasObb, f, u, h, out isDetour);
+            double spd = ComputeTransitSpeed(pos, center, hasObb, f, u, h);
+            Vector3D vel = fresh ? _bcnVel : Vector3D.Zero;
+            Vector3D fwdAim = _vein.HasPlan ? _vein.DigDir : (f.LengthSquared() > 0.25 ? f : _blocks.Controller.WorldMatrix.Forward);
+            Vector3D upAim = _vein.MotherUp.LengthSquared() > 0.01 ? _vein.MotherUp : (u.LengthSquared() > 0.25 ? u : _blocks.Controller.WorldMatrix.Up);
+            _flight.FlyPointTo(_blocks, pos, nav, vel, spd, _blocks.Controller.WorldMatrix, fwdAim, upAim, false, 0.9, 1.8);
+            string note = toLane ? "Lane back" : (_awaitShaft ? "Waiting for shaft" : "Holding hover");
+            if (_dockNote != note) { _dockNote = note; _displayDirty = true; }
         }
 
         void OnDockBeaconReceived(
@@ -360,22 +404,25 @@ namespace IngameScript
         {
             if (TickMotherDodge()) return;
 
-            if (_blocks.Controller != null)
-                _flight.StopAllMotion(_blocks);
-
             if (_tick - _lastDockReqTick >= 150)
             {
                 SendDockRequest();
                 _lastDockReqTick = _tick;
             }
 
-            if (_hasBeacon && (_tick - _bcnTick) < 180)
-                SetState(MinerState.TransitToMother);
+            bool cleared = _hasBeacon && (_tick - _bcnTick) < 180 && _bcnReady != 0;
+            if (cleared) SetState(MinerState.TransitToMother);
+            else TickHoldHover();
         }
 
         void TickTransitToMother()
         {
             if (_blocks.Controller == null || _blocks.DockConnector == null) { SetState(MinerState.Stopped); return; }
+            if (_hasBeacon && (_tick - _bcnTick) < 180 && _bcnReady == 0)
+            {
+                SetState(MinerState.RequestingDock);
+                return;
+            }
 
             if (_tick - _bcnTick > 240 && _tick - _lastDockReqTick >= 150)
             {
@@ -426,7 +473,17 @@ namespace IngameScript
 
         void TickApproachingOrShadowing(bool isShadowing)
         {
+            if (_hoverHold && !_wantDock)
+            {
+                TickHoldHover();
+                return;
+            }
             if (_blocks.Controller == null || _blocks.DockConnector == null) { SetState(MinerState.Stopped); return; }
+            if (_hasBeacon && (_tick - _bcnTick) < 180 && _bcnReady == 0)
+            {
+                SetState(MinerState.RequestingDock);
+                return;
+            }
 
             if (_tick - _bcnTick > 240 && _tick - _lastDockReqTick >= 150)
             {

@@ -324,96 +324,157 @@ namespace IngameScript
             _shaftFoundOre = false;
             _hasAsteroidPos = false;
             CancelResume();
+            _awaitShaft = false;
+            _sresPending = false;
+            _shaftQueued = false;
+            _resultSentForShaft = false;
+            _hoverHold = false;
+            _endStayDock = -1;
+            _wantDock = false;
         }
 
-        void BeginJob(Vector3D hit, Vector3D dir, double standoff, double maxDepth, Vector3D motherUp = default(Vector3D))
+        void BeginJob(Vector3D hit, Vector3D dir, double standoff, double maxDepth, Vector3D motherUp, bool hasShaft, int shaftIdx, int q, int r, double spX, double spY, bool hex, double oreStart, double oreEnd, double safeStandoff)
         {
+            _endStayDock = -1;
+            _sresPending = false;
+            _shaftQueued = false;
+            _resultSentForShaft = false;
             bool isDocked = (_state == MinerState.Docked)
                 || (_blocks.DockConnector != null && _blocks.DockConnector.Status == MyShipConnectorStatus.Connected);
             bool matchesSaved = _vein.MatchesTarget(hit, dir);
+            bool sameCell = matchesSaved && hasShaft && _vein.HasShaft && _vein.CurrentQ == q && _vein.CurrentR == r;
 
-            if (matchesSaved)
+            if (!matchesSaved)
             {
-                if (maxDepth >= 5.0) _vein.MaxDepth = maxDepth;
-                if (standoff > 6.0) _vein.StandoffDist = standoff;
-                if (_vein.MotherUp.LengthSquared() < 1e-4 && motherUp.LengthSquared() > 1e-4) _vein.SetMotherUp(motherUp);
-
-                bool savedHadOre = _shaftFoundOre || _resumeShaftHadOre;
-                double savedDepth = Math.Max(_currentDepth, _resumeShaftDepth);
-                if (savedDepth < 0) savedDepth = 0;
-                double savedOreDepth = _lastOreDepth > 0 ? _lastOreDepth : (savedHadOre ? savedDepth : 0);
-
-                _hasAsteroidPos = true;
-                _asteroidPos = _vein.OriginHit;
-                _rtb = RtbReason.None;
-                _lastRtb = RtbReason.None;
-                _resumeJobPending = false;
-                ResetResumeWait();
-                _resumeShaftHadOre = savedHadOre;
-                _resumeShaftDepth = savedDepth;
-
-                if (isDocked)
-                {
-                    BeginUndock();
-                    return;
-                }
-
-                _flight.ExitDockedPowerMode(_blocks);
-                Vector3D drillPos = _blocks.GetDrillCenterWorld();
-                Vector3D entry = _vein.CurrentEntryPos();
-                Vector3D rel = drillPos - entry;
-                double depth = Vector3D.Dot(rel, _vein.DigDir);
-                Vector3D latErr = rel - _vein.DigDir * depth;
-                double latDist = latErr.Length();
-
-                if (depth > 0.5 && latDist < 2.5)
-                {
-                    _currentDepth = depth;
-                    _shaftFoundOre = savedHadOre;
-                    _lastOreDepth = savedHadOre ? (savedOreDepth > 0 ? savedOreDepth : depth) : 0;
-                    _digActive = false;
-                    _rockAheadSlowing = false;
-                    _rockSeenTick = -9999;
-                    _lastPickupTick = -9999;
-                    _regSpeed = -1.0;
-                    _stuckRefDepth = depth;
-                    _stuckTicks = 0;
-                    ResetShaftRecovery(depth);
-                    _shaftAligning = true;
-                    ResetIntakeTracking();
-                    _inv.ResetEjectorCounters();
-                    if (_blocks.HasStoneEjector) _flight.EnableStoneEjector(_blocks, true);
-                    _blocks.SetSensorApproachBox(0, 1.0);
-                    SwitchSensorMode(2);
-                    SetState(savedHadOre ? MinerState.MiningOre : MinerState.BoringToOre);
-                }
-                else if (depth > -_vein.StandoffDist - 3.0 && depth <= 0.5 && latDist < 2.5)
-                {
-                    SetState(MinerState.AlignDigVector);
-                }
-                else
-                {
-                    SetState(MinerState.TransitToStandoff);
-                }
-                return;
-            }
-
-            // New scan / non-matching target: fresh start
-            ClearSavedJob();
-            _hasAsteroidPos = true;
-            _asteroidPos = hit;
-            _vein.Reset(hit, dir, _blocks.AutoSpacingX, _blocks.AutoSpacingY, _blocks.IsHexDrillHead, standoff, maxDepth, _cfg.MaxShafts, motherUp);
-            if (isDocked)
-            {
-                BeginUndock();
+                ClearSavedJob();
+                _vein.Reset(hit, dir, spX > 1.5 ? spX : _blocks.AutoSpacingX, spY > 1.5 ? spY : _blocks.AutoSpacingY, hex, standoff, maxDepth, motherUp);
             }
             else
             {
-                _rtb = RtbReason.None;
-                _lastRtb = RtbReason.None;
-                _flight.ExitDockedPowerMode(_blocks);
+                if (maxDepth >= 5.0) _vein.MaxDepth = maxDepth;
+                if (standoff > 6.0) _vein.StandoffDist = standoff;
+                if (spX > 1.5)
+                {
+                    _vein.SpacingX = spX;
+                    _vein.SpacingY = spY > 1.5 ? spY : spX;
+                    _vein.HexPacking = hex;
+                }
+                if (motherUp.LengthSquared() > 1e-4) _vein.SetMotherUp(motherUp);
+            }
+
+            _hasAsteroidPos = true;
+            _asteroidPos = _vein.OriginHit;
+            if (oreStart > -9000.0) _vein.NoteOreDepth(oreStart);
+            if (oreEnd > -9000.0) _vein.NoteOreDepth(oreEnd);
+            if (safeStandoff > _vein.SafeStandoff) _vein.SafeStandoff = safeStandoff;
+
+            bool savedHadOre = sameCell && (_shaftFoundOre || _resumeShaftHadOre);
+            double savedDepth = sameCell ? Math.Max(_currentDepth, _resumeShaftDepth) : 0;
+            if (savedDepth < 0) savedDepth = 0;
+            double savedOreDepth = sameCell && _lastOreDepth > 0 ? _lastOreDepth : (savedHadOre ? savedDepth : 0);
+
+            if (hasShaft) _vein.Assign(q, r, shaftIdx);
+            else _vein.ClearShaft();
+
+            _rtb = RtbReason.None;
+            _lastRtb = RtbReason.None;
+            _resumeJobPending = false;
+            ResetResumeWait();
+            _resumeShaftHadOre = savedHadOre;
+            _resumeShaftDepth = savedDepth;
+            _shaftFoundOre = savedHadOre;
+            _lastOreDepth = savedOreDepth;
+            if (!sameCell) _currentDepth = 0;
+
+            _hoverHold = !hasShaft;
+            _awaitShaft = !hasShaft;
+            _wantDock = false;
+
+            if (!hasShaft)
+            {
+                if (!isDocked) EnterHoverHold();
+                else if (_shareConnectors && _blocks.SensorOk()) BeginUndock();
+                return;
+            }
+
+            if (isDocked)
+            {
+                BeginUndock();
+                return;
+            }
+
+            _flight.ExitDockedPowerMode(_blocks);
+            if (!sameCell)
+            {
+                SetState(MinerState.TransitToStandoff);
+                return;
+            }
+
+            Vector3D drillPos = _blocks.GetDrillCenterWorld();
+            Vector3D entry = _vein.CurrentEntryPos();
+            Vector3D rel = drillPos - entry;
+            double depth = Vector3D.Dot(rel, _vein.DigDir);
+            double latDist = (rel - _vein.DigDir * depth).Length();
+
+            if (depth > 0.5 && latDist < 2.5)
+            {
+                _currentDepth = depth;
+                _shaftFoundOre = savedHadOre;
+                _lastOreDepth = savedHadOre ? (savedOreDepth > 0 ? savedOreDepth : depth) : 0;
+                _digActive = false;
+                _rockAheadSlowing = false;
+                _rockSeenTick = -9999;
+                _lastPickupTick = -9999;
+                _regSpeed = -1.0;
+                _stuckRefDepth = depth;
+                _stuckTicks = 0;
+                ResetShaftRecovery(depth);
+                _shaftAligning = true;
+                ResetIntakeTracking();
+                _inv.ResetEjectorCounters();
+                if (_blocks.HasStoneEjector) _flight.EnableStoneEjector(_blocks, true);
+                _blocks.SetSensorApproachBox(0, 1.0);
+                SwitchSensorMode(2);
+                SetState(savedHadOre ? MinerState.MiningOre : MinerState.BoringToOre);
+            }
+            else if (depth > -_vein.StandoffDist - 3.0 && depth <= 0.5 && latDist < 2.5)
+            {
+                SetState(MinerState.AlignDigVector);
+            }
+            else
+            {
                 SetState(MinerState.TransitToStandoff);
             }
+        }
+
+        void StartAssignedShaft()
+        {
+            if (!_blocks.SensorOk())
+            {
+                if (_dockNote != "Need Sensor") { _dockNote = "Need Sensor"; _displayDirty = true; }
+                return;
+            }
+            _hoverHold = false;
+            _awaitShaft = false;
+            _wantDock = false;
+            _rtb = RtbReason.None;
+            _endStayDock = -1;
+            bool close = false;
+            if (_blocks.Controller != null && _vein.HasShaft)
+            {
+                Vector3D drill = _blocks.GetDrillCenterWorld();
+                Vector3D entry = _vein.CurrentEntryPos();
+                double depth = Vector3D.Dot(drill - entry, _vein.DigDir);
+                double lat = (drill - entry - _vein.DigDir * depth).Length();
+                double spacing = _vein.SpacingX > _vein.SpacingY ? _vein.SpacingX : _vein.SpacingY;
+                close = lat < spacing && depth > -_vein.SafeStandoff - 8.0 && depth < 2.0;
+            }
+            _isLateralHop = close;
+            bool docked = _state == MinerState.Docked
+                || (_blocks.DockConnector != null && _blocks.DockConnector.Status == MyShipConnectorStatus.Connected);
+            if (docked) BeginUndock();
+            else SetState(MinerState.TransitToStandoff);
+            Save();
         }
 
         void ResetResumeWait()
@@ -433,8 +494,20 @@ namespace IngameScript
             _displayDirty = true;
         }
 
+        void TickShareUnpark()
+        {
+            if (!_shareConnectors || !_awaitShaft || _resumeJobPending || _state != MinerState.Docked || _vein.HasShaft) return;
+            if (!_blocks.SensorOk() || !_vein.HasPlan) return;
+            int cargo = (int)Math.Round(_inv.GetResumeFillRatio(_blocks) * 100.0);
+            int batt = _inv.GetBatteryPct(_blocks);
+            int h2 = _blocks.HasH2 ? _inv.GetH2Pct(_blocks) : 100;
+            if (cargo > _cfg.ResumeCargoPct || batt < _cfg.ResumeBattPct || h2 < _cfg.ResumeH2Pct) return;
+            BeginUndock();
+        }
+
         void TickDockedResume()
         {
+            TickShareUnpark();
             if (!_resumeJobPending || _state != MinerState.Docked) return;
             if (!_blocks.SensorOk()) { SetResumeWhy("Need Sensor"); return; }
             if (_blocks.HasCriticalDamage() || _blocks.Controller == null) { CancelResume(); return; }
@@ -556,7 +629,8 @@ namespace IngameScript
                     _didPostUndockReload = true;
                     _blocks.Scan(GridTerminalSystem, Me, _cfg);
                 }
-                SetState(MinerState.TransitToStandoff);
+                if (_hoverHold || !_vein.HasShaft) EnterHoverHold();
+                else SetState(MinerState.TransitToStandoff);
             }
         }
 
@@ -633,11 +707,22 @@ namespace IngameScript
         void TickTransitToStandoff()
         {
             if (CheckSafetyRtb(false)) return;
+            if (!_vein.HasShaft) { EnterHoverHold(); return; }
             if (TickMotherDodge()) return;
             if (_isLateralHop) { TickLateralShaftHop(); return; }
 
-            Vector3D target = _blocks.ControllerTargetForDrillPoint(_vein.CurrentStandoffPos(), _vein.DigDir, _vein.UpAxis);
+            Vector3D shaftWorld = _vein.CurrentStandoffPos();
             Vector3D pos = _blocks.Controller.GetPosition();
+            bool viaLane = false;
+            if (_hasLane)
+            {
+                double toLane = Vector3D.Distance(pos, _lanePos);
+                double toShaft = Vector3D.Distance(pos, shaftWorld);
+                double laneToShaft = Vector3D.Distance(_lanePos, shaftWorld);
+                if (toLane > 22.0 && toLane + laneToShaft < toShaft + 35.0)
+                    viaLane = true;
+            }
+            Vector3D target = viaLane ? _lanePos : _blocks.ControllerTargetForDrillPoint(shaftWorld, _vein.DigDir, _vein.UpAxis);
             bool liveBcn = _hasBeacon && (_tick - _bcnTick) < 180 && _bcnHasObb;
             Vector3D mCenter = liveBcn ? EstimateMotherCenter() : _jobMotherCenter;
             bool mHasObb = liveBcn ? _bcnHasObb : _hasJobObb;
@@ -1393,33 +1478,42 @@ namespace IngameScript
             ResetShaftRecovery(depth);
             if (_rtb != RtbReason.None)
             {
+                if (!IsResumableRtb(_rtb))
+                {
+                    if (!_shaftQueued) CaptureShaftResult();
+                    _awaitShaft = false;
+                    _shaftQueued = false;
+                    _vein.ClearShaft();
+                }
+                Save();
                 BeginRequestDock();
                 return;
             }
-
-            _vein.ReportCurrentShaftResult(_shaftFoundOre || _resumeShaftHadOre);
+            if (!_shaftQueued)
+                CaptureShaftResult();
             _resumeShaftHadOre = false;
             _resumeShaftDepth = 0;
-
-            if (!_vein.AnyOreFoundInVein)
+            if (_endStayDock >= 0)
             {
-                TriggerRtb(RtbReason.NoOreFound, false);
+                _vein.ClearShaft();
+                Save();
+                if (_endStayDock == 1) BeginRequestDock();
+                else EnterHoverHold();
                 return;
             }
-
-            if (_vein.TrySelectNextShaft())
+            if (_shaftQueued)
             {
-                _currentDepth = 0;
-                _lastOreDepth = 0;
-                _shaftFoundOre = false;
-                _isLateralHop = true;
-                Save();
-                SetState(MinerState.TransitToStandoff);
+                _shaftQueued = false;
+                StartAssignedShaft();
+                return;
             }
-            else
-            {
-                TriggerRtb(RtbReason.VeinExhausted, false);
-            }
+            _currentDepth = 0;
+            _lastOreDepth = 0;
+            _shaftFoundOre = false;
+            _vein.ClearShaft();
+            _awaitShaft = true;
+            Save();
+            EnterHoverHold();
         }
 
         bool CheckSafetyRtb(bool insideTunnel)

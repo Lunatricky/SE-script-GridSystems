@@ -53,6 +53,17 @@ namespace IngameScript
                 w.DrillPct = drill;
                 w.Name = p[9];
                 w.LastSeenTick = _tick;
+                if (p.Length >= 15)
+                {
+                    double sx, sy, hc, rad;
+                    int hex;
+                    if (AmsProtocol.TryParseDouble(p[10], out sx)
+                        && AmsProtocol.TryParseDouble(p[11], out sy)
+                        && AmsProtocol.TryParseInt(p[12], out hex)
+                        && AmsProtocol.TryParseDouble(p[13], out hc)
+                        && AmsProtocol.TryParseDouble(p[14], out rad))
+                        NoteWorkerHead(w, sx, sy, hex, hc, rad);
+                }
                 _registry.Dedupe(w, _tick);
 
                 IMyShipConnector c = _blocks.FindConnectorForGrid(gridId);
@@ -129,13 +140,57 @@ namespace IngameScript
                         w.HasTelemetry = true;
                         w.TelemetryTick = _tick;
                     }
+                    int wantDock;
+                    if (p.Length >= 18 && AmsProtocol.TryParseInt(p[17], out wantDock))
+                    {
+                        w.WantsDock = wantDock != 0;
+                        if (w.WantsDock && w.DockQueueTick < 0) w.DockQueueTick = _tick;
+                        if (!w.WantsDock)
+                        {
+                            w.DockCleared = false;
+                            w.DockQueueTick = -1;
+                        }
+                    }
                 }
 
                 if (st == 1 || st == 0 || st == 14)
+                {
                     w.WantsBeacon = false;
+                    w.WantsDock = false;
+                    w.DockCleared = false;
+                    w.DockQueueTick = -1;
+                }
+                else if (st >= 2 && st <= 8)
+                {
+                    w.WantsDock = false;
+                    w.DockCleared = false;
+                    w.DockQueueTick = -1;
+                }
                 else if (st >= 9 && st <= 13)
                     w.WantsBeacon = true;
 
+                _displayDirty = true;
+                return;
+            }
+
+            if (kind == AmsProtocol.MsgResult && p.Length >= 10)
+            {
+                int jobId, idx, q, r, expand;
+                double oreStart, oreEnd, safe;
+                if (!AmsProtocol.TryParseInt(p[2], out jobId)) return;
+                if (!AmsProtocol.TryParseInt(p[3], out idx)) return;
+                if (!AmsProtocol.TryParseInt(p[4], out q)) return;
+                if (!AmsProtocol.TryParseInt(p[5], out r)) return;
+                if (!AmsProtocol.TryParseInt(p[6], out expand)) return;
+                if (!AmsProtocol.TryParseDouble(p[7], out oreStart)) return;
+                if (!AmsProtocol.TryParseDouble(p[8], out oreEnd)) return;
+                if (!AmsProtocol.TryParseDouble(p[9], out safe)) return;
+
+                WorkerEntry w = _registry.GetOrAdd(msg.Source);
+                w.WorkerPbId = msg.Source;
+                w.LastSeenTick = _tick;
+                w.ShaftIdx = idx;
+                OnShaftResult(w, jobId, q, r, expand, oreStart, oreEnd, safe);
                 _displayDirty = true;
                 return;
             }
@@ -151,15 +206,17 @@ namespace IngameScript
                 w.WorkerGridId = gridId;
                 w.RtbCode = rtb;
                 w.WantsBeacon = true;
+                w.WantsDock = true;
+                if (w.DockQueueTick < 0) w.DockQueueTick = _tick;
                 w.LastSeenTick = _tick;
                 _registry.Dedupe(w, _tick);
-                SendDockBeaconNow(w);
                 _displayDirty = true;
             }
         }
 
         void TickDockBeacons()
         {
+            TickDockGrants();
             double motherSpd = (_blocks.Controller != null && !_blocks.Controller.Closed)
                 ? _blocks.Controller.GetShipVelocities().LinearVelocity.Length() : 0.0;
             Vector3D motherPos = Me.CubeGrid.WorldVolume.Center;
@@ -235,12 +292,12 @@ namespace IngameScript
         void SendDockBeaconNow(WorkerEntry w)
         {
             IMyShipConnector conn = _blocks.FindConnectorById(w.MotherConnId);
-            if (conn == null || !conn.IsWorking)
+            if (!w.DockCleared && (conn == null || !conn.IsWorking || conn.ThrowOut))
             {
                 conn = _blocks.FindFallbackFreeConnector();
-                if (conn != null)
+                if (conn != null && w.MotherConnId != conn.EntityId)
                 {
-                    if (w.MotherConnId != conn.EntityId) w.HasDockFrame = false;
+                    w.HasDockFrame = false;
                     w.MotherConnId = conn.EntityId;
                 }
             }
@@ -263,7 +320,7 @@ namespace IngameScript
             AmsProtocol.ComputeGridBounds(Me.CubeGrid, out motherCenter, out halfExt, out motherRadius);
             double clearDist = AmsProtocol.ComputeClearApproachDist(Me.CubeGrid, dockPos, approachFwd, _cfg.MotherClearanceMargin);
 
-            int ready = (conn.IsWorking && conn.Status != MyShipConnectorStatus.Connected) ? 1 : 0;
+            int ready = (w.DockCleared && conn.IsWorking && !conn.ThrowOut && conn.Status != MyShipConnectorStatus.Connected) ? 1 : 0;
             int seq = _tx.NextSeq();
             string payload = AmsProtocol.EncodeDockBcn(
                 seq,

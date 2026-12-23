@@ -1,0 +1,414 @@
+using System;
+using System.Collections.Generic;
+using System.Text;
+using VRageMath;
+
+namespace IngameScript
+{
+    // One shared shaft lattice for the single active job. Workers only dig cells this plan hands out.
+    sealed class ShaftPlan
+    {
+        struct Cell
+        {
+            public int Q;
+            public int R;
+            public long Owner;
+            public int Index;
+        }
+
+        static readonly int[] HexDq = { 1, 0, -1, -1, 0, 1 };
+        static readonly int[] HexDr = { 0, 1, 1, 0, -1, -1 };
+        static readonly int[] RectDq = { 1, 0, -1, 0 };
+        static readonly int[] RectDr = { 0, 1, 0, -1 };
+
+        readonly List<Cell> _frontier = new List<Cell>(64);
+        readonly List<Cell> _assigned = new List<Cell>(8);
+        readonly List<Cell> _visited = new List<Cell>(128);
+
+        public bool Active;
+        public int JobId;
+        public Vector3D Origin;
+        public Vector3D DigDir;
+        public Vector3D UpHint;
+        public double SpacingX = 3.2;
+        public double SpacingY = 3.2;
+        public bool Hex = true;
+        public double Standoff = 16.0;
+        public double SafeStandoff = 16.0;
+        public double MaxDepth = 10.0;
+        public double MinOreStart = -9999.0;
+        public double MaxOreEnd = -9999.0;
+        public int NextIndex = 1;
+
+        public int VisitedCount { get { return _visited.Count; } }
+        public int OpenCount { get { return _frontier.Count + _assigned.Count; } }
+        public bool HasFrame { get { return DigDir.LengthSquared() > 0.5; } }
+
+        public bool HasOpenWork()
+        {
+            return _frontier.Count > 0 || _assigned.Count > 0;
+        }
+
+        public void Clear()
+        {
+            Active = false;
+            JobId = 0;
+            Origin = Vector3D.Zero;
+            DigDir = Vector3D.Zero;
+            UpHint = Vector3D.Zero;
+            _frontier.Clear();
+            _assigned.Clear();
+            _visited.Clear();
+            MinOreStart = -9999.0;
+            MaxOreEnd = -9999.0;
+            NextIndex = 1;
+            SafeStandoff = 16.0;
+        }
+
+        // Drops the lattice but keeps the dig frame so hover lanes stay aligned after the job ends.
+        public void Deactivate()
+        {
+            Active = false;
+            _frontier.Clear();
+            _assigned.Clear();
+        }
+
+        public bool SameTarget(Vector3D hit, Vector3D digDir)
+        {
+            if (!HasFrame || digDir.LengthSquared() < 0.01) return false;
+            Vector3D nd = Vector3D.Normalize(digDir);
+            return Vector3D.DistanceSquared(Origin, hit) <= 4.0 && Vector3D.Dot(DigDir, nd) > 0.999;
+        }
+
+        public void Begin(int jobId, Vector3D hit, Vector3D digDir, Vector3D upHint, double spacingX, double spacingY, bool hex, double standoff, double maxDepth)
+        {
+            _frontier.Clear();
+            _assigned.Clear();
+            _visited.Clear();
+            Active = true;
+            JobId = jobId;
+            Origin = hit;
+            DigDir = Vector3D.Normalize(digDir);
+            UpHint = upHint.LengthSquared() > 1e-4 ? Vector3D.Normalize(upHint) : Vector3D.Zero;
+            SpacingX = spacingX > 1.5 ? spacingX : 3.2;
+            SpacingY = spacingY > 1.5 ? spacingY : 3.2;
+            Hex = hex;
+            Standoff = standoff > 6.0 ? standoff : 16.0;
+            SafeStandoff = Standoff;
+            MaxDepth = maxDepth >= 5.0 ? maxDepth : 10.0;
+            MinOreStart = -9999.0;
+            MaxOreEnd = -9999.0;
+            NextIndex = 1;
+            AddFrontier(0, 0);
+        }
+
+        public bool TryGetOwner(long workerId, out int q, out int r, out int index)
+        {
+            q = 0;
+            r = 0;
+            index = 0;
+            if (workerId == 0) return false;
+            for (int i = 0; i < _assigned.Count; i++)
+            {
+                if (_assigned[i].Owner != workerId) continue;
+                q = _assigned[i].Q;
+                r = _assigned[i].R;
+                index = _assigned[i].Index;
+                return true;
+            }
+            return false;
+        }
+
+        public bool TryAssign(long workerId, out int q, out int r, out int index)
+        {
+            q = 0;
+            r = 0;
+            index = 0;
+            if (!Active || workerId == 0 || _frontier.Count == 0) return false;
+            if (TryGetOwner(workerId, out q, out r, out index)) return true;
+
+            int best = 0;
+            int bestScore = int.MaxValue;
+            for (int i = 0; i < _frontier.Count; i++)
+            {
+                Cell c = _frontier[i];
+                int score = CellDist(c.Q, c.R);
+                if (score < bestScore)
+                {
+                    bestScore = score;
+                    best = i;
+                }
+            }
+
+            Cell next = _frontier[best];
+            _frontier.RemoveAt(best);
+            next.Owner = workerId;
+            next.Index = NextIndex++;
+            _assigned.Add(next);
+            q = next.Q;
+            r = next.R;
+            index = next.Index;
+            return true;
+        }
+
+        // expand is true only when the shaft still had ore and was not mostly stone.
+        // A stone cell does not grow neighbors and does not drop the other frontier cells.
+        public void AcceptResult(int q, int r, bool expand, double oreStart, double oreEnd, double safe)
+        {
+            if (IsVisited(q, r))
+            {
+                NoteOre(oreStart);
+                NoteOre(oreEnd);
+                NoteSafe(safe);
+                return;
+            }
+
+            for (int i = _assigned.Count - 1; i >= 0; i--)
+            {
+                if (_assigned[i].Q == q && _assigned[i].R == r)
+                {
+                    Cell done = _assigned[i];
+                    _assigned.RemoveAt(i);
+                    done.Owner = 0;
+                    _visited.Add(done);
+                    break;
+                }
+            }
+
+            if (!IsVisited(q, r))
+            {
+                Cell done;
+                done.Q = q;
+                done.R = r;
+                done.Owner = 0;
+                done.Index = 0;
+                _visited.Add(done);
+            }
+
+            NoteOre(oreStart);
+            NoteOre(oreEnd);
+            NoteSafe(safe);
+            if (!expand) return;
+
+            int[] dq = Hex ? HexDq : RectDq;
+            int[] dr = Hex ? HexDr : RectDr;
+            for (int i = 0; i < dq.Length; i++)
+            {
+                int nq = q + dq[i];
+                int nr = r + dr[i];
+                if (IsVisited(nq, nr) || IsAssigned(nq, nr) || IsFrontier(nq, nr)) continue;
+                AddFrontier(nq, nr);
+            }
+        }
+
+        void NoteOre(double depth)
+        {
+            if (depth <= -9000.0) return;
+            if (MinOreStart <= -9000.0 || depth < MinOreStart) MinOreStart = depth;
+            if (MaxOreEnd <= -9000.0 || depth > MaxOreEnd) MaxOreEnd = depth;
+        }
+
+        void NoteSafe(double safe)
+        {
+            if (safe > SafeStandoff && safe <= 150.0) SafeStandoff = safe;
+        }
+
+        void AddFrontier(int q, int r)
+        {
+            Cell c;
+            c.Q = q;
+            c.R = r;
+            c.Owner = 0;
+            c.Index = 0;
+            _frontier.Add(c);
+        }
+
+        bool IsVisited(int q, int r)
+        {
+            for (int i = 0; i < _visited.Count; i++)
+                if (_visited[i].Q == q && _visited[i].R == r) return true;
+            return false;
+        }
+
+        bool IsAssigned(int q, int r)
+        {
+            for (int i = 0; i < _assigned.Count; i++)
+                if (_assigned[i].Q == q && _assigned[i].R == r) return true;
+            return false;
+        }
+
+        bool IsFrontier(int q, int r)
+        {
+            for (int i = 0; i < _frontier.Count; i++)
+                if (_frontier[i].Q == q && _frontier[i].R == r) return true;
+            return false;
+        }
+
+        int CellDist(int q, int r)
+        {
+            if (Hex)
+            {
+                int s = -q - r;
+                return Math.Max(Math.Abs(q), Math.Max(Math.Abs(r), Math.Abs(s)));
+            }
+            return Math.Max(Math.Abs(q), Math.Abs(r));
+        }
+
+        public void Serialize(StringBuilder sb)
+        {
+            if (!HasFrame && !Active) return;
+            sb.Append("P|").Append(Active ? 1 : 0).Append('|').Append(JobId).Append('|')
+              .Append(AmsProtocol.FmtD(Origin.X)).Append('|').Append(AmsProtocol.FmtD(Origin.Y)).Append('|').Append(AmsProtocol.FmtD(Origin.Z)).Append('|')
+              .Append(DigDir.X.ToString("0.#####")).Append('|').Append(DigDir.Y.ToString("0.#####")).Append('|').Append(DigDir.Z.ToString("0.#####")).Append('|')
+              .Append(AmsProtocol.FmtD(SpacingX)).Append('|').Append(AmsProtocol.FmtD(SpacingY)).Append('|').Append(Hex ? 1 : 0).Append('|')
+              .Append(AmsProtocol.FmtD(Standoff)).Append('|').Append(AmsProtocol.FmtD(MaxDepth)).Append('|')
+              .Append(AmsProtocol.FmtD(SafeStandoff)).Append('|')
+              .Append(AmsProtocol.FmtD(MinOreStart)).Append('|').Append(AmsProtocol.FmtD(MaxOreEnd)).Append('|')
+              .Append(NextIndex).Append('|')
+              .Append(AmsProtocol.FmtD(UpHint.X)).Append('|').Append(AmsProtocol.FmtD(UpHint.Y)).Append('|').Append(AmsProtocol.FmtD(UpHint.Z))
+              .Append('\n');
+            sb.Append("F|");
+            AppendQr(sb, _frontier);
+            sb.Append('\n');
+            sb.Append("A|");
+            for (int i = 0; i < _assigned.Count; i++)
+            {
+                if (i > 0) sb.Append(';');
+                sb.Append(_assigned[i].Q).Append(',').Append(_assigned[i].R).Append(',').Append(_assigned[i].Owner).Append(',').Append(_assigned[i].Index);
+            }
+            sb.Append('\n');
+            sb.Append("U|");
+            AppendQr(sb, _visited);
+            sb.Append('\n');
+        }
+
+        static void AppendQr(StringBuilder sb, List<Cell> list)
+        {
+            for (int i = 0; i < list.Count; i++)
+            {
+                if (i > 0) sb.Append(';');
+                sb.Append(list[i].Q).Append(',').Append(list[i].R);
+            }
+        }
+
+        public void DeserializeLine(string line)
+        {
+            if (string.IsNullOrEmpty(line)) return;
+            if (line.StartsWith("P|"))
+            {
+                ReadHeader(line);
+                return;
+            }
+            if (line.StartsWith("F|"))
+            {
+                _frontier.Clear();
+                ParseQr(line.Substring(2), _frontier);
+                return;
+            }
+            if (line.StartsWith("U|"))
+            {
+                _visited.Clear();
+                ParseQr(line.Substring(2), _visited);
+                return;
+            }
+            if (line.StartsWith("A|"))
+            {
+                _assigned.Clear();
+                ParseAssigned(line.Substring(2));
+            }
+        }
+
+        void ReadHeader(string line)
+        {
+            string[] p = line.Split('|');
+            if (p.Length < 18) return;
+            int active, jobId, hex, nextIdx;
+            double ox, oy, oz, dx, dy, dz, sx, sy, standoff, maxDepth, safe, minOre, maxOre;
+            if (!AmsProtocol.TryParseInt(p[1], out active)) return;
+            if (!AmsProtocol.TryParseInt(p[2], out jobId)) return;
+            if (!AmsProtocol.TryParseDouble(p[3], out ox)) return;
+            if (!AmsProtocol.TryParseDouble(p[4], out oy)) return;
+            if (!AmsProtocol.TryParseDouble(p[5], out oz)) return;
+            if (!AmsProtocol.TryParseDouble(p[6], out dx)) return;
+            if (!AmsProtocol.TryParseDouble(p[7], out dy)) return;
+            if (!AmsProtocol.TryParseDouble(p[8], out dz)) return;
+            if (!AmsProtocol.TryParseDouble(p[9], out sx)) return;
+            if (!AmsProtocol.TryParseDouble(p[10], out sy)) return;
+            if (!AmsProtocol.TryParseInt(p[11], out hex)) return;
+            if (!AmsProtocol.TryParseDouble(p[12], out standoff)) return;
+            if (!AmsProtocol.TryParseDouble(p[13], out maxDepth)) return;
+            if (!AmsProtocol.TryParseDouble(p[14], out safe)) return;
+            if (!AmsProtocol.TryParseDouble(p[15], out minOre)) return;
+            if (!AmsProtocol.TryParseDouble(p[16], out maxOre)) return;
+            if (!AmsProtocol.TryParseInt(p[17], out nextIdx)) return;
+            Vector3D dir = new Vector3D(dx, dy, dz);
+            if (dir.LengthSquared() < 0.01) return;
+            Active = active != 0;
+            JobId = jobId;
+            Origin = new Vector3D(ox, oy, oz);
+            DigDir = Vector3D.Normalize(dir);
+            SpacingX = sx > 1.5 ? sx : 3.2;
+            SpacingY = sy > 1.5 ? sy : 3.2;
+            Hex = hex != 0;
+            Standoff = standoff > 6.0 ? standoff : 16.0;
+            MaxDepth = maxDepth >= 5.0 ? maxDepth : 10.0;
+            SafeStandoff = safe > Standoff && safe <= 150.0 ? safe : Standoff;
+            MinOreStart = minOre;
+            MaxOreEnd = maxOre;
+            NextIndex = nextIdx > 0 ? nextIdx : 1;
+            UpHint = Vector3D.Zero;
+            double ux, uy, uz;
+            if (p.Length >= 21
+                && AmsProtocol.TryParseDouble(p[18], out ux)
+                && AmsProtocol.TryParseDouble(p[19], out uy)
+                && AmsProtocol.TryParseDouble(p[20], out uz))
+                UpHint = new Vector3D(ux, uy, uz);
+            _frontier.Clear();
+            _assigned.Clear();
+            _visited.Clear();
+        }
+
+        static void ParseQr(string s, List<Cell> dst)
+        {
+            if (string.IsNullOrEmpty(s)) return;
+            string[] items = s.Split(';');
+            for (int i = 0; i < items.Length; i++)
+            {
+                string[] qr = items[i].Split(',');
+                int q, r;
+                if (qr.Length < 2) continue;
+                if (!AmsProtocol.TryParseInt(qr[0], out q)) continue;
+                if (!AmsProtocol.TryParseInt(qr[1], out r)) continue;
+                Cell c;
+                c.Q = q;
+                c.R = r;
+                c.Owner = 0;
+                c.Index = 0;
+                dst.Add(c);
+            }
+        }
+
+        void ParseAssigned(string s)
+        {
+            if (string.IsNullOrEmpty(s)) return;
+            string[] items = s.Split(';');
+            for (int i = 0; i < items.Length; i++)
+            {
+                string[] qr = items[i].Split(',');
+                int q, r, idx;
+                long owner;
+                if (qr.Length < 4) continue;
+                if (!AmsProtocol.TryParseInt(qr[0], out q)) continue;
+                if (!AmsProtocol.TryParseInt(qr[1], out r)) continue;
+                if (!AmsProtocol.TryParseLong(qr[2], out owner)) continue;
+                if (!AmsProtocol.TryParseInt(qr[3], out idx)) continue;
+                Cell c;
+                c.Q = q;
+                c.R = r;
+                c.Owner = owner;
+                c.Index = idx;
+                _assigned.Add(c);
+            }
+        }
+    }
+}

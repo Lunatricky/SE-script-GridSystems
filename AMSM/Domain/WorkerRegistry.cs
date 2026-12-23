@@ -32,6 +32,28 @@ namespace IngameScript
         public Vector3D Vel;
         public double MinerRadius;
         public int TelemetryTick;
+
+        public int HoverSlot = -1;
+        public double SpacingX;
+        public double SpacingY;
+        public bool HexHead = true;
+        public double HoverClearance = 25.0;
+        public double ReportedRadius;
+        public bool HasHead;
+        public bool HeadExcluded;
+        public bool WantsDock;
+        public int DockQueueTick = -1;
+        public bool DockCleared;
+        public int LastHoverTick = -9999;
+        public int SentJob;
+        public int SentQ = -999;
+        public int SentR = -999;
+        public int SentIdx;
+        public double HovR;
+        public double HovU;
+        public double HovB;
+        public Vector3D Lane;
+        public bool HasSpot;
     }
 
     sealed class WorkerRegistry
@@ -55,34 +77,6 @@ namespace IngameScript
         {
             for (int i = 0; i < Workers.Count; i++)
                 if (Workers[i].WorkerPbId == workerPbId) return Workers[i];
-            return null;
-        }
-
-        public WorkerEntry PickReadyWorker(MotherBlocks blocks, int nowTick)
-        {
-            // Prefer live Idle/Stopped undocked workers first (e.g. freshly recompiled at asteroid)
-            for (int i = 0; i < Workers.Count; i++)
-            {
-                WorkerEntry w = Workers[i];
-                if ((w.StateCode == 0 || w.StateCode == 14)
-                    && w.LastSeenTick >= 0 && (nowTick - w.LastSeenTick) <= 600
-                    && blocks.FindConnectorForGrid(w.WorkerGridId) == null)
-                {
-                    return w;
-                }
-            }
-            // Otherwise pick a ready docked worker
-            for (int i = 0; i < Workers.Count; i++)
-            {
-                WorkerEntry w = Workers[i];
-                IMyShipConnector c = blocks.FindConnectorForGrid(w.WorkerGridId);
-                if (c != null)
-                {
-                    w.MotherConnId = c.EntityId;
-                    if (w.StateCode == 0 || w.StateCode == 1 || w.StateCode == 14)
-                        return w;
-                }
-            }
             return null;
         }
 
@@ -145,7 +139,14 @@ namespace IngameScript
                   .Append(w.LocalApproachAxis).Append('|')
                   .Append(AmsProtocol.FmtD(w.LocalOffX)).Append('|')
                   .Append(AmsProtocol.FmtD(w.LocalOffY)).Append('|')
-                  .Append(AmsProtocol.FmtD(w.LocalOffZ)).Append('\n');
+                  .Append(AmsProtocol.FmtD(w.LocalOffZ)).Append('|')
+                  .Append(w.HoverSlot).Append('|')
+                  .Append(AmsProtocol.FmtD(w.SpacingX)).Append('|')
+                  .Append(AmsProtocol.FmtD(w.SpacingY)).Append('|')
+                  .Append(w.HexHead ? 1 : 0).Append('|')
+                  .Append(AmsProtocol.FmtD(w.HoverClearance)).Append('|')
+                  .Append(AmsProtocol.FmtD(w.ReportedRadius)).Append('|')
+                  .Append(w.HasHead ? 1 : 0).Append('\n');
             }
         }
 
@@ -179,6 +180,27 @@ namespace IngameScript
                     w.LocalOffX = ox;
                     w.LocalOffY = oy;
                     w.LocalOffZ = oz;
+                }
+            }
+            if (p.Length >= 17)
+            {
+                int slot, hex, head;
+                double sx, sy, hc, rad;
+                if (AmsProtocol.TryParseInt(p[10], out slot)
+                    && AmsProtocol.TryParseDouble(p[11], out sx)
+                    && AmsProtocol.TryParseDouble(p[12], out sy)
+                    && AmsProtocol.TryParseInt(p[13], out hex)
+                    && AmsProtocol.TryParseDouble(p[14], out hc)
+                    && AmsProtocol.TryParseDouble(p[15], out rad)
+                    && AmsProtocol.TryParseInt(p[16], out head))
+                {
+                    w.HoverSlot = slot;
+                    w.SpacingX = sx;
+                    w.SpacingY = sy;
+                    w.HexHead = hex != 0;
+                    w.HoverClearance = hc >= 5.0 ? hc : 25.0;
+                    w.ReportedRadius = rad;
+                    w.HasHead = head != 0 && sx > 1.5 && sy > 1.5;
                 }
             }
         }

@@ -11,6 +11,45 @@ namespace IngameScript
         int _activeJobId;
         int _lastRegTick = -9999;
         int _lastStatTick = -9999;
+        int _lastMotherRxTick = -10000;
+        bool _awaitShaft;
+        bool _hoverHold;
+        bool _wantDock;
+        bool _shareConnectors;
+        bool _sresPending;
+        bool _shaftQueued;
+        bool _resultSentForShaft;
+        int _endStayDock = -1;
+        int _sresQ;
+        int _sresR;
+        int _sresIdx;
+        int _sresExpand;
+        double _sresStart = -9999;
+        double _sresEnd = -9999;
+        double _sresSafe;
+        int _lastSresTick = -10000;
+        bool _hasHover;
+        double _hovR;
+        double _hovU;
+        double _hovB;
+        bool _hasLane;
+        Vector3D _lanePos;
+
+        void NoteMotherRx()
+        {
+            _lastMotherRxTick = _tick;
+        }
+
+        void ApplyHover(double hr, double hu, double hb, double lx, double ly, double lz, int share)
+        {
+            _hovR = hr;
+            _hovU = hu;
+            _hovB = hb;
+            _hasHover = true;
+            _lanePos = new Vector3D(lx, ly, lz);
+            _hasLane = true;
+            _shareConnectors = share != 0;
+        }
 
         void ProcessIncomingIgc()
         {
@@ -96,9 +135,126 @@ namespace IngameScript
                 double mux, muy, muz;
                 if (p.Length >= 31 && AmsProtocol.TryParseDouble(p[28], out mux) && AmsProtocol.TryParseDouble(p[29], out muy) && AmsProtocol.TryParseDouble(p[30], out muz))
                     motherUp = new Vector3D(mux, muy, muz);
-                BeginJob(hit, dir, standoff, maxDepth, motherUp);
+                bool hasShaft = true;
+                int shaftIdx = 1;
+                int sq = 0;
+                int sr = 0;
+                double spX = _blocks.AutoSpacingX;
+                double spY = _blocks.AutoSpacingY;
+                bool hex = _blocks.IsHexDrillHead;
+                double oreStart = -9999;
+                double oreEnd = -9999;
+                double safe = standoff;
+                int share = 0;
+                double hr = 0, hu = 0, hb = 0, lx = 0, ly = 0, lz = 0;
+                bool haveHover = false;
+                if (p.Length >= 48)
+                {
+                    int hexI, hasI;
+                    if (AmsProtocol.TryParseDouble(p[31], out spX)
+                        && AmsProtocol.TryParseDouble(p[32], out spY)
+                        && AmsProtocol.TryParseInt(p[33], out hexI)
+                        && AmsProtocol.TryParseInt(p[34], out hasI)
+                        && AmsProtocol.TryParseInt(p[35], out shaftIdx)
+                        && AmsProtocol.TryParseInt(p[36], out sq)
+                        && AmsProtocol.TryParseInt(p[37], out sr))
+                    {
+                        hex = hexI != 0;
+                        hasShaft = hasI != 0;
+                        AmsProtocol.TryParseDouble(p[38], out oreStart);
+                        AmsProtocol.TryParseDouble(p[39], out oreEnd);
+                        AmsProtocol.TryParseDouble(p[40], out safe);
+                        if (AmsProtocol.TryParseDouble(p[41], out hr) && AmsProtocol.TryParseDouble(p[42], out hu) && AmsProtocol.TryParseDouble(p[43], out hb)
+                            && AmsProtocol.TryParseDouble(p[44], out lx) && AmsProtocol.TryParseDouble(p[45], out ly) && AmsProtocol.TryParseDouble(p[46], out lz))
+                            haveHover = true;
+                        int shareI;
+                        if (p.Length >= 48 && AmsProtocol.TryParseInt(p[47], out shareI)) share = shareI;
+                    }
+                }
+                _shareConnectors = share != 0;
+                NoteMotherRx();
+                BeginJob(hit, dir, standoff, maxDepth, motherUp, hasShaft, shaftIdx, sq, sr, spX, spY, hex, oreStart, oreEnd, safe);
+                if (haveHover) ApplyHover(hr, hu, hb, lx, ly, lz, share);
                 SendAck();
                 Save();
+                return;
+            }
+
+            if (kind == AmsProtocol.MsgShaft && p.Length >= 10)
+            {
+                NoteMotherRx();
+                if (_state == MinerState.Stopped || _endStayDock >= 0) return;
+                int jobId, idx, q, r;
+                double oreStart, oreEnd, safe, maxD;
+                if (!AmsProtocol.TryParseInt(p[2], out jobId)) return;
+                if (jobId != 0 && _activeJobId != 0 && jobId != _activeJobId) return;
+                if (!AmsProtocol.TryParseInt(p[3], out idx)) return;
+                if (!AmsProtocol.TryParseInt(p[4], out q)) return;
+                if (!AmsProtocol.TryParseInt(p[5], out r)) return;
+                if (!AmsProtocol.TryParseDouble(p[6], out oreStart)) return;
+                if (!AmsProtocol.TryParseDouble(p[7], out oreEnd)) return;
+                if (!AmsProtocol.TryParseDouble(p[8], out safe)) return;
+                if (!AmsProtocol.TryParseDouble(p[9], out maxD)) return;
+                if (!_blocks.SensorOk()) { Echo("Need Sensor: shaft refused"); _displayDirty = true; return; }
+                bool reportedOld = false;
+                if (_state == MinerState.BackingOut && _vein.HasShaft && !_resultSentForShaft)
+                {
+                    CaptureShaftResult();
+                    reportedOld = _sresPending;
+                }
+                bool same = _vein.HasShaft && _vein.CurrentQ == q && _vein.CurrentR == r
+                    && (_state == MinerState.AlignDigVector || _state == MinerState.BoringToOre || _state == MinerState.MiningOre || _state == MinerState.EjectingStone);
+                if (maxD >= 5.0) _vein.MaxDepth = maxD;
+                if (oreStart > -9000.0) _vein.NoteOreDepth(oreStart);
+                if (oreEnd > -9000.0) _vein.NoteOreDepth(oreEnd);
+                if (safe > _vein.SafeStandoff) _vein.SafeStandoff = safe;
+                if (!same)
+                {
+                    _resumeShaftHadOre = false;
+                    _resumeShaftDepth = 0;
+                    _shaftFoundOre = false;
+                    _currentDepth = 0;
+                    _lastOreDepth = 0;
+                }
+                _vein.Assign(q, r, idx);
+                _resultSentForShaft = false;
+                if (!reportedOld) _sresPending = false;
+                _awaitShaft = false;
+                _hoverHold = false;
+                _endStayDock = -1;
+                if (jobId != 0) _activeJobId = jobId;
+                Save();
+                if (same) return;
+                if (_state == MinerState.BackingOut) { _shaftQueued = true; return; }
+                if (_state == MinerState.FinalDocking) return;
+                if (_rtb == RtbReason.Recalled || _rtb == RtbReason.ManualDock) return;
+                StartAssignedShaft();
+                return;
+            }
+
+            if (kind == AmsProtocol.MsgEnd && p.Length >= 4)
+            {
+                int jobId, stay;
+                if (!AmsProtocol.TryParseInt(p[2], out jobId)) return;
+                if (!AmsProtocol.TryParseInt(p[3], out stay)) return;
+                if (jobId != 0 && _activeJobId != 0 && jobId != _activeJobId) return;
+                OnJobEnd(stay);
+                return;
+            }
+
+            if (kind == AmsProtocol.MsgHover && p.Length >= 9)
+            {
+                NoteMotherRx();
+                double hr, hu, hb, lx, ly, lz;
+                int share;
+                if (!AmsProtocol.TryParseDouble(p[2], out hr)) return;
+                if (!AmsProtocol.TryParseDouble(p[3], out hu)) return;
+                if (!AmsProtocol.TryParseDouble(p[4], out hb)) return;
+                if (!AmsProtocol.TryParseDouble(p[5], out lx)) return;
+                if (!AmsProtocol.TryParseDouble(p[6], out ly)) return;
+                if (!AmsProtocol.TryParseDouble(p[7], out lz)) return;
+                if (!AmsProtocol.TryParseInt(p[8], out share)) share = 0;
+                ApplyHover(hr, hu, hb, lx, ly, lz, share);
                 return;
             }
 
@@ -146,6 +302,7 @@ namespace IngameScript
                 Vector3D bF = Vector3D.Zero, bU = bF, bH = bF;
                 bool bObb = hasBounds && AmsProtocol.TryParseObb(p, 22, out bF, out bU, out bH);
                 _motherPbId = msg.Source;
+                NoteMotherRx();
                 OnDockBeaconReceived(
                     new Vector3D(px, py, pz),
                     new Vector3D(fx, fy, fz),
@@ -167,6 +324,7 @@ namespace IngameScript
                 AmsProtocol.TryParseLong(p[2], out target);
                 if (target != 0 && target != Me.EntityId) return;
 
+                NoteMotherRx();
                 CancelResume();
                 bool inside = ShouldBackoutOnRecall();
                 DoRecall(inside);
@@ -179,6 +337,7 @@ namespace IngameScript
                 AmsProtocol.TryParseLong(p[2], out target);
                 if (target != 0 && target != Me.EntityId) return;
 
+                NoteMotherRx();
                 SkipCurrentShaft();
                 return;
             }
@@ -189,10 +348,85 @@ namespace IngameScript
                 AmsProtocol.TryParseLong(p[2], out target);
                 if (target != 0 && target != Me.EntityId) return;
 
+                NoteMotherRx();
                 CancelResume();
+                _awaitShaft = false;
+                _hoverHold = false;
+                _wantDock = false;
+                _endStayDock = -1;
+                _shaftQueued = false;
+                _sresPending = false;
                 _flight.StopAllMotion(_blocks);
                 SetState(MinerState.Stopped);
             }
+        }
+
+        void OnJobEnd(int stay)
+        {
+            NoteMotherRx();
+            _sresPending = false;
+            _awaitShaft = false;
+            _shaftQueued = false;
+            _endStayDock = stay != 0 ? 1 : 0;
+            _hoverHold = stay == 0;
+            _wantDock = stay != 0;
+            CancelResume();
+            _flight.SetDrills(_blocks, false);
+            bool docked = _state == MinerState.Docked
+                || (_blocks.DockConnector != null && _blocks.DockConnector.Status == MyShipConnectorStatus.Connected);
+            if (docked)
+            {
+                if (stay != 0)
+                {
+                    _endStayDock = -1;
+                    _hoverHold = false;
+                    return;
+                }
+                if (_blocks.SensorOk()) BeginUndock();
+                else if (_dockNote != "Need Sensor") { _dockNote = "Need Sensor"; _displayDirty = true; }
+                return;
+            }
+            if (_state == MinerState.Stopped) return;
+            if (ShouldBackoutOnRecall() && _vein.HasShaft) SetState(MinerState.BackingOut);
+            else if (stay != 0) BeginRequestDock();
+            else EnterHoverHold();
+        }
+
+        void CaptureShaftResult()
+        {
+            if (_resultSentForShaft || !_vein.HasShaft) return;
+            _sresQ = _vein.CurrentQ;
+            _sresR = _vein.CurrentR;
+            _sresIdx = _vein.ShaftIndex;
+            _sresExpand = (_shaftFoundOre || _resumeShaftHadOre) ? 1 : 0;
+            _sresStart = _vein.HasOreStartDepth ? _vein.MinOreStartDepth : -9999;
+            _sresEnd = _vein.HasOreEndDepth ? _vein.MaxOreEndDepth : -9999;
+            _sresSafe = _vein.SafeStandoff;
+            _resultSentForShaft = true;
+            _sresPending = true;
+            SendShaftResult();
+        }
+
+        void SendShaftResult()
+        {
+            if (_motherPbId == 0) return;
+            int seq = _tx.NextSeq();
+            string payload = AmsProtocol.EncodeResult(seq, _activeJobId, _sresIdx, _sresQ, _sresR, _sresExpand, _sresStart, _sresEnd, _sresSafe);
+            _tx.EnqueueUnicast("SRES", _motherPbId, _cfg.ChannelTag, payload, _cfg.TxTicks);
+            _lastSresTick = _tick;
+        }
+
+        void TickContactWatch()
+        {
+            if (!_awaitShaft || !_sresPending || _motherPbId == 0) return;
+            if (_tick - _lastMotherRxTick < 600) return;
+            if (_tick - _lastSresTick < 180) return;
+            _awaitShaft = false;
+            _hoverHold = false;
+            _wantDock = true;
+            if (_state != MinerState.Docked && _state != MinerState.RequestingDock && _state != MinerState.TransitToMother
+                && _state != MinerState.ApproachingConnector && _state != MinerState.FinalDocking)
+                BeginRequestDock();
         }
 
         void SendRegistration()
@@ -203,7 +437,8 @@ namespace IngameScript
             int drill = (int)(_inv.GetDrillFillRatio(_blocks) * 100.0);
             int seq = _tx.NextSeq();
             string payload = AmsProtocol.EncodeReg(
-                seq, Me.EntityId, Me.CubeGrid.EntityId, dockId, (int)_state, batt, h2, drill, Me.CubeGrid.CustomName);
+                seq, Me.EntityId, Me.CubeGrid.EntityId, dockId, (int)_state, batt, h2, drill, Me.CubeGrid.CustomName,
+                _blocks.AutoSpacingX, _blocks.AutoSpacingY, _blocks.IsHexDrillHead ? 1 : 0, _cfg.HoverClearance, _blocks.MinerRadius);
             _tx.EnqueueBroadcast("REG", _cfg.ChannelTag, payload, _cfg.TxTicks);
             _lastRegTick = _tick;
         }
@@ -227,7 +462,7 @@ namespace IngameScript
             Vector3D wVel = _blocks.Controller != null && !_blocks.Controller.Closed ? _blocks.Controller.GetShipVelocities().LinearVelocity : Vector3D.Zero;
             string payload = AmsProtocol.EncodeStat(
                 seq, Me.CubeGrid.EntityId, (int)_state, (int)_rtb, _vein.ShaftIndex, _currentDepth, drill, batt, h2,
-                wPos, wVel, _blocks.MinerRadius);
+                wPos, wVel, _blocks.MinerRadius, _wantDock ? 1 : 0);
             _tx.EnqueueUnicast("STAT", _motherPbId, _cfg.ChannelTag, payload, _cfg.TxTicks);
             _lastStatTick = _tick;
         }
@@ -244,6 +479,9 @@ namespace IngameScript
 
         void TickHeartbeats()
         {
+            if (_sresPending && _motherPbId != 0 && _tick - _lastSresTick >= 90)
+                SendShaftResult();
+            TickContactWatch();
             if (_state == MinerState.Docked || _state == MinerState.Idle)
             {
                 if (_tick - _lastRegTick >= 240)
