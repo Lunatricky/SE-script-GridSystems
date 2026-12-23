@@ -87,13 +87,16 @@ namespace IngameScript
             for (int i = 0; i < _scanBuf.Count; i++)
             {
                 IMyTerminalBlock b = _scanBuf[i];
-                if (b == null || b.Closed || b.CubeGrid != me.CubeGrid) continue;
+                if (b == null || b.Closed || !b.IsSameConstructAs(me)) continue;
+
+                // Allow LIDAR cameras on rotor/hinge/piston subgrids (IsSameConstructAs excludes docked grids)
+                IMyCameraBlock cam = b as IMyCameraBlock;
+                if (cam != null) { _allCams.Add(cam); continue; }
+
+                if (b.CubeGrid != me.CubeGrid) continue;
 
                 IMyShipController sc = b as IMyShipController;
                 if (sc != null) { _allCtrls.Add(sc); continue; }
-
-                IMyCameraBlock cam = b as IMyCameraBlock;
-                if (cam != null) { _allCams.Add(cam); continue; }
 
                 IMyShipConnector conn = b as IMyShipConnector;
                 if (conn != null) { _allConns.Add(conn); continue; }
@@ -126,6 +129,7 @@ namespace IngameScript
         IMyCameraBlock PickCamera(List<IMyCameraBlock> cams)
         {
             IMyCameraBlock lidarNamed = null;
+            IMyCameraBlock activeCam = null;
             IMyCameraBlock forwardCam = null;
             IMyCameraBlock firstWorking = null;
             double bestDot = -2.0;
@@ -135,6 +139,7 @@ namespace IngameScript
                 IMyCameraBlock c = cams[i];
                 if (!c.IsWorking) continue;
                 if (firstWorking == null) firstWorking = c;
+                if (c.IsActive && activeCam == null) activeCam = c;
 
                 if (c.CustomName.IndexOf("LIDAR", StringComparison.OrdinalIgnoreCase) >= 0)
                 {
@@ -152,6 +157,7 @@ namespace IngameScript
             }
 
             if (lidarNamed != null) return lidarNamed;
+            if (activeCam != null) return activeCam;
             if (forwardCam != null && bestDot > 0.7) return forwardCam;
             if (firstWorking != null) return firstWorking;
             return cams.Count > 0 ? cams[0] : null;

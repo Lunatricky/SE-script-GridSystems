@@ -44,7 +44,8 @@ namespace IngameScript
             {
                 double avail = _blocks.LidarCamera.AvailableScanRange;
                 double cap = MotherLidar.ChargeCap(_cfg);
-                _sb.Append("LIDAR: ").Append(avail.ToString("0")).Append(" / ").Append(cap.ToString("0")).Append(avail >= cap ? " m (MAX)\n" : " m\n");
+                string camName = AmsProtocol.SanitizeName(_blocks.LidarCamera.CustomName);
+                _sb.Append("LIDAR: ").Append(avail.ToString("0")).Append(" / ").Append(cap.ToString("0")).Append(avail >= cap ? " m (MAX) [" : " m [").Append(camName).Append(_blocks.LidarCamera.CubeGrid != Me.CubeGrid ? " *sub]" : "]").Append("\n");
             }
             else
             {
