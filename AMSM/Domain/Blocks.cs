@@ -18,6 +18,8 @@ namespace IngameScript
         public IMyShipController Controller;
         public IMyCameraBlock LidarCamera;
         public readonly List<IMyShipConnector> Connectors = new List<IMyShipConnector>(16);
+        public readonly List<IMyShipConnector> AllConnectors = new List<IMyShipConnector>(16);
+        public readonly List<IMyShipConnector> Emergency = new List<IMyShipConnector>(8);
         public readonly List<IMyTextPanel> Lcds = new List<IMyTextPanel>(8);
         public readonly List<IMyTextPanel> QuotaLcds = new List<IMyTextPanel>(4);
         public readonly List<IMyShipController> Controllers = new List<IMyShipController>(8);
@@ -79,6 +81,8 @@ namespace IngameScript
             _filtCams.Clear();
             _allConns.Clear();
             Connectors.Clear();
+            AllConnectors.Clear();
+            Emergency.Clear();
             Lcds.Clear();
             QuotaLcds.Clear();
             Controllers.Clear();
@@ -131,12 +135,15 @@ namespace IngameScript
             Controller = PickController(_filtCtrls);
 
             ApplyTagFilter(_allConns, Connectors, cfg.ConnectorTag);
+            for (int i = 0; i < _allConns.Count; i++)
+                AllConnectors.Add(_allConns[i]);
+            SplitEmergency(cfg.EmergencyTag);
 
             ApplyTagFilter(_allCams, _filtCams, cfg.CameraTag);
             LidarCamera = PickCamera(_filtCams);
 
             if (LidarCamera == null) return MotherAlert.NoCamera;
-            if (Connectors.Count == 0) return MotherAlert.NoConnector;
+            if (Connectors.Count == 0 && Emergency.Count == 0) return MotherAlert.NoConnector;
             if (Controller == null) return MotherAlert.NoController;
             return MotherAlert.None;
         }
@@ -178,29 +185,82 @@ namespace IngameScript
             return cams.Count > 0 ? cams[0] : null;
         }
 
-        public IMyShipConnector FindConnectorById(long id)
+        // Emergency connectors are overflow parking. They are not regular mining docks.
+        void SplitEmergency(string tag)
         {
-            if (id == 0) return null;
-            for (int i = 0; i < Connectors.Count; i++)
+            if (string.IsNullOrEmpty(tag)) return;
+            for (int i = Connectors.Count - 1; i >= 0; i--)
             {
                 IMyShipConnector c = Connectors[i];
+                if (c == null || !ConnectorStamp.HasExactLine(c.CustomData, tag)) continue;
+                Emergency.Add(c);
+                Connectors.RemoveAt(i);
+            }
+            for (int i = 0; i < AllConnectors.Count; i++)
+            {
+                IMyShipConnector c = AllConnectors[i];
+                if (c == null || !ConnectorStamp.HasExactLine(c.CustomData, tag)) continue;
+                if (!ContainsConn(Emergency, c)) Emergency.Add(c);
+            }
+        }
+
+        public bool IsEmergency(IMyShipConnector c)
+        {
+            return ContainsConn(Emergency, c);
+        }
+
+        public bool IsRegularDock(IMyShipConnector c)
+        {
+            return ContainsConn(Connectors, c);
+        }
+
+        static bool ContainsConn(List<IMyShipConnector> list, IMyShipConnector c)
+        {
+            if (c == null) return false;
+            for (int i = 0; i < list.Count; i++)
+                if (list[i] == c) return true;
+            return false;
+        }
+
+        static IMyShipConnector FindId(List<IMyShipConnector> list, long id)
+        {
+            for (int i = 0; i < list.Count; i++)
+            {
+                IMyShipConnector c = list[i];
                 if (c != null && !c.Closed && c.EntityId == id)
                     return c;
             }
             return null;
         }
 
-        public IMyShipConnector FindConnectorForGrid(long otherGridId)
+        static IMyShipConnector FindGrid(List<IMyShipConnector> list, long otherGridId)
         {
-            if (otherGridId == 0) return null;
-            for (int i = 0; i < Connectors.Count; i++)
+            for (int i = 0; i < list.Count; i++)
             {
-                IMyShipConnector c = Connectors[i];
+                IMyShipConnector c = list[i];
                 if (c == null || c.Closed || c.Status != MyShipConnectorStatus.Connected) continue;
                 if (c.OtherConnector != null && c.OtherConnector.CubeGrid.EntityId == otherGridId)
                     return c;
             }
             return null;
+        }
+
+        public IMyShipConnector FindConnectorById(long id)
+        {
+            if (id == 0) return null;
+            IMyShipConnector c = FindId(Connectors, id);
+            if (c != null) return c;
+            c = FindId(Emergency, id);
+            if (c != null) return c;
+            return FindId(AllConnectors, id);
+        }
+
+        public IMyShipConnector FindConnectorForGrid(long otherGridId)
+        {
+            if (otherGridId == 0) return null;
+            IMyShipConnector c = FindGrid(Connectors, otherGridId);
+            if (c != null) return c;
+            return FindGrid(Emergency, otherGridId);
         }
 
         public IMyShipConnector FindFallbackFreeConnector()
@@ -212,6 +272,88 @@ namespace IngameScript
                     return c;
             }
             return null;
+        }
+    }
+
+    // One exact Custom Data line. The rest of the connector block is left alone.
+    static class ConnectorStamp
+    {
+        public static bool HasExactLine(string data, string line)
+        {
+            if (string.IsNullOrEmpty(data) || string.IsNullOrEmpty(line)) return false;
+            int i = 0;
+            while (i <= data.Length)
+            {
+                int nl = data.IndexOf('\n', i);
+                int end = nl < 0 ? data.Length : nl;
+                int contentEnd = end;
+                if (contentEnd > i && data[contentEnd - 1] == '\r') contentEnd--;
+                if (contentEnd - i == line.Length && LineEquals(data, i, line))
+                    return true;
+                if (nl < 0) break;
+                i = nl + 1;
+            }
+            return false;
+        }
+
+        public static void AppendLine(IMyTerminalBlock block, string line)
+        {
+            if (block == null || block.Closed || string.IsNullOrEmpty(line)) return;
+            string data = block.CustomData ?? "";
+            if (HasExactLine(data, line)) return;
+            if (data.Length == 0) block.CustomData = line;
+            else if (data[data.Length - 1] == '\n') block.CustomData = data + line;
+            else block.CustomData = data + "\n" + line;
+        }
+
+        public static void RemoveLine(IMyTerminalBlock block, string line)
+        {
+            if (block == null || block.Closed || string.IsNullOrEmpty(line)) return;
+            string data = block.CustomData ?? "";
+            if (!HasExactLine(data, line)) return;
+            string stripped = data;
+            while (HasExactLine(stripped, line))
+                stripped = RemoveExact(stripped, line);
+            if (stripped != data) block.CustomData = stripped;
+        }
+
+        static string RemoveExact(string data, string line)
+        {
+            int i = 0;
+            while (i <= data.Length)
+            {
+                int nl = data.IndexOf('\n', i);
+                int end = nl < 0 ? data.Length : nl;
+                int contentEnd = end;
+                if (contentEnd > i && data[contentEnd - 1] == '\r') contentEnd--;
+                if (contentEnd - i == line.Length && LineEquals(data, i, line))
+                {
+                    if (nl < 0)
+                    {
+                        int cut = i;
+                        if (cut > 0 && data[cut - 1] == '\n')
+                        {
+                            cut--;
+                            if (cut > 0 && data[cut - 1] == '\r') cut--;
+                        }
+                        return data.Substring(0, cut);
+                    }
+                    return data.Substring(0, i) + data.Substring(nl + 1);
+                }
+                if (nl < 0) break;
+                i = nl + 1;
+            }
+            return data;
+        }
+
+        static bool LineEquals(string data, int start, string line)
+        {
+            for (int c = 0; c < line.Length; c++)
+            {
+                if (char.ToUpperInvariant(data[start + c]) != char.ToUpperInvariant(line[c]))
+                    return false;
+            }
+            return true;
         }
     }
 }

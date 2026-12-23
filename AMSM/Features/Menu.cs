@@ -186,6 +186,8 @@ namespace IngameScript
                 AddRow(1, 11, "Mine", "");
                 AddRow(1, 12, "Recall", "");
                 AddRow(1, 13, "Stop", "");
+                AddRow(1, 14, "Hover", "");
+                AddRow(1, 15, "Emergency", "");
                 AddRow(2, 0, "Depth", _cfg.MaxDepth.ToString("0") + "m");
                 AddRow(2, 1, "Standoff", _cfg.StandoffDist.ToString("0") + "m");
                 AddRow(2, 2, "Scan range", _cfg.ScanRange.ToString("0") + "m");
@@ -217,7 +219,23 @@ namespace IngameScript
                 AddRow(2, 4, "Beacon", _cfg.BeaconIntervalTicks.ToString());
             }
             else if (_menuPage == 4)
+            {
                 AddRow(2, 5, "Clearance", _cfg.MotherClearanceMargin.ToString("0") + "m");
+                AddRow(3, 22, "Emergency", _emergency ? "on" : "off");
+                if (_blocks.AllConnectors.Count == 0)
+                    AddRow(0, 0, "Connectors", "none");
+                else
+                {
+                    for (int i = 0; i < _blocks.AllConnectors.Count; i++)
+                    {
+                        IMyShipConnector conn = _blocks.AllConnectors[i];
+                        string name = conn != null && conn.CustomName != null ? conn.CustomName : "Connector";
+                        if (name.Length > 18) name = name.Substring(0, 18);
+                        bool em = conn != null && _blocks.IsEmergency(conn);
+                        AddRow(6, i, name, em ? "emergency" : "off");
+                    }
+                }
+            }
             else if (_menuPage == 5)
             {
                 AddRow(0, 0, "Reference", ShowTag(_cfg.ReferenceTag));
@@ -226,6 +244,7 @@ namespace IngameScript
                 AddRow(0, 0, "Lcd", ShowTag(_cfg.LcdTag));
                 AddRow(0, 0, "Sound", ShowTag(_cfg.SoundTag));
                 AddRow(0, 0, "Quota", ShowTag(_cfg.QuotaTag));
+                AddRow(0, 0, "Emergency", ShowTag(_cfg.EmergencyTag));
             }
             else
                 AddRow(3, 21, "Text Panels", _cfg.TextPanels ? "text" : "sprites");
@@ -288,6 +307,7 @@ namespace IngameScript
             if (row.Kind == 2) NudgeNumber(row.Id, dir);
             else if (row.Kind == 3) FlipToggle(row.Id);
             else if (row.Kind == 4) NudgeQuota(row.Id, dir);
+            else if (row.Kind == 6) ToggleConnectorEmergency(row.Id);
         }
 
         void ApplyRow()
@@ -300,6 +320,13 @@ namespace IngameScript
                 else if (row.Id == 11) HandleCommand("mine");
                 else if (row.Id == 12) HandleCommand("recall");
                 else if (row.Id == 13) HandleCommand("stop");
+                else if (row.Id == 14) HandleCommand("hover");
+                else if (row.Id == 15) HandleCommand("emergency");
+                return;
+            }
+            if (row.Kind == 6)
+            {
+                ToggleConnectorEmergency(row.Id);
                 return;
             }
             if (row.Kind == 3)
@@ -397,6 +424,44 @@ namespace IngameScript
             }
             else if (id == 21)
                 ToggleTextPanels();
+            else if (id == 22)
+            {
+                if (_emergency) HandleCommand("emergency off");
+                else HandleCommand("emergency");
+            }
+        }
+
+        void ToggleConnectorEmergency(int index)
+        {
+            if (index < 0 || index >= _blocks.AllConnectors.Count)
+            {
+                _lastAction = "Connector missing";
+                return;
+            }
+            IMyShipConnector conn = _blocks.AllConnectors[index];
+            if (conn == null || conn.Closed)
+            {
+                _lastAction = "Connector missing";
+                return;
+            }
+            _cfg.SyncCustomData(Me);
+            if (_cfg.BadCustomData)
+            {
+                _lastAction = "Bad custom data";
+                return;
+            }
+            string line = _cfg.EmergencyTag;
+            if (string.IsNullOrEmpty(line))
+            {
+                _lastAction = "Set Emergency tag in Custom Data";
+                return;
+            }
+            bool had = ConnectorStamp.HasExactLine(conn.CustomData, line);
+            if (had) ConnectorStamp.RemoveLine(conn, line);
+            else ConnectorStamp.AppendLine(conn, line);
+            _alert = _blocks.Scan(GridTerminalSystem, Me, _cfg);
+            string name = conn.CustomName != null ? conn.CustomName : "Connector";
+            _lastAction = name + (had ? " dock" : " emergency");
         }
 
         string QuotaValue(int index)

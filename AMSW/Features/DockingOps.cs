@@ -89,6 +89,8 @@ namespace IngameScript
             _lastDockReqTick = -9999;
             _wantDock = true;
             _hoverHold = false;
+            _hoverCommand = false;
+            RejectCommandedHover();
             _dockNote = "Waiting for dock clearance";
             SetState(MinerState.RequestingDock);
         }
@@ -108,11 +110,35 @@ namespace IngameScript
             if (_blocks.Controller == null) return;
             Vector3D pos = _blocks.Controller.GetPosition();
             bool fresh = _hasBeacon && (_tick - _bcnTick) < 180 && _bcnHasObb;
-            Vector3D center = fresh ? EstimateMotherCenter() : _jobMotherCenter;
-            Vector3D f = fresh ? _bcnObbF : _jobObbF;
-            Vector3D u = fresh ? _bcnObbU : _jobObbU;
-            bool hasObb = fresh ? _bcnHasObb : _hasJobObb;
-            Vector3D h = fresh ? _bcnObbH : _jobObbH;
+            Vector3D center;
+            Vector3D f;
+            Vector3D u;
+            Vector3D h;
+            bool hasObb;
+            if (fresh)
+            {
+                center = EstimateMotherCenter();
+                f = _bcnObbF;
+                u = _bcnObbU;
+                h = _bcnObbH;
+                hasObb = true;
+            }
+            else if (_hasHoverFrame)
+            {
+                center = _hovCenter;
+                f = _hovFrameF;
+                u = _hovFrameU;
+                h = _hovFrameH;
+                hasObb = true;
+            }
+            else
+            {
+                center = _jobMotherCenter;
+                f = _jobObbF;
+                u = _jobObbU;
+                h = _jobObbH;
+                hasObb = _hasJobObb;
+            }
             bool toLane = _hasLane && _hasAsteroidPos
                 && Vector3D.Distance(pos, _asteroidPos) < _cfg.AsteroidClearDist
                 && Vector3D.Distance(pos, _lanePos) > 22.0;

@@ -42,6 +42,7 @@ namespace IngameScript
         public bool TextPanels;
         public bool Catalog = true;
         public string QuotaTag = "[AMS Quota]";
+        public string EmergencyTag = "[AMS Emergency]";
         public readonly double[] Quota = new double[AmsProtocol.OreCount];
 
         public bool BadCustomData;
@@ -64,6 +65,7 @@ namespace IngameScript
             TextPanels = false;
             Catalog = true;
             QuotaTag = "[AMS Quota]";
+            EmergencyTag = "[AMS Emergency]";
             for (int i = 0; i < AmsProtocol.OreCount; i++)
                 Quota[i] = 0;
         }
@@ -185,6 +187,7 @@ namespace IngameScript
             if (_ini.ContainsKey(sec, "Lcd")) LcdTag = _ini.Get(sec, "Lcd").ToString("").Trim();
             if (_ini.ContainsKey(sec, "Sound")) SoundTag = _ini.Get(sec, "Sound").ToString("").Trim();
             if (_ini.ContainsKey(sec, "Quota")) QuotaTag = _ini.Get(sec, "Quota").ToString("").Trim();
+            if (_ini.ContainsKey(sec, "Emergency")) EmergencyTag = _ini.Get(sec, "Emergency").ToString("").Trim();
         }
 
         void ReadDisplaySection()
@@ -232,6 +235,7 @@ namespace IngameScript
             SetKept(SecTags, "Lcd", LcdTag, hasSnap, legTag);
             SetKept(SecTags, "Sound", SoundTag, hasSnap, legTag);
             SetKept(SecTags, "Quota", QuotaTag, hasSnap, null);
+            SetKept(SecTags, "Emergency", EmergencyTag, hasSnap, legTag);
 
             SetKept(SecDisplay, "Text Panels", TextPanels ? "true" : "false", hasSnap, null);
             SetKept(SecCatalog, "Catalog", Catalog ? "true" : "false", hasSnap, null);
@@ -332,7 +336,8 @@ namespace IngameScript
                 || string.Equals(key, "Camera", StringComparison.OrdinalIgnoreCase)
                 || string.Equals(key, "Connector", StringComparison.OrdinalIgnoreCase)
                 || string.Equals(key, "Lcd", StringComparison.OrdinalIgnoreCase)
-                || string.Equals(key, "Sound", StringComparison.OrdinalIgnoreCase);
+                || string.Equals(key, "Sound", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(key, "Emergency", StringComparison.OrdinalIgnoreCase);
         }
 
         void WriteForeign(bool migrateLegacy)

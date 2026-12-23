@@ -5,6 +5,9 @@ Commands (plain PB arguments):
   mine [depth]   - Dispatch stored LIDAR target to a ready docked worker
   recall         - Recall all active workers to their original connectors
   stop           - Halt all active workers in place
+  hover [name]   - Send loose, stopped, hangar, and shared-dock workers to their hover spots
+  emergency      - Bring workers home and allow overflow emergency connectors
+  emergency off  - Stop granting emergency connectors
   status         - Refresh status display
   reload         - Rescan mothership blocks
   reset          - Clear stored target and stale worker entries

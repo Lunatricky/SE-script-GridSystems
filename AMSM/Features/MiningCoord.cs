@@ -8,6 +8,7 @@ namespace IngameScript
     {
         readonly ShaftPlan _plan = new ShaftPlan();
         bool _jobClosing;
+        bool _emergency;
 
         // True when every ore this job has found, and that has a quota, has reached it.
         bool JobShouldStop()
@@ -20,6 +21,7 @@ namespace IngameScript
             return w != null && w.LastSeenTick >= 0 && (_tick - w.LastSeenTick) <= 600;
         }
 
+        // Regular docks only. Emergency overflow is not in Connectors, so it does not make connectors shared.
         bool ShareConnectors()
         {
             int alive = 0;
@@ -52,7 +54,26 @@ namespace IngameScript
                 w.SentQ = -999;
                 w.SentR = -999;
                 w.HeadExcluded = false;
+                w.HoverCommanded = false;
+                w.HoverLatched = false;
             }
+        }
+
+        // Clears a commanded hover once the worker has left it. A status that still shows the
+        // state the command found them in is left alone, so a stale report cannot cancel the send.
+        void NoteHoverRelease(WorkerEntry w, int prevState)
+        {
+            if (w == null || !w.HoverCommanded) return;
+            int s = w.StateCode;
+            if (s == 2 || s == 12)
+            {
+                w.HoverLatched = true;
+                return;
+            }
+            bool left = w.HoverLatched || (s != prevState && (s == 0 || s == 1 || s == 14 || (s >= 9 && s <= 13)));
+            if (!left) return;
+            w.HoverCommanded = false;
+            w.HoverLatched = false;
         }
 
         void NoteWorkerHead(WorkerEntry w, double sx, double sy, int hex, double hover, double radius)
@@ -209,6 +230,11 @@ namespace IngameScript
         bool ReadyForLaunch(WorkerEntry w)
         {
             if (!w.HasHead || w.HeadExcluded || !Seen(w)) return false;
+            if (w.HoverCommanded && !w.WantsDock)
+            {
+                int hs = w.StateCode;
+                if (hs == 0 || hs == 1 || hs == 2 || hs == 12 || hs == 14) return true;
+            }
             bool loose = (w.StateCode == 0 || w.StateCode == 14) && _blocks.FindConnectorForGrid(w.WorkerGridId) == null;
             if (loose) return true;
             IMyShipConnector c = _blocks.FindConnectorForGrid(w.WorkerGridId);
@@ -267,7 +293,7 @@ namespace IngameScript
             for (int i = 0; i < _registry.Workers.Count; i++)
             {
                 WorkerEntry w = _registry.Workers[i];
-                if (!Seen(w) || !w.HasHead || w.HeadExcluded) continue;
+                if (!Seen(w) || !w.HasHead || w.HeadExcluded || w.HoverCommanded) continue;
                 int q, r, idx;
                 bool has = _plan.TryGetOwner(w.WorkerPbId, out q, out r, out idx);
                 if (!has)
@@ -308,7 +334,7 @@ namespace IngameScript
             for (int i = 0; i < _registry.Workers.Count; i++)
             {
                 WorkerEntry w = _registry.Workers[i];
-                if (!Seen(w)) continue;
+                if (!Seen(w) || w.HoverCommanded) continue;
                 int seq = _tx.NextSeq();
                 string payload = AmsProtocol.EncodeEnd(seq, jobId, stay ? 1 : 0);
                 _tx.EnqueueUnicast("END_" + w.WorkerPbId, w.WorkerPbId, _cfg.ChannelTag, payload, _cfg.TxTicks);
@@ -341,6 +367,8 @@ namespace IngameScript
 
         void SendJob(WorkerEntry w, bool hasShaft, int q, int r, int idx)
         {
+            w.HoverCommanded = false;
+            w.HoverLatched = false;
             ComputeWorkerSpot(w);
             IMyShipConnector conn = _blocks.FindConnectorForGrid(w.WorkerGridId);
             if (conn == null) conn = _blocks.FindConnectorById(w.MotherConnId);
@@ -383,7 +411,7 @@ namespace IngameScript
             int seq = _tx.NextSeq();
             string payload = AmsProtocol.EncodeShaft(seq, _plan.JobId, idx, q, r, _plan.MinOreStart, _plan.MaxOreEnd, _plan.SafeStandoff, _plan.MaxDepth);
             _tx.EnqueueUnicast("SHF_" + w.WorkerPbId, w.WorkerPbId, _cfg.ChannelTag, payload, _cfg.TxTicks);
-            SendHover(w);
+            SendHover(w, false);
         }
 
         void RefreshHoverSends()
@@ -393,19 +421,29 @@ namespace IngameScript
                 WorkerEntry w = _registry.Workers[i];
                 if (w.HoverSlot < 0 || !Seen(w)) continue;
                 int s = w.StateCode;
-                if (s < 2 || s > 13) continue;
-                if (s >= 4 && s <= 7) continue;
+                bool reinforce = w.HoverCommanded && !w.WantsDock && (s == 0 || s == 1 || s == 12 || s == 14);
+                if (!reinforce)
+                {
+                    if (s < 2 || s > 13) continue;
+                    if (s >= 4 && s <= 7) continue;
+                }
                 if (_tick - w.LastHoverTick < _cfg.BeaconIntervalTicks) continue;
-                SendHover(w);
+                SendHover(w, reinforce);
             }
         }
 
-        void SendHover(WorkerEntry w)
+        void SendHover(WorkerEntry w, bool hold)
         {
             ComputeWorkerSpot(w);
+            Vector3D center, half;
+            double rad;
+            AmsProtocol.ComputeGridBounds(Me.CubeGrid, out center, out half, out rad);
+            MatrixD wm = Me.CubeGrid.WorldMatrix;
             int seq = _tx.NextSeq();
             int share = ShareConnectors() ? 1 : 0;
-            string payload = AmsProtocol.EncodeHover(seq, w.HovR, w.HovU, w.HovB, w.Lane.X, w.Lane.Y, w.Lane.Z, share);
+            string payload = AmsProtocol.EncodeHover(
+                seq, w.HovR, w.HovU, w.HovB, w.Lane.X, w.Lane.Y, w.Lane.Z, share,
+                hold ? 1 : 0, center, wm.Forward, wm.Up, half);
             _tx.EnqueueUnicast("HVR_" + w.WorkerPbId, w.WorkerPbId, _cfg.ChannelTag, payload, _cfg.TxTicks);
             w.LastHoverTick = _tick;
         }
@@ -468,9 +506,9 @@ namespace IngameScript
 
         void NudgeOffConnectors(ref Vector3D dir)
         {
-            for (int i = 0; i < _blocks.Connectors.Count; i++)
+            for (int i = 0; i < _blocks.AllConnectors.Count; i++)
             {
-                IMyShipConnector c = _blocks.Connectors[i];
+                IMyShipConnector c = _blocks.AllConnectors[i];
                 if (c == null || c.Closed || !c.IsWorking || c.ThrowOut) continue;
                 Vector3D app = AmsProtocol.GetCardinalAxis(c.WorldMatrix, AmsProtocol.GuessDefaultConnectorAxis(c));
                 if (dir.LengthSquared() < 1e-6) return;
@@ -499,7 +537,10 @@ namespace IngameScript
                 if (stolen) w.DockCleared = false;
             }
 
-            for (int pass = 0; pass < _blocks.Connectors.Count; pass++)
+            int passes = _blocks.Connectors.Count;
+            if (_emergency && _blocks.Emergency.Count > passes) passes = _blocks.Emergency.Count;
+            if (passes < 1) passes = 1;
+            for (int pass = 0; pass < passes; pass++)
             {
                 WorkerEntry best = null;
                 for (int i = 0; i < _registry.Workers.Count; i++)
@@ -518,13 +559,23 @@ namespace IngameScript
             }
         }
 
+        // Regular docks first. An emergency connector is used only after the emergency command, and only when no regular dock is free.
         IMyShipConnector PickFreeConnector(WorkerEntry w)
         {
             IMyShipConnector prefer = _blocks.FindConnectorById(w.MotherConnId);
-            if (ConnectorFree(prefer) && !ApproachBusy(prefer)) return prefer;
+            if (_blocks.IsRegularDock(prefer) && ConnectorFree(prefer) && !ApproachBusy(prefer))
+                return prefer;
             for (int i = 0; i < _blocks.Connectors.Count; i++)
             {
                 IMyShipConnector c = _blocks.Connectors[i];
+                if (ConnectorFree(c) && !ApproachBusy(c)) return c;
+            }
+            if (!_emergency) return null;
+            if (_blocks.IsEmergency(prefer) && ConnectorFree(prefer) && !ApproachBusy(prefer))
+                return prefer;
+            for (int i = 0; i < _blocks.Emergency.Count; i++)
+            {
+                IMyShipConnector c = _blocks.Emergency[i];
                 if (ConnectorFree(c) && !ApproachBusy(c)) return c;
             }
             return null;
@@ -561,6 +612,78 @@ namespace IngameScript
         {
             int axis = (w != null && w.HasDockFrame) ? w.LocalApproachAxis : AmsProtocol.GuessDefaultConnectorAxis(c);
             return AmsProtocol.GetCardinalAxis(c.WorldMatrix, axis);
+        }
+
+        // Shaft work (2..8) and an approach already in progress (9..13, except a hover hold) are left alone.
+        void CommandHover(string filter)
+        {
+            int sent = 0;
+            int kept = 0;
+            int shaft = 0;
+            int docking = 0;
+            int matched = 0;
+            bool anyName = false;
+            string sentName = "";
+            string keptName = "";
+            for (int i = 0; i < _registry.Workers.Count; i++)
+            {
+                WorkerEntry w = _registry.Workers[i];
+                if (filter.Length > 0 && w.Name.IndexOf(filter, StringComparison.OrdinalIgnoreCase) < 0)
+                    continue;
+                anyName = true;
+                if (!Seen(w)) continue;
+                matched++;
+                int s = w.StateCode;
+                if (s >= 2 && s <= 8) { shaft++; continue; }
+                if (s >= 9 && s <= 13 && (s != 12 || w.WantsDock)) { docking++; continue; }
+
+                IMyShipConnector c = _blocks.FindConnectorForGrid(w.WorkerGridId);
+                if (c != null && _blocks.IsRegularDock(c) && !ShareConnectors())
+                {
+                    kept++;
+                    keptName = w.Name;
+                    continue;
+                }
+                w.HoverCommanded = true;
+                w.HoverLatched = false;
+                SendHover(w, true);
+                sent++;
+                sentName = w.Name;
+            }
+
+            if (!anyName && filter.Length > 0)
+                _lastAction = "Worker not found: " + filter;
+            else if (matched == 0)
+                _lastAction = filter.Length > 0 ? "Worker not seen: " + filter : "No worker to hover";
+            else if (sent == 1 && kept == 0 && shaft == 0 && docking == 0)
+                _lastAction = "Hover sent to " + sentName;
+            else if (sent == 0 && kept == 1 && shaft == 0 && docking == 0)
+                _lastAction = keptName + " kept on dock (connectors not shared)";
+            else
+            {
+                _lastAction = "Hover " + sent + " sent";
+                if (kept > 0) _lastAction = _lastAction + ", " + kept + " kept on dock";
+                if (shaft > 0) _lastAction = _lastAction + ", " + shaft + " left in shaft";
+                if (docking > 0) _lastAction = _lastAction + ", " + docking + " left docking";
+            }
+        }
+
+        // Same return as recall, plus overflow docks. Mine's handling of an in-progress recall is unchanged.
+        void TryEmergency()
+        {
+            _emergency = true;
+            CancelJob();
+            int seq = _tx.NextSeq();
+            string payload = AmsProtocol.EncodeCmd(AmsProtocol.MsgRecall, seq, 0);
+            _tx.EnqueueBroadcast("RCL", _cfg.ChannelTag, payload, _cfg.TxTicks);
+            Save();
+            _lastAction = "Emergency: workers returning, overflow docks on";
+        }
+
+        void ClearEmergency()
+        {
+            _emergency = false;
+            _lastAction = "Emergency docks off";
         }
     }
 }

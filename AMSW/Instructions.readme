@@ -7,3 +7,5 @@ Commands (plain PB arguments):
   stop   - Halt movement and turn drills off
   reload - Rescan miner blocks
   reset  - Reset job state to Docked/Idle
+Mother hover holds the worker at its assigned spot until mine, recall, stop, dock, or reset.
+A mother emergency grant docks like any other beacon, including an overflow connector.

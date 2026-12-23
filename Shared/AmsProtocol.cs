@@ -307,10 +307,16 @@ namespace IngameScript
             return MsgEnd + "|" + seq + "|" + jobId + "|" + stayDock;
         }
 
-        public static string EncodeHover(int seq, double hovR, double hovU, double hovB, double lx, double ly, double lz, int share)
+        // hold is 1 when the worker must fly the spot and stay there. The mother frame lets that work with no job.
+        // Older receivers read the first nine fields and ignore the rest.
+        public static string EncodeHover(int seq, double hovR, double hovU, double hovB, double lx, double ly, double lz, int share, int hold, Vector3D center, Vector3D fwd, Vector3D up, Vector3D half)
         {
             return MsgHover + "|" + seq + "|" + FmtD(hovR) + "|" + FmtD(hovU) + "|" + FmtD(hovB) + "|"
-                + FmtD(lx) + "|" + FmtD(ly) + "|" + FmtD(lz) + "|" + share;
+                + FmtD(lx) + "|" + FmtD(ly) + "|" + FmtD(lz) + "|" + share + "|" + hold + "|"
+                + FmtD(center.X) + "|" + FmtD(center.Y) + "|" + FmtD(center.Z) + "|"
+                + FmtD(fwd.X) + "|" + FmtD(fwd.Y) + "|" + FmtD(fwd.Z) + "|"
+                + FmtD(up.X) + "|" + FmtD(up.Y) + "|" + FmtD(up.Z) + "|"
+                + FmtD(half.X) + "|" + FmtD(half.Y) + "|" + FmtD(half.Z);
         }
 
         public static string EncodeJob(

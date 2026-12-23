@@ -329,6 +329,8 @@ namespace IngameScript
             _shaftQueued = false;
             _resultSentForShaft = false;
             _hoverHold = false;
+            _hoverCommand = false;
+            RejectCommandedHover();
             _endStayDock = -1;
             _wantDock = false;
             _inv.ResetFoundOre();
@@ -336,6 +338,8 @@ namespace IngameScript
 
         void BeginJob(Vector3D hit, Vector3D dir, double standoff, double maxDepth, Vector3D motherUp, bool hasShaft, int shaftIdx, int q, int r, double spX, double spY, bool hex, double oreStart, double oreEnd, double safeStandoff)
         {
+            _hoverCommand = false;
+            RejectCommandedHover();
             _endStayDock = -1;
             _sresPending = false;
             _shaftQueued = false;
@@ -456,6 +460,7 @@ namespace IngameScript
                 return;
             }
             _hoverHold = false;
+            _hoverCommand = false;
             _awaitShaft = false;
             _wantDock = false;
             _rtb = RtbReason.None;

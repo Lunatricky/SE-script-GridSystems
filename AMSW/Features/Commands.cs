@@ -9,6 +9,8 @@ namespace IngameScript
         {
             _awaitShaft = false;
             _hoverHold = false;
+            _hoverCommand = false;
+            RejectCommandedHover();
             _endStayDock = -1;
             _shaftQueued = false;
             _wantDock = false;

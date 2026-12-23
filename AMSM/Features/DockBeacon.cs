@@ -47,6 +47,7 @@ namespace IngameScript
                 WorkerEntry w = _registry.GetOrAdd(msg.Source);
                 w.WorkerPbId = msg.Source;
                 w.WorkerGridId = gridId;
+                int prevState = w.StateCode;
                 w.StateCode = st;
                 w.BattPct = batt;
                 w.H2Pct = h2;
@@ -75,6 +76,7 @@ namespace IngameScript
                     if (changed) Save();
                     if (st == 1) w.WantsBeacon = false;
                 }
+                NoteHoverRelease(w, prevState);
                 _displayDirty = true;
                 return;
             }
@@ -90,9 +92,11 @@ namespace IngameScript
                 WorkerEntry w = _registry.GetOrAdd(msg.Source);
                 w.WorkerGridId = gridId;
                 w.ActiveJobId = jobId;
+                int prevState = w.StateCode;
                 w.StateCode = st;
                 w.LastSeenTick = _tick;
                 _registry.Dedupe(w, _tick);
+                NoteHoverRelease(w, prevState);
                 _displayDirty = true;
                 return;
             }
@@ -113,6 +117,7 @@ namespace IngameScript
 
                 WorkerEntry w = _registry.GetOrAdd(msg.Source);
                 w.WorkerGridId = gridId;
+                int prevState = w.StateCode;
                 w.StateCode = st;
                 w.RtbCode = rtb;
                 w.ShaftIdx = shaft;
@@ -180,6 +185,7 @@ namespace IngameScript
                 else if (st >= 9 && st <= 13)
                     w.WantsBeacon = true;
 
+                NoteHoverRelease(w, prevState);
                 _displayDirty = true;
                 return;
             }
@@ -303,7 +309,8 @@ namespace IngameScript
         void SendDockBeaconNow(WorkerEntry w)
         {
             IMyShipConnector conn = _blocks.FindConnectorById(w.MotherConnId);
-            if (!w.DockCleared && (conn == null || !conn.IsWorking || conn.ThrowOut))
+            bool emergencyBlocked = _blocks.IsEmergency(conn) && !_emergency && !w.DockCleared;
+            if (emergencyBlocked || (!w.DockCleared && (conn == null || !conn.IsWorking || conn.ThrowOut)))
             {
                 conn = _blocks.FindFallbackFreeConnector();
                 if (conn != null && w.MotherConnId != conn.EntityId)

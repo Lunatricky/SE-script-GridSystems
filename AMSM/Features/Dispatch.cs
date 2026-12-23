@@ -96,6 +96,26 @@ namespace IngameScript
                 return;
             }
 
+            if (cmd == "hover")
+            {
+                string filter = parts.Length >= 2 ? arg.Substring(parts[0].Length).Trim() : "";
+                CommandHover(filter);
+                _displayDirty = true;
+                return;
+            }
+
+            if (cmd == "emergency")
+            {
+                if (parts.Length == 1)
+                    TryEmergency();
+                else if (parts.Length == 2 && string.Equals(parts[1], "off", StringComparison.OrdinalIgnoreCase))
+                    ClearEmergency();
+                else
+                    _lastAction = "Usage: emergency | emergency off";
+                _displayDirty = true;
+                return;
+            }
+
             if (cmd == "skip")
             {
                 string filter = parts.Length >= 2 ? arg.Substring(parts[0].Length).Trim() : "";

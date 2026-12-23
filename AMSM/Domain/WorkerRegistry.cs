@@ -54,6 +54,8 @@ namespace IngameScript
         public double HovB;
         public Vector3D Lane;
         public bool HasSpot;
+        public bool HoverCommanded;
+        public bool HoverLatched;
     }
 
     sealed class WorkerRegistry

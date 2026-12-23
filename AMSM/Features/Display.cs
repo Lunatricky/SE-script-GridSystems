@@ -79,6 +79,8 @@ namespace IngameScript
                 _sb.Append("Job ").Append(JobPctText()).Append('\n');
 
             _sb.Append("Last: ").Append(_lastAction).Append('\n');
+            if (_emergency)
+                _sb.Append("Emergency docks: on\n");
             if (_plan.Active)
             {
                 _sb.Append("Job #").Append(_plan.JobId)
@@ -104,6 +106,7 @@ namespace IngameScript
                     if (w.RtbCode != 0)
                         _sb.Append(" (").Append(AmsProtocol.RtbCodeLabel(w.RtbCode)).Append(")");
                     if (w.HeadExcluded) _sb.Append(" held");
+                    if (w.HoverCommanded) _sb.Append(" hover");
                     _sb.Append("\n    S#").Append(w.ShaftIdx)
                        .Append(" D:").Append(w.DepthM.ToString("0")).Append("m")
                        .Append(" Ore:").Append(w.DrillPct).Append("%")
@@ -210,6 +213,7 @@ namespace IngameScript
             if (w.RtbCode != 0)
                 _sb2.Append(' ').Append(AmsProtocol.RtbCodeLabel(w.RtbCode));
             if (w.HeadExcluded) _sb2.Append(" held");
+            if (w.HoverCommanded) _sb2.Append(" hover");
             return _sb2.ToString();
         }
 

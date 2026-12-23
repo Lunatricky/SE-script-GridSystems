@@ -14,6 +14,8 @@ namespace IngameScript
         int _lastMotherRxTick = -10000;
         bool _awaitShaft;
         bool _hoverHold;
+        bool _hoverCommand;
+        int _rejectHoverTick = -100000;
         bool _wantDock;
         bool _shareConnectors;
         bool _sresPending;
@@ -32,6 +34,11 @@ namespace IngameScript
         double _hovR;
         double _hovU;
         double _hovB;
+        bool _hasHoverFrame;
+        Vector3D _hovCenter;
+        Vector3D _hovFrameF;
+        Vector3D _hovFrameU;
+        Vector3D _hovFrameH;
         bool _hasLane;
         Vector3D _lanePos;
 
@@ -40,7 +47,7 @@ namespace IngameScript
             _lastMotherRxTick = _tick;
         }
 
-        void ApplyHover(double hr, double hu, double hb, double lx, double ly, double lz, int share)
+        void ApplyHover(double hr, double hu, double hb, double lx, double ly, double lz, int share, int hold, bool hasFrame, Vector3D center, Vector3D fwd, Vector3D up, Vector3D half)
         {
             _hovR = hr;
             _hovU = hu;
@@ -49,6 +56,84 @@ namespace IngameScript
             _lanePos = new Vector3D(lx, ly, lz);
             _hasLane = true;
             _shareConnectors = share != 0;
+            if (hasFrame && half.X > 0.1 && fwd.LengthSquared() > 0.25 && up.LengthSquared() > 0.25)
+            {
+                _hovCenter = center;
+                _hovFrameF = Vector3D.Normalize(fwd);
+                _hovFrameU = Vector3D.Normalize(up);
+                _hovFrameH = half;
+                _hasHoverFrame = true;
+            }
+            if (hold == 0 || HoverBusy()) return;
+            // A local stop, recall, dock, or reset just ran. Ignore a hover already in flight.
+            if (_tick - _rejectHoverTick < 20) return;
+
+            bool connected = _blocks.DockConnector != null
+                && !_blocks.DockConnector.Closed
+                && _blocks.DockConnector.Status == MyShipConnectorStatus.Connected;
+            if (_state == MinerState.ShadowingMother && !connected)
+            {
+                ArmCommandedHover();
+                if (_dockNote != "Holding hover") { _dockNote = "Holding hover"; _displayDirty = true; }
+                return;
+            }
+            if (connected || _state == MinerState.Docked)
+            {
+                if (!connected)
+                {
+                    ArmCommandedHover();
+                    _flight.ExitDockedPowerMode(_blocks);
+                    EnterHoverHold();
+                    return;
+                }
+                if (!_blocks.SensorOk())
+                {
+                    if (_dockNote != "Need Sensor")
+                    {
+                        Echo("Need Sensor");
+                        _dockNote = "Need Sensor";
+                        _displayDirty = true;
+                    }
+                    return;
+                }
+                ArmCommandedHover();
+                BeginUndock();
+                return;
+            }
+
+            ArmCommandedHover();
+            _flight.ExitDockedPowerMode(_blocks);
+            EnterHoverHold();
+        }
+
+        void RejectCommandedHover()
+        {
+            _rejectHoverTick = _tick;
+        }
+
+        void ArmCommandedHover()
+        {
+            _hoverCommand = true;
+            _hoverHold = true;
+            _wantDock = false;
+            _awaitShaft = false;
+            _endStayDock = -1;
+            if (!_hasJobObb && _hasHoverFrame)
+            {
+                double rad = _hovFrameH.Length();
+                if (rad < 0.5) rad = 1.0;
+                SetJobMotherBounds(true, _hovCenter, rad, _cfg.UndockDist, true, _hovFrameF, _hovFrameU, _hovFrameH);
+            }
+        }
+
+        bool HoverBusy()
+        {
+            if (_state >= MinerState.Undocking && _state <= MinerState.BackingOut) return true;
+            if (_state == MinerState.RequestingDock || _state == MinerState.TransitToMother
+                || _state == MinerState.ApproachingConnector || _state == MinerState.FinalDocking)
+                return true;
+            if (_state == MinerState.ShadowingMother && _wantDock) return true;
+            return false;
         }
 
         void ProcessIncomingIgc()
@@ -95,7 +180,11 @@ namespace IngameScript
                 AmsProtocol.TryParseLong(p[12], out motherConnId);
 
                 if (_state != MinerState.Docked && _state != MinerState.Idle && _state != MinerState.Stopped)
-                    return;
+                {
+                    bool holdLaunch = _hoverCommand && !_wantDock
+                        && (_state == MinerState.ShadowingMother || _state == MinerState.Undocking);
+                    if (!holdLaunch) return;
+                }
 
                 _motherPbId = motherId != 0 ? motherId : msg.Source;
                 _motherConnId = motherConnId;
@@ -174,7 +263,7 @@ namespace IngameScript
                 _shareConnectors = share != 0;
                 NoteMotherRx();
                 BeginJob(hit, dir, standoff, maxDepth, motherUp, hasShaft, shaftIdx, sq, sr, spX, spY, hex, oreStart, oreEnd, safe);
-                if (haveHover) ApplyHover(hr, hu, hb, lx, ly, lz, share);
+                if (haveHover) ApplyHover(hr, hu, hb, lx, ly, lz, share, 0, false, Vector3D.Zero, Vector3D.Forward, Vector3D.Up, Vector3D.Zero);
                 SendAck();
                 Save();
                 return;
@@ -188,6 +277,7 @@ namespace IngameScript
                 double oreStart, oreEnd, safe, maxD;
                 if (!AmsProtocol.TryParseInt(p[2], out jobId)) return;
                 if (jobId != 0 && _activeJobId != 0 && jobId != _activeJobId) return;
+                if (_hoverCommand) return;
                 if (!AmsProtocol.TryParseInt(p[3], out idx)) return;
                 if (!AmsProtocol.TryParseInt(p[4], out q)) return;
                 if (!AmsProtocol.TryParseInt(p[5], out r)) return;
@@ -254,7 +344,35 @@ namespace IngameScript
                 if (!AmsProtocol.TryParseDouble(p[6], out ly)) return;
                 if (!AmsProtocol.TryParseDouble(p[7], out lz)) return;
                 if (!AmsProtocol.TryParseInt(p[8], out share)) share = 0;
-                ApplyHover(hr, hu, hb, lx, ly, lz, share);
+                int hold = 0;
+                if (p.Length >= 10) AmsProtocol.TryParseInt(p[9], out hold);
+                bool hasFrame = false;
+                Vector3D center = Vector3D.Zero;
+                Vector3D fwd = Vector3D.Forward;
+                Vector3D up = Vector3D.Up;
+                Vector3D half = Vector3D.Zero;
+                double cx, cy, cz, fx, fy, fz, ux, uy, uz, hx, hy, hz;
+                if (p.Length >= 22
+                    && AmsProtocol.TryParseDouble(p[10], out cx)
+                    && AmsProtocol.TryParseDouble(p[11], out cy)
+                    && AmsProtocol.TryParseDouble(p[12], out cz)
+                    && AmsProtocol.TryParseDouble(p[13], out fx)
+                    && AmsProtocol.TryParseDouble(p[14], out fy)
+                    && AmsProtocol.TryParseDouble(p[15], out fz)
+                    && AmsProtocol.TryParseDouble(p[16], out ux)
+                    && AmsProtocol.TryParseDouble(p[17], out uy)
+                    && AmsProtocol.TryParseDouble(p[18], out uz)
+                    && AmsProtocol.TryParseDouble(p[19], out hx)
+                    && AmsProtocol.TryParseDouble(p[20], out hy)
+                    && AmsProtocol.TryParseDouble(p[21], out hz))
+                {
+                    center = new Vector3D(cx, cy, cz);
+                    fwd = new Vector3D(fx, fy, fz);
+                    up = new Vector3D(ux, uy, uz);
+                    half = new Vector3D(hx, hy, hz);
+                    hasFrame = true;
+                }
+                ApplyHover(hr, hu, hb, lx, ly, lz, share, hold, hasFrame, center, fwd, up, half);
                 return;
             }
 
@@ -352,6 +470,8 @@ namespace IngameScript
                 CancelResume();
                 _awaitShaft = false;
                 _hoverHold = false;
+                _hoverCommand = false;
+                RejectCommandedHover();
                 _wantDock = false;
                 _endStayDock = -1;
                 _shaftQueued = false;
@@ -364,6 +484,7 @@ namespace IngameScript
         void OnJobEnd(int stay)
         {
             NoteMotherRx();
+            if (_hoverCommand) return;
             _sresPending = false;
             _awaitShaft = false;
             _shaftQueued = false;
