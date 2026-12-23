@@ -8,9 +8,13 @@ namespace IngameScript
     sealed class MotherSettings
     {
         const string HeaderPrefix = "AMSM: ";
-        const string Sec = "AMSM";
-        const string TagSec = "AMSM Tags";
+        const string LegacySec = "AMSM";
         const string LegacyTagSec = "Tags";
+
+        const string SecComms = "AMSM Comms";
+        const string SecScan = "AMSM Scan & Job";
+        const string SecDock = "AMSM Docking";
+        const string SecTags = "AMSM Tags";
 
         readonly MyIni _ini = new MyIni();
         readonly List<string> _snapSec = new List<string>(32);
@@ -62,7 +66,7 @@ namespace IngameScript
             string trimmed = raw.Trim();
             string endContent = "";
             bool hasSnap = false;
-            bool migrateLegacyTags = false;
+            bool migrateLegacy = false;
 
             if (trimmed.Length > 0)
             {
@@ -73,14 +77,12 @@ namespace IngameScript
                     SnapshotIni();
                     endContent = _ini.EndContent ?? "";
                     hasSnap = true;
-                    migrateLegacyTags = _ini.ContainsSection(Sec) && _ini.ContainsSection(LegacyTagSec);
-                    ReadFromParsed(migrateLegacyTags);
+                    migrateLegacy = _ini.ContainsSection(LegacySec);
+                    ReadFromParsed(migrateLegacy);
                 }
                 else
                 {
-                    bool mentionsOwned = raw.IndexOf("[" + Sec + "]", StringComparison.OrdinalIgnoreCase) >= 0
-                        || raw.IndexOf("[" + TagSec + "]", StringComparison.OrdinalIgnoreCase) >= 0;
-                    if (mentionsOwned)
+                    if (MentionsOwnedSection(raw))
                     {
                         BadCustomData = true;
                         return;
@@ -91,8 +93,8 @@ namespace IngameScript
             }
 
             _ini.Clear();
-            WriteOwned(hasSnap, migrateLegacyTags);
-            if (hasSnap) WriteForeign(migrateLegacyTags);
+            WriteOwned(hasSnap, migrateLegacy);
+            if (hasSnap) WriteForeign(migrateLegacy);
             if (!string.IsNullOrEmpty(endContent)) _ini.EndContent = endContent;
 
             string body = _ini.ToString();
@@ -101,38 +103,60 @@ namespace IngameScript
             if (raw != written) me.CustomData = written;
         }
 
-        void ReadFromParsed(bool migrateLegacyTags)
+        static bool MentionsOwnedSection(string raw)
         {
-            if (_ini.ContainsSection(Sec))
+            return raw.IndexOf("[" + LegacySec + "]", StringComparison.OrdinalIgnoreCase) >= 0
+                || raw.IndexOf("[" + SecComms + "]", StringComparison.OrdinalIgnoreCase) >= 0
+                || raw.IndexOf("[" + SecScan + "]", StringComparison.OrdinalIgnoreCase) >= 0
+                || raw.IndexOf("[" + SecDock + "]", StringComparison.OrdinalIgnoreCase) >= 0
+                || raw.IndexOf("[" + SecTags + "]", StringComparison.OrdinalIgnoreCase) >= 0;
+        }
+
+        void ReadFromParsed(bool migrateLegacy)
+        {
+            // Legacy single-section fallback first, then logical sections override
+            if (migrateLegacy)
             {
-                string tag = _ini.Get(Sec, "ChannelTag").ToString(ChannelTag).Trim();
-                if (tag.Length > 0) ChannelTag = tag;
-                CameraTag = _ini.Get(Sec, "CameraTag").ToString(CameraTag).Trim();
-                LcdTag = _ini.Get(Sec, "LcdTag").ToString(LcdTag).Trim();
-
-                double sr = _ini.Get(Sec, "ScanRange").ToDouble(ScanRange);
-                if (sr >= 50 && sr <= 20000) ScanRange = sr;
-                double mcd = _ini.Get(Sec, "MaxChargeDist").ToDouble(MaxChargeDist);
-                if (mcd >= 100 && mcd <= 50000) MaxChargeDist = mcd;
-
-                double md = _ini.Get(Sec, "MaxDepth").ToDouble(MaxDepth);
-                if (md >= 5 && md <= 500) MaxDepth = md;
-
-                double sd = _ini.Get(Sec, "StandoffDist").ToDouble(StandoffDist);
-                if (sd >= 6 && sd <= 80) StandoffDist = sd;
-
-                int tx = _ini.Get(Sec, "TxTicks").ToInt32(TxTicks);
-                if (tx >= 4 && tx <= 40) TxTicks = tx;
-
-                int bi = _ini.Get(Sec, "BeaconIntervalTicks").ToInt32(BeaconIntervalTicks);
-                if (bi >= 30 && bi <= 240) BeaconIntervalTicks = bi;
-
-                double mc = _ini.Get(Sec, "MotherClearanceMargin").ToDouble(MotherClearanceMargin);
-                if (mc >= 5 && mc <= 60) MotherClearanceMargin = mc;
+                ReadCommsSection(LegacySec);
+                ReadScanSection(LegacySec);
+                ReadDockSection(LegacySec);
+                if (_ini.ContainsKey(LegacySec, "CameraTag")) CameraTag = _ini.Get(LegacySec, "CameraTag").ToString(CameraTag).Trim();
+                if (_ini.ContainsKey(LegacySec, "LcdTag")) LcdTag = _ini.Get(LegacySec, "LcdTag").ToString(LcdTag).Trim();
+                if (_ini.ContainsSection(LegacyTagSec)) ReadTagsSection(LegacyTagSec);
             }
 
-            if (migrateLegacyTags) ReadTagsSection(LegacyTagSec);
-            if (_ini.ContainsSection(TagSec)) ReadTagsSection(TagSec);
+            if (_ini.ContainsSection(SecComms)) ReadCommsSection(SecComms);
+            if (_ini.ContainsSection(SecScan)) ReadScanSection(SecScan);
+            if (_ini.ContainsSection(SecDock)) ReadDockSection(SecDock);
+            if (_ini.ContainsSection(SecTags)) ReadTagsSection(SecTags);
+        }
+
+        void ReadCommsSection(string sec)
+        {
+            string tag = _ini.Get(sec, "ChannelTag").ToString(ChannelTag).Trim();
+            if (tag.Length > 0) ChannelTag = tag;
+            int tx = _ini.Get(sec, "TxTicks").ToInt32(TxTicks);
+            if (tx >= 4 && tx <= 40) TxTicks = tx;
+            int bi = _ini.Get(sec, "BeaconIntervalTicks").ToInt32(BeaconIntervalTicks);
+            if (bi >= 30 && bi <= 240) BeaconIntervalTicks = bi;
+        }
+
+        void ReadScanSection(string sec)
+        {
+            double sr = _ini.Get(sec, "ScanRange").ToDouble(ScanRange);
+            if (sr >= 50 && sr <= 20000) ScanRange = sr;
+            double mcd = _ini.Get(sec, "MaxChargeDist").ToDouble(MaxChargeDist);
+            if (mcd >= 100 && mcd <= 50000) MaxChargeDist = mcd;
+            double md = _ini.Get(sec, "MaxDepth").ToDouble(MaxDepth);
+            if (md >= 5 && md <= 500) MaxDepth = md;
+            double sd = _ini.Get(sec, "StandoffDist").ToDouble(StandoffDist);
+            if (sd >= 6 && sd <= 80) StandoffDist = sd;
+        }
+
+        void ReadDockSection(string sec)
+        {
+            double mc = _ini.Get(sec, "MotherClearanceMargin").ToDouble(MotherClearanceMargin);
+            if (mc >= 5 && mc <= 60) MotherClearanceMargin = mc;
         }
 
         void ReadTagsSection(string sec)
@@ -144,22 +168,25 @@ namespace IngameScript
             if (_ini.ContainsKey(sec, "Sound")) SoundTag = _ini.Get(sec, "Sound").ToString("").Trim();
         }
 
-        void WriteOwned(bool hasSnap, bool migrateLegacyTags)
+        void WriteOwned(bool hasSnap, bool migrateLegacy)
         {
-            SetKept(Sec, "ChannelTag", ChannelTag, hasSnap, false);
-            SetKept(Sec, "ScanRange", AmsProtocol.FmtD(ScanRange), hasSnap, false);
-            SetKept(Sec, "MaxChargeDist", AmsProtocol.FmtD(MaxChargeDist), hasSnap, false);
-            SetKept(Sec, "MaxDepth", AmsProtocol.FmtD(MaxDepth), hasSnap, false);
-            SetKept(Sec, "StandoffDist", AmsProtocol.FmtD(StandoffDist), hasSnap, false);
-            SetKept(Sec, "TxTicks", TxTicks.ToString(), hasSnap, false);
-            SetKept(Sec, "BeaconIntervalTicks", BeaconIntervalTicks.ToString(), hasSnap, false);
-            SetKept(Sec, "MotherClearanceMargin", AmsProtocol.FmtD(MotherClearanceMargin), hasSnap, false);
+            SetKept(SecComms, "ChannelTag", ChannelTag, hasSnap, migrateLegacy ? LegacySec : null);
+            SetKept(SecComms, "TxTicks", TxTicks.ToString(), hasSnap, migrateLegacy ? LegacySec : null);
+            SetKept(SecComms, "BeaconIntervalTicks", BeaconIntervalTicks.ToString(), hasSnap, migrateLegacy ? LegacySec : null);
 
-            SetKept(TagSec, "Reference", ReferenceTag, hasSnap, migrateLegacyTags);
-            SetKept(TagSec, "Camera", CameraTag, hasSnap, migrateLegacyTags);
-            SetKept(TagSec, "Connector", ConnectorTag, hasSnap, migrateLegacyTags);
-            SetKept(TagSec, "Lcd", LcdTag, hasSnap, migrateLegacyTags);
-            SetKept(TagSec, "Sound", SoundTag, hasSnap, migrateLegacyTags);
+            SetKept(SecScan, "ScanRange", AmsProtocol.FmtD(ScanRange), hasSnap, migrateLegacy ? LegacySec : null);
+            SetKept(SecScan, "MaxChargeDist", AmsProtocol.FmtD(MaxChargeDist), hasSnap, migrateLegacy ? LegacySec : null);
+            SetKept(SecScan, "MaxDepth", AmsProtocol.FmtD(MaxDepth), hasSnap, migrateLegacy ? LegacySec : null);
+            SetKept(SecScan, "StandoffDist", AmsProtocol.FmtD(StandoffDist), hasSnap, migrateLegacy ? LegacySec : null);
+
+            SetKept(SecDock, "MotherClearanceMargin", AmsProtocol.FmtD(MotherClearanceMargin), hasSnap, migrateLegacy ? LegacySec : null);
+
+            string legTag = migrateLegacy ? LegacyTagSec : null;
+            SetKept(SecTags, "Reference", ReferenceTag, hasSnap, legTag);
+            SetKept(SecTags, "Camera", CameraTag, hasSnap, legTag);
+            SetKept(SecTags, "Connector", ConnectorTag, hasSnap, legTag);
+            SetKept(SecTags, "Lcd", LcdTag, hasSnap, legTag);
+            SetKept(SecTags, "Sound", SoundTag, hasSnap, legTag);
         }
 
         void SnapshotIni()
@@ -194,19 +221,29 @@ namespace IngameScript
             return -1;
         }
 
-        void SetKept(string section, string key, string fallback, bool hasSnap, bool allowLegacyTag)
+        void SetKept(string section, string key, string fallback, bool hasSnap, string legacySection)
         {
             if (hasSnap)
             {
                 int at = FindSnap(section, key);
                 if (at >= 0) { _ini.Set(section, key, _snapVal[at]); return; }
-                if (allowLegacyTag)
+                if (legacySection != null)
                 {
-                    int leg = FindSnap(LegacyTagSec, key);
+                    int leg = FindSnap(legacySection, key);
                     if (leg >= 0) { _ini.Set(section, key, _snapVal[leg]); return; }
                 }
             }
             _ini.Set(section, key, fallback);
+        }
+
+        static bool IsOwnedSection(string sec)
+        {
+            return string.Equals(sec, LegacySec, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(sec, SecComms, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(sec, SecScan, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(sec, SecDock, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(sec, SecTags, StringComparison.OrdinalIgnoreCase)
+                || sec.StartsWith(HeaderPrefix, StringComparison.OrdinalIgnoreCase);
         }
 
         static bool IsOwnedLegacyTagKey(string key)
@@ -218,16 +255,13 @@ namespace IngameScript
                 || string.Equals(key, "Sound", StringComparison.OrdinalIgnoreCase);
         }
 
-        void WriteForeign(bool migrateLegacyTags)
+        void WriteForeign(bool migrateLegacy)
         {
             for (int i = 0; i < _snapKey.Count; i++)
             {
                 string sec = _snapSec[i];
-                if (string.Equals(sec, Sec, StringComparison.OrdinalIgnoreCase)
-                    || string.Equals(sec, TagSec, StringComparison.OrdinalIgnoreCase)
-                    || sec.StartsWith(HeaderPrefix, StringComparison.OrdinalIgnoreCase))
-                    continue;
-                if (migrateLegacyTags
+                if (IsOwnedSection(sec)) continue;
+                if (migrateLegacy
                     && string.Equals(sec, LegacyTagSec, StringComparison.OrdinalIgnoreCase)
                     && IsOwnedLegacyTagKey(_snapKey[i]))
                     continue;
