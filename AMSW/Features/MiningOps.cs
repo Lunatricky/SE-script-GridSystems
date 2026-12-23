@@ -94,6 +94,7 @@ namespace IngameScript
             _sawFringeOre = false;
             _fringeStartDepth = 0.0;
             _fringeHighStoneTicks = 0;
+            ResetEjectShuffle();
         }
 
         double EffectiveClearMargin()
@@ -104,6 +105,41 @@ namespace IngameScript
             return isLarge ? 7.0 : 4.0;
         }
         MinerState _resumeAfterEject = MinerState.BoringToOre;
+
+        // Axial blocked-ejector shuffle (back-and-forth along DigDir only; never lateral)
+        const double EjectShuffleDist = 1.5;
+        const double EjectShuffleSpeed = 1.2;
+        const int EjectShuffleMaxAttempts = 3;
+        const int EjectShuffleMinLegTicks = 35;
+        const int EjectShuffleMaxLegTicks = 110;
+        const int EjectShuffleCooldownTicks = 1800; // 30s cooldown after failed/completed mining shuffle
+        bool _ejectShuffleActive;
+        int _ejectShuffleAttempts;
+        int _ejectShufflePhase; // 0=back (-DigDir), 1=forward (to anchorDepth)
+        int _ejectShufflePhaseTicks;
+        double _ejectShuffleAnchorDepth;
+        double _ejectShuffleStartVol;
+        int _ejectShuffleCooldownUntil = -9999;
+
+        void ResetEjectShuffle()
+        {
+            _ejectShuffleActive = false;
+            _ejectShuffleAttempts = 0;
+            _ejectShufflePhase = 0;
+            _ejectShufflePhaseTicks = 0;
+            _ejectShuffleAnchorDepth = 0.0;
+            _ejectShuffleStartVol = 0.0;
+        }
+
+        void StartEjectShuffle(double anchorDepth)
+        {
+            _ejectShuffleActive = true;
+            _ejectShufflePhase = 0;
+            _ejectShufflePhaseTicks = 0;
+            _ejectShuffleAnchorDepth = anchorDepth;
+            _ejectShuffleStartVol = _inv.GetEjectorVolume(_blocks);
+            SetShaftNote("Ejector shuffle " + (_ejectShuffleAttempts + 1) + "/" + EjectShuffleMaxAttempts);
+        }
 
         double _stuckRefDepth;
         int _stuckTicks;
@@ -725,6 +761,7 @@ namespace IngameScript
                 {
                     _resumeAfterEject = isMiningOre ? MinerState.MiningOre : MinerState.BoringToOre;
                     _inv.ResetEjectorCounters();
+                    ResetEjectShuffle();
                     _flight.SetDrills(_blocks, false);
                     SetState(MinerState.EjectingStone);
                     return;
@@ -793,6 +830,7 @@ namespace IngameScript
                 _stoneOnlyTicks = 0;
                 _sawFringeOre = false;
                 _fringeHighStoneTicks = 0;
+            ResetEjectShuffle();
                 _vein.NoteOreDepth(_currentDepth);
                 if (!_shaftFoundOre)
                 {
@@ -807,6 +845,7 @@ namespace IngameScript
                 _sawFringeOre = true;
                 _fringeStartDepth = _currentDepth;
                 _fringeHighStoneTicks = 0;
+            ResetEjectShuffle();
             }
 
             if (_digActive)
@@ -871,6 +910,23 @@ namespace IngameScript
                     _flight.SetDrills(_blocks, false);
                     ResetShaftRecovery(_currentDepth);
                     SetState(MinerState.BackingOut);
+                    return;
+                }
+            }
+
+            // Detect sustained stone-ejector blockage even before drills reach 95% full
+            if (_blocks.HasStoneEjector && _digActive && !_clearingOverburden)
+            {
+                _inv.TickEjectorState(_blocks);
+                int miningStallLimit = Math.Max(_cfg.StoneStallTicks * 2, 360); // >= 6s sustained stall
+                if (_inv.EjectorStallTicks >= miningStallLimit && _tick >= _ejectShuffleCooldownUntil)
+                {
+                    _resumeAfterEject = isMiningOre ? MinerState.MiningOre : MinerState.BoringToOre;
+                    _inv.ResetEjectorCounters();
+                    ResetEjectShuffle();
+                    StartEjectShuffle(_currentDepth);
+                    _flight.SetDrills(_blocks, false);
+                    SetState(MinerState.EjectingStone);
                     return;
                 }
             }
@@ -1113,23 +1169,95 @@ namespace IngameScript
             _flight.SetDrills(_blocks, false);
             _flight.EnableStoneEjector(_blocks, true);
 
-            // Hold drill center smoothly on tunnel centerline under low thrust cap
             double capPct = _cfg.ShaftThrustCapPct / 100.0;
             double capAccel = _cfg.ShaftMaxAccel;
             Vector3D pos = _blocks.GetDrillCenterWorld();
             Vector3D entry = _vein.CurrentEntryPos();
             double d = Vector3D.Dot(pos - entry, _vein.DigDir);
-            Vector3D holdPos = entry + _vein.DigDir * d;
-            _flight.FlyPointTo(_blocks, pos, holdPos, Vector3D.Zero, 1.5,
-                _blocks.Controller.WorldMatrix, _vein.DigDir, _vein.UpAxis, true, 1.2, 2.5, capPct, capAccel);
+            _currentDepth = d;
 
             _inv.TickEjectorState(_blocks);
 
             bool drained = _inv.EjectorEmptyTicks >= _cfg.StoneEmptyTicks;
+
+            // Active axial back-and-forth shuffle along DigDir (never lateral, never forward past anchor)
+            if (_ejectShuffleActive)
+            {
+                bool unjammed = drained || (_inv.LastEjectorVol < _ejectShuffleStartVol - 0.0001);
+                if (unjammed)
+                {
+                    _ejectShuffleActive = false;
+                    _ejectShuffleCooldownUntil = _tick + EjectShuffleCooldownTicks;
+                    SetShaftNote("");
+                    // Fall through to normal hold/drain logic below
+                }
+                else
+                {
+                    double targetDepth = _ejectShufflePhase == 0
+                        ? (_ejectShuffleAnchorDepth - EjectShuffleDist)
+                        : _ejectShuffleAnchorDepth;
+                    Vector3D targetPos = entry + _vein.DigDir * targetDepth;
+                    _flight.FlyPointTo(_blocks, pos, targetPos, Vector3D.Zero, EjectShuffleSpeed,
+                        _blocks.Controller.WorldMatrix, _vein.DigDir, _vein.UpAxis, true, 1.2, 2.5, capPct, capAccel);
+
+                    _ejectShufflePhaseTicks++;
+                    bool legDone = (_ejectShufflePhaseTicks >= EjectShuffleMinLegTicks && Math.Abs(d - targetDepth) < 0.25)
+                        || (_ejectShufflePhaseTicks >= EjectShuffleMaxLegTicks);
+                    if (legDone)
+                    {
+                        _ejectShufflePhaseTicks = 0;
+                        if (_ejectShufflePhase == 0)
+                        {
+                            _ejectShufflePhase = 1;
+                        }
+                        else
+                        {
+                            _ejectShufflePhase = 0;
+                            _ejectShuffleAttempts++;
+                            if (_ejectShuffleAttempts >= EjectShuffleMaxAttempts)
+                            {
+                                _ejectShuffleActive = false;
+                                _ejectShuffleCooldownUntil = _tick + EjectShuffleCooldownTicks;
+                                SetShaftNote("");
+                                // Exhausted shuffle attempts -> fall back to existing stalled behavior
+                                double df = _inv.GetDrillFillRatio(_blocks) * 100.0;
+                                if (df >= _cfg.DrillFullPct)
+                                {
+                                    TriggerRtb(RtbReason.CargoFull, true);
+                                }
+                                else
+                                {
+                                    _stuckTicks = 0;
+                                    _stuckRefDepth = d;
+                                    ResetShaftRecovery(d);
+                                    SetState(_resumeAfterEject);
+                                }
+                                return;
+                            }
+                            SetShaftNote("Ejector shuffle " + (_ejectShuffleAttempts + 1) + "/" + EjectShuffleMaxAttempts);
+                        }
+                    }
+                    return;
+                }
+            }
+
+            // Hold drill center smoothly on tunnel centerline under low thrust cap
+            Vector3D holdPos = entry + _vein.DigDir * d;
+            _flight.FlyPointTo(_blocks, pos, holdPos, Vector3D.Zero, 1.5,
+                _blocks.Controller.WorldMatrix, _vein.DigDir, _vein.UpAxis, true, 1.2, 2.5, capPct, capAccel);
+
             bool stalled = _inv.EjectorStallTicks >= _cfg.StoneStallTicks;
+            if (!drained && stalled && _ejectShuffleAttempts < EjectShuffleMaxAttempts)
+            {
+                _inv.ResetEjectorCounters();
+                StartEjectShuffle(d);
+                return;
+            }
 
             if (drained || stalled)
             {
+                SetShaftNote("");
+                ResetEjectShuffle();
                 double drillFill = _inv.GetDrillFillRatio(_blocks) * 100.0;
                 if (drillFill >= _cfg.DrillFullPct)
                 {
