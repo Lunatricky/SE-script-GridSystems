@@ -205,9 +205,9 @@ namespace IngameScript
                     _stoneOnlyTicks = 0;
                     _inv.ResetEjectorCounters();
                     if (_blocks.HasStoneEjector) _flight.EnableStoneEjector(_blocks, true);
-                    _blocks.SetSensorApproachBox(0, 2.0);
+                    _blocks.SetSensorApproachBox(0, 1.0);
                     _approachSensorArmed = true;
-                    _approachSensorSettleUntil = _tick + 6;
+                    _approachSensorSettleUntil = _tick + 12;
                     SetState(savedHadOre ? MinerState.MiningOre : MinerState.BoringToOre);
                 }
                 else if (depth > -_vein.StandoffDist - 3.0 && depth <= 0.5 && latDist < 2.5)
@@ -438,9 +438,9 @@ namespace IngameScript
             double distToStandoff = Vector3D.Distance(pos, target);
             if (!_approachSensorArmed && _blocks.SensorOk())
             {
-                _blocks.SetSensorApproachBox(0, 2.0);
+                _blocks.SetSensorApproachBox(0, 1.0);
                 _approachSensorArmed = true;
-                _approachSensorSettleUntil = _tick + 6;
+                _approachSensorSettleUntil = _tick + 12;
             }
 
             double speed = _blocks.Controller.GetShipVelocities().LinearVelocity.Length();
@@ -590,8 +590,8 @@ namespace IngameScript
             }
 
             // Fast TerrainClearingMode overburden clearing until MinOreStartDepth - EffectiveClearMargin()
-            double clearStop = _vein.HasOreStartDepth ? (_vein.MinOreStartDepth - EffectiveClearMargin()) : -1.0;
-            bool clearOverburden = _rockContacted && !_shaftFoundOre && _vein.HasOreStartDepth && clearStop > 0.5 && _currentDepth < clearStop;
+            double clearStop = _vein.HasOreStartDepth ? (_vein.MinOreStartDepth - EffectiveClearMargin()) : -9999.0;
+            bool clearOverburden = _rockContacted && !_shaftFoundOre && _vein.HasOreStartDepth && _currentDepth < clearStop;
             if (clearOverburden != _clearingOverburden) { _clearingOverburden = clearOverburden; _displayDirty = true; }
             _flight.SetDrills(_blocks, true, clearOverburden);
 
@@ -786,11 +786,11 @@ namespace IngameScript
                 if (fwd > 0.0) curFwd = fwd;
             }
             double vEnv = Math.Min(vMax, curFwd + 0.6);
-            double look = FlightMath.Clamp((vEnv * vEnv) / (2.0 * safeA) + vEnv * cycleSec + 1.5, 2.5, 28.0);
+            double look = FlightMath.Clamp((vEnv * vEnv) / (2.0 * safeA) + vEnv * cycleSec + 0.6, 0.8, 28.0);
             _lastApproachLook = look;
 
             bool lockMine = !_blocks.SensorOk()
-                || (_shaftFoundOre && _resumeShaftDepth <= 2.0)
+                || (_shaftFoundOre && _resumeShaftDepth <= 2.0 && _currentDepth >= -2.0)
                 || (_resumeShaftDepth > 2.0 && _currentDepth >= _resumeShaftDepth - 3.0);
 
             double fill = _inv.GetCargoFillRatio(_blocks);
@@ -813,7 +813,7 @@ namespace IngameScript
             if (!_approachSensorArmed)
             {
                 _approachSensorArmed = true;
-                _approachSensorSettleUntil = _tick + 6;
+                _approachSensorSettleUntil = _tick + 12;
             }
             _blocks.SetSensorApproachBox(boxIdx, look);
             if (!sn.Enabled) sn.Enabled = true;
@@ -833,7 +833,7 @@ namespace IngameScript
                 }
             }
 
-            int holdTicks = boxCount > 1 ? (boxCount * ApproachCycleTicks + 6) : 12;
+            int holdTicks = boxCount > 1 ? (boxCount * ApproachCycleTicks + 6) : 6;
             bool rockAhead = (_tick - _rockSeenTick) <= holdTicks;
             if (rockAhead != _rockAheadSlowing)
             {

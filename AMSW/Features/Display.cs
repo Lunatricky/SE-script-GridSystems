@@ -59,6 +59,17 @@ namespace IngameScript
                 _sb.Append("Approach: ").Append(_lastApproachTargetSpeed.ToString("0.0")).Append(" m/s  Look: ")
                    .Append(_lastApproachLook.ToString("0.0")).Append(_rockAheadSlowing ? "m (ROCK)\n" : "m (clear)\n");
             }
+            else if (_rockContacted && (_state == MinerState.BoringToOre || _state == MinerState.MiningOre))
+            {
+                double digSpd = _clearingOverburden ? _cfg.ClearSpeed : _cfg.MineSpeed;
+                _sb.Append("Dig: ").Append(digSpd.ToString("0.0")).Append(" m/s ");
+                if (_clearingOverburden)
+                    _sb.Append("[CLEAR < ").Append((_vein.MinOreStartDepth - EffectiveClearMargin()).ToString("0.0")).Append("m]\n");
+                else if (_vein.HasOreStartDepth)
+                    _sb.Append("[MINE  Ore@").Append(_vein.MinOreStartDepth.ToString("0.0")).Append("m]\n");
+                else
+                    _sb.Append("[MINE  Ore:?]\n");
+            }
             else
             {
                 if (_flight.LastTransitSpeedCap > 0.1)

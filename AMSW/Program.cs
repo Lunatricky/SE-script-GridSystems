@@ -64,14 +64,14 @@ namespace IngameScript
             {
                 if (next != MinerState.BoringToOre && next != MinerState.MiningOre)
                 {
-                    _blocks.SetSensorApproachBox(0, 2.0);
+                    _blocks.SetSensorApproachBox(0, 1.0);
                     _rockAheadSlowing = false;
                     _lastApproachLook = 0;
                 }
                 if (next == MinerState.AlignDigVector)
                 {
                     _approachSensorArmed = true;
-                    _approachSensorSettleUntil = _tick + 6;
+                    _approachSensorSettleUntil = _tick + 12;
                 }
             }
             else
