@@ -16,6 +16,7 @@ namespace IngameScript
         public const string MsgDockBcn = "DBCN";
         public const string MsgRecall = "RCL";
         public const string MsgStop = "STP";
+        public const string MsgSkip = "SKP";
 
         public static string FmtD(double v)
         {

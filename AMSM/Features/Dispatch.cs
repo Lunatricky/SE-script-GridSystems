@@ -85,6 +85,36 @@ namespace IngameScript
                 return;
             }
 
+            if (cmd == "skip")
+            {
+                string filter = parts.Length >= 2 ? arg.Substring(parts[0].Length).Trim() : "";
+                int sent = 0;
+                string lastName = "";
+                WorkerEntry nameMatch = null;
+                for (int i = 0; i < _registry.Workers.Count; i++)
+                {
+                    WorkerEntry w = _registry.Workers[i];
+                    if (filter.Length > 0 && w.Name.IndexOf(filter, StringComparison.OrdinalIgnoreCase) < 0)
+                        continue;
+                    if (filter.Length > 0 && nameMatch == null) nameMatch = w;
+                    if (w.StateCode >= 3 && w.StateCode <= 7)
+                    {
+                        int seq = _tx.NextSeq();
+                        string payload = AmsProtocol.EncodeCmd(AmsProtocol.MsgSkip, seq, w.WorkerPbId);
+                        _tx.EnqueueUnicast("SKP_" + w.WorkerPbId, w.WorkerPbId, _cfg.ChannelTag, payload, _cfg.TxTicks);
+                        sent++;
+                        lastName = w.Name;
+                    }
+                }
+                if (sent == 1) _lastAction = "Skip sent to " + lastName;
+                else if (sent > 1) _lastAction = "Skip sent to " + sent + " workers";
+                else if (filter.Length > 0 && nameMatch != null) _lastAction = nameMatch.Name + " not mining (" + AmsProtocol.StateCodeLabel(nameMatch.StateCode) + ")";
+                else if (filter.Length > 0) _lastAction = "Worker not found: " + filter;
+                else _lastAction = "No active mining worker to skip";
+                _displayDirty = true;
+                return;
+            }
+
             if (cmd == "reload")
             {
                 string seeded = _cfg.LoadOrSeed(Me.CustomData); if (seeded != null) Me.CustomData = seeded;

@@ -173,6 +173,16 @@ namespace IngameScript
                 return;
             }
 
+            if (kind == AmsProtocol.MsgSkip && p.Length >= 3)
+            {
+                long target;
+                AmsProtocol.TryParseLong(p[2], out target);
+                if (target != 0 && target != Me.EntityId) return;
+
+                SkipCurrentShaft();
+                return;
+            }
+
             if (kind == AmsProtocol.MsgStop && p.Length >= 3)
             {
                 long target;

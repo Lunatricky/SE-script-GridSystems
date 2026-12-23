@@ -34,6 +34,12 @@ namespace IngameScript
                 return;
             }
 
+            if (arg == "skip")
+            {
+                SkipCurrentShaft();
+                return;
+            }
+
             if (arg == "recall")
             {
                 DoRecall(ShouldBackoutOnRecall());

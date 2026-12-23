@@ -163,6 +163,33 @@ namespace IngameScript
             return _regSpeed;
         }
 
+        int _lastSkipTick = -9999;
+
+        bool SkipCurrentShaft()
+        {
+            if (!_vein.HasPlan || _blocks.Controller == null || _blocks.Controller.Closed) return false;
+            if (_state != MinerState.TransitToStandoff
+                && _state != MinerState.AlignDigVector
+                && _state != MinerState.BoringToOre
+                && _state != MinerState.MiningOre
+                && _state != MinerState.EjectingStone)
+                return false;
+            if ((_tick - _lastSkipTick) < 180) return false;
+
+            _lastSkipTick = _tick;
+            _flight.SetDrills(_blocks, false);
+            _rtb = RtbReason.None;
+            double d = Vector3D.Dot(_blocks.GetDrillCenterWorld() - _vein.CurrentEntryPos(), _vein.DigDir);
+            _currentDepth = d;
+            if (_shaftFoundOre) _vein.NoteOreDepth(_lastOreDepth);
+            ResetShaftRecovery(d);
+            SetShaftNote("Skipping shaft");
+            Save();
+            SetState(MinerState.BackingOut);
+            SendStatus();
+            return true;
+        }
+
         bool ShouldBackoutOnRecall()
         {
             if (_state == MinerState.AlignDigVector
