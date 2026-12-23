@@ -17,7 +17,7 @@ namespace IngameScript
             if (_cfg.BadCustomData)
                 _sb.Append("WARN: Bad custom data (using last good)\n");
 
-            _sb.Append("State: ").Append(MinerLabels.StateLabel(_state)).Append(!_rockContacted && (_state == MinerState.BoringToOre || _state == MinerState.MiningOre) ? (_rockAheadSlowing ? " (approach: rock)" : " (approach)") : (_clearingOverburden ? " (clearing)" : "")).Append("\n");
+            _sb.Append("State: ").Append(MinerLabels.StateLabel(_state)).Append(!_digActive && (_state == MinerState.BoringToOre || _state == MinerState.MiningOre) ? (_rockAheadSlowing ? " (braking)" : " (approach)") : (_clearingOverburden ? " (clearing)" : (_isLateralHop && _state == MinerState.TransitToStandoff ? " (hop)" : ""))).Append("\n");
             if (_rtb != RtbReason.None)
                 _sb.Append("RTB: ").Append(MinerLabels.RtbLabel(_rtb)).Append("\n");
             else if (_lastRtb != RtbReason.None && (_state == MinerState.Docked || _state == MinerState.Idle))
@@ -54,12 +54,21 @@ namespace IngameScript
                 _sb.Append("Sensor: DAMAGED - Need Sensor\n");
             else if (!sn.Enabled)
                 _sb.Append(_state == MinerState.Docked ? "Sensor: OFF (docked)\n" : "Sensor: OFF\n");
-            else if (!_rockContacted && (_state == MinerState.BoringToOre || _state == MinerState.MiningOre) && _lastApproachLook > 0.1)
+            else if (_state == MinerState.TransitToStandoff && _isLateralHop)
+            {
+                _sb.Append(_hopBacking ? "Hop: BACKING CLEAR\n" : "Hop: lateral [HULL CLEAR]\n");
+            }
+            else if (_state == MinerState.TransitToStandoff && _lastApproachLook > 0.1)
+            {
+                _sb.Append("Transit: ").Append(_lastApproachTargetSpeed.ToString("0.0")).Append(" m/s  Look: ")
+                   .Append(_lastApproachLook.ToString("0.0")).Append(_rockAheadSlowing ? "m (ROCK)\n" : "m (clear)\n");
+            }
+            else if (!_digActive && (_state == MinerState.BoringToOre || _state == MinerState.MiningOre) && _lastApproachLook > 0.1)
             {
                 _sb.Append("Approach: ").Append(_lastApproachTargetSpeed.ToString("0.0")).Append(" m/s  Look: ")
                    .Append(_lastApproachLook.ToString("0.0")).Append(_rockAheadSlowing ? "m (ROCK)\n" : "m (clear)\n");
             }
-            else if (_rockContacted && (_state == MinerState.BoringToOre || _state == MinerState.MiningOre))
+            else if (_digActive && (_state == MinerState.BoringToOre || _state == MinerState.MiningOre))
             {
                 double digSpd = _clearingOverburden ? _cfg.ClearSpeed : _cfg.MineSpeed;
                 _sb.Append("Dig: ").Append(digSpd.ToString("0.0")).Append(" m/s ");

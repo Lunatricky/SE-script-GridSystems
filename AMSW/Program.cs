@@ -58,31 +58,36 @@ namespace IngameScript
             if (_state == next) return;
             _avoid.Reset();
             _state = next;
-            bool isShaftState = (next >= MinerState.AlignDigVector && next <= MinerState.BackingOut);
-            if (next != MinerState.BoringToOre && next != MinerState.MiningOre) { _clearingOverburden = false; _flight.SetDrills(_blocks, false); }
-            if (isShaftState)
+            if (next != MinerState.BoringToOre && next != MinerState.MiningOre) { _clearingOverburden = false; _digActive = false; _flight.SetDrills(_blocks, false); }
+            if (next != MinerState.TransitToStandoff) { _isLateralHop = false; _hopBacking = false; _hopClearTicks = 0; }
+            if (next == MinerState.BackingOut)
             {
-                if (next != MinerState.BoringToOre && next != MinerState.MiningOre)
-                {
-                    _blocks.SetSensorApproachBox(0, 1.0);
-                    _rockAheadSlowing = false;
-                    _lastApproachLook = 0;
-                }
-                if (next == MinerState.AlignDigVector)
-                {
-                    _approachSensorArmed = true;
-                    _approachSensorSettleUntil = _tick + 12;
-                }
+                _backoutClearTicks = 0;
+                _backoutMarginSet = false;
+                _backoutStartDepth = _blocks.Controller != null ? Vector3D.Dot(_blocks.GetDrillCenterWorld() - _vein.CurrentEntryPos(), _vein.DigDir) : _currentDepth;
+                ArmHullClearanceSensor();
+            }
+            else if (next == MinerState.AlignDigVector || next == MinerState.BoringToOre || next == MinerState.MiningOre || next == MinerState.EjectingStone)
+            {
+                if (_sensorMode != 2) { _blocks.SetSensorApproachBox(0, 1.0); SwitchSensorMode(2); }
+                if (next != MinerState.BoringToOre && next != MinerState.MiningOre) { _rockAheadSlowing = false; _lastApproachLook = 0; }
+                _regSpeed = -1.0;
+            }
+            else if (next == MinerState.TransitToStandoff && _isLateralHop)
+            {
+                ArmHullClearanceSensor();
+                _rockAheadSlowing = false;
+                _lastApproachLook = 0;
+                _regSpeed = -1.0;
             }
             else
             {
                 _blocks.SetSensorBox(50, _cfg.SensorMargin);
+                SwitchSensorMode(1);
                 _rockAheadSlowing = false;
-                _approachSensorArmed = false;
                 _lastApproachLook = 0;
-                _transitSensorSettleUntil = _tick + 12;
+                _regSpeed = -1.0;
             }
-            if (next != MinerState.BackingOut) { _backoutClearanceArmed = false; _backoutClearTicks = 0; }
             if (next < MinerState.AlignDigVector || next > MinerState.BackingOut) { _backoutWedged = false; _shaftNote = ""; }
             if (next == MinerState.Idle) { _flight.StopAllMotion(_blocks); _flight.EnableStoneEjector(_blocks, false); }
             _displayDirty = true;
