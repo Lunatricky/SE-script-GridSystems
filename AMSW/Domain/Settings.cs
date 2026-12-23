@@ -169,12 +169,8 @@ namespace IngameScript
             if (!string.IsNullOrEmpty(endContent)) _ini.EndContent = endContent;
 
             string body = _ini.ToString();
-            if (body.Length == 0 || body[body.Length - 1] != '
-') body += "
-";
-            string written = "[" + HeaderPrefix + me.EntityId + " ]
-
-" + body;
+            if (body.Length == 0 || body[body.Length - 1] != '\n') body += "\n";
+            string written = "[" + HeaderPrefix + me.EntityId + " ]\n\n" + body;
             if (raw != written) me.CustomData = written;
         }
 
