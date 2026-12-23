@@ -20,6 +20,28 @@ namespace IngameScript
             }
         }
 
+        // False drops the message and the registry entry. Dock frames on other workers stay as they are.
+        bool ClaimWorker(long sender, long gridId, long bound, int docked, out IMyShipConnector mine)
+        {
+            mine = _blocks.FindConstructConnector(gridId);
+            bool onMine = mine != null;
+            bool foreign = bound != 0 && bound != Me.EntityId;
+            if ((foreign && !onMine) || (bound == 0 && docked != 0 && !onMine))
+            {
+                if (_registry.Remove(sender)) _displayDirty = true;
+                return false;
+            }
+            return true;
+        }
+
+        void SendBind(long workerPbId, IMyShipConnector conn, long bound)
+        {
+            if (workerPbId == 0 || conn == null || conn.Closed || bound == Me.EntityId) return;
+            int seq = _tx.NextSeq();
+            string payload = AmsProtocol.EncodeBind(seq, Me.EntityId, Me.CubeGrid.EntityId, conn.EntityId);
+            _tx.EnqueueUnicast("BND_" + workerPbId, workerPbId, _cfg.ChannelTag, payload, _cfg.TxTicks);
+        }
+
         void HandleIgcMessage(MyIGCMessage msg)
         {
             string data = msg.Data as string;
@@ -43,6 +65,13 @@ namespace IngameScript
                 AmsProtocol.TryParseInt(p[6], out batt);
                 AmsProtocol.TryParseInt(p[7], out h2);
                 AmsProtocol.TryParseInt(p[8], out drill);
+                long bound = 0;
+                int docked = st == 1 ? 1 : 0;
+                if (p.Length >= 16) AmsProtocol.TryParseLong(p[15], out bound);
+                int dockFlag;
+                if (p.Length >= 17 && AmsProtocol.TryParseInt(p[16], out dockFlag)) docked = dockFlag;
+                IMyShipConnector mine;
+                if (!ClaimWorker(msg.Source, gridId, bound, docked, out mine)) return;
 
                 WorkerEntry w = _registry.GetOrAdd(msg.Source);
                 w.WorkerPbId = msg.Source;
@@ -78,6 +107,7 @@ namespace IngameScript
                 }
                 NoteHoverRelease(w, prevState);
                 _displayDirty = true;
+                SendBind(msg.Source, mine, bound);
                 return;
             }
 
@@ -88,6 +118,10 @@ namespace IngameScript
                 AmsProtocol.TryParseInt(p[2], out jobId);
                 AmsProtocol.TryParseLong(p[3], out gridId);
                 AmsProtocol.TryParseInt(p[4], out st);
+                long bound = 0;
+                if (p.Length >= 6) AmsProtocol.TryParseLong(p[5], out bound);
+                IMyShipConnector mine;
+                if (!ClaimWorker(msg.Source, gridId, bound, 0, out mine)) return;
 
                 WorkerEntry w = _registry.GetOrAdd(msg.Source);
                 w.WorkerGridId = gridId;
@@ -98,6 +132,7 @@ namespace IngameScript
                 _registry.Dedupe(w, _tick);
                 NoteHoverRelease(w, prevState);
                 _displayDirty = true;
+                SendBind(msg.Source, mine, bound);
                 return;
             }
 
@@ -114,6 +149,13 @@ namespace IngameScript
                 AmsProtocol.TryParseInt(p[7], out drill);
                 AmsProtocol.TryParseInt(p[8], out batt);
                 AmsProtocol.TryParseInt(p[9], out h2);
+                long bound = 0;
+                int docked = st == 1 ? 1 : 0;
+                if (p.Length >= 20) AmsProtocol.TryParseLong(p[19], out bound);
+                int dockFlag;
+                if (p.Length >= 21 && AmsProtocol.TryParseInt(p[20], out dockFlag)) docked = dockFlag;
+                IMyShipConnector mine;
+                if (!ClaimWorker(msg.Source, gridId, bound, docked, out mine)) return;
 
                 WorkerEntry w = _registry.GetOrAdd(msg.Source);
                 w.WorkerGridId = gridId;
@@ -187,6 +229,7 @@ namespace IngameScript
 
                 NoteHoverRelease(w, prevState);
                 _displayDirty = true;
+                SendBind(msg.Source, mine, bound);
                 return;
             }
 
@@ -202,6 +245,13 @@ namespace IngameScript
                 if (!AmsProtocol.TryParseDouble(p[7], out oreStart)) return;
                 if (!AmsProtocol.TryParseDouble(p[8], out oreEnd)) return;
                 if (!AmsProtocol.TryParseDouble(p[9], out safe)) return;
+                long bound = 0;
+                if (p.Length >= 11) AmsProtocol.TryParseLong(p[10], out bound);
+                long gridId = 0;
+                WorkerEntry prev = _registry.FindByPb(msg.Source);
+                if (prev != null) gridId = prev.WorkerGridId;
+                IMyShipConnector mine;
+                if (!ClaimWorker(msg.Source, gridId, bound, 0, out mine)) return;
 
                 WorkerEntry w = _registry.GetOrAdd(msg.Source);
                 w.WorkerPbId = msg.Source;
@@ -209,6 +259,7 @@ namespace IngameScript
                 w.ShaftIdx = idx;
                 OnShaftResult(w, jobId, q, r, expand, oreStart, oreEnd, safe);
                 _displayDirty = true;
+                SendBind(msg.Source, mine, bound);
                 return;
             }
 
@@ -218,6 +269,12 @@ namespace IngameScript
                 int rtb;
                 AmsProtocol.TryParseLong(p[2], out gridId);
                 AmsProtocol.TryParseInt(p[3], out rtb);
+                long bound = 0;
+                if (p.Length >= 5) AmsProtocol.TryParseLong(p[4], out bound);
+                int docked = 0;
+                if (p.Length >= 6) AmsProtocol.TryParseInt(p[5], out docked);
+                IMyShipConnector mine;
+                if (!ClaimWorker(msg.Source, gridId, bound, docked, out mine)) return;
 
                 WorkerEntry w = _registry.GetOrAdd(msg.Source);
                 w.WorkerGridId = gridId;
@@ -228,6 +285,7 @@ namespace IngameScript
                 w.LastSeenTick = _tick;
                 _registry.Dedupe(w, _tick);
                 _displayDirty = true;
+                SendBind(msg.Source, mine, bound);
             }
         }
 

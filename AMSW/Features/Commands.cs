@@ -96,6 +96,8 @@ namespace IngameScript
                 _wantDock = false;
                 _rtb = RtbReason.None;
                 _hasBeacon = false;
+                _motherPbId = 0;
+                _motherGridId = 0;
                 if (_blocks.DockConnector != null && _blocks.DockConnector.Status == MyShipConnectorStatus.Connected)
                 {
                     _flight.EnterDockedPowerMode(_blocks);

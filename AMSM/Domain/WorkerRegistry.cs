@@ -82,6 +82,18 @@ namespace IngameScript
             return null;
         }
 
+        public bool Remove(long workerPbId)
+        {
+            if (workerPbId == 0) return false;
+            for (int i = Workers.Count - 1; i >= 0; i--)
+            {
+                if (Workers[i].WorkerPbId != workerPbId) continue;
+                Workers.RemoveAt(i);
+                return true;
+            }
+            return false;
+        }
+
         public bool AnyActiveOrReturning()
         {
             for (int i = 0; i < Workers.Count; i++)

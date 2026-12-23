@@ -19,6 +19,7 @@ namespace IngameScript
         public IMyCameraBlock LidarCamera;
         public readonly List<IMyShipConnector> Connectors = new List<IMyShipConnector>(16);
         public readonly List<IMyShipConnector> AllConnectors = new List<IMyShipConnector>(16);
+        public readonly List<IMyShipConnector> ConstructConnectors = new List<IMyShipConnector>(16);
         public readonly List<IMyShipConnector> Emergency = new List<IMyShipConnector>(8);
         public readonly List<IMyTextPanel> Lcds = new List<IMyTextPanel>(8);
         public readonly List<IMyTextPanel> QuotaLcds = new List<IMyTextPanel>(4);
@@ -82,6 +83,7 @@ namespace IngameScript
             _allConns.Clear();
             Connectors.Clear();
             AllConnectors.Clear();
+            ConstructConnectors.Clear();
             Emergency.Clear();
             Lcds.Clear();
             QuotaLcds.Clear();
@@ -107,13 +109,19 @@ namespace IngameScript
                 IMyCameraBlock cam = b as IMyCameraBlock;
                 if (cam != null) { _allCams.Add(cam); continue; }
 
+                IMyShipConnector conn = b as IMyShipConnector;
+                if (conn != null)
+                {
+                    // Dock lists stay on this grid. Binding also sees rotor, hinge, and piston connectors.
+                    ConstructConnectors.Add(conn);
+                    if (b.CubeGrid == me.CubeGrid) _allConns.Add(conn);
+                    continue;
+                }
+
                 if (b.CubeGrid != me.CubeGrid) continue;
 
                 IMyShipController sc = b as IMyShipController;
                 if (sc != null) { _allCtrls.Add(sc); Controllers.Add(sc); continue; }
-
-                IMyShipConnector conn = b as IMyShipConnector;
-                if (conn != null) { _allConns.Add(conn); continue; }
 
                 IMyThrust thr = b as IMyThrust;
                 if (thr != null) { Thrusters.Add(thr); continue; }
@@ -261,6 +269,12 @@ namespace IngameScript
             IMyShipConnector c = FindGrid(Connectors, otherGridId);
             if (c != null) return c;
             return FindGrid(Emergency, otherGridId);
+        }
+
+        public IMyShipConnector FindConstructConnector(long workerGridId)
+        {
+            if (workerGridId == 0) return null;
+            return FindGrid(ConstructConnectors, workerGridId);
         }
 
         public IMyShipConnector FindFallbackFreeConnector()

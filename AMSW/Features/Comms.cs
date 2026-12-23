@@ -47,6 +47,61 @@ namespace IngameScript
             _lastMotherRxTick = _tick;
         }
 
+        IMyShipConnector DockedOther()
+        {
+            IMyShipConnector c = _blocks.DockConnector;
+            if (c == null || c.Closed || c.Status != MyShipConnectorStatus.Connected) return null;
+            IMyShipConnector o = c.OtherConnector;
+            if (o == null || o.Closed) return null;
+            return o;
+        }
+
+        void Bind(long pbId, long gridId)
+        {
+            if (pbId == 0) return;
+            bool changed = false;
+            if (_motherPbId != pbId) { _motherPbId = pbId; changed = true; }
+            if (gridId != 0 && _motherGridId != gridId) { _motherGridId = gridId; changed = true; }
+            if (changed) Save();
+        }
+
+        // Bound workers take orders only from that mother. BND is the only rebind, and only while docked there.
+        bool AcceptOrder(string kind, long sender)
+        {
+            bool order = kind == AmsProtocol.MsgJob || kind == AmsProtocol.MsgShaft || kind == AmsProtocol.MsgEnd
+                || kind == AmsProtocol.MsgHover || kind == AmsProtocol.MsgDockBcn
+                || kind == AmsProtocol.MsgRecall || kind == AmsProtocol.MsgStop || kind == AmsProtocol.MsgSkip;
+            if (!order) return true;
+            if (_motherPbId != 0) return sender == _motherPbId;
+            if (kind == AmsProtocol.MsgRecall || kind == AmsProtocol.MsgStop || kind == AmsProtocol.MsgSkip) return false;
+            if (DockedOther() != null
+                && kind != AmsProtocol.MsgJob && kind != AmsProtocol.MsgHover && kind != AmsProtocol.MsgDockBcn
+                && kind != AmsProtocol.MsgShaft && kind != AmsProtocol.MsgEnd)
+                return false;
+            if (kind == AmsProtocol.MsgJob || kind == AmsProtocol.MsgHover || kind == AmsProtocol.MsgDockBcn)
+                Bind(sender, 0);
+            return true;
+        }
+
+        void TakeBind(long sender, string[] p)
+        {
+            if (p.Length < 5) return;
+            long pbId, gridId, connId;
+            if (!AmsProtocol.TryParseLong(p[2], out pbId)) return;
+            if (!AmsProtocol.TryParseLong(p[3], out gridId)) return;
+            if (!AmsProtocol.TryParseLong(p[4], out connId)) return;
+            IMyShipConnector other = DockedOther();
+            if (other == null) return;
+            bool connOk = connId != 0 && connId == other.EntityId;
+            bool gridOk = gridId != 0 && other.CubeGrid != null && gridId == other.CubeGrid.EntityId;
+            if (!connOk && !gridOk) return;
+            long bindPb = sender != 0 ? sender : pbId;
+            if (bindPb == 0) return;
+            Bind(bindPb, gridId);
+            NoteMotherRx();
+            SendRegistration();
+        }
+
         void ApplyHover(double hr, double hu, double hb, double lx, double ly, double lz, int share, int hold, bool hasFrame, Vector3D center, Vector3D fwd, Vector3D up, Vector3D half)
         {
             _hovR = hr;
@@ -162,6 +217,13 @@ namespace IngameScript
             if (!AmsProtocol.TryParseInt(p[1], out seq)) return;
             if (_dedup.IsDuplicate(msg.Source, kind, seq)) return;
 
+            if (kind == AmsProtocol.MsgBind)
+            {
+                TakeBind(msg.Source, p);
+                return;
+            }
+            if (!AcceptOrder(kind, msg.Source)) return;
+
             if (kind == AmsProtocol.MsgJob && p.Length >= 13)
             {
                 int jobId;
@@ -186,7 +248,8 @@ namespace IngameScript
                     if (!holdLaunch) return;
                 }
 
-                _motherPbId = motherId != 0 ? motherId : msg.Source;
+                if (_motherPbId != 0 && msg.Source != _motherPbId) return;
+                if (_motherPbId == 0) Bind(msg.Source != 0 ? msg.Source : motherId, 0);
                 _motherConnId = motherConnId;
                 _activeJobId = jobId;
 
@@ -212,8 +275,9 @@ namespace IngameScript
                         mRadius = mRad;
                         mClear = clr;
                         hasBounds = mRad > 0.5;
-                        if (AmsProtocol.TryParseLong(p[18], out mGid) && mGid != 0)
-                            _motherGridId = mGid;
+                        if (AmsProtocol.TryParseLong(p[18], out mGid) && mGid != 0
+                            && (_motherPbId == 0 || msg.Source == _motherPbId))
+                            Bind(msg.Source != 0 ? msg.Source : motherId, mGid);
                     }
                 }
                 Vector3D oF = Vector3D.Zero, oU = oF, oH = oF;
@@ -413,13 +477,15 @@ namespace IngameScript
                         mRadius = mRad;
                         mClear = clr;
                         hasBounds = mRad > 0.5;
-                        if (AmsProtocol.TryParseLong(p[21], out mGid) && mGid != 0)
-                            _motherGridId = mGid;
+                        if (AmsProtocol.TryParseLong(p[21], out mGid) && mGid != 0
+                            && (_motherPbId == 0 || msg.Source == _motherPbId))
+                            Bind(msg.Source, mGid);
                     }
                 }
                 Vector3D bF = Vector3D.Zero, bU = bF, bH = bF;
                 bool bObb = hasBounds && AmsProtocol.TryParseObb(p, 22, out bF, out bU, out bH);
-                _motherPbId = msg.Source;
+                if (_motherPbId != 0 && msg.Source != _motherPbId) return;
+                if (_motherPbId == 0) Bind(msg.Source, 0);
                 NoteMotherRx();
                 OnDockBeaconReceived(
                     new Vector3D(px, py, pz),
@@ -532,7 +598,7 @@ namespace IngameScript
         {
             if (_motherPbId == 0) return;
             int seq = _tx.NextSeq();
-            string payload = AmsProtocol.EncodeResult(seq, _activeJobId, _sresIdx, _sresQ, _sresR, _sresExpand, _sresStart, _sresEnd, _sresSafe);
+            string payload = AmsProtocol.EncodeResult(seq, _activeJobId, _sresIdx, _sresQ, _sresR, _sresExpand, _sresStart, _sresEnd, _sresSafe, _motherPbId);
             _tx.EnqueueUnicast("SRES", _motherPbId, _cfg.ChannelTag, payload, _cfg.TxTicks);
             _lastSresTick = _tick;
         }
@@ -557,9 +623,11 @@ namespace IngameScript
             int h2 = _inv.GetH2Pct(_blocks);
             int drill = (int)(_inv.GetDrillFillRatio(_blocks) * 100.0);
             int seq = _tx.NextSeq();
+            int docked = DockedOther() != null ? 1 : 0;
             string payload = AmsProtocol.EncodeReg(
                 seq, Me.EntityId, Me.CubeGrid.EntityId, dockId, (int)_state, batt, h2, drill, Me.CubeGrid.CustomName,
-                _blocks.AutoSpacingX, _blocks.AutoSpacingY, _blocks.IsHexDrillHead ? 1 : 0, _cfg.HoverClearance, _blocks.MinerRadius);
+                _blocks.AutoSpacingX, _blocks.AutoSpacingY, _blocks.IsHexDrillHead ? 1 : 0, _cfg.HoverClearance, _blocks.MinerRadius,
+                _motherPbId, docked);
             _tx.EnqueueBroadcast("REG", _cfg.ChannelTag, payload, _cfg.TxTicks);
             _lastRegTick = _tick;
         }
@@ -568,7 +636,7 @@ namespace IngameScript
         {
             if (_motherPbId == 0) return;
             int seq = _tx.NextSeq();
-            string payload = AmsProtocol.EncodeAck(seq, _activeJobId, Me.CubeGrid.EntityId, (int)_state);
+            string payload = AmsProtocol.EncodeAck(seq, _activeJobId, Me.CubeGrid.EntityId, (int)_state, _motherPbId);
             _tx.EnqueueUnicast("ACK", _motherPbId, _cfg.ChannelTag, payload, _cfg.TxTicks);
         }
 
@@ -582,9 +650,10 @@ namespace IngameScript
             Vector3D wPos = _blocks.Controller != null && !_blocks.Controller.Closed ? _blocks.Controller.GetPosition() : Me.GetPosition();
             Vector3D wVel = _blocks.Controller != null && !_blocks.Controller.Closed ? _blocks.Controller.GetShipVelocities().LinearVelocity : Vector3D.Zero;
             int ores = _inv.NoteFoundOre(_blocks);
+            int docked = DockedOther() != null ? 1 : 0;
             string payload = AmsProtocol.EncodeStat(
                 seq, Me.CubeGrid.EntityId, (int)_state, (int)_rtb, _vein.ShaftIndex, _currentDepth, drill, batt, h2,
-                wPos, wVel, _blocks.MinerRadius, _wantDock ? 1 : 0, ores);
+                wPos, wVel, _blocks.MinerRadius, _wantDock ? 1 : 0, ores, _motherPbId, docked);
             _tx.EnqueueUnicast("STAT", _motherPbId, _cfg.ChannelTag, payload, _cfg.TxTicks);
             _lastStatTick = _tick;
         }
@@ -592,7 +661,7 @@ namespace IngameScript
         void SendDockRequest()
         {
             int seq = _tx.NextSeq();
-            string payload = AmsProtocol.EncodeDockReq(seq, Me.CubeGrid.EntityId, (int)_rtb);
+            string payload = AmsProtocol.EncodeDockReq(seq, Me.CubeGrid.EntityId, (int)_rtb, _motherPbId, DockedOther() != null ? 1 : 0);
             if (_motherPbId != 0)
                 _tx.EnqueueUnicast("DREQ", _motherPbId, _cfg.ChannelTag, payload, _cfg.TxTicks);
             else

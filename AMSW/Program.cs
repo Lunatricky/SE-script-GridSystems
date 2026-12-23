@@ -116,6 +116,12 @@ namespace IngameScript
                     if (AmsProtocol.TryParseLong(line.Substring(2), out id))
                         _motherPbId = id;
                 }
+                else if (line.StartsWith("G|"))
+                {
+                    long id;
+                    if (AmsProtocol.TryParseLong(line.Substring(2), out id))
+                        _motherGridId = id;
+                }
                 else if (line.StartsWith("F|"))
                 {
                     string[] fp = line.Split('|');
@@ -219,6 +225,7 @@ namespace IngameScript
             StringBuilder sb = new StringBuilder(256);
             sb.Append("C|").Append(_blocks.SavedDockConnId).Append('\n');
             sb.Append("M|").Append(_motherPbId).Append('\n');
+            sb.Append("G|").Append(_motherGridId).Append('\n');
             sb.Append("F|").Append(_hasWorkerDockFrame ? 1 : 0).Append('|')
               .Append(_workerDockAxis).Append('|')
               .Append(_workerDockUpAxis).Append('\n');

@@ -21,6 +21,7 @@ namespace IngameScript
         public const string MsgResult = "SRES";
         public const string MsgEnd = "END";
         public const string MsgHover = "HVR";
+        public const string MsgBind = "BND";
 
         public static string FmtD(double v)
         {
@@ -275,10 +276,12 @@ namespace IngameScript
             return boxExtentPastConn + safetyMargin;
         }
 
-        public static string EncodeReg(int seq, long workerPbId, long workerGridId, long dockConnId, int stateCode, int battPct, int h2Pct, int drillPct, string name, double spacingX, double spacingY, int hex, double hoverClear, double radius)
+        // boundPb and docked are trailing. Older receivers keep the earlier indexes and treat a missing tail as 0.
+        public static string EncodeReg(int seq, long workerPbId, long workerGridId, long dockConnId, int stateCode, int battPct, int h2Pct, int drillPct, string name, double spacingX, double spacingY, int hex, double hoverClear, double radius, long boundPb, int docked)
         {
             return MsgReg + "|" + seq + "|" + workerPbId + "|" + workerGridId + "|" + dockConnId + "|" + stateCode + "|" + battPct + "|" + h2Pct + "|" + drillPct + "|" + SanitizeName(name)
-                + "|" + FmtD(spacingX) + "|" + FmtD(spacingY) + "|" + hex + "|" + FmtD(hoverClear) + "|" + FmtD(radius);
+                + "|" + FmtD(spacingX) + "|" + FmtD(spacingY) + "|" + hex + "|" + FmtD(hoverClear) + "|" + FmtD(radius)
+                + "|" + boundPb + "|" + docked;
         }
 
         // Appended to EncodeJob. Indices start at 31 (after scan-up).
@@ -296,10 +299,10 @@ namespace IngameScript
                 + FmtD(oreStart) + "|" + FmtD(oreEnd) + "|" + FmtD(safe) + "|" + FmtD(maxDepth);
         }
 
-        public static string EncodeResult(int seq, int jobId, int shaftIdx, int q, int r, int expand, double oreStart, double oreEnd, double safe)
+        public static string EncodeResult(int seq, int jobId, int shaftIdx, int q, int r, int expand, double oreStart, double oreEnd, double safe, long boundPb)
         {
             return MsgResult + "|" + seq + "|" + jobId + "|" + shaftIdx + "|" + q + "|" + r + "|" + expand + "|"
-                + FmtD(oreStart) + "|" + FmtD(oreEnd) + "|" + FmtD(safe);
+                + FmtD(oreStart) + "|" + FmtD(oreEnd) + "|" + FmtD(safe) + "|" + boundPb;
         }
 
         public static string EncodeEnd(int seq, int jobId, int stayDock)
@@ -333,24 +336,29 @@ namespace IngameScript
                 + "|" + FmtD(scanUp.X) + "|" + FmtD(scanUp.Y) + "|" + FmtD(scanUp.Z);
         }
 
-        public static string EncodeAck(int seq, int jobId, long workerGridId, int stateCode)
+        public static string EncodeAck(int seq, int jobId, long workerGridId, int stateCode, long boundPb)
         {
-            return MsgAck + "|" + seq + "|" + jobId + "|" + workerGridId + "|" + stateCode;
+            return MsgAck + "|" + seq + "|" + jobId + "|" + workerGridId + "|" + stateCode + "|" + boundPb;
         }
 
         public static string EncodeStat(
             int seq, long workerGridId, int stateCode, int rtbCode, int shaftIdx, double depthM, int drillPct, int battPct, int h2Pct,
-            Vector3D pos, Vector3D vel, double minerRadius, int wantDock, int oreMask)
+            Vector3D pos, Vector3D vel, double minerRadius, int wantDock, int oreMask, long boundPb, int docked)
         {
             return MsgStat + "|" + seq + "|" + workerGridId + "|" + stateCode + "|" + rtbCode + "|" + shaftIdx + "|" + FmtD(depthM) + "|" + drillPct + "|" + battPct + "|" + h2Pct + "|"
                 + FmtD(pos.X) + "|" + FmtD(pos.Y) + "|" + FmtD(pos.Z) + "|"
                 + FmtD(vel.X) + "|" + FmtD(vel.Y) + "|" + FmtD(vel.Z) + "|"
-                + FmtD(minerRadius) + "|" + wantDock + "|" + oreMask;
+                + FmtD(minerRadius) + "|" + wantDock + "|" + oreMask + "|" + boundPb + "|" + docked;
         }
 
-        public static string EncodeDockReq(int seq, long workerGridId, int rtbCode)
+        public static string EncodeDockReq(int seq, long workerGridId, int rtbCode, long boundPb, int docked)
         {
-            return MsgDockReq + "|" + seq + "|" + workerGridId + "|" + rtbCode;
+            return MsgDockReq + "|" + seq + "|" + workerGridId + "|" + rtbCode + "|" + boundPb + "|" + docked;
+        }
+
+        public static string EncodeBind(int seq, long motherPbId, long motherGridId, long motherConnId)
+        {
+            return MsgBind + "|" + seq + "|" + motherPbId + "|" + motherGridId + "|" + motherConnId;
         }
 
         public static string EncodeDockBcn(
