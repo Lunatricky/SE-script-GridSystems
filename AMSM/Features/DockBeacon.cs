@@ -153,6 +153,17 @@ namespace IngameScript
                     }
                 }
 
+                if (p.Length >= 19)
+                {
+                    int oreMask;
+                    if (AmsProtocol.TryParseInt(p[18], out oreMask) && oreMask > 0)
+                    {
+                        oreMask &= (1 << AmsProtocol.OreCount) - 1;
+                        if (oreMask > 0)
+                            NoteReportedOre(w, oreMask);
+                    }
+                }
+
                 if (st == 1 || st == 0 || st == 14)
                 {
                     w.WantsBeacon = false;

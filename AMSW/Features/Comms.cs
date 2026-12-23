@@ -460,9 +460,10 @@ namespace IngameScript
             int seq = _tx.NextSeq();
             Vector3D wPos = _blocks.Controller != null && !_blocks.Controller.Closed ? _blocks.Controller.GetPosition() : Me.GetPosition();
             Vector3D wVel = _blocks.Controller != null && !_blocks.Controller.Closed ? _blocks.Controller.GetShipVelocities().LinearVelocity : Vector3D.Zero;
+            int ores = _inv.NoteFoundOre(_blocks);
             string payload = AmsProtocol.EncodeStat(
                 seq, Me.CubeGrid.EntityId, (int)_state, (int)_rtb, _vein.ShaftIndex, _currentDepth, drill, batt, h2,
-                wPos, wVel, _blocks.MinerRadius, _wantDock ? 1 : 0);
+                wPos, wVel, _blocks.MinerRadius, _wantDock ? 1 : 0, ores);
             _tx.EnqueueUnicast("STAT", _motherPbId, _cfg.ChannelTag, payload, _cfg.TxTicks);
             _lastStatTick = _tick;
         }

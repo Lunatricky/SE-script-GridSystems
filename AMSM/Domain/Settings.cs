@@ -15,6 +15,9 @@ namespace IngameScript
         const string SecScan = "AMSM Scan & Job";
         const string SecDock = "AMSM Docking";
         const string SecTags = "AMSM Tags";
+        const string SecDisplay = "AMSM Display";
+        const string SecQuotas = "AMSM Quotas";
+        const string SecCatalog = "AMSM Catalog";
 
         readonly MyIni _ini = new MyIni();
         readonly List<string> _snapSec = new List<string>(32);
@@ -36,6 +39,10 @@ namespace IngameScript
         public int TxTicks = 12;
         public int BeaconIntervalTicks = 75;
         public double MotherClearanceMargin = 18.0;
+        public bool TextPanels;
+        public bool Catalog = true;
+        public string QuotaTag = "[AMS Quota]";
+        public readonly double[] Quota = new double[AmsProtocol.OreCount];
 
         public bool BadCustomData;
 
@@ -54,6 +61,11 @@ namespace IngameScript
             TxTicks = 12;
             BeaconIntervalTicks = 75;
             MotherClearanceMargin = 18.0;
+            TextPanels = false;
+            Catalog = true;
+            QuotaTag = "[AMS Quota]";
+            for (int i = 0; i < AmsProtocol.OreCount; i++)
+                Quota[i] = 0;
         }
 
         public void SyncCustomData(IMyProgrammableBlock me)
@@ -109,7 +121,10 @@ namespace IngameScript
                 || raw.IndexOf("[" + SecComms + "]", StringComparison.OrdinalIgnoreCase) >= 0
                 || raw.IndexOf("[" + SecScan + "]", StringComparison.OrdinalIgnoreCase) >= 0
                 || raw.IndexOf("[" + SecDock + "]", StringComparison.OrdinalIgnoreCase) >= 0
-                || raw.IndexOf("[" + SecTags + "]", StringComparison.OrdinalIgnoreCase) >= 0;
+                || raw.IndexOf("[" + SecTags + "]", StringComparison.OrdinalIgnoreCase) >= 0
+                || raw.IndexOf("[" + SecDisplay + "]", StringComparison.OrdinalIgnoreCase) >= 0
+                || raw.IndexOf("[" + SecQuotas + "]", StringComparison.OrdinalIgnoreCase) >= 0
+                || raw.IndexOf("[" + SecCatalog + "]", StringComparison.OrdinalIgnoreCase) >= 0;
         }
 
         void ReadFromParsed(bool migrateLegacy)
@@ -129,6 +144,9 @@ namespace IngameScript
             if (_ini.ContainsSection(SecScan)) ReadScanSection(SecScan);
             if (_ini.ContainsSection(SecDock)) ReadDockSection(SecDock);
             if (_ini.ContainsSection(SecTags)) ReadTagsSection(SecTags);
+            if (_ini.ContainsSection(SecDisplay)) ReadDisplaySection();
+            if (_ini.ContainsSection(SecQuotas)) ReadQuotaSection();
+            if (_ini.ContainsSection(SecCatalog)) ReadCatalogSection();
         }
 
         void ReadCommsSection(string sec)
@@ -166,6 +184,32 @@ namespace IngameScript
             if (_ini.ContainsKey(sec, "Connector")) ConnectorTag = _ini.Get(sec, "Connector").ToString("").Trim();
             if (_ini.ContainsKey(sec, "Lcd")) LcdTag = _ini.Get(sec, "Lcd").ToString("").Trim();
             if (_ini.ContainsKey(sec, "Sound")) SoundTag = _ini.Get(sec, "Sound").ToString("").Trim();
+            if (_ini.ContainsKey(sec, "Quota")) QuotaTag = _ini.Get(sec, "Quota").ToString("").Trim();
+        }
+
+        void ReadDisplaySection()
+        {
+            if (_ini.ContainsKey(SecDisplay, "Text Panels"))
+                TextPanels = _ini.Get(SecDisplay, "Text Panels").ToBoolean(false);
+        }
+
+        void ReadQuotaSection()
+        {
+            for (int i = 0; i < AmsProtocol.OreCount; i++)
+            {
+                string name = AmsProtocol.OreName(i);
+                if (!_ini.ContainsKey(SecQuotas, name)) continue;
+                double q = _ini.Get(SecQuotas, name).ToDouble(0);
+                if (q < 0) q = 0;
+                if (q > 1000000000000.0) q = 1000000000000.0;
+                Quota[i] = q;
+            }
+        }
+
+        void ReadCatalogSection()
+        {
+            if (_ini.ContainsKey(SecCatalog, "Catalog"))
+                Catalog = _ini.Get(SecCatalog, "Catalog").ToBoolean(true);
         }
 
         void WriteOwned(bool hasSnap, bool migrateLegacy)
@@ -187,6 +231,39 @@ namespace IngameScript
             SetKept(SecTags, "Connector", ConnectorTag, hasSnap, legTag);
             SetKept(SecTags, "Lcd", LcdTag, hasSnap, legTag);
             SetKept(SecTags, "Sound", SoundTag, hasSnap, legTag);
+            SetKept(SecTags, "Quota", QuotaTag, hasSnap, null);
+
+            SetKept(SecDisplay, "Text Panels", TextPanels ? "true" : "false", hasSnap, null);
+            SetKept(SecCatalog, "Catalog", Catalog ? "true" : "false", hasSnap, null);
+            for (int i = 0; i < AmsProtocol.OreCount; i++)
+                SetKept(SecQuotas, AmsProtocol.OreName(i), AmsProtocol.FmtD(Quota[i]), hasSnap, null);
+        }
+
+        // Writes the keys this session edits, then re-reads so other keys and foreign sections stay.
+        public bool Store(IMyProgrammableBlock me)
+        {
+            if (me == null || BadCustomData) return false;
+            string raw = me.CustomData ?? "";
+            _ini.Clear();
+            if (raw.Trim().Length > 0)
+            {
+                MyIniParseResult res;
+                if (!_ini.TryParse(raw, out res)) return false;
+            }
+            _ini.Set(SecDisplay, "Text Panels", TextPanels);
+            _ini.Set(SecCatalog, "Catalog", Catalog);
+            _ini.Set(SecTags, "Quota", QuotaTag ?? "");
+            for (int i = 0; i < AmsProtocol.OreCount; i++)
+                _ini.Set(SecQuotas, AmsProtocol.OreName(i), Quota[i]);
+            _ini.Set(SecScan, "MaxDepth", MaxDepth);
+            _ini.Set(SecScan, "StandoffDist", StandoffDist);
+            _ini.Set(SecScan, "ScanRange", ScanRange);
+            _ini.Set(SecComms, "TxTicks", TxTicks);
+            _ini.Set(SecComms, "BeaconIntervalTicks", BeaconIntervalTicks);
+            _ini.Set(SecDock, "MotherClearanceMargin", MotherClearanceMargin);
+            me.CustomData = _ini.ToString();
+            SyncCustomData(me);
+            return !BadCustomData;
         }
 
         void SnapshotIni()
@@ -243,6 +320,9 @@ namespace IngameScript
                 || string.Equals(sec, SecScan, StringComparison.OrdinalIgnoreCase)
                 || string.Equals(sec, SecDock, StringComparison.OrdinalIgnoreCase)
                 || string.Equals(sec, SecTags, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(sec, SecDisplay, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(sec, SecQuotas, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(sec, SecCatalog, StringComparison.OrdinalIgnoreCase)
                 || sec.StartsWith(HeaderPrefix, StringComparison.OrdinalIgnoreCase);
         }
 

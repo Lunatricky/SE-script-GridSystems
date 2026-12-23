@@ -19,6 +19,9 @@ namespace IngameScript
         public IMyCameraBlock LidarCamera;
         public readonly List<IMyShipConnector> Connectors = new List<IMyShipConnector>(16);
         public readonly List<IMyTextPanel> Lcds = new List<IMyTextPanel>(8);
+        public readonly List<IMyTextPanel> QuotaLcds = new List<IMyTextPanel>(4);
+        public readonly List<IMyShipController> Controllers = new List<IMyShipController>(8);
+        public readonly List<IMyBroadcastControllerBlock> Broadcasts = new List<IMyBroadcastControllerBlock>(2);
         public readonly List<IMyThrust> Thrusters = new List<IMyThrust>(64);
         public readonly List<IMySoundBlock> SoundBlocks = new List<IMySoundBlock>(4);
         public readonly double[] AxisForce = new double[6];
@@ -77,6 +80,9 @@ namespace IngameScript
             _allConns.Clear();
             Connectors.Clear();
             Lcds.Clear();
+            QuotaLcds.Clear();
+            Controllers.Clear();
+            Broadcasts.Clear();
             Thrusters.Clear();
             SoundBlocks.Clear();
             Controller = null;
@@ -89,6 +95,10 @@ namespace IngameScript
                 IMyTerminalBlock b = _scanBuf[i];
                 if (b == null || b.Closed || !b.IsSameConstructAs(me)) continue;
 
+                // Broadcast controllers on subgrids count too (ore catalog GPS).
+                IMyBroadcastControllerBlock bc = b as IMyBroadcastControllerBlock;
+                if (bc != null) { Broadcasts.Add(bc); continue; }
+
                 // Allow LIDAR cameras on rotor/hinge/piston subgrids (IsSameConstructAs excludes docked grids)
                 IMyCameraBlock cam = b as IMyCameraBlock;
                 if (cam != null) { _allCams.Add(cam); continue; }
@@ -96,7 +106,7 @@ namespace IngameScript
                 if (b.CubeGrid != me.CubeGrid) continue;
 
                 IMyShipController sc = b as IMyShipController;
-                if (sc != null) { _allCtrls.Add(sc); continue; }
+                if (sc != null) { _allCtrls.Add(sc); Controllers.Add(sc); continue; }
 
                 IMyShipConnector conn = b as IMyShipConnector;
                 if (conn != null) { _allConns.Add(conn); continue; }
@@ -108,8 +118,13 @@ namespace IngameScript
                 if (snd != null && HasTag(snd.CustomName, cfg.SoundTag)) { SoundBlocks.Add(snd); continue; }
 
                 IMyTextPanel lcd = b as IMyTextPanel;
-                if (lcd != null && HasTag(lcd.CustomName, cfg.LcdTag))
-                    Lcds.Add(lcd);
+                if (lcd != null)
+                {
+                    if (HasTag(lcd.CustomName, cfg.QuotaTag))
+                        QuotaLcds.Add(lcd);
+                    else if (HasTag(lcd.CustomName, cfg.LcdTag))
+                        Lcds.Add(lcd);
+                }
             }
 
             ApplyTagFilter(_allCtrls, _filtCtrls, cfg.ReferenceTag);

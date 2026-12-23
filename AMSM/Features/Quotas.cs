@@ -1,0 +1,400 @@
+using System;
+using System.Collections.Generic;
+using System.Text;
+using Sandbox.ModAPI.Ingame;
+using VRage.Game.ModAPI.Ingame;
+using VRageMath;
+
+namespace IngameScript
+{
+    sealed class VeinMark
+    {
+        public int Ore;
+        public double X;
+        public double Y;
+        public double Z;
+        public bool Sent;
+    }
+
+    partial class Program
+    {
+        // Standard refinery, no modules. Stone also yields iron, nickel, and silicon.
+        const int VeinCap = 40;
+
+        int _jobOreMask;
+        int _oreArmTick = -1;
+        int _jobLimit = -1;
+        double _jobPct = -1;
+        string _jobEta = "";
+        bool _stopForQuota;
+        bool _quotaHavePrev;
+        int _quotaPrevTick = -1;
+        int _nextQuotaTick;
+
+        readonly double[] _have = new double[AmsProtocol.OreCount];
+        readonly double[] _rate = new double[AmsProtocol.OreCount];
+        readonly double[] _prevHave = new double[AmsProtocol.OreCount];
+        readonly double[] _oreAmt = new double[AmsProtocol.OreCount];
+        readonly double[] _ingAmt = new double[AmsProtocol.OreCount];
+        readonly List<VeinMark> _veins = new List<VeinMark>(VeinCap);
+        readonly List<IMyTerminalBlock> _invBlocks = new List<IMyTerminalBlock>(256);
+        readonly List<MyInventoryItem> _invItems = new List<MyInventoryItem>(64);
+        readonly StringBuilder _qsb = new StringBuilder(1024);
+
+        static double YieldOf(int index)
+        {
+            switch (index)
+            {
+                case 0: return 0.014;
+                case 1: return 0.70;
+                case 2: return 0.40;
+                case 3: return 0.30;
+                case 4: return 0.007;
+                case 5: return 0.70;
+                case 6: return 0.10;
+                case 7: return 0.01;
+                case 8: return 0.005;
+                case 9: return 0.01;
+                default: return 0;
+            }
+        }
+
+        void ClearJobOres()
+        {
+            _jobOreMask = 0;
+            _jobPct = -1;
+            _jobEta = "";
+            _jobLimit = -1;
+            _oreArmTick = _tick + 60;
+            for (int i = 0; i < AmsProtocol.OreCount; i++)
+                _rate[i] = 0;
+        }
+
+        void PrimeQuotas()
+        {
+            SampleInventories();
+            for (int i = 0; i < AmsProtocol.OreCount; i++)
+                _prevHave[i] = _have[i];
+            _quotaPrevTick = _tick;
+            _quotaHavePrev = true;
+            _nextQuotaTick = 300;
+        }
+
+        void TickQuotas()
+        {
+            if (!_quotaHavePrev || _tick >= _nextQuotaTick)
+            {
+                SampleInventories();
+                UpdateRates();
+                _nextQuotaTick = _tick + 300;
+            }
+            UpdateJobReadout();
+        }
+
+        void SampleInventories()
+        {
+            for (int i = 0; i < AmsProtocol.OreCount; i++)
+            {
+                _oreAmt[i] = 0;
+                _ingAmt[i] = 0;
+            }
+            if (GridTerminalSystem == null) return;
+            _invBlocks.Clear();
+            GridTerminalSystem.GetBlocksOfType<IMyTerminalBlock>(_invBlocks);
+            for (int b = 0; b < _invBlocks.Count; b++)
+            {
+                IMyTerminalBlock block = _invBlocks[b];
+                if (block == null || block.Closed || block.InventoryCount <= 0 || !block.IsSameConstructAs(Me))
+                    continue;
+                int n = block.InventoryCount;
+                for (int k = 0; k < n; k++)
+                {
+                    IMyInventory inv = block.GetInventory(k);
+                    if (inv == null) continue;
+                    _invItems.Clear();
+                    inv.GetItems(_invItems);
+                    for (int t = 0; t < _invItems.Count; t++)
+                    {
+                        MyItemType type = _invItems[t].Type;
+                        int idx = AmsProtocol.OreIndex(type.SubtypeId.ToString());
+                        if (idx < 0) continue;
+                        double amt = (double)_invItems[t].Amount;
+                        if (type.TypeId == "MyObjectBuilder_Ore")
+                            _oreAmt[idx] += amt;
+                        else if (type.TypeId == "MyObjectBuilder_Ingot")
+                            _ingAmt[idx] += amt;
+                    }
+                }
+            }
+            for (int i = 0; i < AmsProtocol.OreCount; i++)
+                _have[i] = _ingAmt[i] + _oreAmt[i] * YieldOf(i);
+            _have[1] += _oreAmt[0] * 0.03;
+            _have[2] += _oreAmt[0] * 0.0024;
+            _have[5] += _oreAmt[0] * 0.004;
+        }
+
+        void UpdateRates()
+        {
+            if (!_quotaHavePrev)
+            {
+                for (int i = 0; i < AmsProtocol.OreCount; i++)
+                    _prevHave[i] = _have[i];
+                _quotaPrevTick = _tick;
+                _quotaHavePrev = true;
+                return;
+            }
+            double dtMin = (_tick - _quotaPrevTick) / 3600.0;
+            _quotaPrevTick = _tick;
+            if (dtMin < 0.03 || dtMin > 2.0)
+            {
+                for (int i = 0; i < AmsProtocol.OreCount; i++)
+                    _prevHave[i] = _have[i];
+                return;
+            }
+            for (int i = 0; i < AmsProtocol.OreCount; i++)
+            {
+                double inst = (_have[i] - _prevHave[i]) / dtMin;
+                if (inst < 0) inst = 0;
+                _rate[i] = _rate[i] * 0.7 + inst * 0.3;
+                _prevHave[i] = _have[i];
+            }
+        }
+
+        void UpdateJobReadout()
+        {
+            _jobPct = -1;
+            _jobEta = "";
+            _jobLimit = -1;
+            if (_jobOreMask == 0) return;
+            double minPct = 2;
+            double maxEta = -1;
+            bool any = false;
+            bool unmet = false;
+            bool unknown = false;
+            int limit = -1;
+            for (int i = 0; i < AmsProtocol.OreCount; i++)
+            {
+                if ((_jobOreMask & (1 << i)) == 0) continue;
+                double quota = _cfg.Quota[i];
+                if (quota <= 0) continue;
+                any = true;
+                double pct = _have[i] / quota;
+                if (pct < minPct)
+                {
+                    minPct = pct;
+                    limit = i;
+                }
+                double need = quota - _have[i];
+                if (need > 0.5)
+                {
+                    unmet = true;
+                    if (_rate[i] <= 0.01)
+                        unknown = true;
+                    else
+                    {
+                        double mins = need / _rate[i];
+                        if (mins > maxEta) maxEta = mins;
+                    }
+                }
+            }
+            if (!any) return;
+            if (minPct < 0) minPct = 0;
+            if (minPct > 1) minPct = 1;
+            _jobPct = minPct * 100.0;
+            _jobLimit = limit;
+            if (!unmet) _jobEta = "0m";
+            else if (unknown || maxEta < 0) _jobEta = "--";
+            else _jobEta = FormatEta(maxEta);
+        }
+
+        bool QuotaReached()
+        {
+            if (_jobOreMask == 0) return false;
+            bool any = false;
+            for (int i = 0; i < AmsProtocol.OreCount; i++)
+            {
+                if ((_jobOreMask & (1 << i)) == 0) continue;
+                double quota = _cfg.Quota[i];
+                if (quota <= 0) continue;
+                any = true;
+                if (_have[i] + 0.5 < quota) return false;
+            }
+            return any;
+        }
+
+        void NoteReportedOre(WorkerEntry w, int mask)
+        {
+            if (w == null || mask == 0) return;
+            // Repeated status from the previous job is still in flight for a short stretch.
+            if (_tick < _oreArmTick) return;
+            if (!_plan.Active && !_jobClosing) return;
+            int neu = mask & ~_jobOreMask;
+            if (neu == 0) return;
+            if (_cfg.Catalog)
+            {
+                Vector3D pos = VeinMarkPos(w);
+                for (int i = 0; i < AmsProtocol.OreCount; i++)
+                {
+                    if ((neu & (1 << i)) == 0) continue;
+                    AddVein(i, pos.X, pos.Y, pos.Z, false);
+                }
+                SendPendingVeins();
+            }
+            _jobOreMask |= neu;
+            _displayDirty = true;
+            Save();
+        }
+
+        Vector3D VeinMarkPos(WorkerEntry w)
+        {
+            int q;
+            int r;
+            int idx;
+            if (_plan.HasFrame && _plan.TryGetOwner(w.WorkerPbId, out q, out r, out idx))
+                return _plan.CellWorld(q, r);
+            if (_plan.HasFrame && w.SentQ != -999 && w.SentR != -999)
+                return _plan.CellWorld(w.SentQ, w.SentR);
+            if (_plan.HasFrame)
+                return _plan.Origin;
+            if (w.HasTelemetry)
+                return w.Pos;
+            return Me.GetPosition();
+        }
+
+        void AddVein(int ore, double x, double y, double z, bool sent)
+        {
+            VeinMark mark = new VeinMark();
+            mark.Ore = ore;
+            mark.X = x;
+            mark.Y = y;
+            mark.Z = z;
+            mark.Sent = sent;
+            _veins.Add(mark);
+            if (_veins.Count > VeinCap)
+                _veins.RemoveAt(0);
+        }
+
+        void LoadVeinLine(string line)
+        {
+            string[] p = line.Split('|');
+            int ore;
+            double x;
+            double y;
+            double z;
+            if (p.Length < 5) return;
+            if (!AmsProtocol.TryParseInt(p[1], out ore)) return;
+            if (!AmsProtocol.TryParseDouble(p[2], out x)) return;
+            if (!AmsProtocol.TryParseDouble(p[3], out y)) return;
+            if (!AmsProtocol.TryParseDouble(p[4], out z)) return;
+            if (ore < 0 || ore >= AmsProtocol.OreCount) return;
+            // Old saves without the sent flag count as sent, so a reload never re-broadcasts them.
+            bool sent = p.Length < 6 || p[5] != "0";
+            AddVein(ore, x, y, z, sent);
+        }
+
+        void AppendCatalogStorage(StringBuilder sb)
+        {
+            sb.Append("O|").Append(_jobOreMask).Append('\n');
+            for (int i = 0; i < _veins.Count; i++)
+            {
+                VeinMark v = _veins[i];
+                sb.Append("G|").Append(v.Ore).Append('|')
+                  .Append(AmsProtocol.FmtD(v.X)).Append('|')
+                  .Append(AmsProtocol.FmtD(v.Y)).Append('|')
+                  .Append(AmsProtocol.FmtD(v.Z)).Append('|').Append(v.Sent ? '1' : '0').Append('\n');
+            }
+        }
+
+        // Real GPS in the game: a Broadcast Controller on the mother sends the GPS string to chat,
+        // which puts it in the recipients' GPS list (grey until they save it). Without a Broadcast
+        // Controller the mark stays unsent and is retried on the next slow tick.
+        void SendPendingVeins()
+        {
+            IMyChatBroadcastControllerComponent chat = null;
+            for (int b = 0; b < _blocks.Broadcasts.Count && chat == null; b++)
+            {
+                IMyBroadcastControllerBlock bc = _blocks.Broadcasts[b];
+                if (bc == null || bc.Closed || !bc.IsWorking) continue;
+                IMyChatBroadcastControllerComponent c;
+                if (bc.Components.TryGet<IMyChatBroadcastControllerComponent>(out c))
+                    chat = c;
+            }
+            if (chat == null) return;
+            bool any = false;
+            for (int i = 0; i < _veins.Count; i++)
+            {
+                VeinMark v = _veins[i];
+                if (v.Sent) continue;
+                _qsb.Clear();
+                AppendGps(_qsb, i);
+                chat.SendMessage(_qsb.ToString());
+                v.Sent = true;
+                any = true;
+            }
+            if (any) Save();
+        }
+
+        string VeinLabel(int index)
+        {
+            int n = 0;
+            int ore = _veins[index].Ore;
+            for (int i = 0; i <= index; i++)
+            {
+                if (_veins[i].Ore == ore) n++;
+            }
+            return AmsProtocol.OreName(ore) + " " + n;
+        }
+
+        void AppendGps(StringBuilder sb, int index)
+        {
+            VeinMark v = _veins[index];
+            sb.Append("GPS:").Append(VeinLabel(index))
+              .Append(':').Append(AmsProtocol.FmtD(v.X))
+              .Append(':').Append(AmsProtocol.FmtD(v.Y))
+              .Append(':').Append(AmsProtocol.FmtD(v.Z)).Append(':');
+        }
+
+        string BuildQuotaText()
+        {
+            _qsb.Clear();
+            for (int i = 0; i < AmsProtocol.OreCount; i++)
+            {
+                _qsb.Append(AmsProtocol.OreName(i)).Append("  ").Append(FormatQty(_have[i])).Append(" / ");
+                if (_cfg.Quota[i] <= 0) _qsb.Append("--");
+                else _qsb.Append(FormatQty(_cfg.Quota[i]));
+                _qsb.Append('\n');
+            }
+            _qsb.Append("Catalog: ").Append(_cfg.Catalog ? "on" : "off").Append('\n');
+            for (int i = 0; i < _veins.Count; i++)
+            {
+                AppendGps(_qsb, i);
+                _qsb.Append('\n');
+            }
+            return _qsb.ToString();
+        }
+
+        static string FormatQty(double v)
+        {
+            if (v < 0) v = 0;
+            return v.ToString("0");
+        }
+
+        static string FormatAmt(double v)
+        {
+            if (v < 0) v = 0;
+            if (v >= 10000000) return (v / 1000000.0).ToString("0") + "M";
+            if (v >= 1000000) return (v / 1000000.0).ToString("0.0") + "M";
+            if (v >= 1000) return (v / 1000.0).ToString("0") + "k";
+            return v.ToString("0");
+        }
+
+        static string FormatEta(double mins)
+        {
+            if (mins < 1) return "<1m";
+            if (mins < 90) return mins.ToString("0") + "m";
+            double hours = mins / 60.0;
+            if (hours < 48) return hours.ToString("0.0") + "h";
+            return (hours / 24.0).ToString("0.0") + "d";
+        }
+    }
+}

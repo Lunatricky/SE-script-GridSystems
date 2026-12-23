@@ -41,6 +41,13 @@ namespace IngameScript
             _unicastListener.SetMessageCallback("UNI");
 
             LoadStorage();
+            if (_snapValid)
+            {
+                RestoreMenuSnap();
+                _snapValid = false;
+                Save();
+            }
+            PrimeQuotas();
             Runtime.UpdateFrequency = UpdateFrequency.Update10;
             UpdateDisplay();
         }
@@ -67,18 +74,32 @@ namespace IngameScript
                     _plan.DeserializeLine(line);
                 else if (line.StartsWith("K|"))
                     _jobClosing = line.Length > 2 && line[2] == '1';
+                else if (line.StartsWith("O|"))
+                {
+                    int mask;
+                    if (AmsProtocol.TryParseInt(line.Substring(2), out mask) && mask > 0)
+                        _jobOreMask = mask & ((1 << AmsProtocol.OreCount) - 1);
+                }
+                else if (line.StartsWith("G|"))
+                    LoadVeinLine(line);
+                else if (line.StartsWith("N|"))
+                    LoadSnapLine(line);
+                else if (line.StartsWith("Z|"))
+                    _snapText = Unesc(line.Substring(2));
             }
             if (_plan.JobId > _jobCounter) _jobCounter = _plan.JobId;
         }
 
         public void Save()
         {
-            StringBuilder sb = new StringBuilder(256);
+            StringBuilder sb = new StringBuilder(2048);
             sb.Append("D|").Append(AmsProtocol.FmtD(_cfg.MaxDepth)).Append('\n');
             _lidar.Serialize(sb);
             _registry.Serialize(sb);
             _plan.Serialize(sb);
             if (_jobClosing) sb.Append("K|1\n");
+            AppendCatalogStorage(sb);
+            AppendMenuSnap(sb);
             Storage = sb.ToString();
         }
 
@@ -97,6 +118,7 @@ namespace IngameScript
             {
                 _tick++;
                 _tx.Tick(IGC);
+                TickMenu();
                 TickJobCoordination();
                 TickDockBeacons();
                 TickCollisionWarning();
@@ -104,6 +126,7 @@ namespace IngameScript
             else if (isU10)
             {
                 _tick += 10;
+                TickMenu();
                 TickJobCoordination();
                 TickDockBeacons();
                 TickCollisionWarning();

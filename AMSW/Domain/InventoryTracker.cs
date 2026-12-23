@@ -177,5 +177,66 @@ namespace IngameScript
             }
             return cnt > 0 ? (int)Math.Round((sum / cnt) * 100.0) : 0;
         }
+
+        // Ores mined this job. The first call after a reset only records what is already aboard.
+        int _foundMask;
+        bool _oreReady;
+        readonly double[] _oreKg = new double[AmsProtocol.OreCount];
+        readonly double[] _oreNow = new double[AmsProtocol.OreCount];
+
+        public void ResetFoundOre()
+        {
+            _foundMask = 0;
+            _oreReady = false;
+            for (int i = 0; i < AmsProtocol.OreCount; i++)
+                _oreKg[i] = 0;
+        }
+
+        public int NoteFoundOre(WorkerBlocks blocks)
+        {
+            for (int i = 0; i < AmsProtocol.OreCount; i++)
+                _oreNow[i] = 0;
+            for (int i = 0; i < blocks.Drills.Count; i++)
+                AddFound(blocks.Drills[i]);
+            for (int i = 0; i < blocks.Cargo.Count; i++)
+                AddFound(blocks.Cargo[i]);
+            if (blocks.DockConnector != null)
+                AddFound(blocks.DockConnector);
+            for (int i = 0; i < blocks.EjectConnectors.Count; i++)
+                AddFound(blocks.EjectConnectors[i]);
+
+            if (!_oreReady)
+            {
+                for (int i = 0; i < AmsProtocol.OreCount; i++)
+                    _oreKg[i] = _oreNow[i];
+                _oreReady = true;
+                return _foundMask;
+            }
+
+            for (int i = 0; i < AmsProtocol.OreCount; i++)
+            {
+                if (_oreNow[i] > _oreKg[i] + 0.5)
+                    _foundMask |= (1 << i);
+                _oreKg[i] = _oreNow[i];
+            }
+            return _foundMask;
+        }
+
+        void AddFound(IMyTerminalBlock b)
+        {
+            if (b == null || b.Closed || b.InventoryCount == 0) return;
+            IMyInventory inv = b.GetInventory(0);
+            if (inv == null) return;
+            _items.Clear();
+            inv.GetItems(_items);
+            for (int i = 0; i < _items.Count; i++)
+            {
+                MyItemType t = _items[i].Type;
+                if (t.TypeId != "MyObjectBuilder_Ore") continue;
+                int idx = AmsProtocol.OreIndex(t.SubtypeId.ToString());
+                if (idx < 0) continue;
+                _oreNow[idx] += (double)_items[i].Amount;
+            }
+        }
     }
 }

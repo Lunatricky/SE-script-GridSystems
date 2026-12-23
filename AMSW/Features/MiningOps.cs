@@ -331,6 +331,7 @@ namespace IngameScript
             _hoverHold = false;
             _endStayDock = -1;
             _wantDock = false;
+            _inv.ResetFoundOre();
         }
 
         void BeginJob(Vector3D hit, Vector3D dir, double standoff, double maxDepth, Vector3D motherUp, bool hasShaft, int shaftIdx, int q, int r, double spX, double spY, bool hex, double oreStart, double oreEnd, double safeStandoff)

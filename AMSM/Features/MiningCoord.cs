@@ -9,10 +9,10 @@ namespace IngameScript
         readonly ShaftPlan _plan = new ShaftPlan();
         bool _jobClosing;
 
-        // Phase 2 ore quota: return true when the job should stop assigning shafts.
+        // True when every ore this job has found, and that has a quota, has reached it.
         bool JobShouldStop()
         {
-            return false;
+            return _plan.Active && QuotaReached();
         }
 
         bool Seen(WorkerEntry w)
@@ -43,6 +43,8 @@ namespace IngameScript
         {
             _plan.Clear();
             _jobClosing = false;
+            _stopForQuota = false;
+            ClearJobOres();
             for (int i = 0; i < _registry.Workers.Count; i++)
             {
                 WorkerEntry w = _registry.Workers[i];
@@ -167,6 +169,7 @@ namespace IngameScript
                 }
                 _jobCounter++;
                 Vector3D up = _lidar.ScanUp.LengthSquared() > 0.01 ? _lidar.ScanUp : ControllerUp();
+                ClearJobOres();
                 _plan.Begin(_jobCounter, _lidar.HitPos, _lidar.DigDir, up, sx, sy, hex, _cfg.StandoffDist, _cfg.MaxDepth);
             }
 
@@ -222,6 +225,8 @@ namespace IngameScript
 
         void TickJobCoordination()
         {
+            TickQuotas();
+            if (_cfg.Catalog) SendPendingVeins();
             if (_jobClosing)
             {
                 if (!AnyInShaft()) _jobClosing = false;
@@ -236,6 +241,7 @@ namespace IngameScript
             MarkHeads();
             if (JobShouldStop())
             {
+                _stopForQuota = true;
                 FinishJob();
                 return;
             }
@@ -312,7 +318,11 @@ namespace IngameScript
             }
             _plan.Deactivate();
             _jobClosing = true;
-            _lastAction = stay ? "Job ended. Workers docking." : "Job ended. Workers holding beside mother.";
+            if (_stopForQuota)
+                _lastAction = stay ? "Quota reached. Workers docking." : "Quota reached. Workers holding beside mother.";
+            else
+                _lastAction = stay ? "Job ended. Workers docking." : "Job ended. Workers holding beside mother.";
+            _stopForQuota = false;
             _displayDirty = true;
             Save();
         }

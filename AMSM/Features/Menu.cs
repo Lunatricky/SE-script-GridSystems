@@ -1,0 +1,847 @@
+using System;
+using System.Collections.Generic;
+using System.Text;
+using Sandbox.ModAPI.Ingame;
+using Sandbox.ModAPI.Interfaces;
+using VRage.Game.GUI.TextPanel;
+using VRage.Game.ModAPI.Ingame.Utilities;
+using VRageMath;
+
+namespace IngameScript
+{
+    partial class Program
+    {
+        const string SeatSec = "AMSM";
+
+        struct MenuRow
+        {
+            public int Kind;
+            public int Id;
+            public string Label;
+            public string Value;
+        }
+
+        readonly MyIni _seatIni = new MyIni();
+        readonly List<string> _seatSecs = new List<string>(4);
+        readonly List<MenuRow> _menuRows = new List<MenuRow>(24);
+        readonly long[] _heldIds = new long[8];
+
+        int _heldCount;
+        bool _menuOpen;
+        bool _menuReleasePending;
+        long _menuSeatId;
+        long _releaseSeatId;
+        int _menuSurf = -1;
+        int _menuPage;
+        int _menuRow;
+        int _quotaStep;
+
+        bool _snapValid;
+        long _snapId;
+        int _snapIdx;
+        int _snapCt;
+        int _snapAlign;
+        float _snapSize;
+        Color _snapFontC;
+        Color _snapBgC;
+        Color _snapScriptFg;
+        Color _snapScriptBg;
+        string _snapFont = "";
+        string _snapScript = "";
+        string _snapText = "";
+
+        void ToggleMenu()
+        {
+            if (_menuOpen)
+            {
+                CloseMenu();
+                return;
+            }
+            _alert = _blocks.Scan(GridTerminalSystem, Me, _cfg);
+            IMyShipController seat = FindOccupied();
+            if (seat == null)
+            {
+                _lastAction = "Sit in a seat to open the menu";
+                _displayDirty = true;
+                return;
+            }
+            EnsureSeatMenu(seat);
+            _menuSeatId = seat.EntityId;
+            _menuSurf = MenuSurfaceIndex(seat);
+            _menuPage = 0;
+            _menuRow = 0;
+            _snapValid = false;
+            if (_menuSurf >= 0)
+                TakeSnap(seat, _menuSurf);
+            HoldMenuSeat(seat);
+            _menuOpen = true;
+            _lastAction = "Menu open";
+            _lastText = "";
+            _displayDirty = true;
+            if (_snapValid) Save();
+        }
+
+        void CloseMenu()
+        {
+            _releaseSeatId = _menuSeatId;
+            if (_snapValid)
+                RestoreMenuSnap();
+            _snapValid = false;
+            _menuOpen = false;
+            _menuSeatId = 0;
+            _menuSurf = -1;
+            if (MoveHeld())
+                _menuReleasePending = true;
+            else
+            {
+                ReleaseHeldMain();
+                _menuReleasePending = false;
+                _releaseSeatId = 0;
+            }
+            _lastAction = "Menu closed";
+            _lastText = "";
+            _displayDirty = true;
+            Save();
+        }
+
+        void TickMenu()
+        {
+            if (_menuReleasePending && !MoveHeld())
+            {
+                ReleaseHeldMain();
+                _menuReleasePending = false;
+                _releaseSeatId = 0;
+            }
+            if (!_menuOpen) return;
+            IMyTerminalBlock block = GridTerminalSystem.GetBlockWithId(_menuSeatId);
+            IMyShipController seat = block as IMyShipController;
+            if (seat == null || seat.Closed || !seat.IsUnderControl)
+                CloseMenu();
+        }
+
+        void MenuCommand(string cmd)
+        {
+            if (!_menuOpen)
+            {
+                _lastAction = "Menu closed";
+                _displayDirty = true;
+                return;
+            }
+            BuildMenuRows();
+            int n = _menuRows.Count;
+            if (cmd == "up" || cmd == "down")
+            {
+                if (n > 0)
+                {
+                    _menuRow += cmd == "up" ? -1 : 1;
+                    if (_menuRow < 0) _menuRow = n - 1;
+                    if (_menuRow >= n) _menuRow = 0;
+                }
+            }
+            else if (cmd == "left" || cmd == "right")
+                AdjustRow(cmd == "left" ? -1 : 1);
+            else if (cmd == "apply")
+                ApplyRow();
+            else if (cmd == "back")
+            {
+                if (_menuPage > 0)
+                {
+                    _menuPage--;
+                    _menuRow = 0;
+                }
+                else
+                {
+                    CloseMenu();
+                    return;
+                }
+            }
+            else if (cmd == "page")
+            {
+                _menuPage++;
+                if (_menuPage > 6) _menuPage = 0;
+                _menuRow = 0;
+            }
+            _lastText = "";
+            _displayDirty = true;
+        }
+
+        void ToggleTextPanels()
+        {
+            _cfg.TextPanels = !_cfg.TextPanels;
+            _lastText = "";
+            _spriteBucket = -1;
+            if (!_cfg.Store(Me))
+                _lastAction = "Bad custom data; not saved";
+            else
+                _lastAction = _cfg.TextPanels ? "Text" : "Sprites";
+            _displayDirty = true;
+        }
+
+        void BuildMenuRows()
+        {
+            _menuRows.Clear();
+            if (_menuPage == 0)
+            {
+                AddRow(1, 10, "Scan", "");
+                AddRow(1, 11, "Mine", "");
+                AddRow(1, 12, "Recall", "");
+                AddRow(1, 13, "Stop", "");
+                AddRow(2, 0, "Depth", _cfg.MaxDepth.ToString("0") + "m");
+                AddRow(2, 1, "Standoff", _cfg.StandoffDist.ToString("0") + "m");
+                AddRow(2, 2, "Scan range", _cfg.ScanRange.ToString("0") + "m");
+            }
+            else if (_menuPage == 1)
+            {
+                for (int i = 0; i < AmsProtocol.OreCount; i++)
+                    AddRow(4, i, AmsProtocol.OreName(i), QuotaValue(i));
+            }
+            else if (_menuPage == 2)
+            {
+                AddRow(3, 20, "Catalog", _cfg.Catalog ? "on" : "off");
+                if (_veins.Count == 0)
+                    AddRow(0, 0, "Marks", "none");
+                else
+                {
+                    for (int i = 0; i < _veins.Count; i++)
+                    {
+                        _sb2.Clear();
+                        AppendGps(_sb2, i);
+                        AddRow(5, i, VeinLabel(i), _sb2.ToString());
+                    }
+                }
+            }
+            else if (_menuPage == 3)
+            {
+                AddRow(0, 0, "Channel", _cfg.ChannelTag);
+                AddRow(2, 3, "Tx ticks", _cfg.TxTicks.ToString());
+                AddRow(2, 4, "Beacon", _cfg.BeaconIntervalTicks.ToString());
+            }
+            else if (_menuPage == 4)
+                AddRow(2, 5, "Clearance", _cfg.MotherClearanceMargin.ToString("0") + "m");
+            else if (_menuPage == 5)
+            {
+                AddRow(0, 0, "Reference", ShowTag(_cfg.ReferenceTag));
+                AddRow(0, 0, "Camera", ShowTag(_cfg.CameraTag));
+                AddRow(0, 0, "Connector", ShowTag(_cfg.ConnectorTag));
+                AddRow(0, 0, "Lcd", ShowTag(_cfg.LcdTag));
+                AddRow(0, 0, "Sound", ShowTag(_cfg.SoundTag));
+                AddRow(0, 0, "Quota", ShowTag(_cfg.QuotaTag));
+            }
+            else
+                AddRow(3, 21, "Text Panels", _cfg.TextPanels ? "text" : "sprites");
+
+            if (_menuRows.Count == 0) _menuRow = 0;
+            else if (_menuRow >= _menuRows.Count) _menuRow = _menuRows.Count - 1;
+            else if (_menuRow < 0) _menuRow = 0;
+        }
+
+        void AddRow(int kind, int id, string label, string value)
+        {
+            MenuRow row = new MenuRow();
+            row.Kind = kind;
+            row.Id = id;
+            row.Label = label;
+            row.Value = value;
+            _menuRows.Add(row);
+        }
+
+        string BuildMenuText()
+        {
+            BuildMenuRows();
+            _sb.Clear();
+            _sb.Append("AMSM ").Append(MenuPageName(_menuPage));
+            if (_menuPage == 1)
+                _sb.Append("  step ").Append(QuotaStepLabel());
+            _sb.Append("  ").Append(_menuPage + 1).Append("/7\n");
+            _sb.Append(_lastAction).Append('\n');
+            for (int i = 0; i < _menuRows.Count; i++)
+            {
+                MenuRow row = _menuRows[i];
+                _sb.Append(i == _menuRow ? "> " : "  ");
+                _sb.Append(row.Label);
+                if (!string.IsNullOrEmpty(row.Value))
+                    _sb.Append("  ").Append(row.Value);
+                _sb.Append('\n');
+            }
+            _sb.Append("up down left right apply back page\n");
+            return _sb.ToString();
+        }
+
+        static string MenuPageName(int page)
+        {
+            switch (page)
+            {
+                case 0: return "Job";
+                case 1: return "Quotas";
+                case 2: return "Catalog";
+                case 3: return "Comms";
+                case 4: return "Docking";
+                case 5: return "Tags";
+                default: return "Display";
+            }
+        }
+
+        void AdjustRow(int dir)
+        {
+            if (_menuRow < 0 || _menuRow >= _menuRows.Count) return;
+            MenuRow row = _menuRows[_menuRow];
+            if (row.Kind == 2) NudgeNumber(row.Id, dir);
+            else if (row.Kind == 3) FlipToggle(row.Id);
+            else if (row.Kind == 4) NudgeQuota(row.Id, dir);
+        }
+
+        void ApplyRow()
+        {
+            if (_menuRow < 0 || _menuRow >= _menuRows.Count) return;
+            MenuRow row = _menuRows[_menuRow];
+            if (row.Kind == 1)
+            {
+                if (row.Id == 10) HandleCommand("scan");
+                else if (row.Id == 11) HandleCommand("mine");
+                else if (row.Id == 12) HandleCommand("recall");
+                else if (row.Id == 13) HandleCommand("stop");
+                return;
+            }
+            if (row.Kind == 3)
+                FlipToggle(row.Id);
+            else if (row.Kind == 4)
+            {
+                _quotaStep++;
+                if (_quotaStep > 3) _quotaStep = 0;
+                _lastAction = "Quota step " + QuotaStepLabel();
+            }
+            else if (row.Kind == 5)
+                _lastAction = row.Value;
+            else if (row.Kind == 0)
+                _lastAction = "Edit in Custom Data";
+        }
+
+        void NudgeNumber(int id, int dir)
+        {
+            if (id == 0)
+            {
+                double d = _cfg.MaxDepth + dir;
+                if (d < 5) d = 5;
+                if (d > 500) d = 500;
+                _cfg.MaxDepth = d;
+                if (_plan.Active) _plan.MaxDepth = d;
+                _lastAction = "Max bore depth set to " + d.ToString("0.0") + "m";
+                if (!_cfg.Store(Me))
+                    _lastAction = "Bad custom data; depth kept this session";
+                Save();
+                return;
+            }
+            if (id == 1)
+            {
+                double v = _cfg.StandoffDist + dir;
+                if (v < 6) v = 6;
+                if (v > 80) v = 80;
+                _cfg.StandoffDist = v;
+                _lastAction = "Standoff " + v.ToString("0") + "m";
+            }
+            else if (id == 2)
+            {
+                double v = _cfg.ScanRange + (dir * 100);
+                if (v < 50) v = 50;
+                if (v > 20000) v = 20000;
+                _cfg.ScanRange = v;
+                _lastAction = "Scan range " + v.ToString("0") + "m";
+            }
+            else if (id == 3)
+            {
+                _cfg.TxTicks = NudgeInt(_cfg.TxTicks, 1, 4, 40, dir);
+                _tx.DefaultTicks = _cfg.TxTicks;
+                _lastAction = "Tx ticks " + _cfg.TxTicks.ToString();
+            }
+            else if (id == 4)
+            {
+                _cfg.BeaconIntervalTicks = NudgeInt(_cfg.BeaconIntervalTicks, 5, 30, 240, dir);
+                _lastAction = "Beacon " + _cfg.BeaconIntervalTicks.ToString();
+            }
+            else if (id == 5)
+            {
+                double v = _cfg.MotherClearanceMargin + dir;
+                if (v < 5) v = 5;
+                if (v > 60) v = 60;
+                _cfg.MotherClearanceMargin = v;
+                _lastAction = "Clearance " + v.ToString("0") + "m";
+            }
+            else
+                return;
+            if (!_cfg.Store(Me))
+                _lastAction = "Bad custom data; not saved";
+        }
+
+        void NudgeQuota(int index, int dir)
+        {
+            if (index < 0 || index >= AmsProtocol.OreCount) return;
+            double q = _cfg.Quota[index] + (dir * QuotaStepValue());
+            if (q < 0) q = 0;
+            if (q > 1000000000000.0) q = 1000000000000.0;
+            _cfg.Quota[index] = q;
+            if (!_cfg.Store(Me))
+                _lastAction = "Bad custom data; not saved";
+            else
+                _lastAction = AmsProtocol.OreName(index) + " quota " + (q <= 0 ? "off" : FormatAmt(q));
+        }
+
+        void FlipToggle(int id)
+        {
+            if (id == 20)
+            {
+                _cfg.Catalog = !_cfg.Catalog;
+                if (!_cfg.Store(Me))
+                    _lastAction = "Bad custom data; not saved";
+                else
+                    _lastAction = _cfg.Catalog ? "Catalog on" : "Catalog off";
+            }
+            else if (id == 21)
+                ToggleTextPanels();
+        }
+
+        string QuotaValue(int index)
+        {
+            string have = FormatAmt(_have[index]);
+            if (_cfg.Quota[index] <= 0)
+                return have + " / off";
+            return have + " / " + FormatAmt(_cfg.Quota[index]);
+        }
+
+        string QuotaStepLabel()
+        {
+            switch (_quotaStep)
+            {
+                case 1: return "10k";
+                case 2: return "100k";
+                case 3: return "1M";
+                default: return "1k";
+            }
+        }
+
+        double QuotaStepValue()
+        {
+            switch (_quotaStep)
+            {
+                case 1: return 10000;
+                case 2: return 100000;
+                case 3: return 1000000;
+                default: return 1000;
+            }
+        }
+
+        static int NudgeInt(int value, int step, int min, int max, int dir)
+        {
+            long n = (long)value + (long)step * dir;
+            if (n < min) n = min;
+            if (n > max) n = max;
+            return (int)n;
+        }
+
+        static string ShowTag(string value)
+        {
+            if (string.IsNullOrEmpty(value)) return "(empty)";
+            return value;
+        }
+
+        IMyShipController FindOccupied()
+        {
+            IMyShipController any = null;
+            IMyShipController pit = null;
+            for (int i = 0; i < _blocks.Controllers.Count; i++)
+            {
+                IMyShipController c = _blocks.Controllers[i];
+                if (c == null || c.Closed || !c.IsUnderControl) continue;
+                if (any == null) any = c;
+                if (pit == null && (c is IMyCockpit)) pit = c;
+            }
+            if (pit != null) return pit;
+            return any;
+        }
+
+        // A spare main cockpit locks this seat. ControlThrusters stays on; turning it off drops dampeners.
+        void HoldMenuSeat(IMyShipController occupied)
+        {
+            _heldCount = 0;
+            IMyShipController sparePit = null;
+            IMyShipController spareRemote = null;
+            for (int i = 0; i < _blocks.Controllers.Count; i++)
+            {
+                IMyShipController c = _blocks.Controllers[i];
+                if (c == null || c.Closed || c.IsUnderControl) continue;
+                if (occupied != null && c.EntityId == occupied.EntityId) continue;
+                if (c.IsMainCockpit) return;
+                if (c is IMyCockpit)
+                {
+                    if (sparePit == null) sparePit = c;
+                }
+                else if (spareRemote == null)
+                    spareRemote = c;
+            }
+            IMyShipController spare = sparePit != null ? sparePit : spareRemote;
+            if (spare == null || spare.IsMainCockpit) return;
+            spare.SetValueBool("MainCockpit", true);
+            _heldIds[0] = spare.EntityId;
+            _heldCount = 1;
+        }
+
+        void ReleaseHeldMain()
+        {
+            for (int i = 0; i < _heldCount; i++)
+            {
+                IMyTerminalBlock block = GridTerminalSystem.GetBlockWithId(_heldIds[i]);
+                IMyShipController c = block as IMyShipController;
+                if (c != null && !c.Closed)
+                    c.SetValueBool("MainCockpit", false);
+                _heldIds[i] = 0;
+            }
+            _heldCount = 0;
+        }
+
+        bool MoveHeld()
+        {
+            long id = _releaseSeatId != 0 ? _releaseSeatId : _menuSeatId;
+            IMyShipController c = null;
+            if (id != 0)
+            {
+                IMyTerminalBlock block = GridTerminalSystem.GetBlockWithId(id);
+                c = block as IMyShipController;
+                if (c != null && (c.Closed || !c.IsUnderControl))
+                    c = null;
+            }
+            if (c == null)
+                c = FindOccupied();
+            if (c == null) return false;
+            double mx = c.MoveIndicator.X;
+            double my = c.MoveIndicator.Y;
+            double mz = c.MoveIndicator.Z;
+            double roll = c.RollIndicator;
+            if (mx < 0) mx = -mx;
+            if (my < 0) my = -my;
+            if (mz < 0) mz = -mz;
+            if (roll < 0) roll = -roll;
+            return mx > 0.1 || my > 0.1 || mz > 0.1 || roll > 0.1;
+        }
+
+        void EnsureSeatMenu(IMyTerminalBlock seat)
+        {
+            if (seat == null) return;
+            string data = seat.CustomData ?? "";
+            _seatIni.Clear();
+            if (data.Trim().Length > 0)
+            {
+                MyIniParseResult res;
+                if (!_seatIni.TryParse(data, out res)) return;
+            }
+            if (_seatIni.ContainsKey(SeatSec, "Menu")) return;
+            _seatIni.Set(SeatSec, "Menu", "-1");
+            seat.CustomData = _seatIni.ToString();
+        }
+
+        int MenuSurfaceIndex(IMyTerminalBlock seat)
+        {
+            IMyTextSurfaceProvider sp = seat as IMyTextSurfaceProvider;
+            if (sp == null || sp.SurfaceCount <= 0) return -1;
+            int count = sp.SurfaceCount;
+            int slot = ReadMenuSlot(seat.CustomData, count);
+            if (slot == -2) return -1;
+            if (slot >= 0) return slot;
+            if (count <= 1) return 0;
+            int lcd1 = ReadLcd1(seat.CustomData, count, true);
+            if (lcd1 < 0) lcd1 = ReadLcd1(seat.CustomData, count, false);
+            if (lcd1 >= 0) return lcd1;
+            return 0;
+        }
+
+        int ReadMenuSlot(string data, int count)
+        {
+            _seatIni.Clear();
+            MyIniParseResult res;
+            if (string.IsNullOrEmpty(data) || !_seatIni.TryParse(data, out res)) return -1;
+            if (!_seatIni.ContainsKey(SeatSec, "Menu")) return -1;
+            string v = _seatIni.Get(SeatSec, "Menu").ToString("").Trim();
+            int n;
+            if (v.Length == 0 || !int.TryParse(v, out n)) return -2;
+            if (n == -1) return -1;
+            if (n < 0 || n >= count) return -2;
+            return n;
+        }
+
+        // ownSectionOnly: [AMSM] LCD1. Otherwise the first LCD1 key in any other section (e.g. [Flight Systems]).
+        int ReadLcd1(string data, int count, bool ownSectionOnly)
+        {
+            _seatIni.Clear();
+            MyIniParseResult res;
+            if (string.IsNullOrEmpty(data) || !_seatIni.TryParse(data, out res)) return -1;
+            if (ownSectionOnly)
+                return ParseLcd1(_seatIni, SeatSec, count);
+            _seatSecs.Clear();
+            _seatIni.GetSections(_seatSecs);
+            for (int i = 0; i < _seatSecs.Count; i++)
+            {
+                if (string.Equals(_seatSecs[i], SeatSec, StringComparison.OrdinalIgnoreCase)) continue;
+                int n = ParseLcd1(_seatIni, _seatSecs[i], count);
+                if (n >= 0) return n;
+            }
+            return -1;
+        }
+
+        static int ParseLcd1(MyIni ini, string sec, int count)
+        {
+            if (!ini.ContainsKey(sec, "LCD1")) return -1;
+            string v = ini.Get(sec, "LCD1").ToString("").Trim();
+            int n;
+            if (v.Length == 0 || !int.TryParse(v, out n)) return -1;
+            if (n < 0 || n >= count) return -1;
+            return n;
+        }
+
+        void TakeSnap(IMyTerminalBlock seat, int index)
+        {
+            IMyTextSurfaceProvider sp = seat as IMyTextSurfaceProvider;
+            if (sp == null || index < 0 || index >= sp.SurfaceCount) return;
+            IMyTextSurface s = sp.GetSurface(index);
+            if (s == null) return;
+            _snapId = seat.EntityId;
+            _snapIdx = index;
+            _snapCt = (int)s.ContentType;
+            _snapAlign = (int)s.Alignment;
+            _snapSize = s.FontSize;
+            _snapFontC = s.FontColor;
+            _snapBgC = s.BackgroundColor;
+            _snapScriptFg = s.ScriptForegroundColor;
+            _snapScriptBg = s.ScriptBackgroundColor;
+            string font = s.Font ?? "";
+            if (font.Length > 64) font = font.Substring(0, 64);
+            _snapFont = font;
+            string script = s.Script ?? "";
+            if (script.Length > 80) script = script.Substring(0, 80);
+            _snapScript = script;
+            string text = s.GetText() ?? "";
+            if (text.Length > 1500) text = text.Substring(0, 1500);
+            _snapText = text;
+            _snapValid = true;
+        }
+
+        void RestoreMenuSnap()
+        {
+            if (!_snapValid) return;
+            IMyTerminalBlock block = GridTerminalSystem.GetBlockWithId(_snapId);
+            IMyTextSurfaceProvider sp = block as IMyTextSurfaceProvider;
+            if (sp == null || _snapIdx < 0 || _snapIdx >= sp.SurfaceCount) return;
+            IMyTextSurface s = sp.GetSurface(_snapIdx);
+            if (s == null) return;
+            if (_snapFont.Length > 0) s.Font = _snapFont;
+            s.FontSize = _snapSize > 0.01f ? _snapSize : 1f;
+            s.FontColor = _snapFontC;
+            s.BackgroundColor = _snapBgC;
+            int align = _snapAlign;
+            if (align < 0 || align > 2) align = 0;
+            s.Alignment = (TextAlignment)align;
+            s.ScriptForegroundColor = _snapScriptFg;
+            s.ScriptBackgroundColor = _snapScriptBg;
+            s.Script = _snapScript ?? "";
+            s.WriteText(_snapText ?? "");
+            int ct = _snapCt;
+            if (ct < 0 || ct > 2) ct = 0;
+            s.ContentType = (ContentType)ct;
+            if (ct == (int)ContentType.SCRIPT && (_snapScript == null || _snapScript.Length == 0))
+            {
+                MySpriteDrawFrame frame = s.DrawFrame();
+                frame.Dispose();
+            }
+        }
+
+        bool LoadSnapLine(string line)
+        {
+            string[] p = line.Split('|');
+            if (p.Length < 24) return false;
+            long id;
+            int idx;
+            int ct;
+            int align;
+            double size;
+            if (!AmsProtocol.TryParseLong(p[1], out id)) return false;
+            if (!AmsProtocol.TryParseInt(p[2], out idx)) return false;
+            if (!AmsProtocol.TryParseInt(p[3], out ct)) return false;
+            if (!AmsProtocol.TryParseInt(p[4], out align)) return false;
+            if (!AmsProtocol.TryParseDouble(p[5], out size)) return false;
+            Color font;
+            Color bg;
+            Color scriptFg;
+            Color scriptBg;
+            if (!ParseColor(p, 6, out font)) return false;
+            if (!ParseColor(p, 10, out bg)) return false;
+            if (!ParseColor(p, 14, out scriptFg)) return false;
+            if (!ParseColor(p, 18, out scriptBg)) return false;
+            _snapId = id;
+            _snapIdx = idx;
+            _snapCt = ct;
+            _snapAlign = align;
+            _snapSize = (float)size;
+            _snapFontC = font;
+            _snapBgC = bg;
+            _snapScriptFg = scriptFg;
+            _snapScriptBg = scriptBg;
+            _snapFont = Unesc(p[22]);
+            _snapScript = Unesc(p[23]);
+            _snapValid = true;
+            return true;
+        }
+
+        void AppendMenuSnap(StringBuilder sb)
+        {
+            if (!_snapValid) return;
+            sb.Append("N|").Append(_snapId).Append('|').Append(_snapIdx).Append('|')
+              .Append(_snapCt).Append('|').Append(_snapAlign).Append('|')
+              .Append(AmsProtocol.FmtD(_snapSize)).Append('|');
+            AppendColor(sb, _snapFontC);
+            sb.Append('|');
+            AppendColor(sb, _snapBgC);
+            sb.Append('|');
+            AppendColor(sb, _snapScriptFg);
+            sb.Append('|');
+            AppendColor(sb, _snapScriptBg);
+            sb.Append('|').Append(Esc(_snapFont)).Append('|').Append(Esc(_snapScript)).Append('\n');
+            sb.Append("Z|").Append(Esc(_snapText)).Append('\n');
+        }
+
+        static void AppendColor(StringBuilder sb, Color c)
+        {
+            sb.Append(c.R).Append('|').Append(c.G).Append('|').Append(c.B).Append('|').Append(c.A);
+        }
+
+        static bool ParseColor(string[] p, int i, out Color c)
+        {
+            c = Color.Black;
+            int r;
+            int g;
+            int b;
+            int a;
+            if (p.Length < i + 4) return false;
+            if (!AmsProtocol.TryParseInt(p[i], out r)) return false;
+            if (!AmsProtocol.TryParseInt(p[i + 1], out g)) return false;
+            if (!AmsProtocol.TryParseInt(p[i + 2], out b)) return false;
+            if (!AmsProtocol.TryParseInt(p[i + 3], out a)) return false;
+            if (r < 0) r = 0;
+            if (g < 0) g = 0;
+            if (b < 0) b = 0;
+            if (a < 0) a = 0;
+            if (r > 255) r = 255;
+            if (g > 255) g = 255;
+            if (b > 255) b = 255;
+            if (a > 255) a = 255;
+            c = new Color(r, g, b, a);
+            return true;
+        }
+
+        static string Esc(string s)
+        {
+            if (string.IsNullOrEmpty(s)) return "";
+            StringBuilder sb = new StringBuilder(s.Length + 8);
+            for (int i = 0; i < s.Length; i++)
+            {
+                char c = s[i];
+                if (c == '~') sb.Append("~t");
+                else if (c == '|') sb.Append("~p");
+                else if (c == '\n') sb.Append("~n");
+                else if (c == '\r') sb.Append("~r");
+                else sb.Append(c);
+            }
+            return sb.ToString();
+        }
+
+        static string Unesc(string s)
+        {
+            if (string.IsNullOrEmpty(s)) return "";
+            StringBuilder sb = new StringBuilder(s.Length);
+            for (int i = 0; i < s.Length; i++)
+            {
+                char c = s[i];
+                if (c != '~' || i + 1 >= s.Length)
+                {
+                    sb.Append(c);
+                    continue;
+                }
+                char d = s[++i];
+                if (d == 't') sb.Append('~');
+                else if (d == 'p') sb.Append('|');
+                else if (d == 'n') sb.Append('\n');
+                else if (d == 'r') sb.Append('\r');
+                else
+                {
+                    sb.Append('~');
+                    sb.Append(d);
+                }
+            }
+            return sb.ToString();
+        }
+
+        void DrawMenuSprites(IMyTextSurface surf, bool flush)
+        {
+            BeginScript(surf);
+            BuildMenuRows();
+            Vector2 view;
+            Vector2 area;
+            Viewport(surf, out view, out area);
+            _sb2.Clear();
+            _sb2.Append("AMSM  ").Append(MenuPageName(_menuPage));
+            if (_menuPage == 1)
+                _sb2.Append("  step ").Append(QuotaStepLabel());
+            string head = _sb2.ToString();
+            float pad = Math.Max(4f, Math.Min(area.X, area.Y) * 0.02f);
+            float headMax = Math.Min(area.Y * 0.1f, 32f);
+            float headSc = FitText(surf, head, "Debug", area.X - pad * 2f, headMax, 1.1f);
+            Vector2 headSz = Measure(surf, head, "Debug", headSc);
+            string hint = "up down left right apply back page";
+            float hintSc = FitText(surf, hint, "Debug", area.X - pad * 2f, 22f, 0.7f);
+            Vector2 hintSz = Measure(surf, hint, "Debug", hintSc);
+            MySpriteDrawFrame frame = surf.DrawFrame();
+            try
+            {
+                if (flush)
+                    frame.Add(new MySprite());
+                frame.Add(new MySprite(SpriteType.TEXTURE, "SquareSimple", view + area * 0.5f, area, Color.Black));
+                frame.Add(new MySprite(SpriteType.TEXT, head, view + new Vector2(pad, pad * 0.4f), new Vector2(area.X - pad * 2f, headSz.Y), Color.White, "Debug", TextAlignment.LEFT, headSc));
+                float hintY = area.Y - hintSz.Y - pad * 0.4f;
+                frame.Add(new MySprite(SpriteType.TEXT, hint, view + new Vector2(pad, hintY), new Vector2(area.X - pad * 2f, hintSz.Y), new Color(160, 160, 170), "Debug", TextAlignment.LEFT, hintSc));
+                float top = pad * 0.4f + headSz.Y + pad * 0.5f;
+                float bodyH = hintY - top - pad;
+                if (bodyH < 24f) bodyH = 24f;
+                int n = _menuRows.Count;
+                if (n == 0) return;
+                int fit = n;
+                float tileH = (bodyH - pad * (fit - 1)) / fit;
+                if (tileH > 48f) tileH = 48f;
+                if (tileH < 22f)
+                {
+                    tileH = 22f;
+                    fit = (int)((bodyH + pad) / (tileH + pad));
+                    if (fit < 1) fit = 1;
+                    if (fit > n) fit = n;
+                }
+                int start = 0;
+                if (n > fit)
+                {
+                    start = _menuRow - (fit / 2);
+                    if (start < 0) start = 0;
+                    if (start > n - fit) start = n - fit;
+                }
+                float tileW = area.X - pad * 2f;
+                if (tileW < 8f) tileW = 8f;
+                for (int i = 0; i < fit; i++)
+                {
+                    int idx = start + i;
+                    MenuRow row = _menuRows[idx];
+                    Vector2 tl = view + new Vector2(pad, top + i * (tileH + pad));
+                    Color bar = idx == _menuRow ? new Color(80, 200, 220) : new Color(70, 80, 96);
+                    string val = row.Value ?? "";
+                    DrawCard(ref frame, surf, tl, tileW, tileH, bar, row.Label, val, "", "");
+                }
+            }
+            finally
+            {
+                frame.Dispose();
+            }
+        }
+    }
+}

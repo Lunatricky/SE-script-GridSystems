@@ -31,6 +31,9 @@ A two-script autonomous mining system for small-grid miners docked to a mothersh
 - `status` — Refresh status display.
 - `reload` — Rescan mothership blocks.
 - `reset` — Clear stored target and worker registry.
+- `menu` — Open or close the seat menu. The first open from a seat writes `[AMSM] Menu=-1` on that seat when the key is missing.
+- `text` — Toggle sprite panels and plain text. Echoes `Text` or `Sprites`.
+- `up` `down` `left` `right` `apply` `back` `page` — Move the menu, change the selected value, run the row, or change page.
 
 ### AMSW (Worker)
 - `status` — Refresh status display.
@@ -43,7 +46,12 @@ A two-script autonomous mining system for small-grid miners docked to a mothersh
 ## Optional Custom Data (`MyIni`)
 
 Both scripts work out of the box with empty Custom Data (and seed defaults automatically). Optional overrides:
-- **AMSM** `[AMSM]`: `ChannelTag`, `ScanRange`, `MaxDepth`, `StandoffDist`, `TxTicks`, `BeaconIntervalTicks`, `MotherClearanceMargin`
-- **AMSM** `[Tags]`: `Reference`, `Camera` (default `[AMS]`), `Connector`, `Lcd` (tagged-only, default `[AMS]`), `Sound` (tagged-only, default `[AMS]`)
+- **AMSM** `[AMSM Comms]`: `ChannelTag`, `TxTicks` (default `12`), `BeaconIntervalTicks` (default `75`)
+- **AMSM** `[AMSM Scan & Job]`: `ScanRange` (default `2000`), `MaxChargeDist`, `MaxDepth`, `StandoffDist`
+- **AMSM** `[AMSM Docking]`: `MotherClearanceMargin` (default `18`)
+- **AMSM** `[AMSM Tags]`: `Reference`, `Camera` (default `[AMS]`), `Connector`, `Lcd` (tagged-only, default `[AMS]`), `Sound` (tagged-only, default `[AMS]`), `Quota` (tagged-only, default `[AMS Quota]`)
+- **AMSM** `[AMSM Display]`: `Text Panels` (default `false`; false draws sprites, true draws one left-aligned text column)
+- **AMSM** `[AMSM Quotas]`: `Stone`, `Iron`, `Nickel`, `Cobalt`, `Magnesium`, `Silicon`, `Silver`, `Gold`, `Platinum`, `Uranium` (ingots, default `0` = no quota)
+- **AMSM** `[AMSM Catalog]`: `Catalog` (default `true`; vein GPS marks are stored in the program Storage, not Custom Data)
 - **AMSW** `[AMSW]`: `ChannelTag`, `TxTicks`, `CruiseSpeed` (default `20` m/s near asteroid), `OpenSpaceSpeed` (default `80` m/s when `> AsteroidClearDist` from asteroid and outside mothership OBB), `InsideObbMaxSpeed` (default `3.5` m/s inside mothership OBB), `MineSpeed` (default `0.3` m/s, range `0.1`-`4`; single dig speed for boring and mining), `BackoutSpeed`, `HoverClearance` (default `25` m + miner radius outside mothership OBB face; falls back to `HoverDist` = `50` m without OBB), `ShadowMinClearance` (default `40` m), `ShadowMaxClearance` (default `150` m), `AsteroidClearDist` (default `150` m), `HullMargin` (default `5` m), `SensorMargin` (default `4` m), `DepleteDist`, `DrillFullPct`, `LowBattPct`, `LowH2Pct`, `ResumeCargoPct` (default `5` %), `ResumeBattPct` (default `80` %), `ResumeH2Pct` (default `80` %), `ShaftSpacing`, `MaxDockMotherSpeed`, `MaxDockMotherAngSpeed`, `MaxDockMotherAccel`, `DockSettleTicks`
 - **AMSW** `[Tags]`: `Reference`, `Sensor`, `DockConnector`, `Ejector`, `Drill`, `Cargo`, `Lcd` (tagged-only, default `[AMS]`), `Ignore` (default `ignore`)

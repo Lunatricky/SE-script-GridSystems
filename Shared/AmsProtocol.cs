@@ -48,6 +48,42 @@ namespace IngameScript
             return int.TryParse(s, out v);
         }
 
+        // Bit order is shared. 0 Stone, 1 Iron, 2 Nickel, 3 Cobalt, 4 Magnesium, 5 Silicon, 6 Silver, 7 Gold, 8 Platinum, 9 Uranium.
+        public const int OreCount = 10;
+
+        public static string OreName(int index)
+        {
+            switch (index)
+            {
+                case 0: return "Stone";
+                case 1: return "Iron";
+                case 2: return "Nickel";
+                case 3: return "Cobalt";
+                case 4: return "Magnesium";
+                case 5: return "Silicon";
+                case 6: return "Silver";
+                case 7: return "Gold";
+                case 8: return "Platinum";
+                case 9: return "Uranium";
+                default: return "Ore";
+            }
+        }
+
+        public static int OreIndex(string subtype)
+        {
+            if (subtype == "Stone") return 0;
+            if (subtype == "Iron") return 1;
+            if (subtype == "Nickel") return 2;
+            if (subtype == "Cobalt") return 3;
+            if (subtype == "Magnesium") return 4;
+            if (subtype == "Silicon") return 5;
+            if (subtype == "Silver") return 6;
+            if (subtype == "Gold") return 7;
+            if (subtype == "Platinum") return 8;
+            if (subtype == "Uranium") return 9;
+            return -1;
+        }
+
         public static bool TryVec(string[] p, int i, out Vector3D v)
         {
             v = Vector3D.Zero;
@@ -298,12 +334,12 @@ namespace IngameScript
 
         public static string EncodeStat(
             int seq, long workerGridId, int stateCode, int rtbCode, int shaftIdx, double depthM, int drillPct, int battPct, int h2Pct,
-            Vector3D pos, Vector3D vel, double minerRadius, int wantDock)
+            Vector3D pos, Vector3D vel, double minerRadius, int wantDock, int oreMask)
         {
             return MsgStat + "|" + seq + "|" + workerGridId + "|" + stateCode + "|" + rtbCode + "|" + shaftIdx + "|" + FmtD(depthM) + "|" + drillPct + "|" + battPct + "|" + h2Pct + "|"
                 + FmtD(pos.X) + "|" + FmtD(pos.Y) + "|" + FmtD(pos.Z) + "|"
                 + FmtD(vel.X) + "|" + FmtD(vel.Y) + "|" + FmtD(vel.Z) + "|"
-                + FmtD(minerRadius) + "|" + wantDock;
+                + FmtD(minerRadius) + "|" + wantDock + "|" + oreMask;
         }
 
         public static string EncodeDockReq(int seq, long workerGridId, int rtbCode)

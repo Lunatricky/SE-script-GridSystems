@@ -153,6 +153,24 @@ namespace IngameScript
                 return;
             }
 
+            if (cmd == "menu")
+            {
+                ToggleMenu();
+                return;
+            }
+
+            if (cmd == "text")
+            {
+                ToggleTextPanels();
+                return;
+            }
+
+            if (cmd == "up" || cmd == "down" || cmd == "left" || cmd == "right" || cmd == "apply" || cmd == "back" || cmd == "page")
+            {
+                MenuCommand(cmd);
+                return;
+            }
+
             _lastAction = "Unknown cmd: " + cmd;
             _displayDirty = true;
         }

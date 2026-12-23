@@ -44,6 +44,41 @@ namespace IngameScript
         public int OpenCount { get { return _frontier.Count + _assigned.Count; } }
         public bool HasFrame { get { return DigDir.LengthSquared() > 0.5; } }
 
+        // Shaft mouth in world space. Same axes as the worker vein planner.
+        public Vector3D CellWorld(int q, int r)
+        {
+            if (DigDir.LengthSquared() < 0.25)
+                return Origin;
+            double x;
+            double y;
+            if (Hex)
+            {
+                x = SpacingX * (q + 0.5 * r);
+                y = SpacingY * 0.8660254 * r;
+            }
+            else
+            {
+                x = SpacingX * q;
+                y = SpacingY * r;
+            }
+            Vector3D dig = Vector3D.Normalize(DigDir);
+            Vector3D up = UpHint;
+            if (up.LengthSquared() > 1e-4)
+            {
+                Vector3D proj = up - dig * Vector3D.Dot(up, dig);
+                if (proj.LengthSquared() > 1e-4)
+                {
+                    Vector3D upAxis = Vector3D.Normalize(proj);
+                    Vector3D rightAxis = Vector3D.Normalize(Vector3D.Cross(dig, upAxis));
+                    return Origin + rightAxis * x + upAxis * y;
+                }
+            }
+            Vector3D upRef = Math.Abs(Vector3D.Dot(dig, Vector3D.Up)) < 0.9 ? Vector3D.Up : Vector3D.Right;
+            Vector3D right = Vector3D.Normalize(Vector3D.Cross(dig, upRef));
+            Vector3D fallbackUp = Vector3D.Normalize(Vector3D.Cross(right, dig));
+            return Origin + right * x + fallbackUp * y;
+        }
+
         public bool HasOpenWork()
         {
             return _frontier.Count > 0 || _assigned.Count > 0;
