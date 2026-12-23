@@ -54,7 +54,7 @@ namespace IngameScript
 
             if (arg == "reload")
             {
-                string seeded = _cfg.LoadOrSeed(Me.CustomData); if (seeded != null) Me.CustomData = seeded;
+                _cfg.SyncCustomData(Me);
                 _blocks.Scan(GridTerminalSystem, Me, _cfg);
                 _displayDirty = true;
                 return;

@@ -19,7 +19,7 @@ namespace IngameScript
 
         public Program()
         {
-            string seeded = _cfg.LoadOrSeed(Me.CustomData); if (seeded != null) Me.CustomData = seeded;
+            _cfg.SyncCustomData(Me);
             _tx.DefaultTicks = _cfg.TxTicks;
             _alert = _blocks.Scan(GridTerminalSystem, Me, _cfg);
             bool capturedAny = false;

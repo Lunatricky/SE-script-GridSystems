@@ -1,13 +1,23 @@
-using System.Text;
+using System;
+using System.Collections.Generic;
+using Sandbox.ModAPI.Ingame;
 using VRage.Game.ModAPI.Ingame.Utilities;
 
 namespace IngameScript
 {
     sealed class WorkerSettings
     {
+        const string HeaderPrefix = "AMSW: ";
         const string Sec = "AMSW";
-        const string TagSec = "Tags";
+        const string TagSec = "AMSW Tags";
+        const string LegacyTagSec = "Tags";
+
         readonly MyIni _ini = new MyIni();
+        readonly List<string> _snapSec = new List<string>(48);
+        readonly List<string> _snapKey = new List<string>(48);
+        readonly List<string> _snapVal = new List<string>(48);
+        readonly List<string> _secBuf = new List<string>(16);
+        readonly List<MyIniKey> _keyBuf = new List<MyIniKey>(48);
 
         public string ChannelTag = AmsProtocol.DefaultTag;
         public string ReferenceTag = "";
@@ -23,7 +33,7 @@ namespace IngameScript
         public double CruiseSpeed = 20.0;
         public double OpenSpaceSpeed = 80.0;
         public double InsideObbMaxSpeed = 3.5;
-                public double MineSpeed = 0.3;
+        public double MineSpeed = 0.3;
         public double RockApproachSpeed = 6.0;
         public double ClearSpeed = 1.2;
         public double ClearMargin = 0.0;
@@ -78,8 +88,8 @@ namespace IngameScript
             CruiseSpeed = 20.0;
             OpenSpaceSpeed = 80.0;
             InsideObbMaxSpeed = 3.5;
-                        MineSpeed = 0.3;
-                        RockApproachSpeed = 6.0;
+            MineSpeed = 0.3;
+            RockApproachSpeed = 6.0;
             ClearSpeed = 1.2;
             ClearMargin = 0.0;
             BackoutSpeed = 3.0;
@@ -115,78 +125,61 @@ namespace IngameScript
             SensorMargin = 4.0;
         }
 
-        public string LoadOrSeed(string customData)
+        public void SyncCustomData(IMyProgrammableBlock me)
         {
-            if (string.IsNullOrEmpty(customData) || customData.Trim().Length == 0)
-            {
-                ResetDefaults();
-                BadCustomData = false;
-                return BuildDefaultIni();
-            }
-            Load(customData);
-            return null;
-        }
-
-        public string BuildDefaultIni()
-        {
-            StringBuilder sb = new StringBuilder(640);
-            sb.AppendLine("[AMSW]");
-            sb.AppendLine("ChannelTag=" + AmsProtocol.DefaultTag);
-            sb.AppendLine("CruiseSpeed=20");
-            sb.AppendLine("OpenSpaceSpeed=80");
-            sb.AppendLine("InsideObbMaxSpeed=3.5");
-                        sb.AppendLine("MineSpeed=0.3");
-                        sb.AppendLine("RockApproachSpeed=6");
-            sb.AppendLine("ClearSpeed=1.2");
-            sb.AppendLine("ClearMargin=0");
-            sb.AppendLine("BackoutSpeed=3");
-            sb.AppendLine("ShaftThrustCapPct=25");
-            sb.AppendLine("ShaftMaxAccel=2.5");
-            sb.AppendLine("HoverClearance=25");
-            sb.AppendLine("ShadowMinClearance=40");
-            sb.AppendLine("ShadowMaxClearance=150");
-            sb.AppendLine("AsteroidClearDist=150");
-            sb.AppendLine("DepleteDist=3");
-            sb.AppendLine("StoneOnlyDist=1.5");
-            sb.AppendLine("MaxStonePct=70");
-            sb.AppendLine("StuckSec=20");
-            sb.AppendLine("DrillFullPct=95");
-            sb.AppendLine("LowBattPct=20");
-            sb.AppendLine("LowH2Pct=20");
-            sb.AppendLine("ResumeCargoPct=5");
-            sb.AppendLine("ResumeBattPct=80");
-            sb.AppendLine("ResumeH2Pct=80");
-            sb.AppendLine("MaxShafts=19");
-            sb.AppendLine("SensorMargin=4");
-            sb.AppendLine("HullMargin=5");
-            sb.AppendLine();
-            sb.AppendLine("[Tags]");
-            sb.AppendLine("Reference=");
-            sb.AppendLine("Sensor=");
-            sb.AppendLine("DockConnector=");
-            sb.AppendLine("Ejector=");
-            sb.AppendLine("Drill=");
-            sb.AppendLine("Cargo=");
-            sb.AppendLine("Lcd=[AMS]");
-            sb.AppendLine("Ignore=ignore");
-            return sb.ToString();
-        }
-
-        public void Load(string customData)
-        {
+            if (me == null) return;
             ResetDefaults();
             BadCustomData = false;
-            if (string.IsNullOrEmpty(customData) || customData.Trim().Length == 0)
-                return;
 
-            MyIniParseResult res;
-            _ini.Clear();
-            if (!_ini.TryParse(customData, out res))
+            string raw = me.CustomData ?? "";
+            string trimmed = raw.Trim();
+            string endContent = "";
+            bool hasSnap = false;
+            bool migrateLegacyTags = false;
+
+            if (trimmed.Length > 0)
             {
-                BadCustomData = true;
-                return;
+                MyIniParseResult res;
+                _ini.Clear();
+                if (_ini.TryParse(raw, out res))
+                {
+                    SnapshotIni();
+                    endContent = _ini.EndContent ?? "";
+                    hasSnap = true;
+                    migrateLegacyTags = _ini.ContainsSection(Sec) && _ini.ContainsSection(LegacyTagSec);
+                    ReadFromParsed(migrateLegacyTags);
+                }
+                else
+                {
+                    bool mentionsOwned = raw.IndexOf("[" + Sec + "]", StringComparison.OrdinalIgnoreCase) >= 0
+                        || raw.IndexOf("[" + TagSec + "]", StringComparison.OrdinalIgnoreCase) >= 0;
+                    if (mentionsOwned)
+                    {
+                        BadCustomData = true;
+                        return;
+                    }
+                    // Foreign non-INI content from another script: preserve verbatim after ---
+                    endContent = raw;
+                }
             }
 
+            _ini.Clear();
+            WriteOwned(hasSnap, migrateLegacyTags);
+            if (hasSnap) WriteForeign(migrateLegacyTags);
+            if (!string.IsNullOrEmpty(endContent)) _ini.EndContent = endContent;
+
+            string body = _ini.ToString();
+            if (body.Length == 0 || body[body.Length - 1] != '
+') body += "
+";
+            string written = "[" + HeaderPrefix + me.EntityId + " ]
+
+" + body;
+            if (raw != written) me.CustomData = written;
+        }
+
+        void ReadFromParsed(bool migrateLegacyTags)
+        {
             if (_ini.ContainsSection(Sec))
             {
                 string tag = _ini.Get(Sec, "ChannelTag").ToString(ChannelTag).Trim();
@@ -245,6 +238,8 @@ namespace IngameScript
                 if (dd >= 1.5 && dd <= 30) DepleteDist = dd;
                 double sod = _ini.Get(Sec, "StoneOnlyDist").ToDouble(StoneOnlyDist);
                 if (sod >= 0.5 && sod <= 15) StoneOnlyDist = sod;
+                double msp = _ini.Get(Sec, "MaxStonePct").ToDouble(MaxStonePct);
+                if (msp >= 30 && msp <= 100) MaxStonePct = msp;
                 double ss = _ini.Get(Sec, "StuckSec").ToDouble(StuckSec);
                 if (ss >= 5 && ss <= 120) StuckSec = ss;
 
@@ -291,24 +286,136 @@ namespace IngameScript
                 if (sm >= 1 && sm <= 20) SensorMargin = sm;
             }
 
-            if (_ini.ContainsSection(TagSec))
+            if (migrateLegacyTags) ReadTagsSection(LegacyTagSec);
+            if (_ini.ContainsSection(TagSec)) ReadTagsSection(TagSec);
+        }
+
+        void ReadTagsSection(string sec)
+        {
+            if (_ini.ContainsKey(sec, "Reference")) ReferenceTag = _ini.Get(sec, "Reference").ToString("").Trim();
+            if (_ini.ContainsKey(sec, "Sensor")) SensorTag = _ini.Get(sec, "Sensor").ToString("").Trim();
+            if (_ini.ContainsKey(sec, "DockConnector")) DockConnectorTag = _ini.Get(sec, "DockConnector").ToString("").Trim();
+            if (_ini.ContainsKey(sec, "Ejector")) EjectorTag = _ini.Get(sec, "Ejector").ToString("").Trim();
+            if (_ini.ContainsKey(sec, "Drill")) DrillTag = _ini.Get(sec, "Drill").ToString("").Trim();
+            if (_ini.ContainsKey(sec, "Cargo")) CargoTag = _ini.Get(sec, "Cargo").ToString("").Trim();
+            if (_ini.ContainsKey(sec, "Lcd")) LcdTag = _ini.Get(sec, "Lcd").ToString("").Trim();
+            if (_ini.ContainsKey(sec, "Ignore")) IgnoreTag = _ini.Get(sec, "Ignore").ToString("").Trim();
+        }
+
+        void WriteOwned(bool hasSnap, bool migrateLegacyTags)
+        {
+            SetKept(Sec, "ChannelTag", ChannelTag, hasSnap, false);
+            SetKept(Sec, "CruiseSpeed", AmsProtocol.FmtD(CruiseSpeed), hasSnap, false);
+            SetKept(Sec, "OpenSpaceSpeed", AmsProtocol.FmtD(OpenSpaceSpeed), hasSnap, false);
+            SetKept(Sec, "InsideObbMaxSpeed", AmsProtocol.FmtD(InsideObbMaxSpeed), hasSnap, false);
+            SetKept(Sec, "MineSpeed", AmsProtocol.FmtD(MineSpeed), hasSnap, false);
+            SetKept(Sec, "RockApproachSpeed", AmsProtocol.FmtD(RockApproachSpeed), hasSnap, false);
+            SetKept(Sec, "ClearSpeed", AmsProtocol.FmtD(ClearSpeed), hasSnap, false);
+            SetKept(Sec, "ClearMargin", AmsProtocol.FmtD(ClearMargin), hasSnap, false);
+            SetKept(Sec, "BackoutSpeed", AmsProtocol.FmtD(BackoutSpeed), hasSnap, false);
+            SetKept(Sec, "ShaftThrustCapPct", AmsProtocol.FmtD(ShaftThrustCapPct), hasSnap, false);
+            SetKept(Sec, "ShaftMaxAccel", AmsProtocol.FmtD(ShaftMaxAccel), hasSnap, false);
+            SetKept(Sec, "HoverClearance", AmsProtocol.FmtD(HoverClearance), hasSnap, false);
+            SetKept(Sec, "ShadowMinClearance", AmsProtocol.FmtD(ShadowMinClearance), hasSnap, false);
+            SetKept(Sec, "ShadowMaxClearance", AmsProtocol.FmtD(ShadowMaxClearance), hasSnap, false);
+            SetKept(Sec, "AsteroidClearDist", AmsProtocol.FmtD(AsteroidClearDist), hasSnap, false);
+            SetKept(Sec, "DepleteDist", AmsProtocol.FmtD(DepleteDist), hasSnap, false);
+            SetKept(Sec, "StoneOnlyDist", AmsProtocol.FmtD(StoneOnlyDist), hasSnap, false);
+            SetKept(Sec, "MaxStonePct", AmsProtocol.FmtD(MaxStonePct), hasSnap, false);
+            SetKept(Sec, "StuckSec", AmsProtocol.FmtD(StuckSec), hasSnap, false);
+            SetKept(Sec, "DrillFullPct", AmsProtocol.FmtD(DrillFullPct), hasSnap, false);
+            SetKept(Sec, "LowBattPct", AmsProtocol.FmtD(LowBattPct), hasSnap, false);
+            SetKept(Sec, "LowH2Pct", AmsProtocol.FmtD(LowH2Pct), hasSnap, false);
+            SetKept(Sec, "ResumeCargoPct", AmsProtocol.FmtD(ResumeCargoPct), hasSnap, false);
+            SetKept(Sec, "ResumeBattPct", AmsProtocol.FmtD(ResumeBattPct), hasSnap, false);
+            SetKept(Sec, "ResumeH2Pct", AmsProtocol.FmtD(ResumeH2Pct), hasSnap, false);
+            SetKept(Sec, "MaxShafts", MaxShafts.ToString(), hasSnap, false);
+            SetKept(Sec, "SensorMargin", AmsProtocol.FmtD(SensorMargin), hasSnap, false);
+            SetKept(Sec, "HullMargin", AmsProtocol.FmtD(MotherSafetyMargin), hasSnap, false);
+
+            SetKept(TagSec, "Reference", ReferenceTag, hasSnap, migrateLegacyTags);
+            SetKept(TagSec, "Sensor", SensorTag, hasSnap, migrateLegacyTags);
+            SetKept(TagSec, "DockConnector", DockConnectorTag, hasSnap, migrateLegacyTags);
+            SetKept(TagSec, "Ejector", EjectorTag, hasSnap, migrateLegacyTags);
+            SetKept(TagSec, "Drill", DrillTag, hasSnap, migrateLegacyTags);
+            SetKept(TagSec, "Cargo", CargoTag, hasSnap, migrateLegacyTags);
+            SetKept(TagSec, "Lcd", LcdTag, hasSnap, migrateLegacyTags);
+            SetKept(TagSec, "Ignore", IgnoreTag, hasSnap, migrateLegacyTags);
+        }
+
+        void SnapshotIni()
+        {
+            _snapSec.Clear();
+            _snapKey.Clear();
+            _snapVal.Clear();
+            _secBuf.Clear();
+            _ini.GetSections(_secBuf);
+            for (int s = 0; s < _secBuf.Count; s++)
             {
-                if (_ini.ContainsKey(TagSec, "Reference"))
-                    ReferenceTag = _ini.Get(TagSec, "Reference").ToString("").Trim();
-                if (_ini.ContainsKey(TagSec, "Sensor"))
-                    SensorTag = _ini.Get(TagSec, "Sensor").ToString("").Trim();
-                if (_ini.ContainsKey(TagSec, "DockConnector"))
-                    DockConnectorTag = _ini.Get(TagSec, "DockConnector").ToString("").Trim();
-                if (_ini.ContainsKey(TagSec, "Ejector"))
-                    EjectorTag = _ini.Get(TagSec, "Ejector").ToString("").Trim();
-                if (_ini.ContainsKey(TagSec, "Drill"))
-                    DrillTag = _ini.Get(TagSec, "Drill").ToString("").Trim();
-                if (_ini.ContainsKey(TagSec, "Cargo"))
-                    CargoTag = _ini.Get(TagSec, "Cargo").ToString("").Trim();
-                if (_ini.ContainsKey(TagSec, "Lcd"))
-                    LcdTag = _ini.Get(TagSec, "Lcd").ToString("").Trim();
-                if (_ini.ContainsKey(TagSec, "Ignore"))
-                    IgnoreTag = _ini.Get(TagSec, "Ignore").ToString("").Trim();
+                _keyBuf.Clear();
+                _ini.GetKeys(_secBuf[s], _keyBuf);
+                for (int k = 0; k < _keyBuf.Count; k++)
+                {
+                    MyIniKey item = _keyBuf[k];
+                    _snapSec.Add(item.Section);
+                    _snapKey.Add(item.Name);
+                    _snapVal.Add(_ini.Get(item.Section, item.Name).ToString(""));
+                }
+            }
+        }
+
+        int FindSnap(string section, string key)
+        {
+            for (int i = 0; i < _snapKey.Count; i++)
+            {
+                if (string.Equals(_snapSec[i], section, StringComparison.OrdinalIgnoreCase)
+                    && string.Equals(_snapKey[i], key, StringComparison.OrdinalIgnoreCase))
+                    return i;
+            }
+            return -1;
+        }
+
+        void SetKept(string section, string key, string fallback, bool hasSnap, bool allowLegacyTag)
+        {
+            if (hasSnap)
+            {
+                int at = FindSnap(section, key);
+                if (at >= 0) { _ini.Set(section, key, _snapVal[at]); return; }
+                if (allowLegacyTag)
+                {
+                    int leg = FindSnap(LegacyTagSec, key);
+                    if (leg >= 0) { _ini.Set(section, key, _snapVal[leg]); return; }
+                }
+            }
+            _ini.Set(section, key, fallback);
+        }
+
+        static bool IsOwnedLegacyTagKey(string key)
+        {
+            return string.Equals(key, "Reference", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(key, "Sensor", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(key, "DockConnector", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(key, "Ejector", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(key, "Drill", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(key, "Cargo", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(key, "Lcd", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(key, "Ignore", StringComparison.OrdinalIgnoreCase);
+        }
+
+        void WriteForeign(bool migrateLegacyTags)
+        {
+            for (int i = 0; i < _snapKey.Count; i++)
+            {
+                string sec = _snapSec[i];
+                if (string.Equals(sec, Sec, StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(sec, TagSec, StringComparison.OrdinalIgnoreCase)
+                    || sec.StartsWith(HeaderPrefix, StringComparison.OrdinalIgnoreCase))
+                    continue;
+                if (migrateLegacyTags
+                    && string.Equals(sec, LegacyTagSec, StringComparison.OrdinalIgnoreCase)
+                    && IsOwnedLegacyTagKey(_snapKey[i]))
+                    continue;
+                _ini.Set(sec, _snapKey[i], _snapVal[i]);
             }
         }
     }
