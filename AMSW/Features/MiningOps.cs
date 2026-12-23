@@ -520,10 +520,10 @@ namespace IngameScript
                 _lastNonStoneOre = oreNow;
                 _lastOreDepth = _currentDepth;
                 _stoneOnlyTicks = 0;
+                _vein.NoteOreDepth(_currentDepth);
                 if (!_shaftFoundOre)
                 {
                     _shaftFoundOre = true;
-                    _vein.NoteOreStartDepth(_currentDepth);
                     Save();
                     if (!isMiningOre) SetState(MinerState.MiningOre);
                 }
@@ -563,9 +563,10 @@ namespace IngameScript
             }
 
             // Depth / depletion checks
+            double searchDepth = _vein.EffectiveSearchDepth;
             if (!_shaftFoundOre)
             {
-                if (_currentDepth >= _vein.MaxDepth)
+                if (_currentDepth >= searchDepth)
                 {
                     // No ore found in this shaft
                     _flight.SetDrills(_blocks, false);
@@ -580,8 +581,11 @@ namespace IngameScript
                 bool stoneOnlyExit = _rockContacted
                     && sinceOre >= _cfg.StoneOnlyDist
                     && _stoneOnlyTicks >= StoneOnlyExitTicks;
-                if (stoneOnlyExit || sinceOre >= _cfg.DepleteDist || _currentDepth >= _vein.MaxDepth + 30.0)
+                double sanityCap = Math.Max(150.0, searchDepth + 100.0);
+                if (stoneOnlyExit || sinceOre >= _cfg.DepleteDist || _currentDepth >= sanityCap)
                 {
+                    _vein.NoteOreDepth(_lastOreDepth);
+                    Save();
                     _flight.SetDrills(_blocks, false);
                     ResetShaftRecovery(_currentDepth);
                     SetState(MinerState.BackingOut);

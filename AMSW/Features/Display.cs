@@ -37,7 +37,7 @@ namespace IngameScript
 
             _sb.Append("Shaft: #").Append(_vein.ShaftIndex)
                .Append("  Depth: ").Append(_currentDepth.ToString("0.0"))
-               .Append(" / ").Append(_vein.MaxDepth.ToString("0")).Append(" m\n");
+               .Append(" / ").Append(_vein.EffectiveSearchDepth.ToString("0")).Append(" m\n");
             _sb.Append("Drills: ").Append(drillPct).Append("%")
                .Append("  Ejector: ").Append(_blocks.HasStoneEjector ? "YES" : "NO").Append("\n");
             _sb.Append("Batt: ").Append(battPct).Append("%");
@@ -65,6 +65,8 @@ namespace IngameScript
                 _sb.Append("Dig: ").Append(digSpd.ToString("0.0")).Append(" m/s ");
                 if (_clearingOverburden)
                     _sb.Append("[CLEAR < ").Append((_vein.MinOreStartDepth - EffectiveClearMargin()).ToString("0.0")).Append("m]\n");
+                else if (_vein.HasOreStartDepth && _vein.HasOreEndDepth)
+                    _sb.Append("[Ore ").Append(_vein.MinOreStartDepth.ToString("0.0")).Append("..").Append(_vein.MaxOreEndDepth.ToString("0.0")).Append("m]\n");
                 else if (_vein.HasOreStartDepth)
                     _sb.Append("[MINE  Ore@").Append(_vein.MinOreStartDepth.ToString("0.0")).Append("m]\n");
                 else

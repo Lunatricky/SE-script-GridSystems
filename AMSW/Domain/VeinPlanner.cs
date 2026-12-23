@@ -38,16 +38,29 @@ namespace IngameScript
         public int ShaftIndex;
         public bool AnyOreFoundInVein;
         public double MinOreStartDepth = -9999.0;
+        public double MaxOreEndDepth = -9999.0;
 
         public bool HasOreStartDepth
         {
             get { return MinOreStartDepth > -9000.0; }
         }
 
-        public void NoteOreStartDepth(double depth)
+        public bool HasOreEndDepth
+        {
+            get { return MaxOreEndDepth > -9000.0; }
+        }
+
+        public double EffectiveSearchDepth
+        {
+            get { return HasOreEndDepth && MaxOreEndDepth > MaxDepth ? MaxOreEndDepth : MaxDepth; }
+        }
+
+        public void NoteOreDepth(double depth)
         {
             if (!HasOreStartDepth || depth < MinOreStartDepth)
                 MinOreStartDepth = depth;
+            if (!HasOreEndDepth || depth > MaxOreEndDepth)
+                MaxOreEndDepth = depth;
         }
 
         public bool HasPlan
@@ -68,6 +81,7 @@ namespace IngameScript
             ShaftIndex = 0;
             AnyOreFoundInVein = false;
             MinOreStartDepth = -9999.0;
+            MaxOreEndDepth = -9999.0;
         }
 
         public bool MatchesTarget(Vector3D hit, Vector3D digDir)
@@ -106,6 +120,7 @@ namespace IngameScript
             ShaftIndex = 1;
             AnyOreFoundInVein = false;
             MinOreStartDepth = -9999.0;
+            MaxOreEndDepth = -9999.0;
             MarkVisited(0, 0);
         }
 
@@ -133,6 +148,7 @@ namespace IngameScript
             sb.Append('|');
             AppendCellList(sb, _frontier);
             sb.Append('|').Append(AmsProtocol.FmtD(MinOreStartDepth));
+            sb.Append('|').Append(AmsProtocol.FmtD(MaxOreEndDepth));
             sb.Append('\n');
         }
 
@@ -182,9 +198,12 @@ namespace IngameScript
             ParseCellList(p[17], _visited);
             ParseCellList(p[18], _frontier);
             MinOreStartDepth = -9999.0;
-            double minOre;
+            MaxOreEndDepth = -9999.0;
+            double minOre, maxOre;
             if (p.Length >= 20 && AmsProtocol.TryParseDouble(p[19], out minOre) && minOre > -9000.0 && minOre != -1.0)
                 MinOreStartDepth = minOre;
+            if (p.Length >= 21 && AmsProtocol.TryParseDouble(p[20], out maxOre) && maxOre > -9000.0)
+                MaxOreEndDepth = maxOre;
             if (_visited.Count == 0) MarkVisited(CurrentQ, CurrentR);
             if (ShaftIndex < _visited.Count) ShaftIndex = _visited.Count;
             return true;
