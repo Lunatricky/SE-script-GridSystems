@@ -29,7 +29,7 @@ namespace IngameScript
         public string ChannelTag = AmsProtocol.DefaultTag;
         public string ReferenceTag = "";
         public string CameraTag = "[AMS]";
-        public string ConnectorTag = "";
+        public string ConnectorTag = "[AMS Dock]";
         public string LcdTag = "[AMS]";
         public string SoundTag = "[AMS]";
         public double ScanRange = 2000.0;
@@ -39,6 +39,7 @@ namespace IngameScript
         public int TxTicks = 12;
         public int BeaconIntervalTicks = 75;
         public double MotherClearanceMargin = 18.0;
+        public double HoverDistance = 200.0;
         public bool TextPanels;
         public bool Catalog = true;
         public string QuotaTag = "[AMS Quota]";
@@ -52,7 +53,7 @@ namespace IngameScript
             ChannelTag = AmsProtocol.DefaultTag;
             ReferenceTag = "";
             CameraTag = "[AMS]";
-            ConnectorTag = "";
+            ConnectorTag = "[AMS Dock]";
             LcdTag = "[AMS]";
             SoundTag = "[AMS]";
             ScanRange = 2000.0;
@@ -62,6 +63,7 @@ namespace IngameScript
             TxTicks = 12;
             BeaconIntervalTicks = 75;
             MotherClearanceMargin = 18.0;
+            HoverDistance = 200.0;
             TextPanels = false;
             Catalog = true;
             QuotaTag = "[AMS Quota]";
@@ -177,6 +179,8 @@ namespace IngameScript
         {
             double mc = _ini.Get(sec, "MotherClearanceMargin").ToDouble(MotherClearanceMargin);
             if (mc >= 5 && mc <= 60) MotherClearanceMargin = mc;
+            double hd = _ini.Get(sec, "HoverDistance").ToDouble(HoverDistance);
+            if (hd >= 30 && hd <= 1000) HoverDistance = hd;
         }
 
         void ReadTagsSection(string sec)
@@ -184,6 +188,8 @@ namespace IngameScript
             if (_ini.ContainsKey(sec, "Reference")) ReferenceTag = _ini.Get(sec, "Reference").ToString("").Trim();
             if (_ini.ContainsKey(sec, "Camera")) CameraTag = _ini.Get(sec, "Camera").ToString("").Trim();
             if (_ini.ContainsKey(sec, "Connector")) ConnectorTag = _ini.Get(sec, "Connector").ToString("").Trim();
+            // A blank Connector tag never means "every connector": fall back to the default job tag.
+            if (ConnectorTag.Length == 0) ConnectorTag = "[AMS Dock]";
             if (_ini.ContainsKey(sec, "Lcd")) LcdTag = _ini.Get(sec, "Lcd").ToString("").Trim();
             if (_ini.ContainsKey(sec, "Sound")) SoundTag = _ini.Get(sec, "Sound").ToString("").Trim();
             if (_ini.ContainsKey(sec, "Quota")) QuotaTag = _ini.Get(sec, "Quota").ToString("").Trim();
@@ -227,6 +233,7 @@ namespace IngameScript
             SetKept(SecScan, "StandoffDist", AmsProtocol.FmtD(StandoffDist), hasSnap, migrateLegacy ? LegacySec : null);
 
             SetKept(SecDock, "MotherClearanceMargin", AmsProtocol.FmtD(MotherClearanceMargin), hasSnap, migrateLegacy ? LegacySec : null);
+            SetKept(SecDock, "HoverDistance", AmsProtocol.FmtD(HoverDistance), hasSnap, null);
 
             string legTag = migrateLegacy ? LegacyTagSec : null;
             SetKept(SecTags, "Reference", ReferenceTag, hasSnap, legTag);

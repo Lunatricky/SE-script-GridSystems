@@ -96,7 +96,7 @@ namespace IngameScript
                 }
                 _registry.Dedupe(w, _tick);
 
-                IMyShipConnector c = _blocks.FindConnectorForGrid(gridId);
+                IMyShipConnector c = _blocks.FindConstructConnector(gridId);
                 if (c != null)
                 {
                     bool changed = (w.MotherConnId != c.EntityId);
@@ -302,7 +302,7 @@ namespace IngameScript
                 bool closeOrMoving = airborne && (motherSpd > 2.5 || (w.HasTelemetry && Vector3D.DistanceSquared(w.Pos, motherPos) < 250000.0));
                 if (!w.WantsBeacon && !closeOrMoving) continue;
 
-                IMyShipConnector connected = _blocks.FindConnectorForGrid(w.WorkerGridId);
+                IMyShipConnector connected = _blocks.FindConstructConnector(w.WorkerGridId);
                 if (connected != null)
                 {
                     bool changed = (w.MotherConnId != connected.EntityId);
@@ -367,16 +367,20 @@ namespace IngameScript
         void SendDockBeaconNow(WorkerEntry w)
         {
             IMyShipConnector conn = _blocks.FindConnectorById(w.MotherConnId);
-            bool emergencyBlocked = _blocks.IsEmergency(conn) && !_emergency && !w.DockCleared;
-            if (emergencyBlocked || (!w.DockCleared && (conn == null || !conn.IsWorking || conn.ThrowOut)))
+            // Off/untagged connectors, and emergency connectors outside emergency mode, are never offered.
+            if (!w.DockCleared && (conn == null || !conn.IsWorking || conn.ThrowOut || !_blocks.IsDockAllowed(conn, _emergency)))
             {
-                conn = _blocks.FindFallbackFreeConnector();
-                if (conn != null && w.MotherConnId != conn.EntityId)
+                IMyShipConnector alt = _blocks.FindFallbackFreeConnector();
+                if (alt != null)
                 {
-                    w.HasDockFrame = false;
-                    w.MotherConnId = conn.EntityId;
+                    if (w.MotherConnId != alt.EntityId) w.HasDockFrame = false;
+                    w.MotherConnId = alt.EntityId;
+                    conn = alt;
                 }
+                else if (conn != null && !_blocks.IsDockAllowed(conn, _emergency))
+                    conn = null;
             }
+            // No usable dock: no beacon. The worker keeps requesting and holds its hover slot.
             if (conn == null) return;
 
             Vector3D linVel = Vector3D.Zero;

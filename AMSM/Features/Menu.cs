@@ -340,6 +340,7 @@ namespace IngameScript
             else if (_menuPage == 4)
             {
                 AddRow(2, 5, "Clearance", _cfg.MotherClearanceMargin.ToString("0") + "m");
+                AddRow(2, 6, "Hover dist", _cfg.HoverDistance.ToString("0") + "m");
                 AddRow(3, 22, "Emergency", _emergency ? "on" : "off");
                 if (_blocks.AllConnectors.Count == 0)
                     AddRow(0, 0, "Connectors", "none");
@@ -350,8 +351,8 @@ namespace IngameScript
                         IMyShipConnector conn = _blocks.AllConnectors[i];
                         string name = conn != null && conn.CustomName != null ? conn.CustomName : "Connector";
                         if (name.Length > 18) name = name.Substring(0, 18);
-                        bool em = conn != null && _blocks.IsEmergency(conn);
-                        AddRow(6, i, name, em ? "emergency" : "off");
+                        int role = MotherBlocks.RoleOf(conn, MotherBlocks.JobTag(_cfg), _cfg.EmergencyTag);
+                        AddRow(6, i, name, MotherBlocks.RoleLabel(role));
                     }
                 }
             }
@@ -426,7 +427,7 @@ namespace IngameScript
             if (row.Kind == 2) NudgeNumber(row.Id, dir);
             else if (row.Kind == 3) FlipToggle(row.Id);
             else if (row.Kind == 4) NudgeQuota(row.Id, dir);
-            else if (row.Kind == 6) ToggleConnectorEmergency(row.Id);
+            else if (row.Kind == 6) CycleConnectorRole(row.Id, dir);
         }
 
         void ApplyRow()
@@ -445,7 +446,7 @@ namespace IngameScript
             }
             if (row.Kind == 6)
             {
-                ToggleConnectorEmergency(row.Id);
+                CycleConnectorRole(row.Id, 1);
                 return;
             }
             if (row.Kind == 3)
@@ -504,6 +505,14 @@ namespace IngameScript
                 _cfg.BeaconIntervalTicks = NudgeInt(_cfg.BeaconIntervalTicks, 5, 30, 240, dir);
                 _lastAction = "Beacon " + _cfg.BeaconIntervalTicks.ToString();
             }
+            else if (id == 6)
+            {
+                double v = _cfg.HoverDistance + dir * 10;
+                if (v < 30) v = 30;
+                if (v > 1000) v = 1000;
+                _cfg.HoverDistance = v;
+                _lastAction = "Hover dist " + v.ToString("0") + "m";
+            }
             else if (id == 5)
             {
                 double v = _cfg.MotherClearanceMargin + dir;
@@ -550,7 +559,9 @@ namespace IngameScript
             }
         }
 
-        void ToggleConnectorEmergency(int index)
+        // Cycles a connector role: right/apply off -> job -> emerg -> off, left the other way.
+        // Only the role lines in the connector's Custom Data change; other content is kept.
+        void CycleConnectorRole(int index, int dir)
         {
             if (index < 0 || index >= _blocks.AllConnectors.Count)
             {
@@ -569,18 +580,22 @@ namespace IngameScript
                 _lastAction = "Bad custom data";
                 return;
             }
-            string line = _cfg.EmergencyTag;
-            if (string.IsNullOrEmpty(line))
-            {
-                _lastAction = "Set Emergency tag in Custom Data";
-                return;
-            }
-            bool had = ConnectorStamp.HasExactLine(conn.CustomData, line);
-            if (had) ConnectorStamp.RemoveLine(conn, line);
-            else ConnectorStamp.AppendLine(conn, line);
+            string jobTag = MotherBlocks.JobTag(_cfg);
+            string emTag = _cfg.EmergencyTag;
+            int role = MotherBlocks.RoleOf(conn, jobTag, emTag);
+            int next = dir < 0 ? role - 1 : role + 1;
+            if (next > 2) next = 0;
+            if (next < 0) next = 2;
+            if (next == 2 && string.IsNullOrEmpty(emTag)) next = dir < 0 ? 1 : 0;
+
+            ConnectorStamp.RemoveLine(conn, jobTag);
+            if (!string.IsNullOrEmpty(emTag)) ConnectorStamp.RemoveLine(conn, emTag);
+            if (next == 1) ConnectorStamp.AppendLine(conn, jobTag);
+            else if (next == 2) ConnectorStamp.AppendLine(conn, emTag);
+
             _alert = _blocks.Scan(GridTerminalSystem, Me, _cfg);
             string name = conn.CustomName != null ? conn.CustomName : "Connector";
-            _lastAction = name + (had ? " dock" : " emergency");
+            _lastAction = name + " " + MotherBlocks.RoleLabel(next);
         }
 
         string QuotaValue(int index)

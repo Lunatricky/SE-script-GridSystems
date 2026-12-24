@@ -186,6 +186,55 @@ namespace IngameScript
             return true;
         }
 
+        // Opens shafts around (0,0), ring by ring on the job lattice, until at least `count`
+        // shafts are open or assigned, so every ready worker gets its own shaft at launch.
+        // Cells already queued, assigned or dug are skipped, so mid-job joins and resumes never duplicate.
+        public void SeedForWorkers(int count)
+        {
+            if (!Active || count <= 1) return;
+            int ring = 1;
+            while (OpenCount < count && ring < 64)
+            {
+                SeedRing(ring);
+                ring++;
+            }
+        }
+
+        void SeedRing(int ring)
+        {
+            if (Hex)
+            {
+                // Each side starts at a ring corner and walks `ring` steps along the direction two turns on.
+                for (int d = 0; d < 6; d++)
+                {
+                    int q = HexDq[d] * ring;
+                    int r = HexDr[d] * ring;
+                    int nd = (d + 2) % 6;
+                    for (int step = 0; step < ring; step++)
+                    {
+                        SeedCell(q, r);
+                        q += HexDq[nd];
+                        r += HexDr[nd];
+                    }
+                }
+                return;
+            }
+            for (int q = -ring; q <= ring; q++)
+            {
+                for (int r = -ring; r <= ring; r++)
+                {
+                    if (Math.Max(Math.Abs(q), Math.Abs(r)) != ring) continue;
+                    SeedCell(q, r);
+                }
+            }
+        }
+
+        void SeedCell(int q, int r)
+        {
+            if (IsVisited(q, r) || IsAssigned(q, r) || IsFrontier(q, r)) return;
+            AddFrontier(q, r);
+        }
+
         // expand is true only when the shaft still had ore and was not mostly stone.
         // A stone cell does not grow neighbors and does not drop the other frontier cells.
         public void AcceptResult(int q, int r, bool expand, double oreStart, double oreEnd, double safe)

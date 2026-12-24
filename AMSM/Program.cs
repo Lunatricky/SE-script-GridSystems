@@ -26,7 +26,7 @@ namespace IngameScript
             for (int i = 0; i < _registry.Workers.Count; i++)
             {
                 WorkerEntry w = _registry.Workers[i];
-                IMyShipConnector c = _blocks.FindConnectorForGrid(w.WorkerGridId);
+                IMyShipConnector c = _blocks.FindConstructConnector(w.WorkerGridId);
                 if (c != null)
                 {
                     if (w.MotherConnId != c.EntityId) { w.MotherConnId = c.EntityId; capturedAny = true; }

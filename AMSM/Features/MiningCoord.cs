@@ -195,6 +195,7 @@ namespace IngameScript
             }
 
             MarkHeads();
+            SeedShaftsForReady();
             int sent = LaunchReady();
             if (sent <= 0)
                 _lastAction = "No ready worker for this job";
@@ -208,6 +209,21 @@ namespace IngameScript
             if (_blocks.Controller != null && !_blocks.Controller.Closed)
                 return _blocks.Controller.WorldMatrix.Up;
             return Vector3D.Up;
+        }
+
+        // Opens neighbour shafts so each ready worker can start on its own shaft right away.
+        void SeedShaftsForReady()
+        {
+            if (!_plan.Active) return;
+            int ready = 0;
+            for (int i = 0; i < _registry.Workers.Count; i++)
+            {
+                WorkerEntry w = _registry.Workers[i];
+                if (!w.HasHead || w.HeadExcluded || !Seen(w)) continue;
+                int q, r, idx;
+                if (ReadyForLaunch(w) || _plan.TryGetOwner(w.WorkerPbId, out q, out r, out idx)) ready++;
+            }
+            _plan.SeedForWorkers(ready);
         }
 
         int LaunchReady()
@@ -235,10 +251,11 @@ namespace IngameScript
                 int hs = w.StateCode;
                 if (hs == 0 || hs == 1 || hs == 2 || hs == 12 || hs == 14) return true;
             }
-            bool loose = (w.StateCode == 0 || w.StateCode == 14) && _blocks.FindConnectorForGrid(w.WorkerGridId) == null;
-            if (loose) return true;
-            IMyShipConnector c = _blocks.FindConnectorForGrid(w.WorkerGridId);
-            return c != null && (w.StateCode == 0 || w.StateCode == 1 || w.StateCode == 14);
+            // Any connector on the construct counts, including off/emergency docks and subgrid connectors.
+            bool docked = _blocks.FindConstructConnector(w.WorkerGridId) != null
+                || _blocks.FindConnectorForGrid(w.WorkerGridId) != null;
+            if (!docked) return w.StateCode == 0 || w.StateCode == 14;
+            return w.StateCode == 0 || w.StateCode == 1 || w.StateCode == 14;
         }
 
         void RememberSent(WorkerEntry w, int q, int r, int idx)
@@ -370,7 +387,8 @@ namespace IngameScript
             w.HoverCommanded = false;
             w.HoverLatched = false;
             ComputeWorkerSpot(w);
-            IMyShipConnector conn = _blocks.FindConnectorForGrid(w.WorkerGridId);
+            IMyShipConnector conn = _blocks.FindConstructConnector(w.WorkerGridId);
+            if (conn == null) conn = _blocks.FindConnectorForGrid(w.WorkerGridId);
             if (conn == null) conn = _blocks.FindConnectorById(w.MotherConnId);
             if (conn != null)
             {
@@ -422,6 +440,9 @@ namespace IngameScript
                 if (w.HoverSlot < 0 || !Seen(w)) continue;
                 int s = w.StateCode;
                 bool reinforce = w.HoverCommanded && !w.WantsDock && (s == 0 || s == 1 || s == 12 || s == 14);
+                // Waiting for a dock with none cleared: hold at the hover slot until a dock is granted.
+                bool dockWait = w.WantsDock && !w.DockCleared && s >= 9 && s <= 13;
+                if (dockWait) reinforce = true;
                 if (!reinforce)
                 {
                     if (s < 2 || s > 13) continue;
@@ -482,9 +503,12 @@ namespace IngameScript
                 + Math.Abs(Vector3D.Dot(wm.Up, dir)) * half.Y
                 + Math.Abs(Vector3D.Dot(wm.Backward, dir)) * half.Z;
             double minerR = w.ReportedRadius > 0.5 ? w.ReportedRadius : 8.0;
-            double hover = w.HoverClearance >= 5.0 ? w.HoverClearance : 25.0;
-            double gap = hover + _cfg.MotherClearanceMargin + minerR;
-            Vector3D spot = center + dir * (support + gap);
+            // HoverDistance (default 200 m) is measured from the mother's bounds centre.
+            // Never closer than just outside the hull.
+            double dist = _cfg.HoverDistance;
+            double minDist = support + _cfg.MotherClearanceMargin + minerR;
+            if (dist < minDist) dist = minDist;
+            Vector3D spot = center + dir * dist;
 
             double lx, ly, lz;
             AmsProtocol.ToGridLocal(spot - center, wm.Forward, wm.Up, out lx, out ly, out lz);
@@ -532,6 +556,7 @@ namespace IngameScript
                 if (!w.DockCleared) continue;
                 IMyShipConnector c = _blocks.FindConnectorById(w.MotherConnId);
                 bool stolen = c == null || !c.IsWorking || c.ThrowOut
+                    || (c != null && !_blocks.IsRegularDock(c) && !_blocks.IsEmergency(c))
                     || (c.Status == MyShipConnectorStatus.Connected
                         && (c.OtherConnector == null || c.OtherConnector.CubeGrid.EntityId != w.WorkerGridId));
                 if (stolen) w.DockCleared = false;
@@ -637,7 +662,7 @@ namespace IngameScript
                 if (s >= 2 && s <= 8) { shaft++; continue; }
                 if (s >= 9 && s <= 13 && (s != 12 || w.WantsDock)) { docking++; continue; }
 
-                IMyShipConnector c = _blocks.FindConnectorForGrid(w.WorkerGridId);
+                IMyShipConnector c = _blocks.FindConstructConnector(w.WorkerGridId);
                 if (c != null && _blocks.IsRegularDock(c) && !ShareConnectors())
                 {
                     kept++;

@@ -142,16 +142,24 @@ namespace IngameScript
             ApplyTagFilter(_allCtrls, _filtCtrls, cfg.ReferenceTag);
             Controller = PickController(_filtCtrls);
 
-            ApplyTagFilter(_allConns, Connectors, cfg.ConnectorTag);
             for (int i = 0; i < _allConns.Count; i++)
                 AllConnectors.Add(_allConns[i]);
-            SplitEmergency(cfg.EmergencyTag);
+            // Only connectors given a role are used. Untagged connectors are off.
+            string jobTag = JobTag(cfg);
+            for (int i = 0; i < _allConns.Count; i++)
+            {
+                IMyShipConnector c = _allConns[i];
+                if (c == null) continue;
+                int role = RoleOf(c, jobTag, cfg.EmergencyTag);
+                if (role == 2) Emergency.Add(c);
+                else if (role == 1) Connectors.Add(c);
+            }
 
             ApplyTagFilter(_allCams, _filtCams, cfg.CameraTag);
             LidarCamera = PickCamera(_filtCams);
 
             if (LidarCamera == null) return MotherAlert.NoCamera;
-            if (Connectors.Count == 0 && Emergency.Count == 0) return MotherAlert.NoConnector;
+            // No job connector is reported separately as NO JOB DOCK.
             if (Controller == null) return MotherAlert.NoController;
             return MotherAlert.None;
         }
@@ -193,23 +201,42 @@ namespace IngameScript
             return cams.Count > 0 ? cams[0] : null;
         }
 
-        // Emergency connectors are overflow parking. They are not regular mining docks.
-        void SplitEmergency(string tag)
+        // Job tag line in a connector's Custom Data. An empty Connector setting means the default.
+        public static string JobTag(MotherSettings cfg)
         {
-            if (string.IsNullOrEmpty(tag)) return;
-            for (int i = Connectors.Count - 1; i >= 0; i--)
-            {
-                IMyShipConnector c = Connectors[i];
-                if (c == null || !ConnectorStamp.HasExactLine(c.CustomData, tag)) continue;
-                Emergency.Add(c);
-                Connectors.RemoveAt(i);
-            }
-            for (int i = 0; i < AllConnectors.Count; i++)
-            {
-                IMyShipConnector c = AllConnectors[i];
-                if (c == null || !ConnectorStamp.HasExactLine(c.CustomData, tag)) continue;
-                if (!ContainsConn(Emergency, c)) Emergency.Add(c);
-            }
+            if (cfg == null) return "[AMS Dock]";
+            string tag = cfg.ConnectorTag;
+            if (string.IsNullOrEmpty(tag)) tag = "[AMS Dock]";
+            // The job line must differ from the emergency line.
+            if (string.Equals(tag, cfg.EmergencyTag, StringComparison.OrdinalIgnoreCase))
+                tag = string.Equals(tag, "[AMS Dock]", StringComparison.OrdinalIgnoreCase) ? "[AMS Job]" : "[AMS Dock]";
+            return tag;
+        }
+
+        // Connector role from its Custom Data lines: 0 off, 1 job, 2 emergency.
+        // Emergency wins if both lines are present, so a connector never counts as both.
+        public static int RoleOf(IMyShipConnector c, string jobTag, string emergencyTag)
+        {
+            if (c == null || c.Closed) return 0;
+            string data = c.CustomData ?? "";
+            if (ConnectorStamp.HasExactLine(data, emergencyTag)) return 2;
+            if (ConnectorStamp.HasExactLine(data, jobTag)) return 1;
+            return 0;
+        }
+
+        public static string RoleLabel(int role)
+        {
+            if (role == 2) return "emerg";
+            if (role == 1) return "job";
+            return "off";
+        }
+
+        // True when the connector may be used as a dock now: a job connector, or an emergency
+        // connector while emergency mode is on.
+        public bool IsDockAllowed(IMyShipConnector c, bool emergency)
+        {
+            if (IsRegularDock(c)) return true;
+            return emergency && IsEmergency(c);
         }
 
         public bool IsEmergency(IMyShipConnector c)
