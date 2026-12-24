@@ -12,6 +12,7 @@ namespace IngameScript
     partial class Program
     {
         const string SeatSec = "AMSM";
+        const string MenuHint = "W/S row  A/D set  Space ok  Q/E page  C back";
 
         struct MenuRow
         {
@@ -35,6 +36,12 @@ namespace IngameScript
         int _menuPage;
         int _menuRow;
         int _quotaStep;
+        int _inputLock;
+        bool _menuIsLocked;
+        bool _spaceWasDown;
+        bool _cWasDown;
+        bool _qWasDown;
+        bool _eWasDown;
 
         bool _snapValid;
         long _snapId;
@@ -75,6 +82,13 @@ namespace IngameScript
                 TakeSnap(seat, _menuSurf);
             HoldMenuSeat(seat);
             _menuOpen = true;
+            // C already held must not close the menu on the open tick.
+            _inputLock = 0;
+            _menuIsLocked = false;
+            _spaceWasDown = false;
+            _cWasDown = true;
+            _qWasDown = false;
+            _eWasDown = false;
             _lastAction = "Menu open";
             _lastText = "";
             _displayDirty = true;
@@ -116,7 +130,112 @@ namespace IngameScript
             IMyTerminalBlock block = GridTerminalSystem.GetBlockWithId(_menuSeatId);
             IMyShipController seat = block as IMyShipController;
             if (seat == null || seat.Closed || !seat.IsUnderControl)
+            {
                 CloseMenu();
+                return;
+            }
+            ReadMenuKeys(seat);
+        }
+
+        // Seat keys on _menuSeatId. Edges sample every tick, including a locked tick.
+        // W/S/A/D are level-triggered and repeat once the lock expires (about every 11 ticks).
+        void ReadMenuKeys(IMyShipController seat)
+        {
+            _inputLock++;
+            if (_inputLock > 10)
+            {
+                _inputLock = 0;
+                _menuIsLocked = false;
+            }
+
+            double x = seat.MoveIndicator.X;
+            double y = seat.MoveIndicator.Y;
+            double z = seat.MoveIndicator.Z;
+            double roll = seat.RollIndicator;
+            bool w = z < -0.1;
+            bool s = z > 0.1;
+            bool a = x < -0.1;
+            bool d = x > 0.1;
+            bool spaceDown = y > 0.1;
+            bool cDown = y < -0.1;
+            bool qDown = roll < -0.1;
+            bool eDown = roll > 0.1;
+            bool spaceEdge = spaceDown && !_spaceWasDown;
+            bool cEdge = cDown && !_cWasDown;
+            bool qEdge = qDown && !_qWasDown;
+            bool eEdge = eDown && !_eWasDown;
+            _spaceWasDown = spaceDown;
+            _cWasDown = cDown;
+            _qWasDown = qDown;
+            _eWasDown = eDown;
+            if (_menuIsLocked) return;
+
+            if (cEdge && _menuPage == 0)
+            {
+                LockMenuInput();
+                MenuCommand("back");
+                return;
+            }
+
+            if (w)
+            {
+                LockMenuInput();
+                MenuCommand("up");
+            }
+            if (s)
+            {
+                LockMenuInput();
+                MenuCommand("down");
+            }
+
+            bool backed = false;
+            if (cEdge)
+            {
+                LockMenuInput();
+                MenuCommand("back");
+                backed = true;
+            }
+            else if (qEdge || eEdge)
+            {
+                LockMenuInput();
+                if (qEdge)
+                {
+                    _menuPage--;
+                    if (_menuPage < 0) _menuPage = 6;
+                    _menuRow = 0;
+                    _lastText = "";
+                    _displayDirty = true;
+                }
+                else
+                    MenuCommand("page");
+                backed = true;
+            }
+            if (!_menuOpen) return;
+
+            if (!backed && spaceEdge)
+            {
+                LockMenuInput();
+                MenuCommand("apply");
+                backed = true;
+            }
+            if (backed || !_menuOpen) return;
+
+            if (d)
+            {
+                LockMenuInput();
+                MenuCommand("right");
+            }
+            if (a)
+            {
+                LockMenuInput();
+                MenuCommand("left");
+            }
+        }
+
+        void LockMenuInput()
+        {
+            _menuIsLocked = true;
+            _inputLock = 0;
         }
 
         void MenuCommand(string cmd)
@@ -282,7 +401,7 @@ namespace IngameScript
                     _sb.Append("  ").Append(row.Value);
                 _sb.Append('\n');
             }
-            _sb.Append("up down left right apply back page\n");
+            _sb.Append(MenuHint).Append('\n');
             return _sb.ToString();
         }
 
@@ -857,7 +976,7 @@ namespace IngameScript
             float headMax = Math.Min(area.Y * 0.1f, 32f);
             float headSc = FitText(surf, head, "Debug", area.X - pad * 2f, headMax, 1.1f);
             Vector2 headSz = Measure(surf, head, "Debug", headSc);
-            string hint = "up down left right apply back page";
+            string hint = MenuHint;
             float hintSc = FitText(surf, hint, "Debug", area.X - pad * 2f, 22f, 0.7f);
             Vector2 hintSz = Measure(surf, hint, "Debug", hintSc);
             MySpriteDrawFrame frame = surf.DrawFrame();

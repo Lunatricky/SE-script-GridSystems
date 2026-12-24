@@ -11,3 +11,17 @@ Commands (plain PB arguments):
   status         - Refresh status display
   reload         - Rescan mothership blocks
   reset          - Clear stored target and stale worker entries
+  menu           - Open or close the seat menu (sit in a seat first)
+  up, down       - Move the selected menu row (wraps)
+  left, right    - Adjust the selected value
+  apply          - Activate the selected row
+  back           - Previous page, or close on the first page
+  page           - Next page (wraps)
+
+Seat keys while the menu is open (same actions as the arguments above):
+  W, S           - Up, down. Repeats while held.
+  A, D           - Left, right. Repeats while held.
+  Space          - Apply. Once per press.
+  E              - Next page (wraps). Once per press.
+  Q              - Previous page, wrapping. From the first page this opens the last page. Q never closes the menu.
+  C              - Back. Once per press. C already held when the menu opens does not close it.

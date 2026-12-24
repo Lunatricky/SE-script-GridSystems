@@ -134,7 +134,7 @@ namespace IngameScript
             }
             if (isU1 || isU10) _lidar.TickCharge(_blocks, _cfg);
 
-            UpdateFrequency want = _tx.HasActive ? UpdateFrequency.Update1 : UpdateFrequency.Update10;
+            UpdateFrequency want = (_tx.HasActive || _menuOpen) ? UpdateFrequency.Update1 : UpdateFrequency.Update10;
             if (Runtime.UpdateFrequency != want)
                 Runtime.UpdateFrequency = want;
 
