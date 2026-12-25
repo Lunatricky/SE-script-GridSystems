@@ -122,6 +122,7 @@ namespace IngameScript
                 TickJobCoordination();
                 TickDockBeacons();
                 TickCollisionWarning();
+                TickAutoUnload();
             }
             else if (isU10)
             {
@@ -130,6 +131,7 @@ namespace IngameScript
                 TickJobCoordination();
                 TickDockBeacons();
                 TickCollisionWarning();
+                TickAutoUnload();
                 _displayDirty = true;
             }
             if (isU1 || isU10) _lidar.TickCharge(_blocks, _cfg);

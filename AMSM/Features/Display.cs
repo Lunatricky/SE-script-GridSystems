@@ -61,6 +61,8 @@ namespace IngameScript
                 _sb.Append("ALERT: ").Append(MotherLabels.AlertLabel(_alert)).Append('\n');
             if (_blocks.Connectors.Count == 0)
                 _sb.Append("WARN: NO JOB DOCK (set one on Docking menu)\n");
+            if (_motherCargoFull)
+                _sb.Append("WARN: MOTHER CARGO FULL\n");
 
             if (_lidar.HasTarget)
                 _sb.Append("Surface Dist: ").Append(_lidar.SurfaceDistance.ToString("0.0")).Append(" m (").Append(_lidar.HitLabel).Append(")\n");
@@ -210,6 +212,12 @@ namespace IngameScript
             {
                 if (any) _sb2.Append(" | ");
                 _sb2.Append("NO JOB DOCK");
+                any = true;
+            }
+            if (_motherCargoFull)
+            {
+                if (any) _sb2.Append(" | ");
+                _sb2.Append("MOTHER CARGO FULL");
             }
             return _sb2.ToString();
         }
@@ -332,7 +340,7 @@ namespace IngameScript
             Vector2 area;
             Viewport(surf, out view, out area);
             float pad = Math.Max(4f, Math.Min(area.X, area.Y) * 0.02f);
-            bool alert = _warnLevel > 0 || _cfg.BadCustomData || _alert != MotherAlert.None || _blocks.Connectors.Count == 0;
+            bool alert = _warnLevel > 0 || _cfg.BadCustomData || _alert != MotherAlert.None || _blocks.Connectors.Count == 0 || _motherCargoFull;
             int cards = 2;
             if (_jobPct >= 0) cards++;
             if (alert) cards++;

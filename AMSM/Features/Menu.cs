@@ -343,6 +343,7 @@ namespace IngameScript
             {
                 AddRow(2, 5, "Clearance", _cfg.MotherClearanceMargin.ToString("0") + "m");
                 AddRow(2, 6, "Hover dist", _cfg.HoverDistance.ToString("0") + "m");
+                AddRow(3, 23, "Auto-unload", _cfg.AutoUnload ? "on" : "off");
                 AddRow(3, 22, "Emergency", _emergency ? "on" : "off");
                 if (_blocks.AllConnectors.Count == 0)
                     AddRow(0, 0, "Connectors", "none");
@@ -560,6 +561,16 @@ namespace IngameScript
             {
                 if (_emergency) ClearEmergency();
                 else HandleCommand("emergency");
+            }
+            else if (id == 23)
+            {
+                _cfg.AutoUnload = !_cfg.AutoUnload;
+                if (!_cfg.AutoUnload) SetMotherCargoFull(false);
+                if (!_cfg.Store(Me))
+                    _lastAction = "Bad custom data; not saved";
+                else
+                    _lastAction = _cfg.AutoUnload ? "Auto-unload on" : "Auto-unload off";
+                _displayDirty = true;
             }
         }
 

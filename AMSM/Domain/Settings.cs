@@ -40,6 +40,7 @@ namespace IngameScript
         public int BeaconIntervalTicks = 75;
         public double MotherClearanceMargin = 18.0;
         public double HoverDistance = 200.0;
+        public bool AutoUnload = true;
         public bool TextPanels;
         public bool Catalog = true;
         public string QuotaTag = "[AMS Quota]";
@@ -64,6 +65,7 @@ namespace IngameScript
             BeaconIntervalTicks = 75;
             MotherClearanceMargin = 18.0;
             HoverDistance = 200.0;
+            AutoUnload = true;
             TextPanels = false;
             Catalog = true;
             QuotaTag = "[AMS Quota]";
@@ -181,6 +183,8 @@ namespace IngameScript
             if (mc >= 5 && mc <= 60) MotherClearanceMargin = mc;
             double hd = _ini.Get(sec, "HoverDistance").ToDouble(HoverDistance);
             if (hd >= 30 && hd <= 1000) HoverDistance = hd;
+            if (_ini.ContainsKey(sec, "AutoUnload"))
+                AutoUnload = _ini.Get(sec, "AutoUnload").ToBoolean(true);
         }
 
         void ReadTagsSection(string sec)
@@ -234,6 +238,7 @@ namespace IngameScript
 
             SetKept(SecDock, "MotherClearanceMargin", AmsProtocol.FmtD(MotherClearanceMargin), hasSnap, migrateLegacy ? LegacySec : null);
             SetKept(SecDock, "HoverDistance", AmsProtocol.FmtD(HoverDistance), hasSnap, null);
+            SetKept(SecDock, "AutoUnload", AutoUnload ? "true" : "false", hasSnap, null);
 
             string legTag = migrateLegacy ? LegacyTagSec : null;
             SetKept(SecTags, "Reference", ReferenceTag, hasSnap, legTag);
@@ -272,6 +277,8 @@ namespace IngameScript
             _ini.Set(SecComms, "TxTicks", TxTicks);
             _ini.Set(SecComms, "BeaconIntervalTicks", BeaconIntervalTicks);
             _ini.Set(SecDock, "MotherClearanceMargin", MotherClearanceMargin);
+            _ini.Set(SecDock, "HoverDistance", HoverDistance);
+            _ini.Set(SecDock, "AutoUnload", AutoUnload);
             me.CustomData = _ini.ToString();
             SyncCustomData(me);
             return !BadCustomData;

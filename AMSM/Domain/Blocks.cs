@@ -26,6 +26,7 @@ namespace IngameScript
         public readonly List<IMyShipController> Controllers = new List<IMyShipController>(8);
         public readonly List<IMyBroadcastControllerBlock> Broadcasts = new List<IMyBroadcastControllerBlock>(2);
         public readonly List<IMyThrust> Thrusters = new List<IMyThrust>(64);
+        public readonly List<IMyCargoContainer> MotherCargo = new List<IMyCargoContainer>(8);
         public readonly List<IMySoundBlock> SoundBlocks = new List<IMySoundBlock>(4);
         public readonly double[] AxisForce = new double[6];
 
@@ -91,6 +92,7 @@ namespace IngameScript
             Broadcasts.Clear();
             Thrusters.Clear();
             SoundBlocks.Clear();
+            MotherCargo.Clear();
             Controller = null;
             LidarCamera = null;
 
@@ -122,6 +124,9 @@ namespace IngameScript
 
                 IMyShipController sc = b as IMyShipController;
                 if (sc != null) { _allCtrls.Add(sc); Controllers.Add(sc); continue; }
+
+                IMyCargoContainer cargo = b as IMyCargoContainer;
+                if (cargo != null) { if (cargo.HasInventory) MotherCargo.Add(cargo); continue; }
 
                 IMyThrust thr = b as IMyThrust;
                 if (thr != null) { Thrusters.Add(thr); continue; }
