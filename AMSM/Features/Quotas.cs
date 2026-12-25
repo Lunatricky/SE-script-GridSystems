@@ -371,7 +371,8 @@ namespace IngameScript
         // Real GPS in the game: a Broadcast Controller on the mother sends the GPS string to chat,
         // which puts it in the recipients' GPS list (grey until they save it). Without a Broadcast
         // Controller the mark stays unsent and is retried on the next slow tick.
-        void SendPendingVeins()
+        // First working Broadcast Controller with a chat component on the construct, or null.
+        IMyChatBroadcastControllerComponent FindChatBroadcast()
         {
             IMyChatBroadcastControllerComponent chat = null;
             for (int b = 0; b < _blocks.Broadcasts.Count && chat == null; b++)
@@ -382,6 +383,65 @@ namespace IngameScript
                 if (bc.Components.TryGet<IMyChatBroadcastControllerComponent>(out c))
                     chat = c;
             }
+            return chat;
+        }
+
+        // Shared GPS sender for automatic pending broadcasts and the Catalog menu.
+        // mode -1: every saved cluster; mode -2: only unsent clusters; mode >= 0: that one cluster.
+        // Faction-only while sending so enemies never receive the ore GPS; the previous
+        // BroadcastTarget is always restored right after, in the finally block.
+        int SendCatalogGps(IMyChatBroadcastControllerComponent chat, int mode)
+        {
+            BroadcastTarget prevTarget = chat.BroadcastTarget;
+            int sent = 0;
+            try
+            {
+                chat.BroadcastTarget = BroadcastTarget.Faction;
+                for (int i = 0; i < _veins.Count; i++)
+                {
+                    if (mode == -2)
+                    {
+                        if (_veins[i].Sent) continue;
+                    }
+                    else if (mode >= 0 && i != mode) continue;
+                    _qsb.Clear();
+                    AppendGps(_qsb, i);
+                    chat.SendMessage(_qsb.ToString());
+                    _veins[i].Sent = true;
+                    sent++;
+                }
+            }
+            finally
+            {
+                chat.BroadcastTarget = prevTarget;
+            }
+            return sent;
+        }
+
+        // Catalog menu: index < 0 broadcasts every saved cluster GPS, else just that cluster.
+        void BroadcastCatalogGps(int index)
+        {
+            if (_veins.Count == 0)
+            {
+                _lastAction = "Catalog empty";
+                return;
+            }
+            if (index >= _veins.Count) return;
+            IMyChatBroadcastControllerComponent chat = FindChatBroadcast();
+            if (chat == null)
+            {
+                _lastAction = "No Broadcast Controller";
+                return;
+            }
+            int sent = SendCatalogGps(chat, index);
+            if (sent > 0) Save();
+            if (index < 0) _lastAction = "Broadcast " + sent.ToString() + " GPS(s)";
+            else _lastAction = "Broadcast " + VeinLabel(index);
+        }
+
+        void SendPendingVeins()
+        {
+            IMyChatBroadcastControllerComponent chat = FindChatBroadcast();
             if (chat == null) return;
             // Only touch the block when something is waiting to be sent.
             bool pending = false;
@@ -390,28 +450,7 @@ namespace IngameScript
                 if (!_veins[i].Sent) { pending = true; break; }
             }
             if (!pending) return;
-            // Faction-only so enemies never receive the ore GPS; the previous target is always restored.
-            BroadcastTarget prevTarget = chat.BroadcastTarget;
-            bool any = false;
-            try
-            {
-                chat.BroadcastTarget = BroadcastTarget.Faction;
-                for (int i = 0; i < _veins.Count; i++)
-                {
-                    VeinMark v = _veins[i];
-                    if (v.Sent) continue;
-                    _qsb.Clear();
-                    AppendGps(_qsb, i);
-                    chat.SendMessage(_qsb.ToString());
-                    v.Sent = true;
-                    any = true;
-                }
-            }
-            finally
-            {
-                chat.BroadcastTarget = prevTarget;
-            }
-            if (any) Save();
+            if (SendCatalogGps(chat, -2) > 0) Save();
         }
 
         // Periodic-table symbols; Uranium is Ur as Daniel writes it. Stone is never listed.

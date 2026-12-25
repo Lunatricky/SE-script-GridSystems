@@ -328,6 +328,7 @@ namespace IngameScript
             else if (_menuPage == 2)
             {
                 AddRow(3, 20, "Catalog", _cfg.Catalog ? "on" : "off");
+                AddRow(1, 18, "Broadcast all GPS", "");
                 if (_veins.Count == 0)
                     AddRow(0, 0, "Marks", "none");
                 else
@@ -454,6 +455,7 @@ namespace IngameScript
                 else if (row.Id == 15) HandleCommand("emergency");
                 else if (row.Id == 16) ReloadBlocks();
                 else if (row.Id == 17) ResetJobWorkers();
+                else if (row.Id == 18) BroadcastCatalogGps(-1);
                 return;
             }
             if (row.Kind == 6)
@@ -470,7 +472,7 @@ namespace IngameScript
                 _lastAction = "Quota step " + QuotaStepLabel();
             }
             else if (row.Kind == 5)
-                _lastAction = row.Value;
+                BroadcastCatalogGps(row.Id);
             else if (row.Kind == 0)
                 _lastAction = "Edit in Custom Data";
         }
