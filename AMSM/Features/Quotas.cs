@@ -9,7 +9,8 @@ namespace IngameScript
 {
     sealed class VeinMark
     {
-        public int Ore;
+        // Non-stone ore bits of one 5 km cluster (bit order as AmsProtocol.OreName).
+        public int OreMask;
         public double X;
         public double Y;
         public double Z;
@@ -20,6 +21,9 @@ namespace IngameScript
     {
         // Standard refinery, no modules. Stone also yields iron, nickel, and silicon.
         const int VeinCap = 40;
+        // One catalog GPS per asteroid / cluster: marks within this distance merge.
+        const double CatalogClusterRadius = 5000.0;
+        const int StoneBit = 1;
 
         int _jobOreMask;
         int _oreArmTick = -1;
@@ -229,17 +233,11 @@ namespace IngameScript
             if (_tick < _oreArmTick) return;
             if (!_plan.Active && !_jobClosing) return;
             int neu = mask & ~_jobOreMask;
+            // Catalog sees every non-stone report (not only new job bits), so a later job or an
+            // already known ore at another asteroid still lands in its 5 km cluster.
+            if (_cfg.Catalog && CatalogReport(mask & ~StoneBit, w))
+                Save();
             if (neu == 0) return;
-            if (_cfg.Catalog)
-            {
-                Vector3D pos = VeinMarkPos(w);
-                for (int i = 0; i < AmsProtocol.OreCount; i++)
-                {
-                    if ((neu & (1 << i)) == 0) continue;
-                    AddVein(i, pos.X, pos.Y, pos.Z, false);
-                }
-                SendPendingVeins();
-            }
             _jobOreMask |= neu;
             _displayDirty = true;
             Save();
@@ -261,10 +259,52 @@ namespace IngameScript
             return Me.GetPosition();
         }
 
-        void AddVein(int ore, double x, double y, double z, bool sent)
+        // Returns true when the catalog changed (new cluster or new ore bit in a cluster).
+        bool CatalogReport(int cleanMask, WorkerEntry w)
         {
+            cleanMask &= ((1 << AmsProtocol.OreCount) - 1) & ~StoneBit;
+            if (cleanMask == 0) return false;
+            Vector3D pos = VeinMarkPos(w);
+            bool changed = AddCatalog(cleanMask, pos.X, pos.Y, pos.Z, false);
+            SendPendingVeins();
+            return changed;
+        }
+
+        int FindCluster(double x, double y, double z)
+        {
+            int best = -1;
+            double bestD = CatalogClusterRadius * CatalogClusterRadius;
+            for (int i = 0; i < _veins.Count; i++)
+            {
+                VeinMark v = _veins[i];
+                double dx = v.X - x;
+                double dy = v.Y - y;
+                double dz = v.Z - z;
+                double d = dx * dx + dy * dy + dz * dz;
+                if (d <= bestD)
+                {
+                    bestD = d;
+                    best = i;
+                }
+            }
+            return best;
+        }
+
+        // Merges into the nearest cluster within 5 km, else starts a new cluster.
+        // A merged cluster is re-broadcast only when it gains a brand-new non-stone ore bit.
+        bool AddCatalog(int cleanMask, double x, double y, double z, bool sent)
+        {
+            int at = FindCluster(x, y, z);
+            if (at >= 0)
+            {
+                VeinMark e = _veins[at];
+                if ((cleanMask & ~e.OreMask) == 0) return false;
+                e.OreMask |= cleanMask;
+                e.Sent = false;
+                return true;
+            }
             VeinMark mark = new VeinMark();
-            mark.Ore = ore;
+            mark.OreMask = cleanMask;
             mark.X = x;
             mark.Y = y;
             mark.Z = z;
@@ -272,24 +312,47 @@ namespace IngameScript
             _veins.Add(mark);
             if (_veins.Count > VeinCap)
                 _veins.RemoveAt(0);
+            return true;
         }
 
+        // New saves: G|M|mask|x|y|z|sent. Old saves: G|ore|x|y|z|sent (one ore index per line).
         void LoadVeinLine(string line)
         {
             string[] p = line.Split('|');
+            bool modern = p.Length > 1 && p[1] == "M";
+            int k = modern ? 3 : 2;
             int ore;
             double x;
             double y;
             double z;
-            if (p.Length < 5) return;
-            if (!AmsProtocol.TryParseInt(p[1], out ore)) return;
-            if (!AmsProtocol.TryParseDouble(p[2], out x)) return;
-            if (!AmsProtocol.TryParseDouble(p[3], out y)) return;
-            if (!AmsProtocol.TryParseDouble(p[4], out z)) return;
-            if (ore < 0 || ore >= AmsProtocol.OreCount) return;
+            if (p.Length < k + 3) return;
+            if (!AmsProtocol.TryParseInt(p[k - 1], out ore)) return;
+            if (!AmsProtocol.TryParseDouble(p[k], out x)) return;
+            if (!AmsProtocol.TryParseDouble(p[k + 1], out y)) return;
+            if (!AmsProtocol.TryParseDouble(p[k + 2], out z)) return;
+            int mask;
+            if (modern) mask = ore;
+            else
+            {
+                if (ore < 0 || ore >= AmsProtocol.OreCount) return;
+                mask = 1 << ore;
+            }
+            // Strip Stone; Stone-only entries disappear. Old nearby marks fold into 5 km clusters.
+            mask &= ((1 << AmsProtocol.OreCount) - 1) & ~StoneBit;
+            if (mask == 0) return;
             // Old saves without the sent flag count as sent, so a reload never re-broadcasts them.
-            bool sent = p.Length < 6 || p[5] != "0";
-            AddVein(ore, x, y, z, sent);
+            bool sent = p.Length < k + 4 || p[k + 3] != "0";
+            int at = FindCluster(x, y, z);
+            if (at < 0)
+            {
+                AddCatalog(mask, x, y, z, sent);
+                return;
+            }
+            VeinMark e = _veins[at];
+            int added = mask & ~e.OreMask;
+            e.OreMask |= mask;
+            // Never broadcast on load for ores that were already sent as their own old GPS.
+            if (!sent && added != 0) e.Sent = false;
         }
 
         void AppendCatalogStorage(StringBuilder sb)
@@ -298,7 +361,7 @@ namespace IngameScript
             for (int i = 0; i < _veins.Count; i++)
             {
                 VeinMark v = _veins[i];
-                sb.Append("G|").Append(v.Ore).Append('|')
+                sb.Append("G|M|").Append(v.OreMask).Append('|')
                   .Append(AmsProtocol.FmtD(v.X)).Append('|')
                   .Append(AmsProtocol.FmtD(v.Y)).Append('|')
                   .Append(AmsProtocol.FmtD(v.Z)).Append('|').Append(v.Sent ? '1' : '0').Append('\n');
@@ -334,15 +397,37 @@ namespace IngameScript
             if (any) Save();
         }
 
+        // Periodic-table symbols; Uranium is Ur as Daniel writes it. Stone is never listed.
+        static string OreSymbol(int index)
+        {
+            switch (index)
+            {
+                case 1: return "Fe";
+                case 2: return "Ni";
+                case 3: return "Co";
+                case 4: return "Mg";
+                case 5: return "Si";
+                case 6: return "Ag";
+                case 7: return "Au";
+                case 8: return "Pt";
+                case 9: return "Ur";
+                default: return "";
+            }
+        }
+
+        // e.g. "AMS Fe Ni Si"
         string VeinLabel(int index)
         {
-            int n = 0;
-            int ore = _veins[index].Ore;
-            for (int i = 0; i <= index; i++)
+            // Own builder: callers append the label into _qsb.
+            StringBuilder sb = new StringBuilder(24);
+            sb.Append("AMS");
+            int mask = _veins[index].OreMask;
+            for (int i = 1; i < AmsProtocol.OreCount; i++)
             {
-                if (_veins[i].Ore == ore) n++;
+                if ((mask & (1 << i)) == 0) continue;
+                sb.Append(' ').Append(OreSymbol(i));
             }
-            return AmsProtocol.OreName(ore) + " " + n;
+            return sb.ToString();
         }
 
         void AppendGps(StringBuilder sb, int index)
@@ -353,7 +438,6 @@ namespace IngameScript
               .Append(':').Append(AmsProtocol.FmtD(v.Y))
               .Append(':').Append(AmsProtocol.FmtD(v.Z)).Append(':');
         }
-
         string BuildQuotaText()
         {
             _qsb.Clear();
