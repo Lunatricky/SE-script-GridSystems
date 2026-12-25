@@ -336,19 +336,20 @@ namespace IngameScript
                 + "|" + FmtD(scanUp.X) + "|" + FmtD(scanUp.Y) + "|" + FmtD(scanUp.Z);
         }
 
-        public static string EncodeAck(int seq, int jobId, long workerGridId, int stateCode, long boundPb)
+        // shadow (trailing) is 1 while a DockApproach worker is in the shadowing phase.
+        public static string EncodeAck(int seq, int jobId, long workerGridId, int stateCode, long boundPb, int shadow)
         {
-            return MsgAck + "|" + seq + "|" + jobId + "|" + workerGridId + "|" + stateCode + "|" + boundPb;
+            return MsgAck + "|" + seq + "|" + jobId + "|" + workerGridId + "|" + stateCode + "|" + boundPb + "|" + shadow;
         }
 
         public static string EncodeStat(
             int seq, long workerGridId, int stateCode, int rtbCode, int shaftIdx, double depthM, int drillPct, int battPct, int h2Pct,
-            Vector3D pos, Vector3D vel, double minerRadius, int wantDock, int oreMask, long boundPb, int docked)
+            Vector3D pos, Vector3D vel, double minerRadius, int wantDock, int oreMask, long boundPb, int docked, int shadow)
         {
             return MsgStat + "|" + seq + "|" + workerGridId + "|" + stateCode + "|" + rtbCode + "|" + shaftIdx + "|" + FmtD(depthM) + "|" + drillPct + "|" + battPct + "|" + h2Pct + "|"
                 + FmtD(pos.X) + "|" + FmtD(pos.Y) + "|" + FmtD(pos.Z) + "|"
                 + FmtD(vel.X) + "|" + FmtD(vel.Y) + "|" + FmtD(vel.Z) + "|"
-                + FmtD(minerRadius) + "|" + wantDock + "|" + oreMask + "|" + boundPb + "|" + docked;
+                + FmtD(minerRadius) + "|" + wantDock + "|" + oreMask + "|" + boundPb + "|" + docked + "|" + shadow;
         }
 
         public static string EncodeDockReq(int seq, long workerGridId, int rtbCode, long boundPb, int docked)
@@ -404,6 +405,49 @@ namespace IngameScript
             return kind + "|" + seq + "|" + targetWorkerPbId;
         }
 
+        // Worker state codes (AMSW MinerState). Shared so AMSM reads the same numbers.
+        public const int StIdle = 0;
+        public const int StDocked = 1;
+        public const int StUndocking = 2;
+        public const int StTransit = 3;
+        public const int StDigging = 4;
+        public const int StEjecting = 5;
+        public const int StBackingOut = 6;
+        public const int StReturning = 7;
+        public const int StDockApproach = 8;
+        public const int StFinalDock = 9;
+        public const int StStopped = 10;
+
+        // Airborne: undocking through final docking (not idle, docked or stopped).
+        public static bool IsAirborneState(int s)
+        {
+            return s >= StUndocking && s <= StFinalDock;
+        }
+
+        // Shaft work: undocking through backing out.
+        public static bool IsShaftState(int s)
+        {
+            return s >= StUndocking && s <= StBackingOut;
+        }
+
+        // Docking run: returning, dock approach or final docking.
+        public static bool IsDockingState(int s)
+        {
+            return s >= StReturning && s <= StFinalDock;
+        }
+
+        public static bool IsParkedState(int s)
+        {
+            return s == StIdle || s == StDocked || s == StStopped;
+        }
+
+        // DockApproach covers the old ApproachingConnector and ShadowingMother. Only the shadowing
+        // phase (shadow = true) takes new shafts, accepts hover and latches a commanded hover.
+        public static bool IsShadowPhase(int s, bool shadow)
+        {
+            return s == StDockApproach && shadow;
+        }
+
         public static string StateCodeLabel(int code)
         {
             switch (code)
@@ -412,17 +456,13 @@ namespace IngameScript
                 case 1: return "Docked";
                 case 2: return "Undocking";
                 case 3: return "Transit";
-                case 4: return "Aligning";
-                case 5: return "Boring";
-                case 6: return "Mining";
-                case 7: return "Ejecting";
-                case 8: return "BackingOut";
-                case 9: return "ReqDock";
-                case 10: return "ToMother";
-                case 11: return "Approach";
-                case 12: return "Shadowing";
-                case 13: return "FinalDock";
-                case 14: return "Stopped";
+                case 4: return "Digging";
+                case 5: return "Ejecting";
+                case 6: return "BackingOut";
+                case 7: return "Returning";
+                case 8: return "DockApproach";
+                case 9: return "FinalDock";
+                case 10: return "Stopped";
                 default: return "Unknown";
             }
         }
@@ -433,14 +473,11 @@ namespace IngameScript
             {
                 case 0: return "None";
                 case 1: return "Cargo Full";
-                case 2: return "Vein Exhausted";
-                case 3: return "No Ore Found";
-                case 4: return "Low Battery";
-                case 5: return "Low Hydrogen";
-                case 6: return "Block Damaged";
-                case 7: return "Recalled";
-                case 8: return "Stuck";
-                case 9: return "Manual Dock";
+                case 2: return "No Ore";
+                case 3: return "Low Fuel";
+                case 4: return "Block Damaged";
+                case 5: return "Recalled";
+                case 6: return "Stuck";
                 default: return "RTB";
             }
         }

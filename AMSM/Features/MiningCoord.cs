@@ -65,12 +65,12 @@ namespace IngameScript
         {
             if (w == null || !w.HoverCommanded) return;
             int s = w.StateCode;
-            if (s == 2 || s == 12)
+            if (s == AmsProtocol.StUndocking || AmsProtocol.IsShadowPhase(s, w.ShadowPhase))
             {
                 w.HoverLatched = true;
                 return;
             }
-            bool left = w.HoverLatched || (s != prevState && (s == 0 || s == 1 || s == 14 || (s >= 9 && s <= 13)));
+            bool left = w.HoverLatched || (s != prevState && (AmsProtocol.IsParkedState(s) || AmsProtocol.IsDockingState(s)));
             if (!left) return;
             w.HoverCommanded = false;
             w.HoverLatched = false;
@@ -249,13 +249,13 @@ namespace IngameScript
             if (w.HoverCommanded && !w.WantsDock)
             {
                 int hs = w.StateCode;
-                if (hs == 0 || hs == 1 || hs == 2 || hs == 12 || hs == 14) return true;
+                if (AmsProtocol.IsParkedState(hs) || hs == AmsProtocol.StUndocking || AmsProtocol.IsShadowPhase(hs, w.ShadowPhase)) return true;
             }
             // Any connector on the construct counts, including off/emergency docks and subgrid connectors.
             bool docked = _blocks.FindConstructConnector(w.WorkerGridId) != null
                 || _blocks.FindConnectorForGrid(w.WorkerGridId) != null;
-            if (!docked) return w.StateCode == 0 || w.StateCode == 14;
-            return w.StateCode == 0 || w.StateCode == 1 || w.StateCode == 14;
+            if (!docked) return w.StateCode == AmsProtocol.StIdle || w.StateCode == AmsProtocol.StStopped;
+            return AmsProtocol.IsParkedState(w.StateCode);
         }
 
         void RememberSent(WorkerEntry w, int q, int r, int idx)
@@ -300,7 +300,7 @@ namespace IngameScript
             for (int i = 0; i < _registry.Workers.Count; i++)
             {
                 int s = _registry.Workers[i].StateCode;
-                if (Seen(_registry.Workers[i]) && s >= 2 && s <= 8) return true;
+                if (Seen(_registry.Workers[i]) && AmsProtocol.IsShaftState(s)) return true;
             }
             return false;
         }
@@ -321,7 +321,7 @@ namespace IngameScript
                 if (w.SentJob == _plan.JobId && w.SentQ == q && w.SentR == r) continue;
                 if (!ShouldDeliver(w)) continue;
                 // JOB carries the dig frame. Airborne workers already have it and only accept SHF.
-                bool parked = w.StateCode == 0 || w.StateCode == 1 || w.StateCode == 14;
+                bool parked = AmsProtocol.IsParkedState(w.StateCode);
                 if (w.SentJob != _plan.JobId && parked)
                     SendJob(w, true, q, r, idx);
                 else
@@ -333,14 +333,15 @@ namespace IngameScript
         static bool CanTakeShaft(WorkerEntry w)
         {
             int s = w.StateCode;
-            return s == 0 || s == 1 || s == 3 || s == 12 || s == 14;
+            return AmsProtocol.IsParkedState(s) || s == AmsProtocol.StTransit || AmsProtocol.IsShadowPhase(s, w.ShadowPhase);
         }
 
         static bool ShouldDeliver(WorkerEntry w)
         {
             int s = w.StateCode;
-            if (s >= 4 && s <= 8) return false;
-            if (s == 2 || s == 9 || s == 10 || s == 11 || s == 13) return false;
+            if (s >= AmsProtocol.StDigging && s <= AmsProtocol.StBackingOut) return false;
+            if (s == AmsProtocol.StUndocking || s == AmsProtocol.StReturning || s == AmsProtocol.StFinalDock) return false;
+            if (s == AmsProtocol.StDockApproach && !w.ShadowPhase) return false;
             return true;
         }
 
@@ -439,14 +440,14 @@ namespace IngameScript
                 WorkerEntry w = _registry.Workers[i];
                 if (w.HoverSlot < 0 || !Seen(w)) continue;
                 int s = w.StateCode;
-                bool reinforce = w.HoverCommanded && !w.WantsDock && (s == 0 || s == 1 || s == 12 || s == 14);
+                bool reinforce = w.HoverCommanded && !w.WantsDock && (AmsProtocol.IsParkedState(s) || AmsProtocol.IsShadowPhase(s, w.ShadowPhase));
                 // Waiting for a dock with none cleared: hold at the hover slot until a dock is granted.
-                bool dockWait = w.WantsDock && !w.DockCleared && s >= 9 && s <= 13;
+                bool dockWait = w.WantsDock && !w.DockCleared && AmsProtocol.IsDockingState(s);
                 if (dockWait) reinforce = true;
                 if (!reinforce)
                 {
-                    if (s < 2 || s > 13) continue;
-                    if (s >= 4 && s <= 7) continue;
+                    if (!AmsProtocol.IsAirborneState(s)) continue;
+                    if (s >= AmsProtocol.StDigging && s <= AmsProtocol.StEjecting) continue;
                 }
                 if (_tick - w.LastHoverTick < _cfg.BeaconIntervalTicks) continue;
                 SendHover(w, reinforce);
@@ -546,7 +547,7 @@ namespace IngameScript
             for (int i = 0; i < _registry.Workers.Count; i++)
             {
                 WorkerEntry w = _registry.Workers[i];
-                bool docking = w.WantsDock && w.StateCode >= 9 && w.StateCode <= 13;
+                bool docking = w.WantsDock && AmsProtocol.IsDockingState(w.StateCode);
                 if (!docking)
                 {
                     w.DockCleared = false;
@@ -572,7 +573,7 @@ namespace IngameScript
                 {
                     WorkerEntry w = _registry.Workers[i];
                     if (!w.WantsDock || w.DockCleared || w.DockQueueTick < 0) continue;
-                    if (w.StateCode < 9 || w.StateCode > 13) continue;
+                    if (!AmsProtocol.IsDockingState(w.StateCode)) continue;
                     if (best == null || w.DockQueueTick < best.DockQueueTick) best = w;
                 }
                 if (best == null) return;
@@ -639,7 +640,7 @@ namespace IngameScript
             return AmsProtocol.GetCardinalAxis(c.WorldMatrix, axis);
         }
 
-        // Shaft work (2..8) and an approach already in progress (9..13, except a hover hold) are left alone.
+        // Shaft work (2..6) and an approach already in progress (7..9, except a shadow-phase hover hold) are left alone.
         void CommandHover(string filter)
         {
             int sent = 0;
@@ -659,8 +660,8 @@ namespace IngameScript
                 if (!Seen(w)) continue;
                 matched++;
                 int s = w.StateCode;
-                if (s >= 2 && s <= 8) { shaft++; continue; }
-                if (s >= 9 && s <= 13 && (s != 12 || w.WantsDock)) { docking++; continue; }
+                if (AmsProtocol.IsShaftState(s)) { shaft++; continue; }
+                if (AmsProtocol.IsDockingState(s) && (!AmsProtocol.IsShadowPhase(s, w.ShadowPhase) || w.WantsDock)) { docking++; continue; }
 
                 IMyShipConnector c = _blocks.FindConstructConnector(w.WorkerGridId);
                 if (c != null && _blocks.IsRegularDock(c) && !ShareConnectors())

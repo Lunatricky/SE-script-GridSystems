@@ -307,6 +307,8 @@ namespace IngameScript
                 AddRow(1, 13, "Stop", "");
                 AddRow(1, 14, "Hover", "");
                 AddRow(1, 15, "Emergency", "");
+                AddRow(1, 16, "Reload blocks", "");
+                AddRow(1, 17, "Reset job/workers", "");
                 AddRow(2, 0, "Depth", _cfg.MaxDepth.ToString("0") + "m");
                 AddRow(2, 1, "Standoff", _cfg.StandoffDist.ToString("0") + "m");
                 AddRow(2, 2, "Scan range", _cfg.ScanRange.ToString("0") + "m");
@@ -442,6 +444,8 @@ namespace IngameScript
                 else if (row.Id == 13) HandleCommand("stop");
                 else if (row.Id == 14) HandleCommand("hover");
                 else if (row.Id == 15) HandleCommand("emergency");
+                else if (row.Id == 16) ReloadBlocks();
+                else if (row.Id == 17) ResetJobWorkers();
                 return;
             }
             if (row.Kind == 6)
@@ -554,7 +558,7 @@ namespace IngameScript
                 ToggleTextPanels();
             else if (id == 22)
             {
-                if (_emergency) HandleCommand("emergency off");
+                if (_emergency) ClearEmergency();
                 else HandleCommand("emergency");
             }
         }

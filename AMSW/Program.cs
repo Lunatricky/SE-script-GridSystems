@@ -20,6 +20,10 @@ namespace IngameScript
         IMyUnicastListener _unicastListener;
 
         MinerState _state = MinerState.Idle;
+        // Internal phases of the merged states (same behaviour as the old separate states).
+        bool _aligned;        // Digging: false = alignment gate at the shaft mouth, true = boring/mining
+        bool _returnTransit;  // Returning: false = requesting dock clearance, true = transit to mother
+        bool _shadowPhase;    // DockApproach: true = shadowing / hover hold, false = approaching connector
         RtbReason _rtb = RtbReason.None;
         int _tick;
 
@@ -58,9 +62,23 @@ namespace IngameScript
         void SetState(MinerState next)
         {
             if (_state == next) return;
-            _avoid.Reset();
+            MinerState prev = _state;
             _state = next;
-            if (next != MinerState.BoringToOre && next != MinerState.MiningOre) { _clearingOverburden = false; _digActive = false; _flight.SetDrills(_blocks, false); }
+            // Digging entered from the shaft mouth starts in the alignment gate; entered from inside the shaft it digs.
+            if (next == MinerState.Digging && prev == MinerState.EjectingStone) _aligned = true;
+            if (next == MinerState.Returning) _returnTransit = false;
+            if (next == MinerState.DockApproach) _shadowPhase = false;
+            ApplyStateEntry(next);
+        }
+
+        // Side effects of entering a state. Also re-run when an internal phase changes inside a merged
+        // state (align -> dig, requesting -> transit to mother, approach <-> shadow), so those phase
+        // changes keep the exact resets the old separate states had.
+        void ApplyStateEntry(MinerState next)
+        {
+            bool diggingShaft = next == MinerState.Digging && _aligned;
+            _avoid.Reset();
+            if (!diggingShaft) { _clearingOverburden = false; _digActive = false; _flight.SetDrills(_blocks, false); }
             if (next != MinerState.TransitToStandoff) { _isLateralHop = false; _hopBacking = false; _hopClearTicks = 0; }
             if (next == MinerState.BackingOut)
             {
@@ -69,10 +87,10 @@ namespace IngameScript
                 _backoutStartDepth = _blocks.Controller != null ? Vector3D.Dot(_blocks.GetDrillCenterWorld() - _vein.CurrentEntryPos(), _vein.DigDir) : _currentDepth;
                 ArmHullClearanceSensor();
             }
-            else if (next == MinerState.AlignDigVector || next == MinerState.BoringToOre || next == MinerState.MiningOre || next == MinerState.EjectingStone)
+            else if (next == MinerState.Digging || next == MinerState.EjectingStone)
             {
                 if (_sensorMode != 2) { _blocks.SetSensorApproachBox(0, 1.0); SwitchSensorMode(2); }
-                if (next != MinerState.BoringToOre && next != MinerState.MiningOre) { _rockAheadSlowing = false; _lastApproachLook = 0; }
+                if (!diggingShaft) { _rockAheadSlowing = false; _lastApproachLook = 0; }
                 _regSpeed = -1.0;
             }
             else if (next == MinerState.TransitToStandoff && _isLateralHop)
@@ -90,10 +108,39 @@ namespace IngameScript
                 _lastApproachLook = 0;
                 _regSpeed = -1.0;
             }
-            if (next < MinerState.AlignDigVector || next > MinerState.BackingOut) { _backoutWedged = false; _shaftNote = ""; }
+            if (next < MinerState.Digging || next > MinerState.BackingOut) { _backoutWedged = false; _shaftNote = ""; }
             if (next == MinerState.Idle) { _flight.StopAllMotion(_blocks); _flight.EnableStoneEjector(_blocks, false); }
             _displayDirty = true;
             SendStatus();
+        }
+
+        // Alignment gate finished at the shaft mouth: same entry effects as the old AlignDigVector -> Boring/Mining change.
+        void EnterShaftDig()
+        {
+            _aligned = true;
+            if (_state != MinerState.Digging) { SetState(MinerState.Digging); return; }
+            ApplyStateEntry(MinerState.Digging);
+        }
+
+        void SetReturnTransit(bool transit)
+        {
+            if (_state != MinerState.Returning) { SetState(MinerState.Returning); return; }
+            if (_returnTransit == transit) return;
+            _returnTransit = transit;
+            ApplyStateEntry(MinerState.Returning);
+        }
+
+        void SetDockApproach(bool shadow)
+        {
+            if (_state != MinerState.DockApproach) { SetState(MinerState.DockApproach); _shadowPhase = shadow; if (shadow) ApplyStateEntry(MinerState.DockApproach); return; }
+            if (_shadowPhase == shadow) return;
+            _shadowPhase = shadow;
+            ApplyStateEntry(MinerState.DockApproach);
+        }
+
+        bool InShadowPhase()
+        {
+            return _state == MinerState.DockApproach && _shadowPhase;
         }
 
         void LoadStorage()
@@ -311,14 +358,9 @@ namespace IngameScript
                 case MinerState.TransitToStandoff:
                     TickTransitToStandoff();
                     break;
-                case MinerState.AlignDigVector:
-                    TickAlignDigVector();
-                    break;
-                case MinerState.BoringToOre:
-                    TickBoringOrMining(false);
-                    break;
-                case MinerState.MiningOre:
-                    TickBoringOrMining(true);
+                case MinerState.Digging:
+                    if (!_aligned) TickAlignDigVector();
+                    else TickBoringOrMining();
                     break;
                 case MinerState.EjectingStone:
                     TickEjectingStone();
@@ -326,17 +368,12 @@ namespace IngameScript
                 case MinerState.BackingOut:
                     TickBackingOut();
                     break;
-                case MinerState.RequestingDock:
-                    TickRequestingDock();
+                case MinerState.Returning:
+                    if (_returnTransit) TickTransitToMother();
+                    else TickRequestingDock();
                     break;
-                case MinerState.TransitToMother:
-                    TickTransitToMother();
-                    break;
-                case MinerState.ApproachingConnector:
-                    TickApproachingOrShadowing(false);
-                    break;
-                case MinerState.ShadowingMother:
-                    TickApproachingOrShadowing(true);
+                case MinerState.DockApproach:
+                    TickApproachingOrShadowing(_shadowPhase);
                     break;
                 case MinerState.FinalDocking:
                     TickFinalDocking();

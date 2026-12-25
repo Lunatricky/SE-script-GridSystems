@@ -73,7 +73,7 @@ namespace IngameScript
 
             if (arg == "dock")
             {
-                TriggerRtb(RtbReason.ManualDock, ShouldBackoutOnRecall());
+                TriggerRtb(RtbReason.Recalled, ShouldBackoutOnRecall());
                 return;
             }
 

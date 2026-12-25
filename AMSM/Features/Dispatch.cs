@@ -7,6 +7,31 @@ namespace IngameScript
     partial class Program
     {
         int _jobCounter = 1;
+
+        void ReloadBlocks()
+        {
+            _cfg.SyncCustomData(Me);
+            _alert = _blocks.Scan(GridTerminalSystem, Me, _cfg);
+            _lastAction = "Blocks reloaded";
+            Save();
+            _displayDirty = true;
+        }
+
+        void ResetJobWorkers()
+        {
+            _lidar.Clear();
+            _registry.Clear();
+            CancelJob();
+            _lastAction = "Target & worker list reset";
+            Save();
+            _displayDirty = true;
+        }
+
+        // mine, hover and recall end emergency mode (replaces the old 'emergency off' argument).
+        void ClearEmergencyForNewOrder()
+        {
+            if (_emergency) _emergency = false;
+        }
         string _lastAction = "Ready";
 
         void HandleCommand(string rawArg)
@@ -35,26 +60,10 @@ namespace IngameScript
                 return;
             }
 
-            if (cmd == "depth")
-            {
-                double d;
-                if (parts.Length >= 2 && AmsProtocol.TryParseDouble(parts[1], out d) && d >= 5.0 && d <= 500.0)
-                {
-                    _cfg.MaxDepth = d;
-                    if (_plan.Active) _plan.MaxDepth = d;
-                    _lastAction = "Max bore depth set to " + d.ToString("0.0") + "m";
-                    Save();
-                }
-                else
-                {
-                    _lastAction = "Usage: depth <meters> (5-500)";
-                }
-                _displayDirty = true;
-                return;
-            }
 
             if (cmd == "mine")
             {
+                ClearEmergencyForNewOrder();
                 bool setDepth = false;
                 double depth = 0;
                 if (parts.Length >= 2)
@@ -74,6 +83,7 @@ namespace IngameScript
 
             if (cmd == "recall")
             {
+                ClearEmergencyForNewOrder();
                 int seq = _tx.NextSeq();
                 string payload = AmsProtocol.EncodeCmd(AmsProtocol.MsgRecall, seq, 0);
                 _tx.EnqueueBroadcast("RCL", _cfg.ChannelTag, payload, _cfg.TxTicks);
@@ -98,6 +108,7 @@ namespace IngameScript
 
             if (cmd == "hover")
             {
+                ClearEmergencyForNewOrder();
                 string filter = parts.Length >= 2 ? arg.Substring(parts[0].Length).Trim() : "";
                 CommandHover(filter);
                 _displayDirty = true;
@@ -106,12 +117,8 @@ namespace IngameScript
 
             if (cmd == "emergency")
             {
-                if (parts.Length == 1)
-                    TryEmergency();
-                else if (parts.Length == 2 && string.Equals(parts[1], "off", StringComparison.OrdinalIgnoreCase))
-                    ClearEmergency();
-                else
-                    _lastAction = "Usage: emergency | emergency off";
+                // Idempotent: always turns emergency mode on, so repeated calls (e.g. Combat Systems) are safe.
+                TryEmergency();
                 _displayDirty = true;
                 return;
             }
@@ -128,7 +135,7 @@ namespace IngameScript
                     if (filter.Length > 0 && w.Name.IndexOf(filter, StringComparison.OrdinalIgnoreCase) < 0)
                         continue;
                     if (filter.Length > 0 && nameMatch == null) nameMatch = w;
-                    if (w.StateCode >= 3 && w.StateCode <= 7)
+                    if (w.StateCode >= AmsProtocol.StTransit && w.StateCode <= AmsProtocol.StEjecting)
                     {
                         int seq = _tx.NextSeq();
                         string payload = AmsProtocol.EncodeCmd(AmsProtocol.MsgSkip, seq, w.WorkerPbId);
@@ -146,32 +153,6 @@ namespace IngameScript
                 return;
             }
 
-            if (cmd == "reload")
-            {
-                _cfg.SyncCustomData(Me);
-                _alert = _blocks.Scan(GridTerminalSystem, Me, _cfg);
-                _lastAction = "Blocks reloaded";
-                Save();
-                _displayDirty = true;
-                return;
-            }
-
-            if (cmd == "reset")
-            {
-                _lidar.Clear();
-                _registry.Clear();
-                CancelJob();
-                _lastAction = "Target & worker list reset";
-                Save();
-                _displayDirty = true;
-                return;
-            }
-
-            if (cmd == "status")
-            {
-                _displayDirty = true;
-                return;
-            }
 
             if (cmd == "menu")
             {
@@ -179,17 +160,6 @@ namespace IngameScript
                 return;
             }
 
-            if (cmd == "text")
-            {
-                ToggleTextPanels();
-                return;
-            }
-
-            if (cmd == "up" || cmd == "down" || cmd == "left" || cmd == "right" || cmd == "apply" || cmd == "back" || cmd == "page")
-            {
-                MenuCommand(cmd);
-                return;
-            }
 
             _lastAction = "Unknown cmd: " + cmd;
             _displayDirty = true;

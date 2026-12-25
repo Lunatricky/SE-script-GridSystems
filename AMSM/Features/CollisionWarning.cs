@@ -41,7 +41,7 @@ namespace IngameScript
                 for (int i = 0; i < _registry.Workers.Count; i++)
                 {
                     WorkerEntry w = _registry.Workers[i];
-                    if (w.StateCode < 2 || w.StateCode > 13) continue;
+                    if (!AmsProtocol.IsAirborneState(w.StateCode)) continue;
                     if (!w.HasTelemetry || (_tick - w.TelemetryTick) > 240) continue;
 
                     double age = (_tick - w.TelemetryTick) / 60.0;

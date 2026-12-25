@@ -121,7 +121,6 @@ namespace IngameScript
                 && _blocks.Controller.CubeGrid.GridSizeEnum == VRage.Game.MyCubeSize.Large;
             return isLarge ? 7.0 : 4.0;
         }
-        MinerState _resumeAfterEject = MinerState.BoringToOre;
 
         // Axial blocked-ejector shuffle (back-and-forth along DigDir only; never lateral)
         const double EjectShuffleDist = 1.5;
@@ -222,9 +221,7 @@ namespace IngameScript
         {
             if (!_vein.HasPlan || _blocks.Controller == null || _blocks.Controller.Closed) return false;
             if (_state != MinerState.TransitToStandoff
-                && _state != MinerState.AlignDigVector
-                && _state != MinerState.BoringToOre
-                && _state != MinerState.MiningOre
+                && _state != MinerState.Digging
                 && _state != MinerState.EjectingStone)
                 return false;
             if ((_tick - _lastSkipTick) < 180) return false;
@@ -245,9 +242,7 @@ namespace IngameScript
 
         bool ShouldBackoutOnRecall()
         {
-            if (_state == MinerState.AlignDigVector
-                || _state == MinerState.BoringToOre
-                || _state == MinerState.MiningOre
+            if (_state == MinerState.Digging
                 || _state == MinerState.EjectingStone
                 || _state == MinerState.BackingOut)
                 return true;
@@ -305,7 +300,7 @@ namespace IngameScript
 
         static bool IsResumableRtb(RtbReason r)
         {
-            return r == RtbReason.CargoFull || r == RtbReason.LowBattery || r == RtbReason.LowH2;
+            return r == RtbReason.CargoFull || r == RtbReason.LowFuel;
         }
 
         void CancelResume()
@@ -440,11 +435,13 @@ namespace IngameScript
                 if (_blocks.HasStoneEjector) _flight.EnableStoneEjector(_blocks, true);
                 _blocks.SetSensorApproachBox(0, 1.0);
                 SwitchSensorMode(2);
-                SetState(savedHadOre ? MinerState.MiningOre : MinerState.BoringToOre);
+                _aligned = true;
+                SetState(MinerState.Digging);
             }
             else if (depth > -_vein.StandoffDist - 3.0 && depth <= 0.5 && latDist < 2.5)
             {
-                SetState(MinerState.AlignDigVector);
+                _aligned = false;
+                SetState(MinerState.Digging);
             }
             else
             {
@@ -650,12 +647,10 @@ namespace IngameScript
             _regSpeed = -1.0;
             _currentDepth = 0;
             _lastOreDepth = 0;
-            MinerState digState = MinerState.BoringToOre;
             if (_resumeShaftHadOre)
             {
                 _shaftFoundOre = true;
                 _lastOreDepth = _resumeShaftDepth;
-                digState = MinerState.MiningOre;
             }
             double startDepth = Vector3D.Dot(_blocks.GetDrillCenterWorld() - _vein.CurrentEntryPos(), _vein.DigDir);
             _stuckRefDepth = startDepth;
@@ -664,7 +659,7 @@ namespace IngameScript
             ResetIntakeTracking();
             _inv.ResetEjectorCounters();
             if (_blocks.HasStoneEjector) _flight.EnableStoneEjector(_blocks, true);
-            SetState(digState);
+            EnterShaftDig();
         }
 
         void TickLateralShaftHop()
@@ -804,7 +799,8 @@ namespace IngameScript
                 {
                     // On the shaft side: pull standoff back to verified open space and hand off to AlignDigVector -> inset shaft controller
                     if (_vein.ExpandSafeStandoff(Math.Max(0.0, -drillDepth) + 4.0)) Save();
-                    SetState(MinerState.AlignDigVector);
+                    _aligned = false;
+                    SetState(MinerState.Digging);
                     return;
                 }
                 // Off-axis / blocked by asteroid while routing to shaft side: sidestep around instead of ramming
@@ -824,7 +820,10 @@ namespace IngameScript
                 _blocks.Controller.WorldMatrix, fwd, _vein.UpAxis, matchRoll, 0.9, 1.8, useCapPct, useCapAccel);
 
             if (!isDetour && goalDist < 1.5 && speed < 0.6)
-                SetState(MinerState.AlignDigVector);
+            {
+                _aligned = false;
+                SetState(MinerState.Digging);
+            }
         }
 
         void TickAlignDigVector()
@@ -855,7 +854,7 @@ namespace IngameScript
             }
         }
 
-        void TickBoringOrMining(bool isMiningOre)
+        void TickBoringOrMining()
         {
             if (CheckSafetyRtb(true)) return;
 
@@ -867,7 +866,6 @@ namespace IngameScript
             {
                 if (_blocks.HasStoneEjector)
                 {
-                    _resumeAfterEject = isMiningOre ? MinerState.MiningOre : MinerState.BoringToOre;
                     _inv.ResetEjectorCounters();
                     ResetEjectShuffle();
             ResetClearingPulse();
@@ -946,7 +944,11 @@ namespace IngameScript
                 {
                     _shaftFoundOre = true;
                     Save();
-                    if (!isMiningOre) SetState(MinerState.MiningOre);
+                    // Same resets as the old BoringToOre -> MiningOre state change.
+                    _avoid.Reset();
+                    _regSpeed = -1.0;
+                    _displayDirty = true;
+                    SendStatus();
                 }
             }
             else if (gotOre && !_shaftFoundOre && highStone && !_sawFringeOre)
@@ -1032,7 +1034,6 @@ namespace IngameScript
                 int miningStallLimit = Math.Max(_cfg.StoneStallTicks * 2, 360); // >= 6s sustained stall
                 if (_inv.EjectorStallTicks >= miningStallLimit && _tick >= _ejectShuffleCooldownUntil)
                 {
-                    _resumeAfterEject = isMiningOre ? MinerState.MiningOre : MinerState.BoringToOre;
                     _inv.ResetEjectorCounters();
                     ResetEjectShuffle();
             ResetClearingPulse();
@@ -1377,7 +1378,7 @@ namespace IngameScript
                                     _stuckTicks = 0;
                                     _stuckRefDepth = d;
                                     ResetShaftRecovery(d);
-                                    SetState(_resumeAfterEject);
+                                    SetState(MinerState.Digging);
                                 }
                                 return;
                             }
@@ -1418,7 +1419,7 @@ namespace IngameScript
                     _stuckTicks = 0;
                     _stuckRefDepth = d;
                     ResetShaftRecovery(d);
-                    SetState(_resumeAfterEject);
+                    SetState(MinerState.Digging);
                 }
             }
         }
@@ -1532,7 +1533,7 @@ namespace IngameScript
             int batt = _inv.GetBatteryPct(_blocks);
             if (batt <= _cfg.LowBattPct)
             {
-                TriggerRtb(RtbReason.LowBattery, insideTunnel);
+                TriggerRtb(RtbReason.LowFuel, insideTunnel);
                 return true;
             }
             if (_blocks.HasH2)
@@ -1540,7 +1541,7 @@ namespace IngameScript
                 int h2 = _inv.GetH2Pct(_blocks);
                 if (h2 >= 0 && h2 <= _cfg.LowH2Pct)
                 {
-                    TriggerRtb(RtbReason.LowH2, insideTunnel);
+                    TriggerRtb(RtbReason.LowFuel, insideTunnel);
                     return true;
                 }
             }
@@ -1563,7 +1564,7 @@ namespace IngameScript
             else
             {
                 CancelResume();
-                if (reason == RtbReason.VeinExhausted || reason == RtbReason.NoOreFound)
+                if (reason == RtbReason.NoOre)
                 {
                     ClearSavedJob();
                     Save();

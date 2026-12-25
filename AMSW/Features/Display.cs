@@ -17,7 +17,7 @@ namespace IngameScript
             if (_cfg.BadCustomData)
                 _sb.Append("WARN: Bad custom data (using last good)\n");
 
-            _sb.Append("State: ").Append(MinerLabels.StateLabel(_state)).Append(!_digActive && (_state == MinerState.BoringToOre || _state == MinerState.MiningOre) ? (_rockAheadSlowing ? " (braking)" : " (approach)") : (_clearingOverburden ? " (clearing)" : (_isLateralHop && _state == MinerState.TransitToStandoff ? " (hop)" : ""))).Append("\n");
+            _sb.Append("State: ").Append(MinerLabels.StateLabel(_state)).Append(_state == MinerState.Digging && !_aligned ? " (align)" : (!_digActive && _state == MinerState.Digging ? (_rockAheadSlowing ? " (braking)" : " (approach)") : (_clearingOverburden ? " (clearing)" : (_isLateralHop && _state == MinerState.TransitToStandoff ? " (hop)" : (_state == MinerState.Digging && _shaftFoundOre ? " (ore)" : ""))))).Append("\n");
             if (_rtb != RtbReason.None)
                 _sb.Append("RTB: ").Append(MinerLabels.RtbLabel(_rtb)).Append("\n");
             else if (_lastRtb != RtbReason.None && (_state == MinerState.Docked || _state == MinerState.Idle))
@@ -26,9 +26,9 @@ namespace IngameScript
                 _sb.Append("EVADE: ").Append(_motherDodgeNote).Append("\n");
             if (_avoid.IsAvoiding && _avoid.StatusNote.Length > 0)
                 _sb.Append("Avoid: ").Append(_avoid.StatusNote).Append("\n");
-            if (_shaftNote.Length > 0 && (_state >= MinerState.AlignDigVector && _state <= MinerState.BackingOut))
+            if (_shaftNote.Length > 0 && (_state >= MinerState.Digging && _state <= MinerState.BackingOut))
                 _sb.Append("Shaft: ").Append(_shaftNote).Append("\n");
-            if (_dockNote.Length > 0 && (_state >= MinerState.RequestingDock && _state <= MinerState.FinalDocking))
+            if (_dockNote.Length > 0 && (_state >= MinerState.Returning && _state <= MinerState.FinalDocking))
                 _sb.Append("Dock: ").Append(_dockNote).Append("\n");
 
             int drillPct = (int)(_inv.GetDrillFillRatio(_blocks) * 100.0);
@@ -63,12 +63,12 @@ namespace IngameScript
                 _sb.Append("Transit: ").Append(_lastApproachTargetSpeed.ToString("0.0")).Append(" m/s  Look: ")
                    .Append(_lastApproachLook.ToString("0.0")).Append(_rockAheadSlowing ? "m (ROCK)" : "m (clear)").Append(_pulseClearing ? " [PULSE]\n" : "\n");
             }
-            else if (!_digActive && (_state == MinerState.BoringToOre || _state == MinerState.MiningOre) && _lastApproachLook > 0.1)
+            else if (!_digActive && _state == MinerState.Digging && _aligned && _lastApproachLook > 0.1)
             {
                 _sb.Append("Approach: ").Append(_lastApproachTargetSpeed.ToString("0.0")).Append(" m/s  Look: ")
                    .Append(_lastApproachLook.ToString("0.0")).Append(_rockAheadSlowing ? "m (ROCK)" : "m (clear)").Append(_pulseClearing ? " [PULSE]\n" : "\n");
             }
-            else if (_digActive && (_state == MinerState.BoringToOre || _state == MinerState.MiningOre))
+            else if (_digActive && _state == MinerState.Digging)
             {
                 double digSpd = _clearingOverburden ? _cfg.ClearSpeed : _cfg.MineSpeed;
                 _sb.Append("Dig: ").Append(digSpd.ToString("0.0")).Append(" m/s ");

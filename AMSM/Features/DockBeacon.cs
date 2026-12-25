@@ -120,6 +120,8 @@ namespace IngameScript
                 AmsProtocol.TryParseInt(p[4], out st);
                 long bound = 0;
                 if (p.Length >= 6) AmsProtocol.TryParseLong(p[5], out bound);
+                int ackShadow = 0;
+                bool hasAckShadow = p.Length >= 7 && AmsProtocol.TryParseInt(p[6], out ackShadow);
                 IMyShipConnector mine;
                 if (!ClaimWorker(msg.Source, gridId, bound, 0, out mine)) return;
 
@@ -128,6 +130,7 @@ namespace IngameScript
                 w.ActiveJobId = jobId;
                 int prevState = w.StateCode;
                 w.StateCode = st;
+                if (hasAckShadow) w.ShadowPhase = ackShadow != 0;
                 w.LastSeenTick = _tick;
                 _registry.Dedupe(w, _tick);
                 NoteHoverRelease(w, prevState);
@@ -161,6 +164,8 @@ namespace IngameScript
                 w.WorkerGridId = gridId;
                 int prevState = w.StateCode;
                 w.StateCode = st;
+                int stShadow;
+                if (p.Length >= 22 && AmsProtocol.TryParseInt(p[21], out stShadow)) w.ShadowPhase = stShadow != 0;
                 w.RtbCode = rtb;
                 w.ShaftIdx = shaft;
                 w.DepthM = depth;
@@ -211,20 +216,20 @@ namespace IngameScript
                     }
                 }
 
-                if (st == 1 || st == 0 || st == 14)
+                if (AmsProtocol.IsParkedState(st))
                 {
                     w.WantsBeacon = false;
                     w.WantsDock = false;
                     w.DockCleared = false;
                     w.DockQueueTick = -1;
                 }
-                else if (st >= 2 && st <= 8)
+                else if (AmsProtocol.IsShaftState(st))
                 {
                     w.WantsDock = false;
                     w.DockCleared = false;
                     w.DockQueueTick = -1;
                 }
-                else if (st >= 9 && st <= 13)
+                else if (AmsProtocol.IsDockingState(st))
                     w.WantsBeacon = true;
 
                 NoteHoverRelease(w, prevState);
@@ -298,7 +303,7 @@ namespace IngameScript
             for (int i = 0; i < _registry.Workers.Count; i++)
             {
                 WorkerEntry w = _registry.Workers[i];
-                bool airborne = (w.StateCode >= 2 && w.StateCode <= 13);
+                bool airborne = AmsProtocol.IsAirborneState(w.StateCode);
                 bool closeOrMoving = airborne && (motherSpd > 2.5 || (w.HasTelemetry && Vector3D.DistanceSquared(w.Pos, motherPos) < 250000.0));
                 if (!w.WantsBeacon && !closeOrMoving) continue;
 

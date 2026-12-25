@@ -467,12 +467,12 @@ namespace IngameScript
         {
             if (w != null && w.HeadExcluded) return new Color(200, 60, 50);
             int s = w == null ? 0 : w.StateCode;
-            if (s <= 0) return new Color(120, 120, 120);
-            if (s == 1) return new Color(70, 120, 210);
-            if (s == 2 || s == 3) return new Color(70, 190, 200);
-            if (s >= 4 && s <= 8) return new Color(50, 180, 80);
-            if (s >= 9 && s <= 13) return new Color(220, 190, 50);
-            if (s == 14) return new Color(220, 130, 40);
+            if (s <= AmsProtocol.StIdle) return new Color(120, 120, 120);
+            if (s == AmsProtocol.StDocked) return new Color(70, 120, 210);
+            if (s == AmsProtocol.StUndocking || s == AmsProtocol.StTransit) return new Color(70, 190, 200);
+            if (s >= AmsProtocol.StDigging && s <= AmsProtocol.StBackingOut) return new Color(50, 180, 80);
+            if (AmsProtocol.IsDockingState(s)) return new Color(220, 190, 50);
+            if (s == AmsProtocol.StStopped) return new Color(220, 130, 40);
             return new Color(140, 140, 140);
         }
 

@@ -18,6 +18,7 @@ namespace IngameScript
         public string Name = "Miner";
         public int StateCode;
         public int RtbCode;
+        public bool ShadowPhase;
         public int ShaftIdx;
         public double DepthM;
         public int DrillPct;
@@ -99,7 +100,7 @@ namespace IngameScript
             for (int i = 0; i < Workers.Count; i++)
             {
                 int s = Workers[i].StateCode;
-                if (Workers[i].WantsBeacon || (s >= 2 && s <= 13))
+                if (Workers[i].WantsBeacon || AmsProtocol.IsAirborneState(s))
                     return true;
             }
             return false;

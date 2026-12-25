@@ -23,17 +23,14 @@ A two-script autonomous mining system for small-grid miners docked to a mothersh
 ## Commands
 
 ### AMSM (Mother)
-- `scan [range]` — LIDAR raycast (default 2000 m); prints surface distance or charge ETA.
-- `depth <meters>` — Set default max bore depth (default 60 m).
-- `mine [depth]` — Dispatch stored LIDAR target to a ready docked worker.
-- `recall` — Recall all active workers back to their original connectors.
-- `stop` — Halt all active workers in place.
-- `status` — Refresh status display.
-- `reload` — Rescan mothership blocks.
-- `reset` — Clear stored target and worker registry.
-- `menu` — Open or close the seat menu. The first open from a seat writes `[AMSM] Menu=-1` on that seat when the key is missing.
-- `text` — Toggle sprite panels and plain text. Echoes `Text` or `Sprites`.
-- `up` `down` `left` `right` `apply` `back` `page` — Move the menu, change the selected value, run the row, or change page.
+- `scan [range]` - LIDAR raycast (default 2000 m); prints surface distance or charge ETA.
+- `mine [depth]` - Dispatch stored LIDAR target to ready workers (depth 5-500 m; depth can also be set on the Job menu page). Clears emergency mode.
+- `recall` - Recall all active workers back to their original connectors. Clears emergency mode.
+- `hover [name]` - Hold workers at their hover spots beside the mother. Clears emergency mode.
+- `emergency` - Turn emergency (overflow) docks on and recall all workers. Emergency mode ends on mine, hover, recall, or the Docking menu toggle.
+- `stop` - Halt all active workers in place.
+- `skip [name]` - Skip the current shaft of mining workers.
+- `menu` - Open or close the seat menu. The first open from a seat writes `[AMSM] Menu=-1` on that seat when the key is missing. Navigate with seat keys (W/S row, A/D adjust, Space apply, Q/E page, C back). The Job page has Reload blocks and Reset job/workers.
 
 ### AMSW (Worker)
 - `status` — Refresh status display.

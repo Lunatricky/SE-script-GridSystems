@@ -92,7 +92,7 @@ namespace IngameScript
             _hoverCommand = false;
             RejectCommandedHover();
             _dockNote = "Waiting for dock clearance";
-            SetState(MinerState.RequestingDock);
+            SetReturnTransit(false);
         }
 
         void EnterHoverHold()
@@ -101,8 +101,8 @@ namespace IngameScript
             _wantDock = false;
             string note = _awaitShaft ? "Waiting for shaft" : "Holding hover";
             if (_dockNote != note) { _dockNote = note; _displayDirty = true; }
-            if (_state != MinerState.ShadowingMother)
-                SetState(MinerState.ShadowingMother);
+            if (!InShadowPhase())
+                SetDockApproach(true);
         }
 
         void TickHoldHover()
@@ -437,7 +437,7 @@ namespace IngameScript
             }
 
             bool cleared = _hasBeacon && (_tick - _bcnTick) < 180 && _bcnReady != 0;
-            if (cleared) SetState(MinerState.TransitToMother);
+            if (cleared) SetReturnTransit(true);
             else TickHoldHover();
         }
 
@@ -446,7 +446,7 @@ namespace IngameScript
             if (_blocks.Controller == null || _blocks.DockConnector == null) { SetState(MinerState.Stopped); return; }
             if (_hasBeacon && (_tick - _bcnTick) < 180 && _bcnReady == 0)
             {
-                SetState(MinerState.RequestingDock);
+                SetReturnTransit(false);
                 return;
             }
 
@@ -493,7 +493,7 @@ namespace IngameScript
             if (!isDetour && goalDist < 6.0)
             {
                 _dockStableTicks = 0;
-                SetState(MinerState.ApproachingConnector);
+                SetDockApproach(false);
             }
         }
 
@@ -507,7 +507,7 @@ namespace IngameScript
             if (_blocks.Controller == null || _blocks.DockConnector == null) { SetState(MinerState.Stopped); return; }
             if (_hasBeacon && (_tick - _bcnTick) < 180 && _bcnReady == 0)
             {
-                SetState(MinerState.RequestingDock);
+                SetReturnTransit(false);
                 return;
             }
 
@@ -553,7 +553,7 @@ namespace IngameScript
             {
                 _dockStableTicks = 0;
                 _dockNote = "Shadowing " + shadowClear.ToString("0") + "m: " + why;
-                if (!isShadowing) SetState(MinerState.ShadowingMother);
+                if (!isShadowing) SetDockApproach(true);
                 return;
             }
 
@@ -601,7 +601,7 @@ namespace IngameScript
             {
                 _dockStableTicks = 0;
                 _dockNote = "Aborted -> Shadowing (" + why + ")";
-                SetState(MinerState.ShadowingMother);
+                SetDockApproach(true);
                 return;
             }
 
@@ -616,7 +616,7 @@ namespace IngameScript
             {
                 _dockStableTicks = 0;
                 _dockNote = "Aborted -> Shadowing (offset)";
-                SetState(MinerState.ShadowingMother);
+                SetDockApproach(true);
                 return;
             }
 

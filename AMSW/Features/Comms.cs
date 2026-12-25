@@ -126,7 +126,7 @@ namespace IngameScript
             bool connected = _blocks.DockConnector != null
                 && !_blocks.DockConnector.Closed
                 && _blocks.DockConnector.Status == MyShipConnectorStatus.Connected;
-            if (_state == MinerState.ShadowingMother && !connected)
+            if (InShadowPhase() && !connected)
             {
                 ArmCommandedHover();
                 if (_dockNote != "Holding hover") { _dockNote = "Holding hover"; _displayDirty = true; }
@@ -184,10 +184,9 @@ namespace IngameScript
         bool HoverBusy()
         {
             if (_state >= MinerState.Undocking && _state <= MinerState.BackingOut) return true;
-            if (_state == MinerState.RequestingDock || _state == MinerState.TransitToMother
-                || _state == MinerState.ApproachingConnector || _state == MinerState.FinalDocking)
+            if (_state == MinerState.Returning || _state == MinerState.FinalDocking)
                 return true;
-            if (_state == MinerState.ShadowingMother && _wantDock) return true;
+            if (_state == MinerState.DockApproach && (!_shadowPhase || _wantDock)) return true;
             return false;
         }
 
@@ -244,7 +243,7 @@ namespace IngameScript
                 if (_state != MinerState.Docked && _state != MinerState.Idle && _state != MinerState.Stopped)
                 {
                     bool holdLaunch = _hoverCommand && !_wantDock
-                        && (_state == MinerState.ShadowingMother || _state == MinerState.Undocking);
+                        && (InShadowPhase() || _state == MinerState.Undocking);
                     if (!holdLaunch) return;
                 }
 
@@ -357,7 +356,7 @@ namespace IngameScript
                     reportedOld = _sresPending;
                 }
                 bool same = _vein.HasShaft && _vein.CurrentQ == q && _vein.CurrentR == r
-                    && (_state == MinerState.AlignDigVector || _state == MinerState.BoringToOre || _state == MinerState.MiningOre || _state == MinerState.EjectingStone);
+                    && (_state == MinerState.Digging || _state == MinerState.EjectingStone);
                 if (maxD >= 5.0) _vein.MaxDepth = maxD;
                 if (oreStart > -9000.0) _vein.NoteOreDepth(oreStart);
                 if (oreEnd > -9000.0) _vein.NoteOreDepth(oreEnd);
@@ -381,7 +380,7 @@ namespace IngameScript
                 if (same) return;
                 if (_state == MinerState.BackingOut) { _shaftQueued = true; return; }
                 if (_state == MinerState.FinalDocking) return;
-                if (_rtb == RtbReason.Recalled || _rtb == RtbReason.ManualDock) return;
+                if (_rtb == RtbReason.Recalled) return;
                 StartAssignedShaft();
                 return;
             }
@@ -611,8 +610,8 @@ namespace IngameScript
             _awaitShaft = false;
             _hoverHold = false;
             _wantDock = true;
-            if (_state != MinerState.Docked && _state != MinerState.RequestingDock && _state != MinerState.TransitToMother
-                && _state != MinerState.ApproachingConnector && _state != MinerState.FinalDocking)
+            if (_state != MinerState.Docked && _state != MinerState.Returning
+                && !(_state == MinerState.DockApproach && !_shadowPhase) && _state != MinerState.FinalDocking)
                 BeginRequestDock();
         }
 
@@ -636,7 +635,7 @@ namespace IngameScript
         {
             if (_motherPbId == 0) return;
             int seq = _tx.NextSeq();
-            string payload = AmsProtocol.EncodeAck(seq, _activeJobId, Me.CubeGrid.EntityId, (int)_state, _motherPbId);
+            string payload = AmsProtocol.EncodeAck(seq, _activeJobId, Me.CubeGrid.EntityId, (int)_state, _motherPbId, _shadowPhase ? 1 : 0);
             _tx.EnqueueUnicast("ACK", _motherPbId, _cfg.ChannelTag, payload, _cfg.TxTicks);
         }
 
@@ -653,7 +652,7 @@ namespace IngameScript
             int docked = DockedOther() != null ? 1 : 0;
             string payload = AmsProtocol.EncodeStat(
                 seq, Me.CubeGrid.EntityId, (int)_state, (int)_rtb, _vein.ShaftIndex, _currentDepth, drill, batt, h2,
-                wPos, wVel, _blocks.MinerRadius, _wantDock ? 1 : 0, ores, _motherPbId, docked);
+                wPos, wVel, _blocks.MinerRadius, _wantDock ? 1 : 0, ores, _motherPbId, docked, _shadowPhase ? 1 : 0);
             _tx.EnqueueUnicast("STAT", _motherPbId, _cfg.ChannelTag, payload, _cfg.TxTicks);
             _lastStatTick = _tick;
         }

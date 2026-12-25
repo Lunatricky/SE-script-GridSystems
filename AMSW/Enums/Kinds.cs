@@ -6,31 +6,24 @@ namespace IngameScript
         Docked = 1,
         Undocking = 2,
         TransitToStandoff = 3,
-        AlignDigVector = 4,
-        BoringToOre = 5,
-        MiningOre = 6,
-        EjectingStone = 7,
-        BackingOut = 8,
-        RequestingDock = 9,
-        TransitToMother = 10,
-        ApproachingConnector = 11,
-        ShadowingMother = 12,
-        FinalDocking = 13,
-        Stopped = 14
+        Digging = 4,
+        EjectingStone = 5,
+        BackingOut = 6,
+        Returning = 7,
+        DockApproach = 8,
+        FinalDocking = 9,
+        Stopped = 10
     }
 
     enum RtbReason
     {
         None = 0,
         CargoFull = 1,
-        VeinExhausted = 2,
-        NoOreFound = 3,
-        LowBattery = 4,
-        LowH2 = 5,
-        Damaged = 6,
-        Recalled = 7,
-        Stuck = 8,
-        ManualDock = 9
+        NoOre = 2,
+        LowFuel = 3,
+        Damaged = 4,
+        Recalled = 5,
+        Stuck = 6
     }
 
     static class MinerLabels
