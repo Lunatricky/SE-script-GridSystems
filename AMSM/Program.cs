@@ -45,8 +45,9 @@ namespace IngameScript
             {
                 RestoreMenuSnap();
                 _snapValid = false;
-                Save();
             }
+            RestoreHeldAfterRecompile();
+            Save();
             PrimeQuotas();
             Runtime.UpdateFrequency = UpdateFrequency.Update10;
             UpdateDisplay();
@@ -86,6 +87,8 @@ namespace IngameScript
                     LoadSnapLine(line);
                 else if (line.StartsWith("Z|"))
                     _snapText = Unesc(line.Substring(2));
+                else if (line.StartsWith("H|"))
+                    LoadHeldLine(line);
             }
             if (_plan.JobId > _jobCounter) _jobCounter = _plan.JobId;
         }
@@ -100,6 +103,7 @@ namespace IngameScript
             if (_jobClosing) sb.Append("K|1\n");
             AppendCatalogStorage(sb);
             AppendMenuSnap(sb);
+            AppendHeldStorage(sb);
             Storage = sb.ToString();
         }
 

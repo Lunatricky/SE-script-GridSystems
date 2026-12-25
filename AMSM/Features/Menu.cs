@@ -25,9 +25,8 @@ namespace IngameScript
         readonly MyIni _seatIni = new MyIni();
         readonly List<string> _seatSecs = new List<string>(4);
         readonly List<MenuRow> _menuRows = new List<MenuRow>(24);
-        readonly long[] _heldIds = new long[8];
+        readonly List<long> _heldIds = new List<long>(8);
 
-        int _heldCount;
         bool _menuOpen;
         bool _menuReleasePending;
         long _menuSeatId;
@@ -80,8 +79,8 @@ namespace IngameScript
             _snapValid = false;
             if (_menuSurf >= 0)
                 TakeSnap(seat, _menuSurf);
-            HoldMenuSeat(seat);
             _menuOpen = true;
+            HoldMenuSeat();
             // C already held must not close the menu on the open tick.
             _inputLock = 0;
             _menuIsLocked = false;
@@ -120,11 +119,17 @@ namespace IngameScript
 
         void TickMenu()
         {
-            if (_menuReleasePending && !MoveHeld())
+            if (_menuReleasePending)
             {
-                ReleaseHeldMain();
-                _menuReleasePending = false;
-                _releaseSeatId = 0;
+                if (MoveHeld())
+                    HoldMenuSeat();
+                else
+                {
+                    ReleaseHeldMain();
+                    _menuReleasePending = false;
+                    _releaseSeatId = 0;
+                    Save();
+                }
             }
             if (!_menuOpen) return;
             IMyTerminalBlock block = GridTerminalSystem.GetBlockWithId(_menuSeatId);
@@ -134,6 +139,8 @@ namespace IngameScript
                 CloseMenu();
                 return;
             }
+            // Keep the hold every tick while the menu owns the seat (same as Flight Systems).
+            HoldMenuSeat();
             ReadMenuKeys(seat);
         }
 
@@ -672,45 +679,96 @@ namespace IngameScript
             return any;
         }
 
-        // A spare main cockpit locks this seat. ControlThrusters stays on; turning it off drops dampeners.
-        void HoldMenuSeat(IMyShipController occupied)
+        // Keen's ControlThrusters / IsMainCockpit setters silently no-op when another seat on the grid is main.
+        // SetValueBool uses the terminal property path, which writes the private fields (same as Flight Systems).
+        static void SetThrusters(IMyShipController c, bool on) { c.SetValueBool("ControlThrusters", on); }
+        static void SetWheels(IMyShipController c, bool on) { c.SetValueBool("ControlWheels", on); }
+        static void SetMain(IMyShipController c, bool on) { c.SetValueBool("MainCockpit", on); }
+
+        // Passenger seats cannot fly the ship, so they can neither lock the seated player nor keep scripts flying.
+        static bool CanDriveShip(IMyShipController c)
         {
-            _heldCount = 0;
-            IMyShipController sparePit = null;
-            IMyShipController spareRemote = null;
-            for (int i = 0; i < _blocks.Controllers.Count; i++)
-            {
-                IMyShipController c = _blocks.Controllers[i];
-                if (c == null || c.Closed || c.IsUnderControl) continue;
-                if (occupied != null && c.EntityId == occupied.EntityId) continue;
-                if (c.IsMainCockpit) return;
-                if (c is IMyCockpit)
-                {
-                    if (sparePit == null) sparePit = c;
-                }
-                else if (spareRemote == null)
-                    spareRemote = c;
-            }
-            IMyShipController spare = sparePit != null ? sparePit : spareRemote;
-            if (spare == null || spare.IsMainCockpit) return;
-            spare.SetValueBool("MainCockpit", true);
-            _heldIds[0] = spare.EntityId;
-            _heldCount = 1;
+            IMyCockpit pit = c as IMyCockpit;
+            return pit == null || pit.CanControlShip;
         }
 
+        void RememberHeld(long id)
+        {
+            for (int i = 0; i < _heldIds.Count; i++)
+                if (_heldIds[i] == id) return;
+            _heldIds.Add(id);
+        }
+
+        // Flight Systems hold: every empty controller that can drive becomes main so scripts keep flying the ship
+        // while the occupied seat only drives the menu. A spare cockpit is preferred as main; a remote is main only
+        // when no spare cockpit exists. The seated cockpit keeps ControlThrusters on (off kills dampeners);
+        // another controller being main locks its input. Never gyro or thruster overrides.
+        void HoldMenuSeat()
+        {
+            List<IMyShipController> list = _blocks.Controllers;
+            bool spareCockpit = false;
+            for (int i = 0; i < list.Count; i++)
+            {
+                IMyShipController c = list[i];
+                if (c == null || c.Closed || !CanDriveShip(c)) continue;
+                if (!c.IsUnderControl && c is IMyCockpit) spareCockpit = true;
+            }
+            bool changed = false;
+            for (int i = 0; i < list.Count; i++)
+            {
+                IMyShipController c = list[i];
+                if (c == null || c.Closed || !CanDriveShip(c) || c.IsUnderControl) continue;
+                if (!c.ControlThrusters) SetThrusters(c, true);
+                bool main = !spareCockpit || c is IMyCockpit;
+                if (c.IsMainCockpit != main) SetMain(c, main);
+                if (main && !_heldIds.Contains(c.EntityId))
+                {
+                    RememberHeld(c.EntityId);
+                    changed = true;
+                }
+            }
+            if (changed) Save();
+        }
+
+        // Same as Flight Systems ResetControllers: clear Main Cockpit on the held controllers and give the
+        // menu seat its thruster/wheel control back through the terminal properties.
         void ReleaseHeldMain()
         {
-            for (int i = 0; i < _heldCount; i++)
+            for (int i = 0; i < _heldIds.Count; i++)
             {
-                IMyTerminalBlock block = GridTerminalSystem.GetBlockWithId(_heldIds[i]);
-                IMyShipController c = block as IMyShipController;
-                if (c != null && !c.Closed)
-                    c.SetValueBool("MainCockpit", false);
-                _heldIds[i] = 0;
+                IMyShipController c = GridTerminalSystem.GetBlockWithId(_heldIds[i]) as IMyShipController;
+                if (c != null && !c.Closed) SetMain(c, false);
             }
-            _heldCount = 0;
+            _heldIds.Clear();
+            long id = _releaseSeatId != 0 ? _releaseSeatId : _menuSeatId;
+            IMyShipController seat = id != 0 ? GridTerminalSystem.GetBlockWithId(id) as IMyShipController : null;
+            if (seat == null || seat.Closed) seat = FindOccupied();
+            if (seat == null) return;
+            SetThrusters(seat, true);
+            SetWheels(seat, true);
         }
 
+        // Recompile while the menu was open: the menu starts closed, so hand Main Cockpit back (Storage H| lines).
+        void RestoreHeldAfterRecompile()
+        {
+            if (_heldIds.Count == 0) return;
+            _releaseSeatId = _snapId;
+            ReleaseHeldMain();
+            _releaseSeatId = 0;
+        }
+
+        void AppendHeldStorage(StringBuilder sb)
+        {
+            for (int i = 0; i < _heldIds.Count; i++)
+                sb.Append("H|").Append(_heldIds[i]).Append('\n');
+        }
+
+        void LoadHeldLine(string line)
+        {
+            long id;
+            if (AmsProtocol.TryParseLong(line.Substring(2), out id) && id != 0)
+                RememberHeld(id);
+        }
         bool MoveHeld()
         {
             long id = _releaseSeatId != 0 ? _releaseSeatId : _menuSeatId;
@@ -1019,6 +1077,13 @@ namespace IngameScript
                 float hintY = area.Y - hintSz.Y - pad * 0.4f;
                 frame.Add(new MySprite(SpriteType.TEXT, hint, view + new Vector2(pad, hintY), new Vector2(area.X - pad * 2f, hintSz.Y), new Color(160, 160, 170), "Debug", TextAlignment.LEFT, hintSc));
                 float top = pad * 0.4f + headSz.Y + pad * 0.5f;
+            if (!string.IsNullOrEmpty(_lastAction))
+            {
+                float actSc = FitText(surf, _lastAction, "Debug", area.X - pad * 2f, 20f, 0.65f);
+                Vector2 actSz = Measure(surf, _lastAction, "Debug", actSc);
+                frame.Add(new MySprite(SpriteType.TEXT, _lastAction, view + new Vector2(pad, top), new Vector2(area.X - pad * 2f, actSz.Y), new Color(200, 200, 140), "Debug", TextAlignment.LEFT, actSc));
+                top += actSz.Y + pad * 0.3f;
+            }
                 float bodyH = hintY - top - pad;
                 if (bodyH < 24f) bodyH = 24f;
                 int n = _menuRows.Count;

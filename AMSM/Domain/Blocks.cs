@@ -120,10 +120,16 @@ namespace IngameScript
                     continue;
                 }
 
-                if (b.CubeGrid != me.CubeGrid) continue;
-
+                // Menu seat lookup and spare main seat: controllers on rotor/hinge/piston subgrids count too (as in Flight Systems).
                 IMyShipController sc = b as IMyShipController;
-                if (sc != null) { _allCtrls.Add(sc); Controllers.Add(sc); continue; }
+                if (sc != null)
+                {
+                    Controllers.Add(sc);
+                    if (b.CubeGrid == me.CubeGrid) _allCtrls.Add(sc);
+                    continue;
+                }
+
+                if (b.CubeGrid != me.CubeGrid) continue;
 
                 IMyCargoContainer cargo = b as IMyCargoContainer;
                 if (cargo != null) { if (cargo.HasInventory) MotherCargo.Add(cargo); continue; }
