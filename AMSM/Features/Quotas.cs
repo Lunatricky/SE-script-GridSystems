@@ -383,16 +383,33 @@ namespace IngameScript
                     chat = c;
             }
             if (chat == null) return;
-            bool any = false;
+            // Only touch the block when something is waiting to be sent.
+            bool pending = false;
             for (int i = 0; i < _veins.Count; i++)
             {
-                VeinMark v = _veins[i];
-                if (v.Sent) continue;
-                _qsb.Clear();
-                AppendGps(_qsb, i);
-                chat.SendMessage(_qsb.ToString());
-                v.Sent = true;
-                any = true;
+                if (!_veins[i].Sent) { pending = true; break; }
+            }
+            if (!pending) return;
+            // Faction-only so enemies never receive the ore GPS; the previous target is always restored.
+            BroadcastTarget prevTarget = chat.BroadcastTarget;
+            bool any = false;
+            try
+            {
+                chat.BroadcastTarget = BroadcastTarget.Faction;
+                for (int i = 0; i < _veins.Count; i++)
+                {
+                    VeinMark v = _veins[i];
+                    if (v.Sent) continue;
+                    _qsb.Clear();
+                    AppendGps(_qsb, i);
+                    chat.SendMessage(_qsb.ToString());
+                    v.Sent = true;
+                    any = true;
+                }
+            }
+            finally
+            {
+                chat.BroadcastTarget = prevTarget;
             }
             if (any) Save();
         }
