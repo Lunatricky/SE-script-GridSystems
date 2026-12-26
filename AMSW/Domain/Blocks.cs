@@ -464,8 +464,10 @@ namespace IngameScript
             double drillRad = drillDiam * 0.5;
             double drillStep = isLarge ? 2.5 : 1.5;
 
-            double spanR = (maxR - minR) + drillDiam;
-            double spanU = (maxU - minU) + drillDiam;
+            // Effective voxel cut diameter is wider than the drill block, so spacing uses the real cut width.
+            double cutDiam = isLarge ? 5.4 : 3.3;
+            double spanR = (maxR - minR) + cutDiam;
+            double spanU = (maxU - minU) + cutDiam;
 
             // Detect non-rectangular (e.g. 6-drill quasi-hex / cross / diamond) heads via missing bounding-box corners
             if (_drillLocalBuf.Count >= 3 && (maxR - minR) > 0.25 && (maxU - minU) > 0.25)
