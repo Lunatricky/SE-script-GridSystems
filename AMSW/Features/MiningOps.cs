@@ -587,6 +587,7 @@ namespace IngameScript
             _rtb = RtbReason.None;
             _lastRtb = RtbReason.None;
             _flight.ExitDockedPowerMode(_blocks);
+            _dockNote = "";
             _undockWarmupTicks = 10;
             _didPostUndockReload = false;
 
@@ -641,16 +642,17 @@ namespace IngameScript
                         _didPostUndockReload = true;
                         _blocks.Scan(GridTerminalSystem, Me, _cfg);
                     }
+                    if (_dockNote == "Path blocked (voxel)") _dockNote = "";
                     if (_hoverHold || !_vein.HasShaft) EnterHoverHold();
                     else SetState(MinerState.TransitToStandoff);
                     return;
                 }
                 _flight.FlyPointTo(_blocks, pos, pos, Vector3D.Zero, 1.0,
                     _blocks.Controller.WorldMatrix, _undockFwd, _undockUp, true, 1.0, 2.0);
-                if (_dockNote != "Dock blocked by rock") { _dockNote = "Dock blocked by rock"; _displayDirty = true; }
+                if (_dockNote != "Path blocked (voxel)") { _dockNote = "Path blocked (voxel)"; _displayDirty = true; }
                 return;
             }
-            if (_dockNote == "Dock blocked by rock") { _dockNote = ""; _displayDirty = true; }
+            if (_dockNote == "Path blocked (voxel)") { _dockNote = ""; _displayDirty = true; }
             double undockSpeed = backedOut > 6.0 ? 6.5 : _cfg.InsideObbMaxSpeed;
             if (IsInsideMotherObb(pos, _jobMotherCenter, _hasJobObb, _jobObbF, _jobObbU, _jobObbH))
                 undockSpeed = Math.Min(undockSpeed, _cfg.InsideObbMaxSpeed);

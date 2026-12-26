@@ -601,7 +601,7 @@ namespace IngameScript
                 {
                     _lastClusterRockTick = _tick;
                     _dockStableTicks = 0;
-                    _dockNote = "Dock blocked by rock";
+                    _dockNote = "Path blocked (voxel)";
                     HoldClearOfDockRock(connPos);
                     return;
                 }
@@ -709,7 +709,7 @@ namespace IngameScript
             {
                 _lastClusterRockTick = _tick;
                 _dockStableTicks = 0;
-                _dockNote = "Dock blocked by rock";
+                _dockNote = "Path blocked (voxel)";
                 HoldClearOfDockRock(connPos);
                 // Back to the approach phase (not shadowing): it keeps the hull-clearance hold while the rock is there, no sensor mode flapping
                 SetDockApproach(false);

@@ -28,7 +28,7 @@ namespace IngameScript
                 _sb.Append("Avoid: ").Append(_avoid.StatusNote).Append("\n");
             if (_shaftNote.Length > 0 && (_state >= MinerState.Digging && _state <= MinerState.BackingOut))
                 _sb.Append("Shaft: ").Append(_shaftNote).Append("\n");
-            if (_dockNote.Length > 0 && (_state >= MinerState.Returning && _state <= MinerState.FinalDocking))
+            if (_dockNote.Length > 0 && (_state == MinerState.Undocking || (_state >= MinerState.Returning && _state <= MinerState.FinalDocking)))
                 _sb.Append("Dock: ").Append(_dockNote).Append("\n");
 
             int drillPct = (int)(_inv.GetDrillFillRatio(_blocks) * 100.0);
