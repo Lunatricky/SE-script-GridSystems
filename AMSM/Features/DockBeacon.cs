@@ -94,6 +94,12 @@ namespace IngameScript
                         && AmsProtocol.TryParseDouble(p[14], out rad))
                         NoteWorkerHead(w, sx, sy, hex, hc, rad);
                 }
+                if (p.Length >= 19)
+                {
+                    double hw, hh;
+                    if (AmsProtocol.TryParseDouble(p[17], out hw) && hw > 0.5 && hw < 160.0) w.HullW = hw;
+                    if (AmsProtocol.TryParseDouble(p[18], out hh) && hh > 0.5 && hh < 160.0) w.HullH = hh;
+                }
                 _registry.Dedupe(w, _tick);
 
                 IMyShipConnector c = _blocks.FindConstructConnector(gridId);

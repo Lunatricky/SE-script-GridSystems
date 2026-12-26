@@ -40,6 +40,16 @@ namespace IngameScript
         public bool HexHead = true;
         public double HoverClearance = 25.0;
         public double ReportedRadius;
+        // Full hull size on the worker's Right/Up, from REG. 0 = not reported (older worker).
+        public double HullW;
+        public double HullH;
+        // Shaft this worker was last given, kept after its result so it still blocks neighbours while backing out.
+        public int HoldQ = -999;
+        public int HoldR = -999;
+        // Shaft the worker was backing out of when it was handed a different shaft.
+        public int PrevHoldQ = -999;
+        public int PrevHoldR = -999;
+        public bool HasPrevHold;
         public bool HasHead;
         public bool HeadExcluded;
         public bool WantsDock;
@@ -161,7 +171,9 @@ namespace IngameScript
                   .Append(w.HexHead ? 1 : 0).Append('|')
                   .Append(AmsProtocol.FmtD(w.HoverClearance)).Append('|')
                   .Append(AmsProtocol.FmtD(w.ReportedRadius)).Append('|')
-                  .Append(w.HasHead ? 1 : 0).Append('\n');
+                  .Append(w.HasHead ? 1 : 0).Append('|')
+                  .Append(AmsProtocol.FmtD(w.HullW)).Append('|')
+                  .Append(AmsProtocol.FmtD(w.HullH)).Append('\n');
             }
         }
 
@@ -217,6 +229,12 @@ namespace IngameScript
                     w.ReportedRadius = rad;
                     w.HasHead = head != 0 && sx > 1.5 && sy > 1.5;
                 }
+            }
+            if (p.Length >= 19)
+            {
+                double hw, hh;
+                if (AmsProtocol.TryParseDouble(p[17], out hw) && hw > 0.5) w.HullW = hw;
+                if (AmsProtocol.TryParseDouble(p[18], out hh) && hh > 0.5) w.HullH = hh;
             }
         }
     }

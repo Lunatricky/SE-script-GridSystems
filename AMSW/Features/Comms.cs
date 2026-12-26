@@ -626,7 +626,7 @@ namespace IngameScript
             string payload = AmsProtocol.EncodeReg(
                 seq, Me.EntityId, Me.CubeGrid.EntityId, dockId, (int)_state, batt, h2, drill, Me.CubeGrid.CustomName,
                 _blocks.AutoSpacingX, _blocks.AutoSpacingY, _blocks.IsHexDrillHead ? 1 : 0, _cfg.HoverClearance, _blocks.MinerRadius,
-                _motherPbId, docked);
+                _motherPbId, docked, _blocks.HullW, _blocks.HullH);
             _tx.EnqueueBroadcast("REG", _cfg.ChannelTag, payload, _cfg.TxTicks);
             _lastRegTick = _tick;
         }

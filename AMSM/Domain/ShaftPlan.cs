@@ -154,18 +154,53 @@ namespace IngameScript
             return false;
         }
 
-        public bool TryAssign(long workerId, out int q, out int r, out int index)
+        // Cell offset on the shaft plane (Right, Up) in metres. Same lattice as CellWorld.
+        public void CellOffset(int q, int r, out double x, out double y)
         {
-            q = 0;
-            r = 0;
-            index = 0;
-            if (!Active || workerId == 0 || _frontier.Count == 0) return false;
-            if (TryGetOwner(workerId, out q, out r, out index)) return true;
+            if (Hex)
+            {
+                x = SpacingX * (q + 0.5 * r);
+                y = SpacingY * 0.8660254 * r;
+            }
+            else
+            {
+                x = SpacingX * q;
+                y = SpacingY * r;
+            }
+        }
 
-            int best = 0;
+        public int FrontierCount { get { return _frontier.Count; } }
+
+        public void GetFrontierCell(int i, out int q, out int r)
+        {
+            q = _frontier[i].Q;
+            r = _frontier[i].R;
+        }
+
+        public int AssignedCount { get { return _assigned.Count; } }
+
+        public void GetAssignedCell(int i, out int q, out int r, out long owner)
+        {
+            q = _assigned[i].Q;
+            r = _assigned[i].R;
+            owner = _assigned[i].Owner;
+        }
+
+        public void OpenRing(int ring)
+        {
+            if (!Active || ring < 1) return;
+            SeedRing(ring);
+        }
+
+        // Nearest open shaft (ties keep the earlier queued one) that allowed[i] accepts.
+        // Returns false and leaves the frontier untouched when every open shaft is rejected.
+        public bool TryPickFrontier(bool[] allowed, out int best)
+        {
+            best = -1;
             int bestScore = int.MaxValue;
             for (int i = 0; i < _frontier.Count; i++)
             {
+                if (allowed != null && (i >= allowed.Length || !allowed[i])) continue;
                 Cell c = _frontier[i];
                 int score = CellDist(c.Q, c.R);
                 if (score < bestScore)
@@ -174,6 +209,25 @@ namespace IngameScript
                     best = i;
                 }
             }
+            return best >= 0;
+        }
+
+        public bool TryAssign(long workerId, out int q, out int r, out int index)
+        {
+            return TryAssign(workerId, null, out q, out r, out index);
+        }
+
+        // allowed: per frontier cell, false = temporarily blocked by an active miner's clearance.
+        public bool TryAssign(long workerId, bool[] allowed, out int q, out int r, out int index)
+        {
+            q = 0;
+            r = 0;
+            index = 0;
+            if (!Active || workerId == 0 || _frontier.Count == 0) return false;
+            if (TryGetOwner(workerId, out q, out r, out index)) return true;
+
+            int best;
+            if (!TryPickFrontier(allowed, out best)) return false;
 
             Cell next = _frontier[best];
             _frontier.RemoveAt(best);

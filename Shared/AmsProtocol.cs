@@ -277,11 +277,14 @@ namespace IngameScript
         }
 
         // boundPb and docked are trailing. Older receivers keep the earlier indexes and treat a missing tail as 0.
-        public static string EncodeReg(int seq, long workerPbId, long workerGridId, long dockConnId, int stateCode, int battPct, int h2Pct, int drillPct, string name, double spacingX, double spacingY, int hex, double hoverClear, double radius, long boundPb, int docked)
+        // hullW/hullH (full hull size on the worker's Right/Up) are trailing after docked. Older receivers ignore them;
+        // newer receivers treat a missing tail as unknown and fall back to the reported spacing or radius.
+        public static string EncodeReg(int seq, long workerPbId, long workerGridId, long dockConnId, int stateCode, int battPct, int h2Pct, int drillPct, string name, double spacingX, double spacingY, int hex, double hoverClear, double radius, long boundPb, int docked, double hullW, double hullH)
         {
             return MsgReg + "|" + seq + "|" + workerPbId + "|" + workerGridId + "|" + dockConnId + "|" + stateCode + "|" + battPct + "|" + h2Pct + "|" + drillPct + "|" + SanitizeName(name)
                 + "|" + FmtD(spacingX) + "|" + FmtD(spacingY) + "|" + hex + "|" + FmtD(hoverClear) + "|" + FmtD(radius)
-                + "|" + boundPb + "|" + docked;
+                + "|" + boundPb + "|" + docked
+                + "|" + FmtD(hullW) + "|" + FmtD(hullH);
         }
 
         // Appended to EncodeJob. Indices start at 31 (after scan-up).

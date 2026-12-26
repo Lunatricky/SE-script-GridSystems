@@ -57,6 +57,9 @@ namespace IngameScript
         public double AutoShaftSpacing = 3.2;
         public double AutoSpacingX = 3.2;
         public double AutoSpacingY = 3.2;
+        // Full hull size projected onto the controller's Right/Up, reported to the mother for active-miner separation.
+        public double HullW = 3.2;
+        public double HullH = 3.2;
         public bool IsHexDrillHead;
         public readonly SensorSubBox[] ApproachBoxes = new SensorSubBox[3];
         public int ApproachBoxCount = 1;
@@ -387,6 +390,28 @@ namespace IngameScript
             return b;
         }
 
+        // Full hull size projected onto the controller's Right/Up (side ladders, panels and other attachments count).
+        void ComputeHullSize()
+        {
+            double hullW = 0.0, hullH = 0.0;
+            IMyCubeGrid hullGrid = Controller != null ? Controller.CubeGrid : null;
+            if (hullGrid != null)
+            {
+                Vector3D hullCenter, halfExt;
+                double hullRadius;
+                AmsProtocol.ComputeGridBounds(hullGrid, out hullCenter, out halfExt, out hullRadius);
+                // halfExt is in grid-local axes: X = Right, Y = Up, Z = Backward.
+                MatrixD gwm = hullGrid.WorldMatrix;
+                MatrixD m = Controller.WorldMatrix;
+                Vector3D gx = gwm.Right, gy = gwm.Up, gz = gwm.Backward;
+                Vector3D cRight = m.Right, cUp = m.Up;
+                hullW = 2.0 * (Math.Abs(Vector3D.Dot(gx, cRight)) * halfExt.X + Math.Abs(Vector3D.Dot(gy, cRight)) * halfExt.Y + Math.Abs(Vector3D.Dot(gz, cRight)) * halfExt.Z);
+                hullH = 2.0 * (Math.Abs(Vector3D.Dot(gx, cUp)) * halfExt.X + Math.Abs(Vector3D.Dot(gy, cUp)) * halfExt.Y + Math.Abs(Vector3D.Dot(gz, cUp)) * halfExt.Z);
+            }
+            HullW = hullW > 0.5 ? hullW : AutoSpacingX;
+            HullH = hullH > 0.5 ? hullH : AutoSpacingY;
+        }
+
         void ComputeDrillSpacing(WorkerSettings cfg)
         {
             ComputeDrillCenter();
@@ -400,6 +425,7 @@ namespace IngameScript
                 AutoShaftSpacing = defSp;
                 AutoSpacingX = defSp;
                 AutoSpacingY = defSp;
+                ComputeHullSize();
                 return;
             }
 
@@ -429,6 +455,7 @@ namespace IngameScript
                 AutoShaftSpacing = defSp;
                 AutoSpacingX = defSp;
                 AutoSpacingY = defSp;
+                ComputeHullSize();
                 return;
             }
 
@@ -465,21 +492,6 @@ namespace IngameScript
                 IsHexDrillHead = (missingCorners >= 2);
             }
 
-            // Full hull size projected onto the controller's Right/Up, so adjacent shafts clear the whole ship, not just the drill head.
-            double hullW = 0.0, hullH = 0.0;
-            IMyCubeGrid hullGrid = Controller.CubeGrid;
-            if (hullGrid != null)
-            {
-                Vector3D hullCenter, halfExt;
-                double hullRadius;
-                AmsProtocol.ComputeGridBounds(hullGrid, out hullCenter, out halfExt, out hullRadius);
-                // halfExt is in grid-local axes: X = Right, Y = Up, Z = Backward.
-                MatrixD gwm = hullGrid.WorldMatrix;
-                Vector3D gx = gwm.Right, gy = gwm.Up, gz = gwm.Backward;
-                Vector3D cRight = m.Right, cUp = m.Up;
-                hullW = 2.0 * (Math.Abs(Vector3D.Dot(gx, cRight)) * halfExt.X + Math.Abs(Vector3D.Dot(gy, cRight)) * halfExt.Y + Math.Abs(Vector3D.Dot(gz, cRight)) * halfExt.Z);
-                hullH = 2.0 * (Math.Abs(Vector3D.Dot(gx, cUp)) * halfExt.X + Math.Abs(Vector3D.Dot(gy, cUp)) * halfExt.Y + Math.Abs(Vector3D.Dot(gz, cUp)) * halfExt.Z);
-            }
             if (cfg.ShaftSpacingOverride > 0.5)
             {
                 AutoShaftSpacing = cfg.ShaftSpacingOverride;
@@ -488,18 +500,18 @@ namespace IngameScript
             }
             else
             {
-                // No overlap shrink: spacing is the larger of drill head span and full hull, plus a 1.5 m safety gap.
-                const double shaftGap = 1.5;
-                double needW = Math.Max(spanR, hullW) + shaftGap;
-                double needH = Math.Max(spanU, hullH) + shaftGap;
-                double spX = needW;
-                double spY = needH;
+                // Shaft grid follows the drill head span (1.0x, no overlap shrink), so little ore is left between shafts.
+                // Miner hull clearance between shafts dug at the same time is handled by the mother,
+                // which keeps active miners on shafts at least half their hulls plus 1.5 m apart.
+                double spX = spanR;
+                double spY = spanU;
                 // Hex rows are 0.8660254 * SpacingY apart vertically.
-                if (IsHexDrillHead) spY = Math.Max(spY, needH / 0.8660254);
+                if (IsHexDrillHead) spY = spanU / 0.8660254;
                 AutoSpacingX = FlightMath.Clamp(spX, 2.2, 60.0);
                 AutoSpacingY = FlightMath.Clamp(spY, 2.2, 60.0);
                 AutoShaftSpacing = Math.Min(AutoSpacingX, AutoSpacingY);
             }
+            ComputeHullSize();
 
             // Build inset approach sensor box(es) strictly inside the physical drill head silhouette (0.30m/0.40m inside outer drill faces)
             double insetRad = isLarge ? 0.85 : 0.45;
