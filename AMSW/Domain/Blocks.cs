@@ -465,6 +465,21 @@ namespace IngameScript
                 IsHexDrillHead = (missingCorners >= 2);
             }
 
+            // Full hull size projected onto the controller's Right/Up, so adjacent shafts clear the whole ship, not just the drill head.
+            double hullW = 0.0, hullH = 0.0;
+            IMyCubeGrid hullGrid = Controller.CubeGrid;
+            if (hullGrid != null)
+            {
+                Vector3D hullCenter, halfExt;
+                double hullRadius;
+                AmsProtocol.ComputeGridBounds(hullGrid, out hullCenter, out halfExt, out hullRadius);
+                // halfExt is in grid-local axes: X = Right, Y = Up, Z = Backward.
+                MatrixD gwm = hullGrid.WorldMatrix;
+                Vector3D gx = gwm.Right, gy = gwm.Up, gz = gwm.Backward;
+                Vector3D cRight = m.Right, cUp = m.Up;
+                hullW = 2.0 * (Math.Abs(Vector3D.Dot(gx, cRight)) * halfExt.X + Math.Abs(Vector3D.Dot(gy, cRight)) * halfExt.Y + Math.Abs(Vector3D.Dot(gz, cRight)) * halfExt.Z);
+                hullH = 2.0 * (Math.Abs(Vector3D.Dot(gx, cUp)) * halfExt.X + Math.Abs(Vector3D.Dot(gy, cUp)) * halfExt.Y + Math.Abs(Vector3D.Dot(gz, cUp)) * halfExt.Z);
+            }
             if (cfg.ShaftSpacingOverride > 0.5)
             {
                 AutoShaftSpacing = cfg.ShaftSpacingOverride;
@@ -473,9 +488,16 @@ namespace IngameScript
             }
             else
             {
-                double overlap = IsHexDrillHead ? 0.82 : 0.85;
-                AutoSpacingX = FlightMath.Clamp(spanR * overlap, 2.2, 20.0);
-                AutoSpacingY = FlightMath.Clamp(spanU * overlap, 2.2, 20.0);
+                // No overlap shrink: spacing is the larger of drill head span and full hull, plus a 1.5 m safety gap.
+                const double shaftGap = 1.5;
+                double needW = Math.Max(spanR, hullW) + shaftGap;
+                double needH = Math.Max(spanU, hullH) + shaftGap;
+                double spX = needW;
+                double spY = needH;
+                // Hex rows are 0.8660254 * SpacingY apart vertically.
+                if (IsHexDrillHead) spY = Math.Max(spY, needH / 0.8660254);
+                AutoSpacingX = FlightMath.Clamp(spX, 2.2, 60.0);
+                AutoSpacingY = FlightMath.Clamp(spY, 2.2, 60.0);
                 AutoShaftSpacing = Math.Min(AutoSpacingX, AutoSpacingY);
             }
 
