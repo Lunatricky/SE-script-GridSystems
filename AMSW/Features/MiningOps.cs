@@ -1000,7 +1000,12 @@ namespace IngameScript
                     && (_currentDepth - _fringeStartDepth) >= _cfg.StoneOnlyDist
                     && _fringeHighStoneTicks >= StoneOnlyExitTicks
                     && (!_vein.HasOreStartDepth || _currentDepth >= _vein.MinOreStartDepth);
-                if (fringeSkip || _currentDepth >= searchDepth)
+                // Pure-stone border shaft: the fringe rule needs some fringe ore first, so a dry shaft
+                // instead backs out once it is past the known vein start by a clean margin without rich ore.
+                bool dryPastVeinStart = _vein.HasOreStartDepth
+                    && _digActive
+                    && _currentDepth >= _vein.MinOreStartDepth + Math.Max(_cfg.StoneOnlyDist, EffectiveClearMargin());
+                if (fringeSkip || dryPastVeinStart || _currentDepth >= searchDepth)
                 {
                     // No rich ore found in this shaft (dry or > MaxStonePct fringe)
                     _flight.SetDrills(_blocks, false);
