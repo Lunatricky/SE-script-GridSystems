@@ -404,10 +404,15 @@ namespace IngameScript
         int SendCatalogGps(IMyChatBroadcastControllerComponent chat, int mode)
         {
             BroadcastTarget prevTarget = chat.BroadcastTarget;
+            bool prevAntenna = chat.UseAntenna;
             int sent = 0;
             try
             {
                 chat.BroadcastTarget = BroadcastTarget.Faction;
+                // UseAntenna defaults to true: with an antenna on the grid the message only reaches
+                // antenna receivers, which can skip the seated player. Local grid delivery reaches
+                // everyone seated on the construct.
+                chat.UseAntenna = false;
                 for (int i = 0; i < _veins.Count; i++)
                 {
                     if (mode == -2)
@@ -425,6 +430,7 @@ namespace IngameScript
             finally
             {
                 chat.BroadcastTarget = prevTarget;
+                chat.UseAntenna = prevAntenna;
             }
             return sent;
         }

@@ -34,7 +34,8 @@ namespace IngameScript
         int _menuSurf = -1;
         int _menuPage;
         int _menuRow;
-        int _connTop; // first visible connector card row on the Connectors page
+        int _connTop; // first visible connector card on the Connectors page
+        int _connCols; // columns actually rendered on the menu seat surface (0 = not drawn yet)
         int _quotaStep;
         int _inputLock;
         bool _menuIsLocked;
@@ -75,6 +76,7 @@ namespace IngameScript
             EnsureSeatMenu(seat);
             _menuSeatId = seat.EntityId;
             _menuSurf = MenuSurfaceIndex(seat);
+            _connCols = 0;
             _menuPage = 0;
             _menuRow = 0;
             _snapValid = false;
@@ -1088,7 +1090,13 @@ namespace IngameScript
         {
             int n = _blocks.AllConnectors.Count;
             int cols = 1;
-            if (!_cfg.TextPanels)
+            if (!_cfg.TextPanels && _connCols > 0)
+            {
+                // Use the column count the menu seat surface actually rendered.
+                cols = _connCols;
+                if (cols > n) cols = n;
+            }
+            else if (!_cfg.TextPanels)
             {
                 IMyTextSurface surf = MenuSurface();
                 if (surf != null)
@@ -1141,6 +1149,9 @@ namespace IngameScript
                 return;
             }
             int cols = ConnectorCols(area, n);
+            // Remember the column count drawn on the menu seat surface so navigation matches it.
+            IMyTextSurface menuSurf = MenuSurface();
+            if (menuSurf != null && surf.SurfaceSize == menuSurf.SurfaceSize && surf.TextureSize == menuSurf.TextureSize) _connCols = cols;
             int rows = (n + cols - 1) / cols;
             // Visible rows from the available height: cards about 100 px tall, 1 to 6 rows.
             int visRows = (int)((bodyH + pad) / (100f + pad));
