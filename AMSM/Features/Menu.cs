@@ -34,6 +34,7 @@ namespace IngameScript
         int _menuSurf = -1;
         int _menuPage;
         int _menuRow;
+        int _connTop; // first visible connector card row on the Connectors page
         int _quotaStep;
         int _inputLock;
         bool _menuIsLocked;
@@ -398,7 +399,24 @@ namespace IngameScript
                 _sb.Append("  step ").Append(QuotaStepLabel());
             _sb.Append("  ").Append(_menuPage + 1).Append("/7\n");
             _sb.Append(_lastAction).Append('\n');
-            for (int i = 0; i < _menuRows.Count; i++)
+            int first = 0;
+            int last = _menuRows.Count - 1;
+            bool connPage = _menuPage == 5 && _blocks.AllConnectors.Count > 0;
+            if (connPage)
+            {
+                // Windowed slice of 8 connectors that keeps the selected one visible.
+                const int win = 8;
+                int n = _menuRows.Count;
+                if (_menuRow < _connTop) _connTop = _menuRow;
+                if (_menuRow >= _connTop + win) _connTop = _menuRow - win + 1;
+                if (_connTop > n - win) _connTop = n - win;
+                if (_connTop < 0) _connTop = 0;
+                first = _connTop;
+                last = Math.Min(n - 1, first + win - 1);
+                _sb.Append(first > 0 ? "^ " : "  ").Append(first + 1).Append('-').Append(last + 1).Append(" / ").Append(n)
+                   .Append(last < n - 1 ? " v" : "").Append('\n');
+            }
+            for (int i = first; i <= last; i++)
             {
                 MenuRow row = _menuRows[i];
                 _sb.Append(i == _menuRow ? "> " : "  ");
@@ -1039,6 +1057,77 @@ namespace IngameScript
             return sb.ToString();
         }
 
+        // Connectors page: worker-style cards in a grid, a few at a time, scrolling by row.
+        void DrawConnectorCards(ref MySpriteDrawFrame frame, IMyTextSurface surf, Vector2 view, Vector2 area, float pad, float top, float bodyH)
+        {
+            int n = _blocks.AllConnectors.Count;
+            if (n == 0)
+            {
+                DrawCard(ref frame, surf, view + new Vector2(pad, top), area.X - pad * 2f, Math.Min(bodyH, 110f), new Color(120, 120, 120), "Connectors", "None on this grid", "", "");
+                return;
+            }
+            int cols = area.X > area.Y * 1.6f ? 3 : 2;
+            if (cols > n) cols = n;
+            int rows = (n + cols - 1) / cols;
+            int visRows = area.Y > area.X * 1.3f ? 3 : 2;
+            if (visRows > rows) visRows = rows;
+            float labelH = rows > visRows ? 18f : 0f;
+            float gridTop = top + labelH;
+            float gridH = bodyH - labelH;
+
+            int selRow = _menuRow / cols;
+            int topRow = _connTop / cols;
+            if (selRow < topRow) topRow = selRow;
+            if (selRow >= topRow + visRows) topRow = selRow - visRows + 1;
+            if (topRow > rows - visRows) topRow = rows - visRows;
+            if (topRow < 0) topRow = 0;
+            _connTop = topRow * cols;
+
+            int start = _connTop;
+            int end = Math.Min(n, start + visRows * cols);
+            if (labelH > 0f)
+            {
+                _sb2.Clear();
+                if (start > 0) _sb2.Append("^ ");
+                _sb2.Append(start + 1).Append('-').Append(end).Append(" / ").Append(n);
+                if (end < n) _sb2.Append(" v");
+                string label = _sb2.ToString();
+                float lsc = FitText(surf, label, "Debug", area.X - pad * 2f, 16f, 0.7f);
+                frame.Add(new MySprite(SpriteType.TEXT, label, view + new Vector2(pad, top), new Vector2(area.X - pad * 2f, 16f), new Color(180, 180, 190), "Debug", TextAlignment.LEFT, lsc));
+            }
+
+            float tileW = (area.X - pad * (cols + 1f)) / cols;
+            float tileH = (gridH - pad * (visRows + 1f)) / visRows;
+            if (tileW < 8f) tileW = 8f;
+            if (tileH < 8f) tileH = 8f;
+            if (tileH > 120f) tileH = 120f;
+            string jobTag = MotherBlocks.JobTag(_cfg);
+            for (int i = start; i < end; i++)
+            {
+                IMyShipConnector conn = _blocks.AllConnectors[i];
+                string name = conn != null && conn.CustomName != null ? conn.CustomName : "Connector";
+                int role = MotherBlocks.RoleOf(conn, jobTag, _cfg.EmergencyTag);
+                Color bar = role == 2 ? new Color(220, 130, 40) : role == 1 ? new Color(50, 180, 80) : new Color(120, 120, 120);
+                string roleText = role == 2 ? "EMERG" : role == 1 ? "JOB" : "OFF";
+                int k = i - start;
+                Vector2 tl = view + new Vector2(pad + (k % cols) * (tileW + pad), gridTop + pad + (k / cols) * (tileH + pad));
+                bool sel = i == _menuRow;
+                if (sel)
+                {
+                    float b = Math.Max(2f, pad * 0.5f);
+                    frame.Add(new MySprite(SpriteType.TEXTURE, "SquareSimple", tl + new Vector2(tileW * 0.5f, tileH * 0.5f), new Vector2(tileW + b * 2f, tileH + b * 2f), new Color(80, 200, 220)));
+                }
+                DrawCard(ref frame, surf, tl, tileW, tileH, sel ? new Color(80, 200, 220) : bar, name, roleText, "", "");
+                float inn = Math.Max(2f, Math.Min(tileH * 0.08f, 8f));
+                float barW = Math.Max(4f, Math.Min(tileW * 0.07f, 12f));
+                float lineH = (tileH - inn * 2f) / 2f;
+                float textW = tileW - barW - inn * 3f;
+                if (textW < 8f) textW = 8f;
+                Color rc = role == 2 ? new Color(240, 160, 60) : role == 1 ? new Color(90, 220, 110) : new Color(150, 150, 160);
+                DrawLine(ref frame, surf, tl, inn * 2f + barW, inn + lineH, textW, lineH, roleText, rc, 0.9f);
+            }
+        }
+
         void DrawMenuSprites(IMyTextSurface surf, bool flush)
         {
             BeginScript(surf);
@@ -1077,6 +1166,11 @@ namespace IngameScript
             }
                 float bodyH = hintY - top - pad;
                 if (bodyH < 24f) bodyH = 24f;
+                if (_menuPage == 5)
+                {
+                    DrawConnectorCards(ref frame, surf, view, area, pad, top, bodyH);
+                    return;
+                }
                 int n = _menuRows.Count;
                 if (n == 0) return;
                 int fit = n;
