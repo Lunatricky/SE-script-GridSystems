@@ -135,10 +135,21 @@ namespace IngameScript
                     }
                 }
 
-                double sideSpeed = FlightMath.Clamp(safeCruiseSpeed * 0.45, 3.5, 6.5);
+                double curSpd = b.Controller.GetShipVelocities().LinearVelocity.Length();
+                double sideSpeed;
+                if (curSpd > safeCruiseSpeed + 1.0)
+                {
+                    // Faster than the stop-in-sensor-range speed: brake forward and burn hard sideways away from the obstacle
+                    sideSpeed = FlightMath.Clamp(curSpd * 0.85, 6.5, 25.0);
+                    _note = "Evading obstacle";
+                }
+                else
+                {
+                    sideSpeed = FlightMath.Clamp(safeCruiseSpeed * 0.45, 3.5, 6.5);
+                    _note = "Dodging obstacle";
+                }
                 Vector3D desVel = _sideDir * sideSpeed;
                 flight.FlyVelocity(b, desVel, b.Controller.WorldMatrix, travelDir, b.Controller.WorldMatrix.Up, false, 2.4);
-                _note = "Dodging obstacle";
                 return true;
             }
 

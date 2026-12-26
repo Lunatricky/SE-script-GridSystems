@@ -51,6 +51,7 @@ namespace IngameScript
         int _sensorMode;
         int _sensorSettleUntil;
         int _rockSeenTick = -9999;
+        int _lastClusterRockTick = -99999;
         int _lastPickupTick = -9999;
         double _regSpeed = -1.0;
         double _lastApproachLook;
@@ -179,6 +180,12 @@ namespace IngameScript
         bool _isLateralHop;
         bool _hopBacking;
         int _hopClearTicks;
+
+        // Asteroid seen near the worker in the last 20 s (dock/undock hull sensor or transit avoidance): stay at safe transit speed.
+        bool InClusterRockCooldown()
+        {
+            return (_tick - _lastClusterRockTick) < 1200;
+        }
 
         void SwitchSensorMode(int mode)
         {
@@ -620,6 +627,30 @@ namespace IngameScript
             Vector3D target = _undockStartPos + _undockAxis * _undockTargetDist;
             Vector3D pos = _blocks.Controller.GetPosition();
             double backedOut = Vector3D.Dot(pos - _undockStartPos, _undockAxis);
+
+            // Hull-clearance box (all 6 sides, voxels only, so the mother's hull/hangar never triggers it)
+            ArmHullClearanceSensor();
+            if (_tick >= _sensorSettleUntil && SensorDetectsAsteroid(_blocks.AvoidSensor, _rockBuf))
+            {
+                _lastClusterRockTick = _tick;
+                if (backedOut >= 4.0)
+                {
+                    // Clear of the connector: stop pushing along the undock axis and let transit avoidance steer around the rock
+                    if (!_didPostUndockReload)
+                    {
+                        _didPostUndockReload = true;
+                        _blocks.Scan(GridTerminalSystem, Me, _cfg);
+                    }
+                    if (_hoverHold || !_vein.HasShaft) EnterHoverHold();
+                    else SetState(MinerState.TransitToStandoff);
+                    return;
+                }
+                _flight.FlyPointTo(_blocks, pos, pos, Vector3D.Zero, 1.0,
+                    _blocks.Controller.WorldMatrix, _undockFwd, _undockUp, true, 1.0, 2.0);
+                if (_dockNote != "Dock blocked by rock") { _dockNote = "Dock blocked by rock"; _displayDirty = true; }
+                return;
+            }
+            if (_dockNote == "Dock blocked by rock") { _dockNote = ""; _displayDirty = true; }
             double undockSpeed = backedOut > 6.0 ? 6.5 : _cfg.InsideObbMaxSpeed;
             if (IsInsideMotherObb(pos, _jobMotherCenter, _hasJobObb, _jobObbF, _jobObbU, _jobObbH))
                 undockSpeed = Math.Min(undockSpeed, _cfg.InsideObbMaxSpeed);
@@ -775,6 +806,7 @@ namespace IngameScript
                     _jobMotherCenter, _hasJobMotherBounds ? _jobMotherRadius : 0.0,
                     _vein.CurrentEntryPos(), false))
                 {
+                    if (_avoid.LastThreatIsAsteroid) _lastClusterRockTick = _tick;
                     NoteTransitAsteroid(pos);
                     return;
                 }
@@ -813,6 +845,7 @@ namespace IngameScript
                     _jobMotherCenter, _hasJobMotherBounds ? _jobMotherRadius : 0.0,
                     entry, false))
                 {
+                    if (_avoid.LastThreatIsAsteroid) _lastClusterRockTick = _tick;
                     NoteTransitAsteroid(pos);
                     return;
                 }

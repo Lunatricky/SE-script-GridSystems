@@ -284,6 +284,12 @@ namespace IngameScript
             }
 
             double nearSpeed = _flight.ComputeSafeTransitSpeed(_blocks, _cfg);
+            if (InClusterRockCooldown())
+            {
+                _transitSpeedNote = "CLUSTER";
+                _flight.LastTransitSpeedCap = nearSpeed;
+                return nearSpeed;
+            }
             if (IsClearOfAsteroid(pos))
             {
                 bool sensorHot = _blocks.AvoidSensor != null
@@ -497,6 +503,7 @@ namespace IngameScript
                 estCenter, _bcnHasMotherBounds ? _bcnMotherRadius : 0.0,
                 Vector3D.Zero, false))
             {
+                if (_avoid.LastThreatIsAsteroid) _lastClusterRockTick = _tick;
                 NoteTransitAsteroid(_blocks.Controller.GetPosition());
                 _dockNote = _avoid.StatusNote;
                 return;
@@ -560,7 +567,49 @@ namespace IngameScript
             bool isDetour;
             Vector3D navTarget = RouteAroundMother(connPos, goalPoint, estCenter, _bcnHasObb, _bcnObbF, _bcnObbU, _bcnObbH, out isDetour);
 
+            if (isShadowing)
+            {
+                // Chasing a moving mother: 50 m forward transit box, same as return transit
+                if (_sensorMode != 1)
+                {
+                    _blocks.SetSensorBox(50, _cfg.SensorMargin);
+                    SwitchSensorMode(1);
+                }
+                Vector3D toNav = navTarget - connPos;
+                Vector3D travelDir = toNav.LengthSquared() > 0.25 ? Vector3D.Normalize(toNav) : _blocks.Controller.WorldMatrix.Forward;
+                double safeSpd = _flight.ComputeSafeTransitSpeed(_blocks, _cfg);
+                if (_avoid.TickAvoid(_blocks, _flight, _blocks.Controller.GetPosition(), travelDir, safeSpd,
+                    Me.CubeGrid.EntityId, _motherGridId,
+                    estCenter, _bcnHasMotherBounds ? _bcnMotherRadius : 0.0,
+                    Vector3D.Zero, false))
+                {
+                    if (_avoid.LastThreatIsAsteroid)
+                    {
+                        _lastClusterRockTick = _tick;
+                        NoteTransitAsteroid(_blocks.Controller.GetPosition());
+                    }
+                    _dockStableTicks = 0;
+                    _dockNote = _avoid.StatusNote;
+                    return;
+                }
+            }
+            else
+            {
+                // Closing/settling on a stable mother: hull-clearance box on all 6 sides, voxels only
+                ArmHullClearanceSensor();
+                if (_tick >= _sensorSettleUntil && SensorDetectsAsteroid(_blocks.AvoidSensor, _rockBuf))
+                {
+                    _lastClusterRockTick = _tick;
+                    _dockStableTicks = 0;
+                    _dockNote = "Dock blocked by rock";
+                    HoldClearOfDockRock(connPos);
+                    return;
+                }
+            }
+
             double maxSpd = Math.Max(8.0, _bcnVel.Length() + 8.0);
+            if (InClusterRockCooldown())
+                maxSpd = Math.Min(maxSpd, _flight.ComputeSafeTransitSpeed(_blocks, _cfg));
             if (IsInsideMotherObb(connPos, estCenter, _bcnHasObb, _bcnObbF, _bcnObbU, _bcnObbH))
                 maxSpd = Math.Min(maxSpd, _cfg.InsideObbMaxSpeed);
 
@@ -602,6 +651,26 @@ namespace IngameScript
             }
         }
 
+        // Dock corridor blocked by rock: hold station relative to the mother, or gently back 2 m away from the rock hit if known.
+        void HoldClearOfDockRock(Vector3D connPos)
+        {
+            Vector3D away = Vector3D.Zero;
+            for (int i = 0; i < _rockBuf.Count; i++)
+            {
+                MyDetectedEntityInfo e = _rockBuf[i];
+                if (e.Type != MyDetectedEntityType.Asteroid && e.Type != MyDetectedEntityType.Planet) continue;
+                if (!e.HitPosition.HasValue) continue;
+                Vector3D d = connPos - e.HitPosition.Value;
+                if (d.LengthSquared() > 0.25) { away = Vector3D.Normalize(d); break; }
+            }
+            if (away.LengthSquared() > 0.5)
+                _flight.FlyPointTo(_blocks, connPos, connPos + away * 2.0, _bcnVel, 1.5,
+                    GetWorkerDockAlignMatrix(), -_bcnFwd, _bcnUp, true, 1.0, 2.0);
+            else
+                _flight.FlyPointTo(_blocks, connPos, connPos, _bcnVel, 1.0,
+                    GetWorkerDockAlignMatrix(), -_bcnFwd, _bcnUp, true, 1.0, 2.0);
+        }
+
         void TickFinalDocking()
         {
             if (_blocks.Controller == null || _blocks.DockConnector == null) { SetState(MinerState.Stopped); return; }
@@ -633,6 +702,20 @@ namespace IngameScript
             Vector3D estConn = EstimateMotherConnPos();
             Vector3D estCenter = EstimateMotherCenter();
             Vector3D connPos = _blocks.DockConnector.GetPosition();
+
+            // Hull-clearance box on all 6 sides (voxels only) during the final descent
+            ArmHullClearanceSensor();
+            if (_tick >= _sensorSettleUntil && SensorDetectsAsteroid(_blocks.AvoidSensor, _rockBuf))
+            {
+                _lastClusterRockTick = _tick;
+                _dockStableTicks = 0;
+                _dockNote = "Dock blocked by rock";
+                HoldClearOfDockRock(connPos);
+                // Back to the approach phase (not shadowing): it keeps the hull-clearance hold while the rock is there, no sensor mode flapping
+                SetDockApproach(false);
+                return;
+            }
+
             Vector3D rel = connPos - estConn;
             double along = Vector3D.Dot(rel, _bcnFwd);
             Vector3D latVec = rel - _bcnFwd * along;
