@@ -256,7 +256,11 @@ namespace IngameScript
             }
             BuildMenuRows();
             int n = _menuRows.Count;
-            if (cmd == "up" || cmd == "down")
+            if (_menuPage == 5 && n > 0 && _blocks.AllConnectors.Count > 0 && (cmd == "up" || cmd == "down" || cmd == "left" || cmd == "right"))
+            {
+                MoveConnectorSelection(cmd);
+            }
+            else if (cmd == "up" || cmd == "down")
             {
                 if (n > 0)
                 {
@@ -425,7 +429,7 @@ namespace IngameScript
                     _sb.Append("  ").Append(row.Value);
                 _sb.Append('\n');
             }
-            _sb.Append(MenuHint).Append('\n');
+            _sb.Append(_menuPage == 5 && _blocks.AllConnectors.Count > 0 && !_cfg.TextPanels ? "WASD move  Space set  Q/E page  C back" : MenuHint).Append('\n');
             return _sb.ToString();
         }
 
@@ -1058,6 +1062,76 @@ namespace IngameScript
         }
 
         // Connectors page: worker-style cards in a grid, a few at a time, scrolling by row.
+        // Columns of the Connectors card grid from the surface width: about one column per 240 px
+        // (512 px screens 2, wide 1024 px screens 4), 1 to 4. Text mode is a 1-column list.
+        int ConnectorCols(Vector2 area, int n)
+        {
+            int cols = (int)(area.X / 240f);
+            if (cols > 4) cols = 4;
+            if (cols > n) cols = n;
+            if (cols < 1) cols = 1;
+            return cols;
+        }
+
+        IMyTextSurface MenuSurface()
+        {
+            if (_menuSeatId == 0 || _menuSurf < 0) return null;
+            IMyTerminalBlock block = GridTerminalSystem.GetBlockWithId(_menuSeatId);
+            IMyTextSurfaceProvider sp = block as IMyTextSurfaceProvider;
+            if (sp == null || _menuSurf >= sp.SurfaceCount) return null;
+            return sp.GetSurface(_menuSurf);
+        }
+
+        // Connectors page grid navigation: W/S move one row (same column), A/D one column (same row).
+        // Edges wrap. Text Panels mode is a 1-column list: W/S move up/down, A/D cycle the role.
+        void MoveConnectorSelection(string cmd)
+        {
+            int n = _blocks.AllConnectors.Count;
+            int cols = 1;
+            if (!_cfg.TextPanels)
+            {
+                IMyTextSurface surf = MenuSurface();
+                if (surf != null)
+                {
+                    Vector2 view;
+                    Vector2 area;
+                    Viewport(surf, out view, out area);
+                    cols = ConnectorCols(area, n);
+                }
+                else cols = 2;
+            }
+            if (cols <= 1 && (cmd == "left" || cmd == "right"))
+            {
+                AdjustRow(cmd == "left" ? -1 : 1);
+                return;
+            }
+            if (_menuRow >= n) _menuRow = n - 1;
+            if (_menuRow < 0) _menuRow = 0;
+            int rows = (n + cols - 1) / cols;
+            int row = _menuRow / cols;
+            int col = _menuRow % cols;
+            int next;
+            if (cmd == "up" || cmd == "down")
+            {
+                row += cmd == "up" ? -1 : 1;
+                if (row < 0) row = rows - 1;
+                if (row >= rows) row = 0;
+                next = row * cols + col;
+                // Partial last row: land on the last connector.
+                if (next >= n) next = n - 1;
+            }
+            else
+            {
+                int rowStart = row * cols;
+                int rowLen = Math.Min(cols, n - rowStart);
+                col += cmd == "left" ? -1 : 1;
+                if (col < 0) col = rowLen - 1;
+                if (col >= rowLen) col = 0;
+                next = rowStart + col;
+            }
+            _menuRow = next;
+        }
+
         void DrawConnectorCards(ref MySpriteDrawFrame frame, IMyTextSurface surf, Vector2 view, Vector2 area, float pad, float top, float bodyH)
         {
             int n = _blocks.AllConnectors.Count;
@@ -1066,10 +1140,12 @@ namespace IngameScript
                 DrawCard(ref frame, surf, view + new Vector2(pad, top), area.X - pad * 2f, Math.Min(bodyH, 110f), new Color(120, 120, 120), "Connectors", "None on this grid", "", "");
                 return;
             }
-            int cols = area.X > area.Y * 1.6f ? 3 : 2;
-            if (cols > n) cols = n;
+            int cols = ConnectorCols(area, n);
             int rows = (n + cols - 1) / cols;
-            int visRows = area.Y > area.X * 1.3f ? 3 : 2;
+            // Visible rows from the available height: cards about 100 px tall, 1 to 6 rows.
+            int visRows = (int)((bodyH + pad) / (100f + pad));
+            if (visRows < 1) visRows = 1;
+            if (visRows > 6) visRows = 6;
             if (visRows > rows) visRows = rows;
             float labelH = rows > visRows ? 18f : 0f;
             float gridTop = top + labelH;
@@ -1144,7 +1220,7 @@ namespace IngameScript
             float headMax = Math.Min(area.Y * 0.1f, 32f);
             float headSc = FitText(surf, head, "Debug", area.X - pad * 2f, headMax, 1.1f);
             Vector2 headSz = Measure(surf, head, "Debug", headSc);
-            string hint = MenuHint;
+            string hint = _menuPage == 5 && _blocks.AllConnectors.Count > 0 ? "WASD move  Space set  Q/E page  C back" : MenuHint;
             float hintSc = FitText(surf, hint, "Debug", area.X - pad * 2f, 22f, 0.7f);
             Vector2 hintSz = Measure(surf, hint, "Debug", hintSc);
             MySpriteDrawFrame frame = surf.DrawFrame();
