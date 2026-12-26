@@ -13,6 +13,7 @@ namespace IngameScript
     {
         const string SeatSec = "AMSM";
         const string MenuHint = "W/S row  A/D set  Space ok  Q/E page  C back";
+        const string GridHint = "WASD move  Space ok  Space+A/D set  Q/E page  C back";
 
         struct MenuRow
         {
@@ -34,8 +35,9 @@ namespace IngameScript
         int _menuSurf = -1;
         int _menuPage;
         int _menuRow;
-        int _connTop; // first visible connector card on the Connectors page
+        int _connTop; // first visible tile index of the menu grid (row aligned)
         int _connCols; // columns actually rendered on the menu seat surface (0 = not drawn yet)
+        bool _spaceSet; // Space+A/D adjusted a value, so the Space release must not apply
         int _quotaStep;
         int _inputLock;
         bool _menuIsLocked;
@@ -77,6 +79,8 @@ namespace IngameScript
             _menuSeatId = seat.EntityId;
             _menuSurf = MenuSurfaceIndex(seat);
             _connCols = 0;
+            _connTop = 0;
+            _spaceSet = false;
             _menuPage = 0;
             _menuRow = 0;
             _snapValid = false;
@@ -174,10 +178,22 @@ namespace IngameScript
             bool cEdge = cDown && !_cWasDown;
             bool qEdge = qDown && !_qWasDown;
             bool eEdge = eDown && !_eWasDown;
+            bool spaceRelease = !spaceDown && _spaceWasDown;
             _spaceWasDown = spaceDown;
             _cWasDown = cDown;
             _qWasDown = qDown;
             _eWasDown = eDown;
+            // Space applies on release, unless Space+A/D adjusted a value while it was held (grid layout).
+            if (spaceRelease)
+            {
+                bool set = _spaceSet;
+                _spaceSet = false;
+                if (!set && _menuOpen)
+                {
+                    MenuCommand("apply");
+                    LockMenuInput();
+                }
+            }
             if (_menuIsLocked) return;
 
             if (cEdge && _menuPage == 0)
@@ -213,6 +229,7 @@ namespace IngameScript
                     _menuPage--;
                     if (_menuPage < 0) _menuPage = 6;
                     _menuRow = 0;
+                    _connTop = 0;
                     _lastText = "";
                     _displayDirty = true;
                 }
@@ -225,20 +242,23 @@ namespace IngameScript
             if (!backed && spaceEdge)
             {
                 LockMenuInput();
-                MenuCommand("apply");
                 backed = true;
             }
             if (backed || !_menuOpen) return;
 
-            if (d)
+            if (d || a)
             {
                 LockMenuInput();
-                MenuCommand("right");
-            }
-            if (a)
-            {
-                LockMenuInput();
-                MenuCommand("left");
+                if (spaceDown && MenuNavCols() > 1)
+                {
+                    BuildMenuRows();
+                    AdjustRow(d ? 1 : -1);
+                    _spaceSet = true;
+                    _lastText = "";
+                    _displayDirty = true;
+                }
+                else
+                    MenuCommand(d ? "right" : "left");
             }
         }
 
@@ -257,22 +277,8 @@ namespace IngameScript
                 return;
             }
             BuildMenuRows();
-            int n = _menuRows.Count;
-            if (_menuPage == 5 && n > 0 && _blocks.AllConnectors.Count > 0 && (cmd == "up" || cmd == "down" || cmd == "left" || cmd == "right"))
-            {
-                MoveConnectorSelection(cmd);
-            }
-            else if (cmd == "up" || cmd == "down")
-            {
-                if (n > 0)
-                {
-                    _menuRow += cmd == "up" ? -1 : 1;
-                    if (_menuRow < 0) _menuRow = n - 1;
-                    if (_menuRow >= n) _menuRow = 0;
-                }
-            }
-            else if (cmd == "left" || cmd == "right")
-                AdjustRow(cmd == "left" ? -1 : 1);
+            if (cmd == "up" || cmd == "down" || cmd == "left" || cmd == "right")
+                MoveMenuSelection(cmd);
             else if (cmd == "apply")
                 ApplyRow();
             else if (cmd == "back")
@@ -281,6 +287,7 @@ namespace IngameScript
                 {
                     _menuPage--;
                     _menuRow = 0;
+                    _connTop = 0;
                 }
                 else
                 {
@@ -293,6 +300,7 @@ namespace IngameScript
                 _menuPage++;
                 if (_menuPage > 6) _menuPage = 0;
                 _menuRow = 0;
+                _connTop = 0;
             }
             _lastText = "";
             _displayDirty = true;
@@ -408,9 +416,10 @@ namespace IngameScript
             int first = 0;
             int last = _menuRows.Count - 1;
             bool connPage = _menuPage == 5 && _blocks.AllConnectors.Count > 0;
-            if (connPage)
+            bool fallbackHint = connPage && _blocks.UsingFallbackJobDocks;
+            // Text Panels mode is a 1-column list: a window of 8 tiles that keeps the selection visible.
+            if (_menuRows.Count > 8 || fallbackHint)
             {
-                // Windowed slice of 8 connectors that keeps the selected one visible.
                 const int win = 8;
                 int n = _menuRows.Count;
                 if (_menuRow < _connTop) _connTop = _menuRow;
@@ -419,10 +428,14 @@ namespace IngameScript
                 if (_connTop < 0) _connTop = 0;
                 first = _connTop;
                 last = Math.Min(n - 1, first + win - 1);
-                _sb.Append(first > 0 ? "^ " : "  ").Append(first + 1).Append('-').Append(last + 1).Append(" / ").Append(n)
-                   .Append(last < n - 1 ? " v" : "");
-                if (_blocks.UsingFallbackJobDocks) _sb.Append("  No JOB set - using all");
-                _sb.Append('\n');
+                if (n > win || fallbackHint)
+                {
+                    if (n > win)
+                        _sb.Append(first > 0 ? "^ " : "  ").Append(first + 1).Append('-').Append(last + 1).Append(" / ").Append(n)
+                           .Append(last < n - 1 ? " v" : "");
+                    if (fallbackHint) _sb.Append(n > win ? "  " : "").Append("No JOB set - using all");
+                    _sb.Append('\n');
+                }
             }
             for (int i = first; i <= last; i++)
             {
@@ -433,7 +446,7 @@ namespace IngameScript
                     _sb.Append("  ").Append(row.Value);
                 _sb.Append('\n');
             }
-            _sb.Append(_menuPage == 5 && _blocks.AllConnectors.Count > 0 && !_cfg.TextPanels ? "WASD move  Space set  Q/E page  C back" : MenuHint).Append('\n');
+            _sb.Append(MenuNavCols() > 1 ? GridHint : MenuHint).Append('\n');
             return _sb.ToString();
         }
 
@@ -1086,30 +1099,37 @@ namespace IngameScript
             return sp.GetSurface(_menuSurf);
         }
 
-        // Connectors page grid navigation: W/S move one row (same column), A/D one column (same row).
-        // Edges wrap. Text Panels mode is a 1-column list: W/S move up/down, A/D cycle the role.
-        void MoveConnectorSelection(string cmd)
+        // Columns the menu seat surface uses for navigation (1 in Text Panels mode or before the first draw estimate).
+        int MenuNavCols()
         {
-            int n = _blocks.AllConnectors.Count;
-            int cols = 1;
-            if (!_cfg.TextPanels && _connCols > 0)
-            {
-                // Use the column count the menu seat surface actually rendered.
-                cols = _connCols;
-                if (cols > n) cols = n;
-            }
-            else if (!_cfg.TextPanels)
+            int n = _menuRows.Count;
+            if (_cfg.TextPanels || n <= 0) return 1;
+            int cols;
+            if (_connCols > 0) cols = _connCols;
+            else
             {
                 IMyTextSurface surf = MenuSurface();
-                if (surf != null)
+                if (surf == null) cols = 2;
+                else
                 {
                     Vector2 view;
                     Vector2 area;
                     Viewport(surf, out view, out area);
                     cols = ConnectorCols(area, n);
                 }
-                else cols = 2;
             }
+            if (cols > n) cols = n;
+            if (cols < 1) cols = 1;
+            return cols;
+        }
+
+        // Grid navigation for every menu page: W/S move one row (same column), A/D one column (same row).
+        // Edges wrap. With one column (narrow LCD or Text Panels mode) W/S move up/down and A/D adjust the value.
+        void MoveMenuSelection(string cmd)
+        {
+            int n = _menuRows.Count;
+            if (n <= 0) return;
+            int cols = MenuNavCols();
             if (cols <= 1 && (cmd == "left" || cmd == "right"))
             {
                 AdjustRow(cmd == "left" ? -1 : 1);
@@ -1127,7 +1147,7 @@ namespace IngameScript
                 if (row < 0) row = rows - 1;
                 if (row >= rows) row = 0;
                 next = row * cols + col;
-                // Partial last row: land on the last connector.
+                // Partial last row: land on the last tile.
                 if (next >= n) next = n - 1;
             }
             else
@@ -1141,15 +1161,17 @@ namespace IngameScript
             }
             _menuRow = next;
         }
-
-        void DrawConnectorCards(ref MySpriteDrawFrame frame, IMyTextSurface surf, Vector2 view, Vector2 area, float pad, float top, float bodyH)
+        // Every menu page: worker-style cards in a grid sized from the surface, scrolling by row.
+        void DrawMenuGrid(ref MySpriteDrawFrame frame, IMyTextSurface surf, Vector2 view, Vector2 area, float pad, float top, float bodyH)
         {
-            int n = _blocks.AllConnectors.Count;
-            if (n == 0)
+            int n = _menuRows.Count;
+            bool connPage = _menuPage == 5;
+            if (connPage && _blocks.AllConnectors.Count == 0)
             {
                 DrawCard(ref frame, surf, view + new Vector2(pad, top), area.X - pad * 2f, Math.Min(bodyH, 110f), new Color(120, 120, 120), "Connectors", "None on this grid", "", "");
                 return;
             }
+            if (n == 0) return;
             int cols = ConnectorCols(area, n);
             // Remember the column count drawn on the menu seat surface so navigation matches it.
             IMyTextSurface menuSurf = MenuSurface();
@@ -1161,7 +1183,7 @@ namespace IngameScript
             if (visRows > 6) visRows = 6;
             if (visRows > rows) visRows = rows;
             // The range line also carries the fallback hint while no connector is marked JOB.
-            bool fallbackHint = _blocks.UsingFallbackJobDocks;
+            bool fallbackHint = connPage && _blocks.UsingFallbackJobDocks;
             float labelH = (rows > visRows || fallbackHint) ? 18f : 0f;
             float gridTop = top + labelH;
             float gridH = bodyH - labelH;
@@ -1200,33 +1222,48 @@ namespace IngameScript
             if (tileW < 8f) tileW = 8f;
             if (tileH < 8f) tileH = 8f;
             if (tileH > 120f) tileH = 120f;
-            string jobTag = MotherBlocks.JobTag(_cfg);
+            string jobTag = connPage ? MotherBlocks.JobTag(_cfg) : null;
             for (int i = start; i < end; i++)
             {
-                IMyShipConnector conn = _blocks.AllConnectors[i];
-                string name = conn != null && conn.CustomName != null ? conn.CustomName : "Connector";
-                int role = MotherBlocks.RoleOf(conn, jobTag, _cfg.EmergencyTag);
-                Color bar = role == 2 ? new Color(220, 130, 40) : role == 1 ? new Color(50, 180, 80) : new Color(120, 120, 120);
-                string roleText = role == 2 ? "EMERG" : role == 1 ? "JOB" : "OFF";
+                MenuRow mr = _menuRows[i];
+                string name = mr.Label ?? "";
+                string val = mr.Value ?? "";
+                Color bar = new Color(70, 80, 96);
+                Color vc = new Color(190, 190, 200);
+                bool roleTile = false;
+                int role = 0;
+                if (mr.Kind == 6 && i < _blocks.AllConnectors.Count)
+                {
+                    roleTile = true;
+                    IMyShipConnector conn = _blocks.AllConnectors[i];
+                    if (conn != null && conn.CustomName != null) name = conn.CustomName;
+                    role = MotherBlocks.RoleOf(conn, jobTag, _cfg.EmergencyTag);
+                    bar = role == 2 ? new Color(220, 130, 40) : role == 1 ? new Color(50, 180, 80) : new Color(120, 120, 120);
+                    val = role == 2 ? "EMERG" : role == 1 ? "JOB" : "OFF";
+                    vc = role == 2 ? new Color(240, 160, 60) : role == 1 ? new Color(90, 220, 110) : new Color(150, 150, 160);
+                }
                 int k = i - start;
                 Vector2 tl = view + new Vector2(pad + (k % cols) * (tileW + pad), gridTop + pad + (k / cols) * (tileH + pad));
                 bool sel = i == _menuRow;
+                Color cyan = new Color(80, 200, 220);
                 if (sel)
                 {
                     float b = Math.Max(2f, pad * 0.5f);
-                    frame.Add(new MySprite(SpriteType.TEXTURE, "SquareSimple", tl + new Vector2(tileW * 0.5f, tileH * 0.5f), new Vector2(tileW + b * 2f, tileH + b * 2f), new Color(80, 200, 220)));
+                    frame.Add(new MySprite(SpriteType.TEXTURE, "SquareSimple", tl + new Vector2(tileW * 0.5f, tileH * 0.5f), new Vector2(tileW + b * 2f, tileH + b * 2f), cyan));
                 }
-                DrawCard(ref frame, surf, tl, tileW, tileH, sel ? new Color(80, 200, 220) : bar, name, roleText, "", "");
-                float inn = Math.Max(2f, Math.Min(tileH * 0.08f, 8f));
-                float barW = Math.Max(4f, Math.Min(tileW * 0.07f, 12f));
-                float lineH = (tileH - inn * 2f) / 2f;
-                float textW = tileW - barW - inn * 3f;
-                if (textW < 8f) textW = 8f;
-                Color rc = role == 2 ? new Color(240, 160, 60) : role == 1 ? new Color(90, 220, 110) : new Color(150, 150, 160);
-                DrawLine(ref frame, surf, tl, inn * 2f + barW, inn + lineH, textW, lineH, roleText, rc, 0.9f);
+                DrawCard(ref frame, surf, tl, tileW, tileH, sel ? cyan : bar, name, val, "", "");
+                if (roleTile)
+                {
+                    // Role line in its role colour, over the card's grey second line.
+                    float inn = Math.Max(2f, Math.Min(tileH * 0.08f, 8f));
+                    float barW = Math.Max(4f, Math.Min(tileW * 0.07f, 12f));
+                    float lineH = (tileH - inn * 2f) / 2f;
+                    float textW = tileW - barW - inn * 3f;
+                    if (textW < 8f) textW = 8f;
+                    DrawLine(ref frame, surf, tl, inn * 2f + barW, inn + lineH, textW, lineH, val, vc, 0.9f);
+                }
             }
         }
-
         void DrawMenuSprites(IMyTextSurface surf, bool flush)
         {
             BeginScript(surf);
@@ -1243,7 +1280,7 @@ namespace IngameScript
             float headMax = Math.Min(area.Y * 0.1f, 32f);
             float headSc = FitText(surf, head, "Debug", area.X - pad * 2f, headMax, 1.1f);
             Vector2 headSz = Measure(surf, head, "Debug", headSc);
-            string hint = _menuPage == 5 && _blocks.AllConnectors.Count > 0 ? "WASD move  Space set  Q/E page  C back" : MenuHint;
+            string hint = MenuNavCols() > 1 ? GridHint : MenuHint;
             float hintSc = FitText(surf, hint, "Debug", area.X - pad * 2f, 22f, 0.7f);
             Vector2 hintSz = Measure(surf, hint, "Debug", hintSc);
             MySpriteDrawFrame frame = surf.DrawFrame();
@@ -1265,41 +1302,7 @@ namespace IngameScript
             }
                 float bodyH = hintY - top - pad;
                 if (bodyH < 24f) bodyH = 24f;
-                if (_menuPage == 5)
-                {
-                    DrawConnectorCards(ref frame, surf, view, area, pad, top, bodyH);
-                    return;
-                }
-                int n = _menuRows.Count;
-                if (n == 0) return;
-                int fit = n;
-                float tileH = (bodyH - pad * (fit - 1)) / fit;
-                if (tileH > 48f) tileH = 48f;
-                if (tileH < 22f)
-                {
-                    tileH = 22f;
-                    fit = (int)((bodyH + pad) / (tileH + pad));
-                    if (fit < 1) fit = 1;
-                    if (fit > n) fit = n;
-                }
-                int start = 0;
-                if (n > fit)
-                {
-                    start = _menuRow - (fit / 2);
-                    if (start < 0) start = 0;
-                    if (start > n - fit) start = n - fit;
-                }
-                float tileW = area.X - pad * 2f;
-                if (tileW < 8f) tileW = 8f;
-                for (int i = 0; i < fit; i++)
-                {
-                    int idx = start + i;
-                    MenuRow row = _menuRows[idx];
-                    Vector2 tl = view + new Vector2(pad, top + i * (tileH + pad));
-                    Color bar = idx == _menuRow ? new Color(80, 200, 220) : new Color(70, 80, 96);
-                    string val = row.Value ?? "";
-                    DrawCard(ref frame, surf, tl, tileW, tileH, bar, row.Label, val, "", "");
-                }
+                DrawMenuGrid(ref frame, surf, view, area, pad, top, bodyH);
             }
             finally
             {
