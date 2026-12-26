@@ -353,6 +353,10 @@ namespace IngameScript
                 AddRow(2, 6, "Hover dist", _cfg.HoverDistance.ToString("0") + "m");
                 AddRow(3, 23, "Auto-unload", _cfg.AutoUnload ? "on" : "off");
                 AddRow(3, 22, "Emergency", _emergency ? "on" : "off");
+            }
+            else if (_menuPage == 5)
+            {
+                // Dedicated Connectors page: every main-grid connector by block name, with its dock role.
                 if (_blocks.AllConnectors.Count == 0)
                     AddRow(0, 0, "Connectors", "none");
                 else
@@ -361,21 +365,11 @@ namespace IngameScript
                     {
                         IMyShipConnector conn = _blocks.AllConnectors[i];
                         string name = conn != null && conn.CustomName != null ? conn.CustomName : "Connector";
-                        if (name.Length > 18) name = name.Substring(0, 18);
+                        if (name.Length > 26) name = name.Substring(0, 26);
                         int role = MotherBlocks.RoleOf(conn, MotherBlocks.JobTag(_cfg), _cfg.EmergencyTag);
                         AddRow(6, i, name, MotherBlocks.RoleLabel(role));
                     }
                 }
-            }
-            else if (_menuPage == 5)
-            {
-                AddRow(0, 0, "Reference", ShowTag(_cfg.ReferenceTag));
-                AddRow(0, 0, "Camera", ShowTag(_cfg.CameraTag));
-                AddRow(0, 0, "Connector", ShowTag(_cfg.ConnectorTag));
-                AddRow(0, 0, "Lcd", ShowTag(_cfg.LcdTag));
-                AddRow(0, 0, "Sound", ShowTag(_cfg.SoundTag));
-                AddRow(0, 0, "Quota", ShowTag(_cfg.QuotaTag));
-                AddRow(0, 0, "Emergency", ShowTag(_cfg.EmergencyTag));
             }
             else
                 AddRow(3, 21, "Text Panels", _cfg.TextPanels ? "text" : "sprites");
@@ -426,7 +420,7 @@ namespace IngameScript
                 case 2: return "Catalog";
                 case 3: return "Comms";
                 case 4: return "Docking";
-                case 5: return "Tags";
+                case 5: return "Connectors";
                 default: return "Display";
             }
         }
@@ -660,11 +654,6 @@ namespace IngameScript
             return (int)n;
         }
 
-        static string ShowTag(string value)
-        {
-            if (string.IsNullOrEmpty(value)) return "(empty)";
-            return value;
-        }
 
         IMyShipController FindOccupied()
         {

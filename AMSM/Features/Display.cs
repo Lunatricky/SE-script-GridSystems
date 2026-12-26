@@ -60,7 +60,7 @@ namespace IngameScript
             if (_alert != MotherAlert.None)
                 _sb.Append("ALERT: ").Append(MotherLabels.AlertLabel(_alert)).Append('\n');
             if (_blocks.Connectors.Count == 0)
-                _sb.Append("WARN: NO JOB DOCK (set one on Docking menu)\n");
+                _sb.Append("WARN: NO JOB DOCK (set one on Connectors menu)\n");
             if (_motherCargoFull)
                 _sb.Append("WARN: MOTHER CARGO FULL\n");
 

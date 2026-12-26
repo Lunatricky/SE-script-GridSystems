@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Text;
 using Sandbox.ModAPI.Ingame;
+using SpaceEngineers.Game.ModAPI.Ingame;
 using VRage.Game.ModAPI.Ingame;
 using VRageMath;
 
@@ -374,10 +375,20 @@ namespace IngameScript
         // First working Broadcast Controller with a chat component on the construct, or null.
         IMyChatBroadcastControllerComponent FindChatBroadcast()
         {
+            IMyChatBroadcastControllerComponent chat = PickChatBroadcast();
+            if (chat != null) return chat;
+            // Nothing usable in the cached list (added later, or all damaged/off): rescan once and retry.
+            _alert = _blocks.Scan(GridTerminalSystem, Me, _cfg);
+            return PickChatBroadcast();
+        }
+
+        // First working Broadcast Controller with a chat component on the cached construct list, or null.
+        IMyChatBroadcastControllerComponent PickChatBroadcast()
+        {
             IMyChatBroadcastControllerComponent chat = null;
             for (int b = 0; b < _blocks.Broadcasts.Count && chat == null; b++)
             {
-                IMyBroadcastControllerBlock bc = _blocks.Broadcasts[b];
+                IMyBroadcastController bc = _blocks.Broadcasts[b];
                 if (bc == null || bc.Closed || !bc.IsWorking) continue;
                 IMyChatBroadcastControllerComponent c;
                 if (bc.Components.TryGet<IMyChatBroadcastControllerComponent>(out c))

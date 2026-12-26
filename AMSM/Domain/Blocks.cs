@@ -24,7 +24,7 @@ namespace IngameScript
         public readonly List<IMyTextPanel> Lcds = new List<IMyTextPanel>(8);
         public readonly List<IMyTextPanel> QuotaLcds = new List<IMyTextPanel>(4);
         public readonly List<IMyShipController> Controllers = new List<IMyShipController>(8);
-        public readonly List<IMyBroadcastControllerBlock> Broadcasts = new List<IMyBroadcastControllerBlock>(2);
+        public readonly List<IMyBroadcastController> Broadcasts = new List<IMyBroadcastController>(2);
         public readonly List<IMyThrust> Thrusters = new List<IMyThrust>(64);
         public readonly List<IMyCargoContainer> MotherCargo = new List<IMyCargoContainer>(8);
         public readonly List<IMySoundBlock> SoundBlocks = new List<IMySoundBlock>(4);
@@ -104,7 +104,7 @@ namespace IngameScript
                 if (b == null || b.Closed || !b.IsSameConstructAs(me)) continue;
 
                 // Broadcast controllers on subgrids count too (ore catalog GPS).
-                IMyBroadcastControllerBlock bc = b as IMyBroadcastControllerBlock;
+                IMyBroadcastController bc = b as IMyBroadcastController;
                 if (bc != null) { Broadcasts.Add(bc); continue; }
 
                 // Allow LIDAR cameras on rotor/hinge/piston subgrids (IsSameConstructAs excludes docked grids)
