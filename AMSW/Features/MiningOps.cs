@@ -1215,17 +1215,19 @@ namespace IngameScript
             {
                 _recoverTicks++;
                 Vector3D targetOffset = Vector3D.Zero;
-                double nudgeAxial = -axialSign * 0.35;
+                // Forward dig: short nudge backward. Backing out: always pull backward (-DigDir), never forward into the snag.
+                double nudgeAxial = isForwardDig ? -axialSign * 0.35 : -0.5;
+                double wiggleOffset = isForwardDig ? 0.45 : 0.35;
                 switch (_wiggleStep)
                 {
-                    case 0: targetOffset = _vein.RightAxis * 0.45; break;
-                    case 1: targetOffset = -_vein.RightAxis * 0.45; break;
-                    case 2: targetOffset = _vein.UpAxis * 0.45; break;
-                    case 3: targetOffset = -_vein.UpAxis * 0.45; break;
+                    case 0: targetOffset = _vein.RightAxis * wiggleOffset; break;
+                    case 1: targetOffset = -_vein.RightAxis * wiggleOffset; break;
+                    case 2: targetOffset = _vein.UpAxis * wiggleOffset; break;
+                    case 3: targetOffset = -_vein.UpAxis * wiggleOffset; break;
                     default:
                         // Short opposite-direction nudge (1-2 m) back along centerline
                         targetOffset = Vector3D.Zero;
-                        nudgeAxial = -axialSign * 0.9;
+                        nudgeAxial = isForwardDig ? -axialSign * 0.9 : -0.9;
                         break;
                 }
 
@@ -1233,7 +1235,8 @@ namespace IngameScript
                 Vector3D wTarget = nearestOnLine + targetOffset;
                 Vector3D wLat = (wTarget - drillPos) * 1.2;
                 double wLen = wLat.Length();
-                if (wLen > 0.6) wLat *= (0.6 / wLen);
+                double wLatCap = isForwardDig ? 0.6 : 0.5;
+                if (wLen > wLatCap) wLat *= (wLatCap / wLen);
                 Vector3D wVel = _vein.DigDir * nudgeAxial + wLat;
 
                 _flight.FlyVelocity(_blocks, wVel, ctrlMat, _vein.DigDir, _vein.UpAxis, true, 2.0, capPct, capAccel);
@@ -1259,6 +1262,8 @@ namespace IngameScript
             Vector3D latVel = latErr * 1.4;
             double lMag = latVel.Length();
             if (lMag > 1.2) latVel *= (1.2 / lMag);
+            // Backing out: no sideways pull toward the centerline, which can pin a grazing hull against the wall. Pure axial reverse.
+            if (!isForwardDig) latVel = Vector3D.Zero;
             Vector3D normalVel = _vein.DigDir * (desiredAxialSpeed * axialSign) + latVel;
             _flight.FlyVelocity(_blocks, normalVel, ctrlMat, _vein.DigDir, _vein.UpAxis, true, 2.2, capPct, capAccel);
         }
