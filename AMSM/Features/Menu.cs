@@ -420,7 +420,9 @@ namespace IngameScript
                 first = _connTop;
                 last = Math.Min(n - 1, first + win - 1);
                 _sb.Append(first > 0 ? "^ " : "  ").Append(first + 1).Append('-').Append(last + 1).Append(" / ").Append(n)
-                   .Append(last < n - 1 ? " v" : "").Append('\n');
+                   .Append(last < n - 1 ? " v" : "");
+                if (_blocks.UsingFallbackJobDocks) _sb.Append("  No JOB set - using all");
+                _sb.Append('\n');
             }
             for (int i = first; i <= last; i++)
             {
@@ -1158,7 +1160,9 @@ namespace IngameScript
             if (visRows < 1) visRows = 1;
             if (visRows > 6) visRows = 6;
             if (visRows > rows) visRows = rows;
-            float labelH = rows > visRows ? 18f : 0f;
+            // The range line also carries the fallback hint while no connector is marked JOB.
+            bool fallbackHint = _blocks.UsingFallbackJobDocks;
+            float labelH = (rows > visRows || fallbackHint) ? 18f : 0f;
             float gridTop = top + labelH;
             float gridH = bodyH - labelH;
 
@@ -1175,9 +1179,17 @@ namespace IngameScript
             if (labelH > 0f)
             {
                 _sb2.Clear();
-                if (start > 0) _sb2.Append("^ ");
-                _sb2.Append(start + 1).Append('-').Append(end).Append(" / ").Append(n);
-                if (end < n) _sb2.Append(" v");
+                if (rows > visRows)
+                {
+                    if (start > 0) _sb2.Append("^ ");
+                    _sb2.Append(start + 1).Append('-').Append(end).Append(" / ").Append(n);
+                    if (end < n) _sb2.Append(" v");
+                }
+                if (fallbackHint)
+                {
+                    if (_sb2.Length > 0) _sb2.Append("   ");
+                    _sb2.Append("No JOB set - using all");
+                }
                 string label = _sb2.ToString();
                 float lsc = FitText(surf, label, "Debug", area.X - pad * 2f, 16f, 0.7f);
                 frame.Add(new MySprite(SpriteType.TEXT, label, view + new Vector2(pad, top), new Vector2(area.X - pad * 2f, 16f), new Color(180, 180, 190), "Debug", TextAlignment.LEFT, lsc));

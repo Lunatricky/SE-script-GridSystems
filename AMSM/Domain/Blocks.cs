@@ -21,6 +21,8 @@ namespace IngameScript
         public readonly List<IMyShipConnector> AllConnectors = new List<IMyShipConnector>(16);
         public readonly List<IMyShipConnector> ConstructConnectors = new List<IMyShipConnector>(16);
         public readonly List<IMyShipConnector> Emergency = new List<IMyShipConnector>(8);
+        // True while no main-grid connector is explicitly marked job: every non-emergency, non-ejector connector is then a job dock.
+        public bool UsingFallbackJobDocks;
         public readonly List<IMyTextPanel> Lcds = new List<IMyTextPanel>(8);
         public readonly List<IMyTextPanel> QuotaLcds = new List<IMyTextPanel>(4);
         public readonly List<IMyShipController> Controllers = new List<IMyShipController>(8);
@@ -155,15 +157,33 @@ namespace IngameScript
 
             for (int i = 0; i < _allConns.Count; i++)
                 AllConnectors.Add(_allConns[i]);
-            // Only connectors given a role are used. Untagged connectors are off.
+            // Explicit roles: job connectors are regular docks, emergency connectors are overflow docks.
+            // Zero-setup fallback: while no connector is explicitly marked job, every unmarked
+            // connector that is not an ejector (ThrowOut) counts as a job dock. As soon as one
+            // connector is marked job, strict mode applies and unmarked connectors are off.
             string jobTag = JobTag(cfg);
+            bool explicitJob = false;
             for (int i = 0; i < _allConns.Count; i++)
             {
                 IMyShipConnector c = _allConns[i];
                 if (c == null) continue;
                 int role = RoleOf(c, jobTag, cfg.EmergencyTag);
                 if (role == 2) Emergency.Add(c);
-                else if (role == 1) Connectors.Add(c);
+                else if (role == 1)
+                {
+                    Connectors.Add(c);
+                    explicitJob = true;
+                }
+            }
+            UsingFallbackJobDocks = !explicitJob;
+            if (!explicitJob)
+            {
+                for (int i = 0; i < _allConns.Count; i++)
+                {
+                    IMyShipConnector c = _allConns[i];
+                    if (c == null || c.Closed || c.ThrowOut) continue;
+                    if (RoleOf(c, jobTag, cfg.EmergencyTag) == 0) Connectors.Add(c);
+                }
             }
 
             ApplyTagFilter(_allCams, _filtCams, cfg.CameraTag);
