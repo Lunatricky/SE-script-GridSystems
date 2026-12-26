@@ -351,7 +351,7 @@ namespace IngameScript
 
         // Returns goal when the straight segment pos -> goal stays clear of the (already inflated) box.
         // Otherwise returns the shortest single face-hop waypoint that clears the box; never orbits.
-        public static Vector3D ComputeBoxAvoidWaypoint(Vector3D pos, Vector3D goal, Vector3D c, Vector3D f, Vector3D u, Vector3D h, out bool isDetour)
+        public static Vector3D ComputeBoxAvoidWaypoint(Vector3D pos, Vector3D goal, Vector3D c, Vector3D f, Vector3D u, Vector3D h, out bool isDetour, Vector3D avoidPushDir = default(Vector3D))
         {
             isDetour = false;
             Vector3D lp = ToBox(pos, c, f, u);
@@ -361,16 +361,28 @@ namespace IngameScript
 
             if (Math.Abs(lp.X) < h.X && Math.Abs(lp.Y) < h.Y && Math.Abs(lp.Z) < h.Z)
             {
+                // Nearest exit face; if avoidPushDir is set, skip faces that push along it (into the asteroid) when another face exists.
                 int bk = 0;
+                double bs = 1.0;
                 double bd = double.MaxValue;
-                for (int k = 0; k < 3; k++)
+                bool avoid = avoidPushDir.LengthSquared() > 0.25;
+                for (int pass = 0; pass < (avoid ? 2 : 1); pass++)
                 {
-                    double pen = h.GetDim(k) - Math.Abs(lp.GetDim(k));
-                    if (pen < bd) { bd = pen; bk = k; }
+                    for (int k = 0; k < 3; k++)
+                    {
+                        double s = lp.GetDim(k) >= 0 ? 1.0 : -1.0;
+                        double pen = h.GetDim(k) - Math.Abs(lp.GetDim(k));
+                        if (pen >= bd) continue;
+                        Vector3D o = lp;
+                        o.SetDim(k, s * (h.GetDim(k) + 3.0));
+                        if (pass == 0 && avoid && Vector3D.Dot(FromBox(o, c, f, u) - pos, avoidPushDir) > 0.0) continue;
+                        bd = pen; bk = k; bs = s;
+                    }
+                    if (bd < double.MaxValue) break;
                 }
-                Vector3D o = lp;
-                o.SetDim(bk, (lp.GetDim(bk) >= 0 ? 1.0 : -1.0) * (h.GetDim(bk) + 3.0));
-                return FromBox(o, c, f, u);
+                Vector3D ex = lp;
+                ex.SetDim(bk, bs * (h.GetDim(bk) + 3.0));
+                return FromBox(ex, c, f, u);
             }
 
             Vector3D best = lg;

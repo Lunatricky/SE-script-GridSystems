@@ -28,6 +28,10 @@ namespace IngameScript
             get { return _note; }
         }
 
+        // Closest threat this tick, only meaningful for asteroid voxels (never ships/grids).
+        public bool LastThreatIsAsteroid;
+        public Vector3D LastThreatPos;
+
         public void Reset()
         {
             _active = false;
@@ -63,6 +67,8 @@ namespace IngameScript
                 travelDir = Vector3D.Normalize(travelDir);
 
             bool threatFound = false;
+            bool threatAsteroid = false;
+            LastThreatIsAsteroid = false;
             Vector3D threatCenter = Vector3D.Zero;
             double bestDistSq = double.MaxValue;
 
@@ -102,12 +108,15 @@ namespace IngameScript
                         threatFound = true;
                         bestDistSq = dSq;
                         threatCenter = c;
+                        threatAsteroid = e.Type == MyDetectedEntityType.Asteroid;
                     }
                 }
             }
 
             if (threatFound)
             {
+                LastThreatIsAsteroid = threatAsteroid;
+                LastThreatPos = threatCenter;
                 _clearTicks = 0;
                 if (!_active)
                 {

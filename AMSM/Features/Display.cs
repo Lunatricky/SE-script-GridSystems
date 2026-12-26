@@ -63,6 +63,8 @@ namespace IngameScript
                 _sb.Append("WARN: NO JOB DOCK (set one on Connectors menu)\n");
             if (_motherCargoFull)
                 _sb.Append("WARN: MOTHER CARGO FULL\n");
+            if (MotherTooClose())
+                _sb.Append("WARN: MOTHER TOO CLOSE (move mother away from mining area)\n");
 
             if (_lidar.HasTarget)
                 _sb.Append("Surface Dist: ").Append(_lidar.SurfaceDistance.ToString("0.0")).Append(" m (").Append(_lidar.HitLabel).Append(")\n");
@@ -186,6 +188,31 @@ namespace IngameScript
             return _sb2.ToString();
         }
 
+        // Active job: mother's tight hull box (half extents + largest worker radius + 2 m) reaches the hit,
+        // the standoff entry plane, or within worker radius + 4 m in front of the hit.
+        bool MotherTooClose()
+        {
+            if (!_plan.Active || !_plan.HasFrame) return false;
+            Vector3D c, half;
+            double rad, wr = 5.0;
+            AmsProtocol.ComputeGridBounds(Me.CubeGrid, out c, out half, out rad);
+            for (int i = 0; i < _registry.Workers.Count; i++)
+            {
+                WorkerEntry w = _registry.Workers[i];
+                double r = w.ReportedRadius > 0.5 ? w.ReportedRadius : w.MinerRadius;
+                if (r > wr) wr = r;
+            }
+            Vector3D h = half + new Vector3D(wr + 2.0);
+            MatrixD wm = Me.CubeGrid.WorldMatrix;
+            for (int k = 0; k < 3; k++)
+            {
+                Vector3D d = (k == 0 ? _plan.Origin : _plan.Origin - _plan.DigDir * (k == 1 ? _plan.SafeStandoff : wr + 4.0)) - c;
+                if (Math.Abs(Vector3D.Dot(d, wm.Right)) <= h.X && Math.Abs(Vector3D.Dot(d, wm.Up)) <= h.Y && Math.Abs(Vector3D.Dot(d, wm.Forward)) <= h.Z)
+                    return true;
+            }
+            return false;
+        }
+
         string AlertLine()
         {
             _sb2.Clear();
@@ -218,6 +245,12 @@ namespace IngameScript
             {
                 if (any) _sb2.Append(" | ");
                 _sb2.Append("MOTHER CARGO FULL");
+                any = true;
+            }
+            if (MotherTooClose())
+            {
+                if (any) _sb2.Append(" | ");
+                _sb2.Append("MOTHER TOO CLOSE");
             }
             return _sb2.ToString();
         }
@@ -340,7 +373,7 @@ namespace IngameScript
             Vector2 area;
             Viewport(surf, out view, out area);
             float pad = Math.Max(4f, Math.Min(area.X, area.Y) * 0.02f);
-            bool alert = _warnLevel > 0 || _cfg.BadCustomData || _alert != MotherAlert.None || _blocks.Connectors.Count == 0 || _motherCargoFull;
+            bool alert = _warnLevel > 0 || _cfg.BadCustomData || _alert != MotherAlert.None || _blocks.Connectors.Count == 0 || _motherCargoFull || MotherTooClose();
             int cards = 2;
             if (_jobPct >= 0) cards++;
             if (alert) cards++;

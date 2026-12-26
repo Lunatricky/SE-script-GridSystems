@@ -175,6 +175,7 @@ namespace IngameScript
         double _backoutStartDepth;
         double _backoutMarginDepth;
         bool _backoutMarginSet;
+        double _backoutClearDepth;
         bool _isLateralHop;
         bool _hopBacking;
         int _hopClearTicks;
@@ -773,7 +774,10 @@ namespace IngameScript
                     Me.CubeGrid.EntityId, _motherGridId,
                     _jobMotherCenter, _hasJobMotherBounds ? _jobMotherRadius : 0.0,
                     _vein.CurrentEntryPos(), false))
+                {
+                    NoteTransitAsteroid(pos);
                     return;
+                }
             }
 
             Vector3D fwd = (isDetour || goalDist > 20.0) ? travelDir : _vein.DigDir;
@@ -808,7 +812,10 @@ namespace IngameScript
                     Me.CubeGrid.EntityId, _motherGridId,
                     _jobMotherCenter, _hasJobMotherBounds ? _jobMotherRadius : 0.0,
                     entry, false))
+                {
+                    NoteTransitAsteroid(pos);
                     return;
+                }
                 _flight.FlyVelocity(_blocks, -travelDir * 3.0, _blocks.Controller.WorldMatrix, fwd, _vein.UpAxis, matchRoll, 2.0, 0.5, 2.5);
                 return;
             }
@@ -1441,6 +1448,29 @@ namespace IngameScript
             }
         }
 
+        // True when the worker (controller) is in, or 3 m further back along -DigDir would enter, the mother's tight hull box.
+        bool BackoutWouldHitMother()
+        {
+            bool fresh = _hasBeacon && (_tick - _bcnTick) < 180 && _bcnHasObb;
+            if (!fresh && !_hasJobObb) return false;
+            Vector3D c = fresh ? EstimateMotherCenter() : _jobMotherCenter;
+            Vector3D f = fresh ? _bcnObbF : _jobObbF;
+            Vector3D u = fresh ? _bcnObbU : _jobObbU;
+            Vector3D ht = (fresh ? _bcnObbH : _jobObbH) + new Vector3D(_blocks.MinerRadius + 2.0);
+            Vector3D cp = _blocks.Controller.GetPosition();
+            return FlightMath.IsInsideBox(cp, c, f, u, ht) || FlightMath.IsInsideBox(cp - _vein.DigDir * 3.0, c, f, u, ht);
+        }
+
+        // Asteroid spike seen by transit avoidance near the mining area and protruding in front of the hit plane:
+        // raise SafeStandoff so this worker's backout and (via SRES) every other worker's standoff clear it.
+        void NoteTransitAsteroid(Vector3D pos)
+        {
+            if (!_avoid.LastThreatIsAsteroid || !_vein.HasPlan || IsClearOfAsteroid(pos)) return;
+            double td = Vector3D.Dot(_avoid.LastThreatPos - _vein.OriginHit, _vein.DigDir);
+            double pd = Vector3D.Dot(pos - _vein.OriginHit, _vein.DigDir);
+            if (td >= 0.0 && pd < td) td = pd;
+            if (td < 0.0 && _vein.ExpandSafeStandoff(-td + _blocks.MinerRadius + 4.0)) Save();
+        }
         void TickBackingOut()
         {
             if (_blocks.Controller == null) { SetState(MinerState.Stopped); return; }
@@ -1457,41 +1487,65 @@ namespace IngameScript
             double depth = Vector3D.Dot(pos - entry, _vein.DigDir);
             _currentDepth = depth;
 
-            // Clearance-driven backout: keep hull-clearance sensor active and reverse straight out until verified clear of voxels + 1.5m margin
-            double maxBackoutDepth = Math.Min(-150.0, _backoutStartDepth - 150.0);
-            if (depth > maxBackoutDepth && _blocks.SensorOk())
+            // Straight reverse along -DigDir until the hull sensor is clear plus max(1.5 m, MinerRadius)
+            // AND depth <= -SafeStandoff (out of concave bowls and past spikes other workers reported).
+            double maxBackoutDepth = Math.Min(-150.0, Math.Min(-_vein.SafeStandoff - 10.0, _backoutStartDepth - 150.0));
+            bool sensorDone = true;
+            bool motherGuardOk = false;
+            if (depth > maxBackoutDepth)
             {
-                ArmHullClearanceSensor();
-                if (_tick < _sensorSettleUntil)
+                if (_blocks.SensorOk())
                 {
-                    SetShaftNote("Checking exit");
-                    TickShaftMotion(pos, depth, 0.0, -1, false);
-                    return;
+                    sensorDone = false;
+                    ArmHullClearanceSensor();
+                    if (_tick < _sensorSettleUntil)
+                    {
+                        SetShaftNote("Checking exit");
+                        TickShaftMotion(pos, depth, 0.0, -1, false);
+                        return;
+                    }
+                    if (SensorDetectsAsteroid(_blocks.AvoidSensor, _rockBuf))
+                    {
+                        _backoutClearTicks = 0;
+                        _backoutMarginSet = false;
+                        SetShaftNote("Clearing rock");
+                        TickShaftMotion(pos, depth, _cfg.BackoutSpeed, -1, false);
+                        return;
+                    }
+                    if (!_backoutMarginSet)
+                    {
+                        _backoutMarginSet = true;
+                        _backoutClearDepth = depth;
+                        _backoutMarginDepth = depth - Math.Max(1.5, _blocks.MinerRadius);
+                    }
+                    _backoutClearTicks++;
+                    motherGuardOk = _backoutClearDepth - depth >= 1.5;
+                    sensorDone = depth <= _backoutMarginDepth && _backoutClearTicks >= 12;
                 }
-                if (SensorDetectsAsteroid(_blocks.AvoidSensor, _rockBuf))
+                else motherGuardOk = true;
+
+                // Closely parked mother: once clear of rock (+1.5 m), stop before reversing into its tight hull box.
+                if (motherGuardOk && BackoutWouldHitMother())
                 {
-                    _backoutClearTicks = 0;
-                    _backoutMarginSet = false;
-                    SetShaftNote("Clearing rock");
-                    TickShaftMotion(pos, depth, _cfg.BackoutSpeed, -1, false);
-                    return;
+                    SetShaftNote("Mother behind");
                 }
-                if (!_backoutMarginSet)
+                else if (!sensorDone || depth > -_vein.SafeStandoff)
                 {
-                    _backoutMarginSet = true;
-                    _backoutMarginDepth = depth - 1.5;
-                }
-                _backoutClearTicks++;
-                if (depth > _backoutMarginDepth)
-                {
-                    SetShaftNote("Exit margin");
-                    TickShaftMotion(pos, depth, Math.Min(_cfg.BackoutSpeed, 2.0), -1, false);
-                    return;
-                }
-                if (_backoutClearTicks < 12)
-                {
-                    SetShaftNote("Checking exit");
-                    TickShaftMotion(pos, depth, 0.0, -1, false);
+                    if (!sensorDone && depth > _backoutMarginDepth)
+                    {
+                        SetShaftNote("Exit margin");
+                        TickShaftMotion(pos, depth, Math.Min(_cfg.BackoutSpeed, 2.0), -1, false);
+                    }
+                    else if (!sensorDone)
+                    {
+                        SetShaftNote("Checking exit");
+                        TickShaftMotion(pos, depth, 0.0, -1, false);
+                    }
+                    else
+                    {
+                        SetShaftNote("Backing to standoff");
+                        TickShaftMotion(pos, depth, _cfg.BackoutSpeed, -1, false);
+                    }
                     return;
                 }
             }

@@ -139,12 +139,9 @@ namespace IngameScript
                 h = _jobObbH;
                 hasObb = _hasJobObb;
             }
-            bool toLane = _hasLane && _hasAsteroidPos
-                && Vector3D.Distance(pos, _asteroidPos) < _cfg.AsteroidClearDist
-                && Vector3D.Distance(pos, _lanePos) > 22.0;
-            Vector3D goal = pos;
-            if (toLane) goal = _lanePos;
-            else if (_hasHover)
+            bool toLane;
+            Vector3D goal = ApplyReturnLane(_blocks.Controller.GetPosition(), pos, out toLane);
+            if (!toLane && _hasHover)
             {
                 Vector3D gf = f.LengthSquared() > 0.25 ? f : Vector3D.Forward;
                 Vector3D gu = u.LengthSquared() > 0.25 ? u : Vector3D.Up;
@@ -212,15 +209,29 @@ namespace IngameScript
             return _bcnMotherCenter + _bcnVel * dt;
         }
 
+        // Shared by hover hold and return transit: near the asteroid, head out to this worker's own lane point first.
+        Vector3D ApplyReturnLane(Vector3D pos, Vector3D finalGoal, out bool toLane)
+        {
+            toLane = _hasLane && _hasAsteroidPos
+                && Vector3D.Distance(pos, _asteroidPos) < _cfg.AsteroidClearDist
+                && Vector3D.Distance(pos, _lanePos) > 22.0;
+            return toLane ? _lanePos : finalGoal;
+        }
+
         double HullInflate()
         {
             return _blocks.MinerRadius + _cfg.MotherSafetyMargin;
         }
 
+        double TightHullInflate()
+        {
+            return _blocks.MinerRadius + 2.0;
+        }
+
         bool IsInsideMotherObb(Vector3D pos, Vector3D center, bool hasObb, Vector3D f, Vector3D u, Vector3D h)
         {
             if (!hasObb) return false;
-            return FlightMath.IsInsideBox(pos, center, f, u, h + new Vector3D(_blocks.MinerRadius + 3.0));
+            return FlightMath.IsInsideBox(pos, center, f, u, h + new Vector3D(HullInflate()));
         }
 
         bool IsClearOfAsteroid(Vector3D pos)
@@ -404,7 +415,14 @@ namespace IngameScript
         {
             isDetour = false;
             if (!hasObb) return goal;
-            return FlightMath.ComputeBoxAvoidWaypoint(pos, goal, center, f, u, h + new Vector3D(HullInflate()), out isDetour);
+            Vector3D hOuter = h + new Vector3D(HullInflate());
+            if (FlightMath.IsInsideBox(pos, center, f, u, hOuter) || FlightMath.IsInsideBox(goal, center, f, u, hOuter))
+            {
+                // Inside the outer safety margin: route only around the tight hull box, slowly (ComputeTransitSpeed caps at InsideObbMaxSpeed).
+                Vector3D push = (_vein.HasPlan && _hasAsteroidPos && Vector3D.Distance(pos, _asteroidPos) < _cfg.AsteroidClearDist) ? _vein.DigDir : Vector3D.Zero;
+                return FlightMath.ComputeBoxAvoidWaypoint(pos, goal, center, f, u, h + new Vector3D(TightHullInflate()), out isDetour, push);
+            }
+            return FlightMath.ComputeBoxAvoidWaypoint(pos, goal, center, f, u, hOuter, out isDetour);
         }
 
         // Hover point directly above the live (velocity-predicted) mother connector along its captured outward axis.
@@ -464,8 +482,10 @@ namespace IngameScript
             Vector3D pos = _blocks.DockConnector.GetPosition();
             double safeSpeed = ComputeTransitSpeed(pos, estCenter, _bcnHasObb, _bcnObbF, _bcnObbU, _bcnObbH);
 
+            bool toLane;
+            Vector3D goal = ApplyReturnLane(_blocks.Controller.GetPosition(), highApproach, out toLane);
             bool isDetour = false;
-            Vector3D navTarget = RouteAroundMother(pos, highApproach, estCenter, _bcnHasObb, _bcnObbF, _bcnObbU, _bcnObbH, out isDetour);
+            Vector3D navTarget = RouteAroundMother(pos, goal, estCenter, _bcnHasObb, _bcnObbF, _bcnObbU, _bcnObbH, out isDetour);
 
             Vector3D toNav = navTarget - pos;
             double navDist = toNav.Length();
@@ -477,20 +497,25 @@ namespace IngameScript
                 estCenter, _bcnHasMotherBounds ? _bcnMotherRadius : 0.0,
                 Vector3D.Zero, false))
             {
+                NoteTransitAsteroid(_blocks.Controller.GetPosition());
                 _dockNote = _avoid.StatusNote;
                 return;
             }
 
             _dockNote = isDetour ? "Routing around mother" : (_transitSpeedNote == "OPEN" ? "Open-space recall" : "To high approach");
 
-            bool finalAlign = !isDetour && goalDist <= 25.0;
+            bool finalAlign = !toLane && !isDetour && goalDist <= 25.0;
+            // Near the asteroid, finish turning in place before speeding up so the forward sensor looks along the flight path.
+            if (!finalAlign && !IsClearOfAsteroid(pos) && travelDir.LengthSquared() > 0.5
+                && Vector3D.Dot(_blocks.Controller.WorldMatrix.Forward, travelDir) < 0.94)
+                safeSpeed = Math.Min(safeSpeed, 1.0);
             Vector3D desFwd = finalAlign ? -_bcnFwd : travelDir;
             MatrixD alignRef = finalAlign ? GetWorkerDockAlignMatrix() : _blocks.Controller.WorldMatrix;
 
             _flight.FlyPointTo(_blocks, pos, navTarget, _bcnVel, safeSpeed,
                 alignRef, desFwd, _bcnUp, finalAlign, 0.85, 1.8);
 
-            if (!isDetour && goalDist < 6.0)
+            if (!toLane && !isDetour && goalDist < 6.0)
             {
                 _dockStableTicks = 0;
                 SetDockApproach(false);
