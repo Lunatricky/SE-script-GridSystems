@@ -1163,6 +1163,13 @@ namespace IngameScript
                     _shaftAligning = false;
             }
 
+            // Backing out follows a hole that is already cut. Do not hold axial reverse for centering.
+            if (!isForwardDig && _recoverStage != 2)
+            {
+                _shaftAligning = false;
+                if (_recoverStage == 1) { _recoverStage = 0; _recoverTicks = 0; }
+            }
+
             if (_shaftAligning || _recoverStage == 1)
             {
                 Vector3D desVel = Vector3D.Zero;
