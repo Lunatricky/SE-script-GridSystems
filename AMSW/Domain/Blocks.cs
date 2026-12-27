@@ -427,20 +427,40 @@ namespace IngameScript
         }
 
         // Largest gap between neighbouring drill rows (or columns). If that gap is wider than one cut, the head
-        // leaves a strip; every other shaft row (column) is shifted by half the gap so its cuts cover the strip.
-        double GapShift(bool sideways, double cutDiam)
+        // leaves a strip. Every other shaft row (column) is shifted sideways (vertically) by the smallest amount
+        // that lets a drill cut reach across that strip where neighbouring rows (columns) overlap, plus 0.1 m,
+        // and never by more than half the gap (the centred shift). neighbourDist is the distance between
+        // neighbouring shaft rows (columns) on the other axis.
+        double GapShift(bool sideways, double cutDiam, double neighbourDist)
         {
             int n = _drillLocalBuf.Cnt();
             if (n < 2) return 0.0;
             double[] v = new double[n];
-            for (int i = 0; i < n; i++) v[i] = sideways ? _drillLocalBuf[i].X : _drillLocalBuf[i].Y;
+            double oMin = Mx.DMax, oMax = Mx.DMin;
+            for (int i = 0; i < n; i++)
+            {
+                v[i] = sideways ? _drillLocalBuf[i].X : _drillLocalBuf[i].Y;
+                double o = sideways ? _drillLocalBuf[i].Y : _drillLocalBuf[i].X;
+                if (o < oMin) oMin = o;
+                if (o > oMax) oMax = o;
+            }
             Array.Sort(v);
             double best = 0.0;
             for (int i = 1; i < n; i++)
                 if (v[i] - v[i - 1] > best) best = v[i] - v[i - 1];
-            return best > cutDiam + 0.1 ? best * 0.5 : 0.0;
+            if (best <= cutDiam + 0.1) return 0.0;
+            double half = best * 0.5;
+            // Distance between the facing drill centres of two neighbouring rows (columns).
+            double sep = neighbourDist - (oMax - oMin);
+            if (sep < 0.0) sep = 0.0;
+            double rad = cutDiam * 0.5;
+            double h = sep * 0.5;
+            // Half-width of a drill cut halfway between those facing drills, where the cuts are narrowest.
+            double w = h < rad ? Math.Sqrt(rad * rad - h * h) : 0.0;
+            double shift = best - 2.0 * w + 0.1;
+            if (shift > half) shift = half;
+            return shift;
         }
-
         void ComputeDrillSpacing(WorkerSettings cfg)
         {
             ComputeDrillCenter();
@@ -544,8 +564,8 @@ namespace IngameScript
                 AutoShaftSpacing = Mx.Min(AutoSpacingX, AutoSpacingY);
             }
             ComputeHullSize();
-            RowShiftX = GapShift(true, cutDiam);
-            ColShiftY = GapShift(false, cutDiam);
+            RowShiftX = GapShift(true, cutDiam, IsHexDrillHead ? AutoSpacingY * 0.8660254 : AutoSpacingY);
+            ColShiftY = GapShift(false, cutDiam, AutoSpacingX);
 
             // Build inset approach sensor box(es) strictly inside the physical drill head silhouette (0.30m/0.40m inside outer drill faces)
             double insetRad = isLarge ? 0.85 : 0.45;
