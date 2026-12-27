@@ -503,13 +503,30 @@ namespace IngameScript
             return sb.ToString();
         }
 
-        void AppendGps(StringBuilder sb, int index)
+        // Catalog GPS coordinates are shown as whole meters.
+        static string GpsMeter(double v)
+        {
+            return ((long)Math.Round(v, MidpointRounding.AwayFromZero)).ToString(System.Globalization.CultureInfo.InvariantCulture);
+        }
+
+        void AppendGpsCoords(StringBuilder sb, int index)
         {
             VeinMark v = _veins[index];
-            sb.Append("GPS:").Append(VeinLabel(index))
-              .Append(':').Append(AmsProtocol.FmtD(v.X))
-              .Append(':').Append(AmsProtocol.FmtD(v.Y))
-              .Append(':').Append(AmsProtocol.FmtD(v.Z)).Append(':');
+            sb.Append(GpsMeter(v.X)).Append(':').Append(GpsMeter(v.Y)).Append(':').Append(GpsMeter(v.Z));
+        }
+
+        void AppendGps(StringBuilder sb, int index)
+        {
+            sb.Append("GPS:").Append(VeinLabel(index)).Append(':');
+            AppendGpsCoords(sb, index);
+            sb.Append(':');
+        }
+
+        // Catalog menu tile value: just the rounded coordinates, so the line stays short and scales up.
+        void AppendGpsTileCoords(StringBuilder sb, int index)
+        {
+            VeinMark v = _veins[index];
+            sb.Append(GpsMeter(v.X)).Append(", ").Append(GpsMeter(v.Y)).Append(", ").Append(GpsMeter(v.Z));
         }
         string BuildQuotaText()
         {

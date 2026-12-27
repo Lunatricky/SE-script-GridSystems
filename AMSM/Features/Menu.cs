@@ -350,7 +350,7 @@ namespace IngameScript
                     for (int i = 0; i < _veins.Count; i++)
                     {
                         _sb2.Clear();
-                        AppendGps(_sb2, i);
+                        AppendGpsTileCoords(_sb2, i);
                         AddRow(5, i, VeinLabel(i), _sb2.ToString());
                     }
                 }
@@ -1254,7 +1254,8 @@ namespace IngameScript
                     float b = Math.Max(2f, pad * 0.5f);
                     frame.Add(new MySprite(SpriteType.TEXTURE, "SquareSimple", tl + new Vector2(tileW * 0.5f, tileH * 0.5f), new Vector2(tileW + b * 2f, tileH + b * 2f), cyan));
                 }
-                DrawCard(ref frame, surf, tl, tileW, tileH, sel ? cyan : bar, name, val, "", "");
+                // Catalog cluster tiles: the short coordinate line may grow up to the title size when the tile has room.
+                DrawCard(ref frame, surf, tl, tileW, tileH, sel ? cyan : bar, name, val, "", "", mr.Kind == 5 ? 1.05f : 0.9f);
                 if (roleTile)
                 {
                     // Role line in its role colour, over the card's grey second line.

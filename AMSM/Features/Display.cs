@@ -535,7 +535,7 @@ namespace IngameScript
             view = (tex - area) * 0.5f;
         }
 
-        void DrawCard(ref MySpriteDrawFrame frame, IMyTextSurface surf, Vector2 tl, float tw, float th, Color bar, string a, string b, string c, string d)
+        void DrawCard(ref MySpriteDrawFrame frame, IMyTextSurface surf, Vector2 tl, float tw, float th, Color bar, string a, string b, string c, string d, float bCap = 0.9f)
         {
             if (a == null) a = "";
             if (b == null) b = "";
@@ -561,7 +561,7 @@ namespace IngameScript
             float x = inn * 2f + barW;
             float y = inn;
             y = DrawLine(ref frame, surf, tl, x, y, textW, lineH, a, Color.White, 1.05f);
-            y = DrawLine(ref frame, surf, tl, x, y, textW, lineH, b, new Color(190, 190, 200), 0.9f);
+            y = DrawLine(ref frame, surf, tl, x, y, textW, lineH, b, new Color(190, 190, 200), bCap);
             y = DrawLine(ref frame, surf, tl, x, y, textW, lineH, c, new Color(190, 190, 200), 0.85f);
             DrawLine(ref frame, surf, tl, x, y, textW, lineH, d, new Color(170, 170, 185), 0.8f);
             frame.Add(new MySprite(SpriteType.CLIP_RECT));
