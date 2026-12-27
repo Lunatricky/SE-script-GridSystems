@@ -24,6 +24,16 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Flight Systems", "Flight Sy
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Combat Systems", "Combat Systems\Combat Systems.csproj", "{A1B2C3D4-6666-4A11-9006-000000000006}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "MissileGuidance", "MissileGuidance\MissileGuidance.csproj", "{A1B2C3D4-7777-4A11-9007-000000000007}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "MotherShip", "MotherShip\MotherShip.csproj", "{A1B2C3D4-8888-4A11-9008-000000000008}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "TargetControl", "TargetControl\TargetControl.csproj", "{A1B2C3D4-9999-4A11-9009-000000000009}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "GimbalCockpit", "GimbalCockpit\GimbalCockpit.csproj", "{A1B2C3D4-AAAA-4A11-9010-000000000010}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Railgun GAU", "Railgun GAU\Railgun GAU.csproj", "{A1B2C3D4-BBBB-4A11-9011-000000000011}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|x64 = Debug|x64
@@ -46,6 +56,26 @@ Global
 		{A1B2C3D4-6666-4A11-9006-000000000006}.Debug|x64.Build.0 = Debug|x64
 		{A1B2C3D4-6666-4A11-9006-000000000006}.Release|x64.ActiveCfg = Release|x64
 		{A1B2C3D4-6666-4A11-9006-000000000006}.Release|x64.Build.0 = Release|x64
+		{A1B2C3D4-7777-4A11-9007-000000000007}.Debug|x64.ActiveCfg = Debug|x64
+		{A1B2C3D4-7777-4A11-9007-000000000007}.Debug|x64.Build.0 = Debug|x64
+		{A1B2C3D4-7777-4A11-9007-000000000007}.Release|x64.ActiveCfg = Release|x64
+		{A1B2C3D4-7777-4A11-9007-000000000007}.Release|x64.Build.0 = Release|x64
+		{A1B2C3D4-8888-4A11-9008-000000000008}.Debug|x64.ActiveCfg = Debug|x64
+		{A1B2C3D4-8888-4A11-9008-000000000008}.Debug|x64.Build.0 = Debug|x64
+		{A1B2C3D4-8888-4A11-9008-000000000008}.Release|x64.ActiveCfg = Release|x64
+		{A1B2C3D4-8888-4A11-9008-000000000008}.Release|x64.Build.0 = Release|x64
+		{A1B2C3D4-9999-4A11-9009-000000000009}.Debug|x64.ActiveCfg = Debug|x64
+		{A1B2C3D4-9999-4A11-9009-000000000009}.Debug|x64.Build.0 = Debug|x64
+		{A1B2C3D4-9999-4A11-9009-000000000009}.Release|x64.ActiveCfg = Release|x64
+		{A1B2C3D4-9999-4A11-9009-000000000009}.Release|x64.Build.0 = Release|x64
+		{A1B2C3D4-AAAA-4A11-9010-000000000010}.Debug|x64.ActiveCfg = Debug|x64
+		{A1B2C3D4-AAAA-4A11-9010-000000000010}.Debug|x64.Build.0 = Debug|x64
+		{A1B2C3D4-AAAA-4A11-9010-000000000010}.Release|x64.ActiveCfg = Release|x64
+		{A1B2C3D4-AAAA-4A11-9010-000000000010}.Release|x64.Build.0 = Release|x64
+		{A1B2C3D4-BBBB-4A11-9011-000000000011}.Debug|x64.ActiveCfg = Debug|x64
+		{A1B2C3D4-BBBB-4A11-9011-000000000011}.Debug|x64.Build.0 = Debug|x64
+		{A1B2C3D4-BBBB-4A11-9011-000000000011}.Release|x64.ActiveCfg = Release|x64
+		{A1B2C3D4-BBBB-4A11-9011-000000000011}.Release|x64.Build.0 = Release|x64
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

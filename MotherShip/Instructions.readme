@@ -1,0 +1,16 @@
+﻿MotherShip v2.7 — fire is Direct, salvo N is the ring wave, paint only sets the target.
+Commands: fire [N|all] [GPS:...], fire on|off, salvo N|all [GPS:...], go, paint, paint clear|drop, gps GPS:...
+paint: one forward raycast from the first working camera in Fire Control, up to PaintRange 10000.
+Sets the mother's target only; no IGC. A miss or friendly/own hit keeps the previous target.
+Only paint clear or paint drop removes it (persisted in Storage) and cancels a pending salvo wave. No broadcast.
+fire N launches Direct at the current target, or straight ahead if there is none.
+salvo N fires Ready missiles now, then more as they become Ready, until N have launched; all hold on the ring, then GO.
+salvo all is only the missiles that are Ready at the command. A salvo of 1 is a plain fire.
+Wave state is kept in Storage. abort cancels the wave and broadcasts ABORT.
+SilentGo=true: no automatic SALVO|GO; missiles self-release on the eta sent at launch (+ their SelfGoMargin).
+go: force SALVO|GO for the current wave now (ignores the ETA estimate); no-op if no wave.
+Every broadcast (GO, TGT, GPS, ABORT) is repeated each tick for TxTicks (12) at Update1, then back to Update10.
+Before sending, the mother switches only its own antenna on, broadcasting, with range past the ring (+1 km), then broadcasting off after the burst. Docked missile antennas are not touched.
+In natural gravity, salvo falls back to Direct (LCD/Echo). EngageDistance 2500 cancels the wait.
+LCD/Echo: salvo 3/8 launched, 2 holding. Missiles do not broadcast. FollowDistance 4500 lets the ring follow.
+LCD tiles: Ready, NotSetup, Printing, Fueling, Launched, Off/Unknown. Header shows the last paint.

@@ -1,0 +1,144 @@
+{
+  "code": "MS",
+  "name": "MotherShip",
+  "setups": {
+    "MinimalLaunch": {
+      "description": "Mother with missiles mounted in 'Missile N' groups (WHAM/LAMP layout). Enough to fire at a GPS: mother PB and one missile group holding a missile PB. Everything else is optional.",
+      "blocks": [
+        {
+          "type": "PB",
+          "group": "Missile 1",
+          "count": 1,
+          "note": "MS.Groups()/MissilePb(): a group 'Missile N' only counts when it holds a functional PB whose Custom Data does not contain [Mother] (the missile's PB). MS reads the Custom Data, never a name tag; the [MG] name tag is only SETest's push marker for the MG script, so it is not checked here."
+        },
+        {
+          "type": "RadioAntenna",
+          "required": false,
+          "note": "MS.Tx()/TxReady(): GO / GPS / ABORT are IGC broadcasts through the mother's own antenna (same construct, not in a missile group). Without it txWarn 'no antenna: GO/GPS/abort cannot reach the missiles'; plain fire (unicast + TryRun) still works."
+        },
+        {
+          "type": "Camera",
+          "group": "Fire Control",
+          "required": false,
+          "note": "Paint.cs: 'paint' ray-casts from the first working camera in the Fire Control group; none -> msg \"no camera in 'Fire Control'\". Optional."
+        },
+        {
+          "type": "LCD",
+          "group": "Fire Control",
+          "required": false,
+          "note": "Draw.CollectLcds(): text panels (and surface providers) in the Fire Control group show the salvo list; LcdTag filters by name, LcdSurface picks the surface of cockpits. Optional."
+        }
+      ],
+      "groups": [
+        {
+          "name": "Missile 1",
+          "minBlocks": 2,
+          "note": "MS.GroupNumber()/Groups(): groups named '<MissileGroupTag> <N>' (default 'Missile N'). None -> Echo \"no 'Missile #' groups found\" and nothing can be fired. Same name MG.FindGroup uses."
+        },
+        {
+          "name": "Fire Control",
+          "required": false,
+          "note": "Program.Main: GetBlockGroupWithName(FireControlGroup). Missing -> Echo \"no 'Fire Control' group\": no LCD, no paint camera, welder/projector group shortcuts off. Optional for firing."
+        }
+      ],
+      "pbTags": [
+        {
+          "pbName": "PB [MS]",
+          "note": "Program runs on the PB; SETest finds it by the [MS] tag."
+        }
+      ],
+      "customData": [
+        {
+          "section": "Mother",
+          "text": "MissileGroupTag=Missile\nFireControlGroup=Fire Control\nIgcTag=MSL\nSalvoInterval=0.5\nClearDistance=50\nClearTimeout=5\nFireRetryTime=2\nTxTicks=12\nSilentGo=False\nPerGroupWelders=False\nToggleProjectors=True\nLcdTag=\nLcdSurface=0\nAutoFire=False\nRingDistance=4000\nEngageDistance=2500\nFollowDistance=4500\nRingSpeed=100\nBoostTime=3\nFlipTime=3\nDefaultAccel=20\nDefaultBrakeAccel=20\nPaintRange=10000",
+          "required": false,
+          "note": "MS.Load() writes every key back with its default on first run (Str/D helpers). Legacy keys LaunchMode, MissileTag, HardpointTag, PairDistance, ReattachDelay, Approach, SalvoCount are deleted by Load(). The [Mother] section is also what MG.Mother() and MS.MissilePb() use to tell the mother from missile PBs, so keep it on the mother PB only."
+        }
+      ],
+      "sidecar": {
+        "tags": [
+          "ms-minimal-launch"
+        ]
+      }
+    },
+    "PrinterSalvo": {
+      "description": "Mother that prints and launches missiles: each 'Missile N' group is printed from a projector by welders; MS switches welders/projectors off while a missile clears, learns block counts, and fires waves (salvo). The missile group/PB sit in the projector's projection.",
+      "blocks": [
+        {
+          "type": "PB",
+          "group": "Missile 1",
+          "count": 1,
+          "inProjection": true,
+          "note": "MS.MissilePb(): the printed missile's PB (Custom Data without [Mother]) must be in the 'Missile N' group, found in the projection until built. No name tag is read ([MG] is only SETest's push marker)."
+        },
+        {
+          "type": "Projector",
+          "group": "Missile 1",
+          "note": "MS.CollectProjectors()/Learn(): the projector in (or shared by) the group holds the projection and receives the learned [Missile N] recipe in its Custom Data; ToggleProjectors (default true) switches it off while the missile clears. Without it Learn falls back to the mother PB."
+        },
+        {
+          "type": "Welder",
+          "group": "Fire Control",
+          "count": 1,
+          "note": "MS.WeldersOff(): welders in the Fire Control group and in every Missile N group are switched off after a launch (ClearDistance/ClearTimeout) so they do not weld the next missile onto the departing one; none -> nothing is printed/switched. PerGroupWelders=true limits it to the fired group's welders."
+        },
+        {
+          "type": "RadioAntenna",
+          "count": 1,
+          "note": "MS.TxReady(): salvo GO / GPS / ABORT need a mother antenna (it raises Radius to ring distance + 1 km, in range of the game's maximum). Required for spread salvos (SpreadWave), optional for single direct fire."
+        },
+        {
+          "type": "Camera",
+          "group": "Fire Control",
+          "required": false,
+          "note": "Paint.cs paint ray from the first working Fire Control camera; also the camera TargetControl 'scan' uses."
+        },
+        {
+          "type": "LCD",
+          "group": "Fire Control",
+          "required": false,
+          "note": "Draw.CollectLcds(): Fire Control LCD for the salvo / slot list."
+        }
+      ],
+      "groups": [
+        {
+          "name": "Missile 1",
+          "minBlocks": 3,
+          "inProjection": true,
+          "note": "MS.Groups(): group 'Missile N' holding the missile PB; for a printer the group lives in the projection until welded."
+        },
+        {
+          "name": "Missile 2",
+          "required": false,
+          "inProjection": true,
+          "note": "Second slot, needed for 'salvo 2'/'fire all' with more than one missile; slots are independent, add as many as the printer prints."
+        },
+        {
+          "name": "Fire Control",
+          "minBlocks": 1,
+          "note": "Program.Main fc group: welders, camera, LCDs. The default location of printer welders."
+        }
+      ],
+      "pbTags": [
+        {
+          "pbName": "PB [MS]",
+          "note": "Program runs on the PB; SETest finds it by the [MS] tag."
+        }
+      ],
+      "customData": [
+        {
+          "section": "Mother",
+          "text": "MissileGroupTag=Missile\nFireControlGroup=Fire Control\nIgcTag=MSL\nSalvoInterval=0.5\nClearDistance=50\nClearTimeout=5\nFireRetryTime=2\nTxTicks=12\nSilentGo=False\nPerGroupWelders=False\nToggleProjectors=True\nLcdTag=\nLcdSurface=0\nAutoFire=False\nRingDistance=4000\nEngageDistance=2500\nFollowDistance=4500\nRingSpeed=100\nBoostTime=3\nFlipTime=3\nDefaultAccel=20\nDefaultBrakeAccel=20\nPaintRange=10000",
+          "required": false,
+          "note": "MS.Load() writes every key back with its default on first run (Str/D helpers). Legacy keys LaunchMode, MissileTag, HardpointTag, PairDistance, ReattachDelay, Approach, SalvoCount are deleted by Load()."
+        }
+      ],
+      "sidecar": {
+        "tags": [
+          "ms-printer-salvo"
+        ]
+      },
+      "notes": "After building the printer run 'learn' on the mother PB: it writes [Missile N] (block counts + MotherPb + SharedProjector) into the group's projector Custom Data (mother PB if no projector). MG.Setup.Recipe() compares counts with it to report Printing/Ready. Those [Missile N] sections are covered by the manifest pattern 'Missile *' for --clear-customdata but are not written by the recipe (they depend on the real printed blocks)."
+    }
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "code": "TC",
+  "name": "TargetControl",
+  "pbTag": "[TC]",
+  "deploy": "TargetControl",
+  "customData": [ "TargetControl" ],
+  "ownsWholePbCustomData": false,
+  "notes": "[TargetControl] on the PB (Settings.cs Load) and, with keys Menu / Info only, on cockpits and LCDs (Blocks.cs EnsureSection). TC also writes [Missile] ReportHit=true into MG's PBs (Tally.cs EnableReportHit); that section belongs to MG and is not listed here."
+}

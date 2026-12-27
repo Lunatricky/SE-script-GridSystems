@@ -1,0 +1,253 @@
+{
+  "code": "MSL",
+  "name": "Missile launch (MS + MG + TC)",
+  "setups": {
+    "Launch": {
+      "description": "Mother + docked missiles + Target Control. One IgcTag, one missile group name and one Fire Control group name for all three scripts.",
+      "blocks": [
+        {
+          "type": "PB",
+          "group": "Missile 1",
+          "count": 1,
+          "code": "MG",
+          "note": "MG.FindGroup(): the missile's PB is in group 'Missile N'; MS.MissilePb() sends fire to the group's PB whose Custom Data lacks [Mother]. No name tag is read ([MG] is only SETest's push marker)."
+        },
+        {
+          "type": "Remote",
+          "group": "Missile 1",
+          "count": 1,
+          "code": "MG",
+          "note": "MG.Scan(): controller in the group."
+        },
+        {
+          "type": "Gyro",
+          "group": "Missile 1",
+          "count": 1,
+          "code": "MG",
+          "note": "MG.Scan(): gyros in the group."
+        },
+        {
+          "type": "Thruster",
+          "group": "Missile 1",
+          "count": 1,
+          "code": "MG",
+          "note": "MG.Scan(): forward thrusters in the group."
+        },
+        {
+          "type": "RadioAntenna",
+          "required": false,
+          "code": "MS",
+          "note": "MS.TxReady(): the mother is the only transmitter; GO/GPS/ABORT/TGT reach the missiles (their listener: MG.Igc) and TC's HIT listener (Program ctor) through it."
+        },
+        {
+          "type": "Camera",
+          "group": "Fire Control",
+          "required": false,
+          "code": "MS",
+          "note": "MS Paint.cs and TC Scan(): first working camera of Fire Control."
+        },
+        {
+          "type": "Cockpit",
+          "required": false,
+          "code": "TC",
+          "note": "TC.BindMenuCockpit(): menu needs an occupied seat."
+        },
+        {
+          "type": "PB",
+          "nameContains": "[MS]",
+          "tag": "[Mother]",
+          "tagIn": "customData",
+          "cdMatch": "contains",
+          "count": 1,
+          "code": "TC",
+          "note": "TC.Menu.SendMother()/Blocks.FindBlocks(): TC finds the mother by the text [Mother] in a PB's Custom Data (string.Contains), not by name. The [MS] name only locates that PB for SETest; Apply setup adds a bare [Mother] line if it is missing (the MS Mother section normally does)."
+        }
+      ],
+      "groups": [
+        {
+          "name": "Missile 1",
+          "minBlocks": 4,
+          "code": "MS",
+          "note": "Group name shared by MS.GroupNumber, MG.FindGroup and TC.Tally (MissileGroupTag, default 'Missile'): all three must use the same text."
+        },
+        {
+          "name": "Fire Control",
+          "minBlocks": 1,
+          "code": "MS",
+          "note": "Group name shared by MS (FireControlGroup) and TC (FireControlGroup)."
+        }
+      ],
+      "pbTags": [
+        {
+          "pbName": "PB [MS]",
+          "code": "MS",
+          "note": "Mother PB"
+        },
+        {
+          "pbName": "PB [MG]",
+          "code": "MG",
+          "note": "Missile PB"
+        },
+        {
+          "pbName": "PB [TC]",
+          "code": "TC",
+          "note": "Target Control PB"
+        }
+      ],
+      "customData": [
+        {
+          "section": "Mother",
+          "text": "IgcTag=MSL\nMissileGroupTag=Missile\nFireControlGroup=Fire Control",
+          "required": false,
+          "code": "MS",
+          "note": "IgcTag / MissileGroupTag / FireControlGroup must be identical in MS, MG and TC (a rename in one script silently splits the protocol). The full default lists live in each script's own recipe."
+        },
+        {
+          "section": "TargetControl",
+          "text": "IgcTag=MSL\nMissileGroupTag=Missile\nFireControlGroup=Fire Control",
+          "required": false,
+          "code": "TC",
+          "note": "Same three keys as MS."
+        },
+        {
+          "section": "Missile",
+          "text": "IgcTag=MSL\nMissileGroupTag=Missile",
+          "required": false,
+          "code": "MG",
+          "note": "Same two keys as MS (MG.Load())."
+        }
+      ],
+      "sidecar": {
+        "tags": [
+          "msl-launch"
+        ]
+      }
+    },
+    "Printer": {
+      "description": "Mother + printed missiles (in the projection) + Target Control. One IgcTag, one missile group name and one Fire Control group name for all three scripts.",
+      "blocks": [
+        {
+          "type": "PB",
+          "group": "Missile 1",
+          "count": 1,
+          "inProjection": true,
+          "code": "MG",
+          "note": "MG.FindGroup(): the missile's PB is in group 'Missile N'; MS.MissilePb() sends fire to the group's PB whose Custom Data lacks [Mother]. No name tag is read ([MG] is only SETest's push marker)."
+        },
+        {
+          "type": "Remote",
+          "group": "Missile 1",
+          "count": 1,
+          "inProjection": true,
+          "code": "MG",
+          "note": "MG.Scan(): controller in the group."
+        },
+        {
+          "type": "Gyro",
+          "group": "Missile 1",
+          "count": 1,
+          "inProjection": true,
+          "code": "MG",
+          "note": "MG.Scan(): gyros in the group."
+        },
+        {
+          "type": "Thruster",
+          "group": "Missile 1",
+          "count": 1,
+          "inProjection": true,
+          "code": "MG",
+          "note": "MG.Scan(): forward thrusters in the group."
+        },
+        {
+          "type": "RadioAntenna",
+          "required": false,
+          "code": "MS",
+          "note": "MS.TxReady(): the mother is the only transmitter; GO/GPS/ABORT/TGT reach the missiles (their listener: MG.Igc) and TC's HIT listener (Program ctor) through it."
+        },
+        {
+          "type": "Camera",
+          "group": "Fire Control",
+          "required": false,
+          "code": "MS",
+          "note": "MS Paint.cs and TC Scan(): first working camera of Fire Control."
+        },
+        {
+          "type": "Cockpit",
+          "required": false,
+          "code": "TC",
+          "note": "TC.BindMenuCockpit(): menu needs an occupied seat."
+        },
+        {
+          "type": "PB",
+          "nameContains": "[MS]",
+          "tag": "[Mother]",
+          "tagIn": "customData",
+          "cdMatch": "contains",
+          "count": 1,
+          "code": "TC",
+          "note": "TC.Menu.SendMother()/Blocks.FindBlocks(): TC finds the mother by the text [Mother] in a PB's Custom Data (string.Contains), not by name. The [MS] name only locates that PB for SETest; Apply setup adds a bare [Mother] line if it is missing (the MS Mother section normally does)."
+        }
+      ],
+      "groups": [
+        {
+          "name": "Missile 1",
+          "minBlocks": 4,
+          "inProjection": true,
+          "code": "MS",
+          "note": "Group name shared by MS.GroupNumber, MG.FindGroup and TC.Tally (MissileGroupTag, default 'Missile'): all three must use the same text."
+        },
+        {
+          "name": "Fire Control",
+          "minBlocks": 1,
+          "code": "MS",
+          "note": "Group name shared by MS (FireControlGroup) and TC (FireControlGroup)."
+        }
+      ],
+      "pbTags": [
+        {
+          "pbName": "PB [MS]",
+          "code": "MS",
+          "note": "Mother PB"
+        },
+        {
+          "pbName": "PB [MG]",
+          "code": "MG",
+          "note": "Missile PB"
+        },
+        {
+          "pbName": "PB [TC]",
+          "code": "TC",
+          "note": "Target Control PB"
+        }
+      ],
+      "customData": [
+        {
+          "section": "Mother",
+          "text": "IgcTag=MSL\nMissileGroupTag=Missile\nFireControlGroup=Fire Control",
+          "required": false,
+          "code": "MS",
+          "note": "IgcTag / MissileGroupTag / FireControlGroup must be identical in MS, MG and TC (a rename in one script silently splits the protocol). The full default lists live in each script's own recipe."
+        },
+        {
+          "section": "TargetControl",
+          "text": "IgcTag=MSL\nMissileGroupTag=Missile\nFireControlGroup=Fire Control",
+          "required": false,
+          "code": "TC",
+          "note": "Same three keys as MS."
+        },
+        {
+          "section": "Missile",
+          "text": "IgcTag=MSL\nMissileGroupTag=Missile",
+          "required": false,
+          "code": "MG",
+          "note": "Same two keys as MS (MG.Load())."
+        }
+      ],
+      "sidecar": {
+        "tags": [
+          "msl-printer"
+        ]
+      }
+    }
+  }
+}

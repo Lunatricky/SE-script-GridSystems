@@ -1,0 +1,61 @@
+{
+  "code": "GC",
+  "name": "Gimbal Cockpit",
+  "setups": {
+    "Minimal": {
+      "description": "Gimbal Cockpit on a ship with a 3-axis gimbal subgrid cockpit: the [GC] PB, a main-grid Remote Control, main-grid gyros and thrusters, and a subgrid cockpit tagged [Gimbal Cockpit].",
+      "blocks": [
+        {
+          "type": "Cockpit",
+          "tag": "[Gimbal Cockpit]",
+          "count": 1,
+          "note": "Subgrid seat/cockpit on the 3-axis gimbal (different CubeGrid from the PB). Uses its own subgrid gyros to aim; the script reads its WorldMatrix, MoveIndicator and DampenersOverride."
+        },
+        {
+          "type": "Remote",
+          "tag": "[Gimbal Ref]",
+          "count": 1,
+          "required": false,
+          "note": "Main-grid controller on the same CubeGrid as the PB. Strongly recommended for gravity and inertial-dampener thrust math; without it the script falls back to Me for orientation only."
+        },
+        {
+          "type": "Gyro",
+          "count": 1,
+          "note": "Main-grid gyros (CubeGrid == reference.CubeGrid) that rotate the ship to chase the cockpit's orientation. Subgrid gyros on the cockpit ball are never overridden."
+        },
+        {
+          "type": "Thruster",
+          "count": 1,
+          "required": false,
+          "note": "Main-grid thrusters (CubeGrid == reference.CubeGrid) driven by the subgrid cockpit's WASD/Space/C input and dampeners when EnableThrusters=true."
+        },
+        {
+          "type": "TextPanel",
+          "tag": "[Gimbal LCD]",
+          "count": 1,
+          "required": false,
+          "note": "Optional status LCD showing state, pilot status, gyro/thruster counts, alignment error and runtime."
+        }
+      ],
+      "pbTags": [
+        {
+          "pbName": "PB [GC]",
+          "note": "Program runs on the main-grid PB; SETest and Blueprint Organizer match it by the [GC] tag."
+        }
+      ],
+      "customData": [
+        {
+          "section": "GimbalCockpit",
+          "text": "CockpitTag=[Gimbal Cockpit]\nReferenceTag=[Gimbal Ref]\nGroupName=Gimbal Cockpit\nRequirePilot=true\nEnableGyros=true\nEnableThrusters=true\nThrustFrame=Cockpit\nDeadzoneDeg=1\nKp=4\nKd=1.5\nMaxGyroRpm=30\nDampenerGain=1\nLcdTag=[Gimbal LCD]",
+          "required": false,
+          "note": "GimbalCockpit writes this section itself on first run (LoadConfig/SaveConfig); listing it gives a blueprint or test copy the code defaults."
+        }
+      ],
+      "sidecar": {
+        "tags": [
+          "gc-minimal"
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "code": "MS",
+  "name": "MotherShip",
+  "pbTag": "[MS]",
+  "deploy": "MotherShip",
+  "customData": [ "Mother", "Missile *" ],
+  "ownsWholePbCustomData": false,
+  "notes": "[Mother] on the mother PB (Domain/Settings.cs Load, SEC). 'Missile *' = the learned recipes [Missile N] that MS Learn.cs writes into each group's projector (or the mother PB); the pattern needs a space, so MG's own [Missile] section is not matched. Source: Settings.cs, Learn.cs."
+}

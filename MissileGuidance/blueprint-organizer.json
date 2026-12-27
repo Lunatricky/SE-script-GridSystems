@@ -1,0 +1,9 @@
+{
+  "code": "MG",
+  "name": "MissileGuidance",
+  "pbTag": "[MG]",
+  "deploy": "MissileGuidance",
+  "customData": [ "Missile" ],
+  "ownsWholePbCustomData": false,
+  "notes": "[Missile] on the missile PB (Domain/Settings.cs Load, SEC). ReportHit is read from it (Fuse.cs) but written by TargetControl, not by MG.Load(). MG only reads [Mother] (MS) and [Missile N] (written by MS learn); it does not own them."
+}

@@ -26,6 +26,13 @@ No Flight Systems class was moved into Shared. Shared still holds only the AMS c
 
 Copied from Lunatricky/CombatSystems (master, commit 4b231d6). The old MDK1 project file was replaced with an MDK2 SDK project like AMSM/AMSW. Program.cs now keeps the fields, constructor, and Main. Nested target state is in Domain/TargetingState.cs. Reload and targeting are in Features. The unused field SMOOTHING (0.3) was removed because aiming uses a local constant of 0.5, and that field produced warning CS0414. No Combat Systems class was moved into Shared.
 
+### Missiles, Gimbal Cockpit, Railgun GAU
+
+- MissileGuidance, MotherShip and TargetControl were copied from Lunatricky/Missiles master (49eeab2). They were already split into Domain, Enums and Features. LCDInfo/Draw.cs moved into Features.
+- GimbalCockpit was copied from Lunatricky/SE-script-GimbalCockpit main (166c175). LCDInfo/Status.cs moved into Features.
+- Railgun GAU was copied from Lunatricky/Railgun-GAU gausplit (a2dae83). The MDK1 project became an MDK2 SDK project with minify none. Utils moved to Domain and Enums. Sub-namespaces became IngameScript. A tracked deployed script under a literal $(APPDATA) folder was not copied.
+- No class from these scripts was moved into Shared. IniSnapshot in Railgun GAU is close to Flight Systems but not identical (namespace and readonly), so both copies stay.
+
 ## Quick Start
 
 1. Build `GridSystems.sln` in `Release | x64` — MDK2 deploys minified scripts directly to Space Engineers' local IngameScripts folder (`%APPDATA%\SpaceEngineers\IngameScripts\local\AMSM` and `AMSW`).

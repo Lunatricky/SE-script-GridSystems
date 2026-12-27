@@ -1,0 +1,152 @@
+{
+  "code": "TC",
+  "name": "TargetControl",
+  "setups": {
+    "Minimal": {
+      "description": "Target Control as a tracker with an info screen. It needs at least ONE target source (turret / custom turret controller / sensor / Flight AI); SETest cannot express 'one of', so each is optional.",
+      "blocks": [
+        {
+          "type": "Turret",
+          "required": false,
+          "note": "Blocks.FindBlocks(): UseTurrets (default true) reads IMyLargeTurretBase of the same construct -> target source bit 0 (TargetStore Sources). Optional: any one source is enough."
+        },
+        {
+          "type": "Sensor",
+          "required": false,
+          "note": "Blocks.FindBlocks(): UseSensors reads IMySensorBlock detections (source bit 2)."
+        },
+        {
+          "type": "LCD",
+          "tag": "[TC]",
+          "required": false,
+          "note": "Blocks.CollectLcds()/NameHasTc(): a text surface whose name contains [TC] (not [TC_menu]) shows the always-on target list (Info slot). Name only: NameHasTc reads CustomName. (A block can also be picked up without a name tag by a [TargetControl] section in its Custom Data, a different route.) Optional output."
+        }
+      ],
+      "pbTags": [
+        {
+          "pbName": "PB [TC]",
+          "note": "Program runs on the PB; SETest finds it by the [TC] tag."
+        }
+      ],
+      "customData": [
+        {
+          "section": "TargetControl",
+          "text": "IgcTag=MSL\nFireControlGroup=Fire Control\nMissileGroupTag=Missile\nMotherName=\nScanRange=10000\nTargetTimeout=600\nOldAfter=60\nStationSpeed=0.5\nUseTurrets=True\nUseCtcs=True\nUseSensors=True\nUseFlightAi=True",
+          "required": false,
+          "note": "TC.Load() writes every key back with its default on first run (Str/D helpers). IgcTag must equal MS/MG IgcTag (HIT listener, Program ctor)."
+        }
+      ],
+      "sidecar": {
+        "tags": [
+          "tc-minimal"
+        ]
+      }
+    },
+    "FullMenu": {
+      "description": "Target Control with the cockpit menu: fire / salvo / paint clear / abort go to the mother PB. Needs a seat the player sits in, the mother PB, and a Fire Control camera for 'scan'.",
+      "blocks": [
+        {
+          "type": "Cockpit",
+          "count": 1,
+          "note": "Blocks.BindMenuCockpit(): 'sit in a cockpit to open the menu' -> the menu only runs in an occupied IMyShipController of the same construct (the cockpit's [TargetControl] Menu key, default -1, selects the surface)."
+        },
+        {
+          "type": "Cockpit",
+          "count": 2,
+          "required": false,
+          "note": "SeatHold: while the menu is open the occupied seat is made non-main and every OTHER seat becomes main so other scripts keep control; a second seat avoids a control gap. Optional."
+        },
+        {
+          "type": "PB",
+          "nameContains": "[MS]",
+          "tag": "[Mother]",
+          "tagIn": "customData",
+          "cdMatch": "contains",
+          "count": 1,
+          "note": "Menu.SendMother() / Blocks.FindBlocks(): the mother is the other PB whose Custom Data CONTAINS [Mother] (string.Contains on CustomData, optionally also name contains MotherName); the name is not what marks it. [Mother] is the section the MS script writes into its own PB (see the MS recipe). Missing -> 'no mother PB ([Mother] in Custom Data)'. The [MS] name here is only SETest's marker used to find which PB is the mother; Apply setup adds a bare [Mother] line if it is missing."
+        },
+        {
+          "type": "Camera",
+          "group": "Fire Control",
+          "required": false,
+          "note": "TargetStore.Scan(): 'scan' ray-casts from the first working camera in the Fire Control group ('no camera in Fire Control'). Optional feature."
+        },
+        {
+          "type": "Turret",
+          "required": false,
+          "note": "Blocks.FindBlocks(): UseTurrets target source (bit 0)."
+        },
+        {
+          "type": "TurretControl",
+          "required": false,
+          "note": "Blocks.FindBlocks(): UseCtcs reads IMyTurretControlBlock (custom turret controller, bit 1)."
+        },
+        {
+          "type": "Sensor",
+          "required": false,
+          "note": "Blocks.FindBlocks(): UseSensors target source (bit 2)."
+        },
+        {
+          "type": "AIFlight",
+          "required": false,
+          "note": "Blocks.FindBlocks(): UseFlightAi reads IMyFlightMovementBlock waypoint targets (bit 4) together with AI Offensive blocks."
+        },
+        {
+          "type": "AIOffensive",
+          "required": false,
+          "note": "Blocks.FindBlocks(): UseFlightAi reads IMyOffensiveCombatBlock (bit 4)."
+        },
+        {
+          "type": "RadioAntenna",
+          "required": false,
+          "note": "Program ctor RegisterBroadcastListener(IgcTag): 'HIT|kind|pbId' from missiles arrives through an antenna on this grid; without it the hit tally (hits=) stays 0. Optional."
+        },
+        {
+          "type": "LCD",
+          "tag": "[TC_menu]",
+          "required": false,
+          "note": "Blocks.CollectLcds(): text panel named [TC_menu] is a dedicated menu screen (idle target info while the menu is closed). Name only: NameHas reads CustomName (a [TargetControl] Custom Data section with Menu= is the other route)."
+        },
+        {
+          "type": "LCD",
+          "tag": "[TC]",
+          "required": false,
+          "note": "Blocks.CollectLcds(): text panel named [TC] shows the always-on target list."
+        }
+      ],
+      "groups": [
+        {
+          "name": "Fire Control",
+          "minBlocks": 1,
+          "required": false,
+          "note": "Blocks.FindBlocks(): GetBlockGroupWithName(FireControlGroup); only the scan camera needs it ('no Fire Control group' otherwise). Shared with MS."
+        },
+        {
+          "name": "Missile 1",
+          "required": false,
+          "note": "Tally.CountLaunches()/EnableReportHit(): TC walks groups 'Missile N' and writes [Missile] ReportHit=true into each missile PB's Custom Data; also counts launches. Optional: no groups, no launch tally / hit reports."
+        }
+      ],
+      "pbTags": [
+        {
+          "pbName": "PB [TC]",
+          "note": "Program runs on the PB; SETest finds it by the [TC] tag."
+        }
+      ],
+      "customData": [
+        {
+          "section": "TargetControl",
+          "text": "IgcTag=MSL\nFireControlGroup=Fire Control\nMissileGroupTag=Missile\nMotherName=\nScanRange=10000\nTargetTimeout=600\nOldAfter=60\nStationSpeed=0.5\nUseTurrets=True\nUseCtcs=True\nUseSensors=True\nUseFlightAi=True",
+          "required": false,
+          "note": "TC.Load() writes every key back with its default on first run (Str/D helpers)."
+        }
+      ],
+      "sidecar": {
+        "tags": [
+          "tc-full-menu"
+        ]
+      },
+      "notes": "Cockpit / LCD blocks get their own [TargetControl] Menu= / Info= keys (Blocks.EnsureSection) the first time the script runs; these are per-block slots chosen in the menu and are not part of the recipe."
+    }
+  }
+}

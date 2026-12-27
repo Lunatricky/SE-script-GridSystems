@@ -1,0 +1,18 @@
+{
+    "code":  "RG",
+    "name":  "Railgun-GAU",
+    "pbTag":  "[RG]",
+    "deploy":  "Railgun GAU",
+    "customData":  [
+                       "GAU",
+                       "GAU Script General Settings",
+                       "GAU - Settings*"
+                   ],
+    "ownsWholePbCustomData":  false,
+    "blockTags":  [
+                      "[GAU_COCKPIT]",
+                      "[GAU_LCD]",
+                      "GAU Data Provider"
+                  ],
+    "notes":  "INI sections from Domain/GauIni.cs and GauCockpitSpriteIni.cs. \u0027GAU Script General Settings\u0027 and one \u0027GAU - Settings - \u003cid\u003e\u0027 section per GAU (hence the pattern) live on the PB; \u0027GAU\u0027 holds the cockpit LCD key. \u0027GAU\u0027 is the exact section name, not a prefix."
+}

@@ -1,0 +1,19 @@
+﻿Target Control v1.2 - companion to MotherShip / MissileGuidance, runs on the mother's grid.
+Target store: every 10 ticks reads turret and custom turret controller targets, sensor detections and the Flight AI current waypoint (keyed by EntityId).
+Grids only (no characters). Own/friendly ignored. Non-station targets expire after TargetTimeout 600 s; stations (static-grid guess: speed below StationSpeed) stay until deleted.
+The store and tally are kept in Storage across recompiles. `scan`: one forward raycast from the Fire Control camera.
+Menu: run `menu` while sitting in a cockpit. Input stays on that occupied seat.
+W/S move, Space select/confirm, C back/close, A/D change the count on Fire/Salvo.
+Target list (sorted by distance) -> Space -> target screen: Fire N, Salvo N, Paint clear, Abort, Delete target, Back.
+Target list also has: Clear old targets (not seen for OldAfter 60 s), and Screens.
+Confirm runs the mother PB (Custom Data [Mother]) with TryRun: fire N|all GPS:..., salvo N|all GPS:..., paint clear, abort.
+Same grid, no IGC, no antenna: the mother stays silent.
+While the menu is open the menu cockpit's thrusters/wheels are off (restored on close or when you leave the cockpit). Other seats are set Main Cockpit so scripts keep flying the ship.
+No setup needed: sit in a cockpit and run `menu`. The menu draws on that cockpit's surface 0 while it is open (a missing [TargetControl] section already means Menu=-1). The first time you do this from a seat that has no section, that seat is tagged: Custom Data gets [TargetControl] Menu=-1 Info=. Other cockpits are left alone. The screen's previous settings (content type, script, text, font, colors, padding, images ...) are saved in Storage and restored when the menu closes, you leave the seat, or the script recompiles. Sprites another script had drawn there cannot be read back: the surface gets an empty frame and that script repaints it.
+Menu= on a cockpit: -1 = surface 0 (auto), n = that surface, empty = never on this cockpit.
+LCDs (name tags, not a group): a block whose name contains [TC] always shows the target list and hit tally (info). A block whose name contains [TC_menu] shows the menu while it is open and the info list plus a hint when it is closed. Tags are case-insensitive; [TC_menu] is not treated as [TC].
+Screens (last row of the target list, like the Flight Systems Screens page): choose Info or Menu, then a surface from the list of every screen on the ship (the highlighted one shows a marker on the real screen). Space turns it on or off by writing Info= / Menu= into that block's [TargetControl] Custom Data. Names are not changed.
+Custom Data is the same on LCDs and cockpits. Section [TargetControl], keys Menu=<surface index> and Info=<surface index> (0 on a single-surface LCD). If the section is missing on a tagged LCD, defaults are written on scan ([TC] LCD Info=0; [TC_menu] LCD Menu=0). A cockpit's section is written only when you run `menu` from that seat (Menu=-1 Info=); a cockpit with no section still acts as Menu=-1. An existing section is never overwritten, an empty Menu= is respected, and unreadable Custom Data is left unchanged with one Echo warning. There is no LCDMenu key and no screen sharing between scripts.
+Tally: Hits / launched. Hits = missile HIT broadcasts, counted once per missile PB id. Launched = Missile N groups that lost their PB.
+TargetControl writes [Missile] ReportHit=true on every missile PB in the Missile N groups, so missiles send the hit-report pulse.
+`tally clear` resets the tally. `reload` reloads settings.

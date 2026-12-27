@@ -1,0 +1,9 @@
+﻿MissileGuidance v2.5 — docked auto setup; parks when Ready.
+On setup, blocks in the Missile N group get the prefix (Missile N) (NamePrefix). Non-PB, non-projector blocks are hidden from the terminal and toolbar. The PB stays visible in the terminal. Projectors stay visible in both (restored if a previous setup hid them).
+Antenna block stays on so it can receive; broadcasting stays off (no HUD faction.tag) except the brief hit-report pulse. Forced off at setup, launch, abort and stop.
+Spread: after boost, fly to the assigned ring slot around the salvo GPS/ring center. Approach uses proportional thrust 0-100%. Inside HoldRadius (200 m) and slow, idle with no thrust (dampeners, Flight AI and Remote autopilot off). Stay idle while still inside the radius; only correct if you drift outside it.
+Self GO: the mother sends eta:<s> at launch; if no SALVO|GO arrives, the missile releases itself after eta + SelfGoMargin (5 s). No eta, no self-go. An earlier SALVO|GO wins.
+Fuel below FuelLowPct (20) leaves the ring and intercepts Direct. Empty fuel arms and detonates the warheads.
+Natural gravity, or slots 1: Spread falls back to Direct. No missile broadcast.
+Defaults: BoostTime 3, MaxRange 10000, ArmRange 50, CameraFuseRange 6, LostLockTime 6, FuelLowPct 20, HoldRadius 200, SelfGoMargin 5.
+In gravity, braking holds against g (no sag). Echo and the mother LCD warn 'low thrust for gravity' if |g| is over 90% of the missile's own main thrust; launch is not blocked.

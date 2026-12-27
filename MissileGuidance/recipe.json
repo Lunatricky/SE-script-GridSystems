@@ -1,0 +1,291 @@
+{
+  "code": "MG",
+  "name": "MissileGuidance",
+  "setups": {
+    "Missile": {
+      "description": "One guided missile as built: [MG] PB, controller, gyros, forward thrusters and the rest, ALL inside group 'Missile 1' (MG.Scan only looks at the group's blocks). For a missile docked on a rack or a lone test missile.",
+      "blocks": [
+        {
+          "type": "PB",
+          "group": "Missile 1",
+          "count": 1,
+          "note": "MG.FindGroup(): the group must contain this PB (b==Me). The script reads no [MG] tag anywhere (name or Custom Data); the [MG] name tag is only SETest's marker for where to push (see pbTags), so it is not checked here."
+        },
+        {
+          "type": "Remote",
+          "group": "Missile 1",
+          "count": 1,
+          "note": "MG.Scan(): no functional IMyShipController in the group -> 'no ship controller (Remote Control)' -> Stop(). Remote preferred (Scan keeps an RC over any seat); ClearAutoPilot needs an RC. Forward = this controller's Forward."
+        },
+        {
+          "type": "Gyro",
+          "group": "Missile 1",
+          "count": 1,
+          "note": "MG.Scan(): gyros.Count==0 -> 'no gyros'; Guidance.Steer drives GyroOverride."
+        },
+        {
+          "type": "Thruster",
+          "group": "Missile 1",
+          "count": 1,
+          "note": "MG.Scan(): mains (thrusters pushing along the controller's forward, excluding names containing DetachThrusterTag) == 0 -> 'no forward thrusters'. Orientation is not checked by SETest."
+        },
+        {
+          "type": "Warhead",
+          "group": "Missile 1",
+          "required": false,
+          "note": "MG.Boom() detonates every warhead; none -> Fuse() still triggers but nothing explodes (training missile). Optional."
+        },
+        {
+          "type": "Camera",
+          "group": "Missile 1",
+          "required": false,
+          "note": "MG.Cams()/Fuse()/Guidance.Aim: forward-facing cameras (dot with controller forward >= 0.99) give lidar aim, CameraFuseRange fuse and raycast hit points; none -> aimSt 'no cam', no camera fuse. Optional."
+        },
+        {
+          "type": "AIFlight",
+          "group": "Missile 1",
+          "required": false,
+          "note": "MG.SetupAi(): Flight AI block (IMyFlightMovementBlock) gives the waypoint towards the locked target; with no AI blocks Scan() says 'no AI blocks: no AI lock' and only GPS/mother targets work. Needs BOTH AI blocks for Locked."
+        },
+        {
+          "type": "AIOffensive",
+          "group": "Missile 1",
+          "required": false,
+          "note": "MG.SetupAi()/Locked: Offensive Combat block provides SearchEnemyComponent.FoundEnemyId (the AI lock)."
+        },
+        {
+          "type": "Battery",
+          "group": "Missile 1",
+          "required": false,
+          "note": "Power: Setup() sets ChargeMode Recharge while docked, Launch() sets Discharge; Setup.FlightFuelPct() fuel %. The script does not require it (reactor/H2 can power it) but a missile needs one power source."
+        },
+        {
+          "type": "Tank",
+          "group": "Missile 1",
+          "required": false,
+          "note": "Setup.FlightFuelPct(): hydrogen tanks (SubtypeId contains Hydrogen) count as fuel, Stockpile on while docked, off in Launch(). Optional."
+        },
+        {
+          "type": "Reactor",
+          "group": "Missile 1",
+          "required": false,
+          "note": "Blocks.Launch() enables reactors; counted in the learned recipe. Optional."
+        },
+        {
+          "type": "RadioAntenna",
+          "group": "Missile 1",
+          "required": false,
+          "note": "IGC: Program registers broadcast listener on IgcTag (default MSL) -> GPS|x|y|z, ABORT, SALVO|GO, SALVO|TGT; after detach the missile can only get these through an antenna (TransmissionDistance.AntennaRelay). Fire by unicast/TryRun works without. ClearAntennaHud() keeps it on, broadcasting off; Fuse.SendHit() turns broadcasting on for HIT."
+        },
+        {
+          "type": "Merge",
+          "group": "Missile 1",
+          "required": false,
+          "note": "Blocks.Launch(): merge blocks in the group are disabled to release the missile. Only for merge-mounted missiles; must be IN the group (Scan only sees group blocks)."
+        },
+        {
+          "type": "ShipConnector",
+          "group": "Missile 1",
+          "required": false,
+          "note": "Blocks.Launch(): connectors in the group are disconnected and disabled. Only for connector-mounted missiles."
+        },
+        {
+          "type": "Rotor",
+          "group": "Missile 1",
+          "required": false,
+          "note": "Blocks.Launch(): rotor/hinge heads in the group are Detach()ed. Only for rotor-mounted missiles."
+        },
+        {
+          "type": "Thruster",
+          "nameContains": "Detach",
+          "group": "Missile 1",
+          "required": false,
+          "note": "Blocks.Scan()/Launch(): thrusters whose name contains DetachThrusterTag (default Detach) are excluded from main thrust and fired at 100% in Launch() to push the missile off the rack. Optional."
+        }
+      ],
+      "groups": [
+        {
+          "name": "Missile 1",
+          "minBlocks": 4,
+          "note": "MG.FindGroup(): group named '<MissileGroupTag> <N>' (default 'Missile N') holding this PB. Without it Setup() reports NotSetup 'no group' and the mother never sees it Ready (MS needs the same group name). Number any N."
+        }
+      ],
+      "pbTags": [
+        {
+          "pbName": "PB [MG]",
+          "note": "Program runs on the PB; SETest finds it by the [MG] tag. In a projection SETest tags the projected copies together with a live PB of the same name."
+        }
+      ],
+      "customData": [
+        {
+          "section": "Missile",
+          "text": "IgcTag=MSL\nMissileGroupTag=Missile\nNamePrefix=(Missile {N})\nDetachThrusterTag=Detach\nBoostTime=3\nMaxRange=10000\nNavConstant=4\nArmDistance=150\nArmRange=50\nProximityDistance=3\nCameraFuseRange=6\nLostLockTime=6\nStopSpeed=1\nGyroGain=6\nMaxRotation=6.28\nFlipTime=3\nFlightAiSpeedLimit=500\nSteerTicks=1\nSampleTicks=10\nTrackTimeoutTicks=20\nDetachTicks=10\nAutoSetup=True\nReadyCharge=95\nFuelLowPct=20\nHoldRadius=200\nWakeHold=5\nSelfGoMargin=5\nRandomAim=True\nLidarRange=800\nTerminalRange=150\nAimBoxScale=0.7\nLidarPeriod=0.5\nHitPulseTicks=6\nAimRetries=3",
+          "required": false,
+          "note": "MG.Load() writes every key back with its default on first run (Str/D helpers), so a test copy starts with the documented values. IgcTag must equal MS/TC IgcTag; MissileGroupTag must equal MS/TC."
+        },
+        {
+          "section": "Missile",
+          "text": "ReportHit=true",
+          "required": false,
+          "note": "Fuse.ReportHitEnabled(): when true the missile pulses 'HIT|kind|pbId' on IgcTag before detonation. TargetControl (Tally.EnableReportHit) normally writes it; set here to test without TC. NOT written by MG.Load()."
+        }
+      ],
+      "sidecar": {
+        "tags": [
+          "mg-missile"
+        ]
+      }
+    },
+    "PrintedMissile": {
+      "description": "The same missile, but it only exists inside a projector's stored projection (a printer): every item is looked up in the projection (inProjection:true). The group, PB and parts are what the welders will build.",
+      "blocks": [
+        {
+          "type": "PB",
+          "group": "Missile 1",
+          "count": 1,
+          "inProjection": true,
+          "note": "MG.FindGroup(): the group must contain this PB (b==Me). The script reads no [MG] tag anywhere (name or Custom Data); the [MG] name tag is only SETest's marker for where to push (see pbTags), so it is not checked here."
+        },
+        {
+          "type": "Remote",
+          "group": "Missile 1",
+          "count": 1,
+          "inProjection": true,
+          "note": "MG.Scan(): no functional IMyShipController in the group -> 'no ship controller (Remote Control)' -> Stop(). Remote preferred (Scan keeps an RC over any seat); ClearAutoPilot needs an RC. Forward = this controller's Forward."
+        },
+        {
+          "type": "Gyro",
+          "group": "Missile 1",
+          "count": 1,
+          "inProjection": true,
+          "note": "MG.Scan(): gyros.Count==0 -> 'no gyros'; Guidance.Steer drives GyroOverride."
+        },
+        {
+          "type": "Thruster",
+          "group": "Missile 1",
+          "count": 1,
+          "inProjection": true,
+          "note": "MG.Scan(): mains (thrusters pushing along the controller's forward, excluding names containing DetachThrusterTag) == 0 -> 'no forward thrusters'. Orientation is not checked by SETest."
+        },
+        {
+          "type": "Warhead",
+          "group": "Missile 1",
+          "required": false,
+          "inProjection": true,
+          "note": "MG.Boom() detonates every warhead; none -> Fuse() still triggers but nothing explodes (training missile). Optional."
+        },
+        {
+          "type": "Camera",
+          "group": "Missile 1",
+          "required": false,
+          "inProjection": true,
+          "note": "MG.Cams()/Fuse()/Guidance.Aim: forward-facing cameras (dot with controller forward >= 0.99) give lidar aim, CameraFuseRange fuse and raycast hit points; none -> aimSt 'no cam', no camera fuse. Optional."
+        },
+        {
+          "type": "AIFlight",
+          "group": "Missile 1",
+          "required": false,
+          "inProjection": true,
+          "note": "MG.SetupAi(): Flight AI block (IMyFlightMovementBlock) gives the waypoint towards the locked target; with no AI blocks Scan() says 'no AI blocks: no AI lock' and only GPS/mother targets work. Needs BOTH AI blocks for Locked."
+        },
+        {
+          "type": "AIOffensive",
+          "group": "Missile 1",
+          "required": false,
+          "inProjection": true,
+          "note": "MG.SetupAi()/Locked: Offensive Combat block provides SearchEnemyComponent.FoundEnemyId (the AI lock)."
+        },
+        {
+          "type": "Battery",
+          "group": "Missile 1",
+          "required": false,
+          "inProjection": true,
+          "note": "Power: Setup() sets ChargeMode Recharge while docked, Launch() sets Discharge; Setup.FlightFuelPct() fuel %. The script does not require it (reactor/H2 can power it) but a missile needs one power source."
+        },
+        {
+          "type": "Tank",
+          "group": "Missile 1",
+          "required": false,
+          "inProjection": true,
+          "note": "Setup.FlightFuelPct(): hydrogen tanks (SubtypeId contains Hydrogen) count as fuel, Stockpile on while docked, off in Launch(). Optional."
+        },
+        {
+          "type": "Reactor",
+          "group": "Missile 1",
+          "required": false,
+          "inProjection": true,
+          "note": "Blocks.Launch() enables reactors; counted in the learned recipe. Optional."
+        },
+        {
+          "type": "RadioAntenna",
+          "group": "Missile 1",
+          "required": false,
+          "inProjection": true,
+          "note": "IGC: Program registers broadcast listener on IgcTag (default MSL) -> GPS|x|y|z, ABORT, SALVO|GO, SALVO|TGT; after detach the missile can only get these through an antenna (TransmissionDistance.AntennaRelay). Fire by unicast/TryRun works without. ClearAntennaHud() keeps it on, broadcasting off; Fuse.SendHit() turns broadcasting on for HIT."
+        },
+        {
+          "type": "Merge",
+          "group": "Missile 1",
+          "required": false,
+          "inProjection": true,
+          "note": "Blocks.Launch(): merge blocks in the group are disabled to release the missile. Only for merge-mounted missiles; must be IN the group (Scan only sees group blocks)."
+        },
+        {
+          "type": "ShipConnector",
+          "group": "Missile 1",
+          "required": false,
+          "inProjection": true,
+          "note": "Blocks.Launch(): connectors in the group are disconnected and disabled. Only for connector-mounted missiles."
+        },
+        {
+          "type": "Rotor",
+          "group": "Missile 1",
+          "required": false,
+          "inProjection": true,
+          "note": "Blocks.Launch(): rotor/hinge heads in the group are Detach()ed. Only for rotor-mounted missiles."
+        },
+        {
+          "type": "Thruster",
+          "nameContains": "Detach",
+          "group": "Missile 1",
+          "required": false,
+          "inProjection": true,
+          "note": "Blocks.Scan()/Launch(): thrusters whose name contains DetachThrusterTag (default Detach) are excluded from main thrust and fired at 100% in Launch() to push the missile off the rack. Optional."
+        }
+      ],
+      "groups": [
+        {
+          "name": "Missile 1",
+          "minBlocks": 4,
+          "inProjection": true,
+          "note": "MG.FindGroup(): group named '<MissileGroupTag> <N>' (default 'Missile N') holding this PB. Without it Setup() reports NotSetup 'no group' and the mother never sees it Ready (MS needs the same group name). Number any N."
+        }
+      ],
+      "pbTags": [
+        {
+          "pbName": "PB [MG]",
+          "note": "Program runs on the PB; SETest finds it by the [MG] tag. In a projection SETest tags the projected copies together with a live PB of the same name."
+        }
+      ],
+      "customData": [
+        {
+          "section": "Missile",
+          "text": "IgcTag=MSL\nMissileGroupTag=Missile\nNamePrefix=(Missile {N})\nDetachThrusterTag=Detach\nBoostTime=3\nMaxRange=10000\nNavConstant=4\nArmDistance=150\nArmRange=50\nProximityDistance=3\nCameraFuseRange=6\nLostLockTime=6\nStopSpeed=1\nGyroGain=6\nMaxRotation=6.28\nFlipTime=3\nFlightAiSpeedLimit=500\nSteerTicks=1\nSampleTicks=10\nTrackTimeoutTicks=20\nDetachTicks=10\nAutoSetup=True\nReadyCharge=95\nFuelLowPct=20\nHoldRadius=200\nWakeHold=5\nSelfGoMargin=5\nRandomAim=True\nLidarRange=800\nTerminalRange=150\nAimBoxScale=0.7\nLidarPeriod=0.5\nHitPulseTicks=6\nAimRetries=3",
+          "required": false,
+          "note": "MG.Load() writes every key back with its default on first run (Str/D helpers), so a test copy starts with the documented values. IgcTag must equal MS/TC IgcTag; MissileGroupTag must equal MS/TC."
+        },
+        {
+          "section": "Missile",
+          "text": "ReportHit=true",
+          "required": false,
+          "note": "Fuse.ReportHitEnabled(): when true the missile pulses 'HIT|kind|pbId' on IgcTag before detonation. TargetControl (Tally.EnableReportHit) normally writes it; set here to test without TC. NOT written by MG.Load()."
+        }
+      ],
+      "sidecar": {
+        "tags": [
+          "mg-printedmissile"
+        ]
+      }
+    }
+  }
+}
