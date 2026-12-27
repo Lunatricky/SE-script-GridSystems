@@ -34,6 +34,28 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "GimbalCockpit", "GimbalCock
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Railgun GAU", "Railgun GAU\Railgun GAU.csproj", "{A1B2C3D4-BBBB-4A11-9011-000000000011}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SmartGridAI", "SmartGridAI\SmartGridAI.csproj", "{A1B2C3D4-C001-4A11-9012-000000000012}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Auto CTC Setup", "Auto CTC Setup\Auto CTC Setup.csproj", "{A1B2C3D4-C002-4A11-9013-000000000013}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "IGC Radar Relay", "IGC Radar Relay\IGC Radar Relay.csproj", "{A1B2C3D4-C003-4A11-9014-000000000014}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "IGCRelay", "IGCRelay\IGCRelay.csproj", "{A1B2C3D4-C004-4A11-9015-000000000015}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BB receiver", "BB receiver\BB receiver.csproj", "{A1B2C3D4-C005-4A11-9016-000000000016}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BB sender", "BB sender\BB sender.csproj", "{A1B2C3D4-C006-4A11-9017-000000000017}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BurstBroadcast", "BurstBroadcast\BurstBroadcast.csproj", "{A1B2C3D4-C007-4A11-9018-000000000018}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Sensor Detection", "Sensor Detection\Sensor Detection.csproj", "{A1B2C3D4-C008-4A11-9019-000000000019}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Where's Waldo", "Where's Waldo\Where's Waldo.csproj", "{A1B2C3D4-C009-4A11-9020-000000000020}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "RotorSkid", "RotorSkid\RotorSkid.csproj", "{A1B2C3D4-C010-4A11-9021-000000000021}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Ship manager", "Ship manager\Ship manager.csproj", "{A1B2C3D4-C011-4A11-9022-000000000022}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|x64 = Debug|x64
@@ -76,6 +98,50 @@ Global
 		{A1B2C3D4-BBBB-4A11-9011-000000000011}.Debug|x64.Build.0 = Debug|x64
 		{A1B2C3D4-BBBB-4A11-9011-000000000011}.Release|x64.ActiveCfg = Release|x64
 		{A1B2C3D4-BBBB-4A11-9011-000000000011}.Release|x64.Build.0 = Release|x64
+		{A1B2C3D4-C001-4A11-9012-000000000012}.Debug|x64.ActiveCfg = Debug|x64
+		{A1B2C3D4-C001-4A11-9012-000000000012}.Debug|x64.Build.0 = Debug|x64
+		{A1B2C3D4-C001-4A11-9012-000000000012}.Release|x64.ActiveCfg = Release|x64
+		{A1B2C3D4-C001-4A11-9012-000000000012}.Release|x64.Build.0 = Release|x64
+		{A1B2C3D4-C002-4A11-9013-000000000013}.Debug|x64.ActiveCfg = Debug|x64
+		{A1B2C3D4-C002-4A11-9013-000000000013}.Debug|x64.Build.0 = Debug|x64
+		{A1B2C3D4-C002-4A11-9013-000000000013}.Release|x64.ActiveCfg = Release|x64
+		{A1B2C3D4-C002-4A11-9013-000000000013}.Release|x64.Build.0 = Release|x64
+		{A1B2C3D4-C003-4A11-9014-000000000014}.Debug|x64.ActiveCfg = Debug|x64
+		{A1B2C3D4-C003-4A11-9014-000000000014}.Debug|x64.Build.0 = Debug|x64
+		{A1B2C3D4-C003-4A11-9014-000000000014}.Release|x64.ActiveCfg = Release|x64
+		{A1B2C3D4-C003-4A11-9014-000000000014}.Release|x64.Build.0 = Release|x64
+		{A1B2C3D4-C004-4A11-9015-000000000015}.Debug|x64.ActiveCfg = Debug|x64
+		{A1B2C3D4-C004-4A11-9015-000000000015}.Debug|x64.Build.0 = Debug|x64
+		{A1B2C3D4-C004-4A11-9015-000000000015}.Release|x64.ActiveCfg = Release|x64
+		{A1B2C3D4-C004-4A11-9015-000000000015}.Release|x64.Build.0 = Release|x64
+		{A1B2C3D4-C005-4A11-9016-000000000016}.Debug|x64.ActiveCfg = Debug|x64
+		{A1B2C3D4-C005-4A11-9016-000000000016}.Debug|x64.Build.0 = Debug|x64
+		{A1B2C3D4-C005-4A11-9016-000000000016}.Release|x64.ActiveCfg = Release|x64
+		{A1B2C3D4-C005-4A11-9016-000000000016}.Release|x64.Build.0 = Release|x64
+		{A1B2C3D4-C006-4A11-9017-000000000017}.Debug|x64.ActiveCfg = Debug|x64
+		{A1B2C3D4-C006-4A11-9017-000000000017}.Debug|x64.Build.0 = Debug|x64
+		{A1B2C3D4-C006-4A11-9017-000000000017}.Release|x64.ActiveCfg = Release|x64
+		{A1B2C3D4-C006-4A11-9017-000000000017}.Release|x64.Build.0 = Release|x64
+		{A1B2C3D4-C007-4A11-9018-000000000018}.Debug|x64.ActiveCfg = Debug|x64
+		{A1B2C3D4-C007-4A11-9018-000000000018}.Debug|x64.Build.0 = Debug|x64
+		{A1B2C3D4-C007-4A11-9018-000000000018}.Release|x64.ActiveCfg = Release|x64
+		{A1B2C3D4-C007-4A11-9018-000000000018}.Release|x64.Build.0 = Release|x64
+		{A1B2C3D4-C008-4A11-9019-000000000019}.Debug|x64.ActiveCfg = Debug|x64
+		{A1B2C3D4-C008-4A11-9019-000000000019}.Debug|x64.Build.0 = Debug|x64
+		{A1B2C3D4-C008-4A11-9019-000000000019}.Release|x64.ActiveCfg = Release|x64
+		{A1B2C3D4-C008-4A11-9019-000000000019}.Release|x64.Build.0 = Release|x64
+		{A1B2C3D4-C009-4A11-9020-000000000020}.Debug|x64.ActiveCfg = Debug|x64
+		{A1B2C3D4-C009-4A11-9020-000000000020}.Debug|x64.Build.0 = Debug|x64
+		{A1B2C3D4-C009-4A11-9020-000000000020}.Release|x64.ActiveCfg = Release|x64
+		{A1B2C3D4-C009-4A11-9020-000000000020}.Release|x64.Build.0 = Release|x64
+		{A1B2C3D4-C010-4A11-9021-000000000021}.Debug|x64.ActiveCfg = Debug|x64
+		{A1B2C3D4-C010-4A11-9021-000000000021}.Debug|x64.Build.0 = Debug|x64
+		{A1B2C3D4-C010-4A11-9021-000000000021}.Release|x64.ActiveCfg = Release|x64
+		{A1B2C3D4-C010-4A11-9021-000000000021}.Release|x64.Build.0 = Release|x64
+		{A1B2C3D4-C011-4A11-9022-000000000022}.Debug|x64.ActiveCfg = Debug|x64
+		{A1B2C3D4-C011-4A11-9022-000000000022}.Debug|x64.Build.0 = Debug|x64
+		{A1B2C3D4-C011-4A11-9022-000000000022}.Release|x64.ActiveCfg = Release|x64
+		{A1B2C3D4-C011-4A11-9022-000000000022}.Release|x64.Build.0 = Release|x64
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

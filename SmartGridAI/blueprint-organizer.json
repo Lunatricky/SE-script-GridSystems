@@ -1,0 +1,16 @@
+{
+    "code":  "HS",
+    "name":  "Hive Systems",
+    "pbTag":  "[HS]",
+    "deploy":  "SmartGridAI",
+    "customData":  [
+
+                   ],
+    "ownsWholePbCustomData":  false,
+    "blockTags":  [
+                      "Remote Control",
+                      "AI Offensive (Combat)",
+                      "AI Flight (Move)"
+                  ],
+    "notes":  "Hive Systems is the SmartGridAI project (renamed). Does not read or write Custom Data (checked Program.cs and CombatBroadcast.cs); blocks are found by exact name."
+}

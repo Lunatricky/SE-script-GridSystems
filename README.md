@@ -33,6 +33,10 @@ Copied from Lunatricky/CombatSystems (master, commit 4b231d6). The old MDK1 proj
 - Railgun GAU was copied from Lunatricky/Railgun-GAU gausplit (a2dae83). The MDK1 project became an MDK2 SDK project with minify none. Utils moved to Domain and Enums. Sub-namespaces became IngameScript. A tracked deployed script under a literal $(APPDATA) folder was not copied.
 - No class from these scripts was moved into Shared. IniSnapshot in Railgun GAU is close to Flight Systems but not identical (namespace and readonly), so both copies stay.
 
+### Hive, relays, and small scripts
+
+Also on this branch: SmartGridAI (Hive Systems), Auto CTC Setup, IGC Radar Relay, IGCRelay, BB receiver, BB sender, BurstBroadcast, Sensor Detection, Where's Waldo, RotorSkid, and Ship manager. Each old MDK1 project is an MDK2 SDK project with minify none. Small scripts stay as Program.cs. BB receiver, BB sender and BurstBroadcast were copied from SmartGridAI branch radar_logic (cae23ad), because master no longer has their source.
+
 ## Quick Start
 
 1. Build `GridSystems.sln` in `Release | x64` — MDK2 deploys minified scripts directly to Space Engineers' local IngameScripts folder (`%APPDATA%\SpaceEngineers\IngameScripts\local\AMSM` and `AMSW`).
