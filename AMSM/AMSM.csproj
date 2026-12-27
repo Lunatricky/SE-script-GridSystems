@@ -27,6 +27,7 @@
     <Compile Include="Enums\Kinds.cs" />
     <Compile Include="Domain\Settings.cs" />
     <Compile Include="Domain\Blocks.cs" />
+    <Compile Include="Domain\Minify.cs" />
     <Compile Include="Domain\WorkerRegistry.cs" />
     <Compile Include="Domain\ShaftPlan.cs" />
     <Compile Include="Features\Lidar.cs" />

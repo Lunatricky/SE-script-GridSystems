@@ -45,81 +45,81 @@ namespace IngameScript
             _sb.Clear();
             if (_warnLevel == 2)
             {
-                _sb.Append("!!! COLLISION DANGER !!!\n  ");
+                _sb.Ap("!!! COLLISION DANGER !!!\n  ");
                 AppendWarn(_sb);
             }
             else if (_warnLevel == 1)
             {
-                _sb.Append("! COLLISION CAUTION !\n  ");
+                _sb.Ap("! COLLISION CAUTION !\n  ");
                 AppendWarn(_sb);
             }
 
-            _sb.Append("=== AMSM (Mining Mother) ===\n");
+            _sb.Ap("=== AMSM (Mining Mother) ===\n");
             if (_cfg.BadCustomData)
-                _sb.Append("WARN: Bad custom data (using last good)\n");
+                _sb.Ap("WARN: Bad custom data (using last good)\n");
             if (_alert != MotherAlert.None)
-                _sb.Append("ALERT: ").Append(MotherLabels.AlertLabel(_alert)).Append('\n');
-            if (_blocks.Connectors.Count == 0)
-                _sb.Append("WARN: NO JOB DOCK (set one on Connectors menu)\n");
+                _sb.Ap("ALERT: ").Ap(MotherLabels.AlertLabel(_alert)).Ap('\n');
+            if (_blocks.Connectors.Cnt() == 0)
+                _sb.Ap("WARN: NO JOB DOCK (set one on Connectors menu)\n");
             if (_motherCargoFull)
-                _sb.Append("WARN: MOTHER CARGO FULL\n");
+                _sb.Ap("WARN: MOTHER CARGO FULL\n");
             if (MotherTooClose())
-                _sb.Append("WARN: MOTHER TOO CLOSE (move mother away from mining area)\n");
+                _sb.Ap("WARN: MOTHER TOO CLOSE (move mother away from mining area)\n");
 
             if (_lidar.HasTarget)
-                _sb.Append("Surface Dist: ").Append(_lidar.SurfaceDistance.ToString("0.0")).Append(" m (").Append(_lidar.HitLabel).Append(")\n");
+                _sb.Ap("Surface Dist: ").Ap(_lidar.SurfaceDistance.ToString("0.0")).Ap(" m (").Ap(_lidar.HitLabel).Ap(")\n");
             else
-                _sb.Append("Surface Dist: -- (run: scan)\n");
+                _sb.Ap("Surface Dist: -- (run: scan)\n");
 
             if (_jobOreMask != 0)
             {
-                _sb.Append("Ores:");
+                _sb.Ap("Ores:");
                 for (int i = 0; i < AmsProtocol.OreCount; i++)
                 {
                     if ((_jobOreMask & (1 << i)) == 0) continue;
-                    _sb.Append(' ').Append(AmsProtocol.OreName(i));
+                    _sb.Ap(' ').Ap(AmsProtocol.OreName(i));
                 }
-                _sb.Append('\n');
+                _sb.Ap('\n');
             }
             if (_jobPct >= 0)
-                _sb.Append("Job ").Append(JobPctText()).Append('\n');
+                _sb.Ap("Job ").Ap(JobPctText()).Ap('\n');
 
-            _sb.Append("Last: ").Append(_lastAction).Append('\n');
+            _sb.Ap("Last: ").Ap(_lastAction).Ap('\n');
             if (_emergency)
-                _sb.Append("Emergency docks: on\n");
+                _sb.Ap("Emergency docks: on\n");
             if (_plan.Active)
             {
-                _sb.Append("Job #").Append(_plan.JobId)
-                   .Append(" dug ").Append(_plan.VisitedCount)
-                   .Append(" open ").Append(_plan.OpenCount)
-                   .Append(ShareConnectors() ? " dock:shared\n" : " dock:keep\n");
+                _sb.Ap("Job #").Ap(_plan.JobId)
+                   .Ap(" dug ").Ap(_plan.VisitedCount)
+                   .Ap(" open ").Ap(_plan.OpenCount)
+                   .Ap(ShareConnectors() ? " dock:shared\n" : " dock:keep\n");
             }
             else if (_jobClosing)
-                _sb.Append("Job: finishing\n");
+                _sb.Ap("Job: finishing\n");
 
-            _sb.Append("--- Workers (").Append(_registry.Workers.Count).Append(") ---\n");
-            if (_registry.Workers.Count == 0)
+            _sb.Ap("--- Workers (").Ap(_registry.Workers.Cnt()).Ap(") ---\n");
+            if (_registry.Workers.Cnt() == 0)
             {
-                _sb.Append("  None registered yet\n");
+                _sb.Ap("  None registered yet\n");
             }
             else
             {
-                for (int i = 0; i < _registry.Workers.Count; i++)
+                for (int i = 0; i < _registry.Workers.Cnt(); i++)
                 {
                     WorkerEntry w = _registry.Workers[i];
-                    _sb.Append("  ").Append(w.Name)
-                       .Append(" [").Append(AmsProtocol.StateCodeLabel(w.StateCode)).Append("]");
+                    _sb.Ap("  ").Ap(w.Name)
+                       .Ap(" [").Ap(AmsProtocol.StateCodeLabel(w.StateCode)).Ap("]");
                     if (w.RtbCode != 0)
-                        _sb.Append(" (").Append(AmsProtocol.RtbCodeLabel(w.RtbCode)).Append(")");
-                    if (w.HeadExcluded) _sb.Append(" held");
-                    if (w.HoverCommanded) _sb.Append(" hover");
-                    _sb.Append("\n    S#").Append(w.ShaftIdx)
-                       .Append(" D:").Append(w.DepthM.ToString("0")).Append("m")
-                       .Append(" Ore:").Append(w.DrillPct).Append("%")
-                       .Append(" Bat:").Append(w.BattPct).Append("%");
+                        _sb.Ap(" (").Ap(AmsProtocol.RtbCodeLabel(w.RtbCode)).Ap(")");
+                    if (w.HeadExcluded) _sb.Ap(" held");
+                    if (w.HoverCommanded) _sb.Ap(" hover");
+                    _sb.Ap("\n    S#").Ap(w.ShaftIdx)
+                       .Ap(" D:").Ap(w.DepthM.ToString("0")).Ap("m")
+                       .Ap(" Ore:").Ap(w.DrillPct).Ap("%")
+                       .Ap(" Bat:").Ap(w.BattPct).Ap("%");
                     if (w.H2Pct >= 0)
-                        _sb.Append(" H2:").Append(w.H2Pct).Append("%");
-                    _sb.Append("\n    ").Append(WorkerPlace(w)).Append('\n');
+                        _sb.Ap(" H2:").Ap(w.H2Pct).Ap("%");
+                    _sb.Ap("\n    ").Ap(WorkerPlace(w)).Ap('\n');
                 }
             }
             return _sb.ToString();
@@ -127,10 +127,10 @@ namespace IngameScript
 
         void AppendWarn(StringBuilder sb)
         {
-            sb.Append(_warnWorkerName)
-              .Append(' ').Append(_warnDist.ToString("0")).Append("m (Stop ")
-              .Append(_warnStopDist.ToString("0")).Append("m, ")
-              .Append(_warnCloseSpeed.ToString("0.0")).Append("m/s)\n");
+            sb.Ap(_warnWorkerName)
+              .Ap(' ').Ap(_warnDist.ToString("0")).Ap("m (Stop ")
+              .Ap(_warnStopDist.ToString("0")).Ap("m, ")
+              .Ap(_warnCloseSpeed.ToString("0.0")).Ap("m/s)\n");
         }
 
         string JobLine()
@@ -138,16 +138,16 @@ namespace IngameScript
             _sb2.Clear();
             if (_plan.Active)
             {
-                _sb2.Append("#").Append(_plan.JobId)
-                    .Append(" dug ").Append(_plan.VisitedCount)
-                    .Append(" open ").Append(_plan.OpenCount)
-                    .Append(ShareConnectors() ? " shared" : " keep");
+                _sb2.Ap("#").Ap(_plan.JobId)
+                    .Ap(" dug ").Ap(_plan.VisitedCount)
+                    .Ap(" open ").Ap(_plan.OpenCount)
+                    .Ap(ShareConnectors() ? " shared" : " keep");
             }
             else if (_jobClosing)
-                _sb2.Append("Finishing");
+                _sb2.Ap("Finishing");
             else
-                _sb2.Append("Idle");
-            _sb2.Append("  ").Append(_registry.Workers.Count).Append(" miners");
+                _sb2.Ap("Idle");
+            _sb2.Ap("  ").Ap(_registry.Workers.Cnt()).Ap(" miners");
             return _sb2.ToString();
         }
 
@@ -155,9 +155,9 @@ namespace IngameScript
         {
             _sb2.Clear();
             if (_lidar.HasTarget)
-                _sb2.Append(_lidar.SurfaceDistance.ToString("0.0")).Append(" m ").Append(_lidar.HitLabel);
+                _sb2.Ap(_lidar.SurfaceDistance.ToString("0.0")).Ap(" m ").Ap(_lidar.HitLabel);
             else
-                _sb2.Append("--  run scan");
+                _sb2.Ap("--  run scan");
             return _sb2.ToString();
         }
 
@@ -168,11 +168,11 @@ namespace IngameScript
             for (int i = 0; i < AmsProtocol.OreCount; i++)
             {
                 if ((_jobOreMask & (1 << i)) == 0) continue;
-                if (any) _sb2.Append(' ');
-                _sb2.Append(AmsProtocol.OreName(i));
+                if (any) _sb2.Ap(' ');
+                _sb2.Ap(AmsProtocol.OreName(i));
                 any = true;
             }
-            if (!any) _sb2.Append("--");
+            if (!any) _sb2.Ap("--");
             return _sb2.ToString();
         }
 
@@ -183,8 +183,8 @@ namespace IngameScript
             if (pct > 100) pct = 100;
             _sb2.Clear();
             if (_jobLimit >= 0)
-                _sb2.Append(AmsProtocol.OreName(_jobLimit)).Append(' ');
-            _sb2.Append(pct).Append("%  theo. ETA ").Append(_jobEta);
+                _sb2.Ap(AmsProtocol.OreName(_jobLimit)).Ap(' ');
+            _sb2.Ap(pct).Ap("%  theo. ETA ").Ap(_jobEta);
             return _sb2.ToString();
         }
 
@@ -196,18 +196,18 @@ namespace IngameScript
             Vector3D c, half;
             double rad, wr = 5.0;
             _blocks.ComputeMotherBounds(Me.CubeGrid, out c, out half, out rad);
-            for (int i = 0; i < _registry.Workers.Count; i++)
+            for (int i = 0; i < _registry.Workers.Cnt(); i++)
             {
                 WorkerEntry w = _registry.Workers[i];
                 double r = w.ReportedRadius > 0.5 ? w.ReportedRadius : w.MinerRadius;
                 if (r > wr) wr = r;
             }
             Vector3D h = half + new Vector3D(wr + 2.0);
-            MatrixD wm = Me.CubeGrid.WorldMatrix;
+            MatrixD wm = Me.CubeGrid.Wm();
             for (int k = 0; k < 3; k++)
             {
                 Vector3D d = (k == 0 ? _plan.Origin : _plan.Origin - _plan.DigDir * (k == 1 ? _plan.SafeStandoff : wr + 4.0)) - c;
-                if (Math.Abs(Vector3D.Dot(d, wm.Right)) <= h.X && Math.Abs(Vector3D.Dot(d, wm.Up)) <= h.Y && Math.Abs(Vector3D.Dot(d, wm.Forward)) <= h.Z)
+                if (Mx.Abs(Mx.Dot(d, wm.Right)) <= h.X && Mx.Abs(Mx.Dot(d, wm.Up)) <= h.Y && Mx.Abs(Mx.Dot(d, wm.Forward)) <= h.Z)
                     return true;
             }
             return false;
@@ -219,38 +219,38 @@ namespace IngameScript
             bool any = false;
             if (_warnLevel > 0)
             {
-                _sb2.Append(_warnLevel == 2 ? "COLLISION " : "CAUTION ");
-                _sb2.Append(_warnWorkerName).Append(' ').Append(_warnDist.ToString("0")).Append('m');
+                _sb2.Ap(_warnLevel == 2 ? "COLLISION " : "CAUTION ");
+                _sb2.Ap(_warnWorkerName).Ap(' ').Ap(_warnDist.ToString("0")).Ap('m');
                 any = true;
             }
             if (_cfg.BadCustomData)
             {
-                if (any) _sb2.Append(" | ");
-                _sb2.Append("Bad custom data");
+                if (any) _sb2.Ap(" | ");
+                _sb2.Ap("Bad custom data");
                 any = true;
             }
             if (_alert != MotherAlert.None)
             {
-                if (any) _sb2.Append(" | ");
-                _sb2.Append(MotherLabels.AlertLabel(_alert));
+                if (any) _sb2.Ap(" | ");
+                _sb2.Ap(MotherLabels.AlertLabel(_alert));
                 any = true;
             }
-            if (_blocks.Connectors.Count == 0)
+            if (_blocks.Connectors.Cnt() == 0)
             {
-                if (any) _sb2.Append(" | ");
-                _sb2.Append("NO JOB DOCK");
+                if (any) _sb2.Ap(" | ");
+                _sb2.Ap("NO JOB DOCK");
                 any = true;
             }
             if (_motherCargoFull)
             {
-                if (any) _sb2.Append(" | ");
-                _sb2.Append("MOTHER CARGO FULL");
+                if (any) _sb2.Ap(" | ");
+                _sb2.Ap("MOTHER CARGO FULL");
                 any = true;
             }
             if (MotherTooClose())
             {
-                if (any) _sb2.Append(" | ");
-                _sb2.Append("MOTHER TOO CLOSE");
+                if (any) _sb2.Ap(" | ");
+                _sb2.Ap("MOTHER TOO CLOSE");
             }
             return _sb2.ToString();
         }
@@ -258,23 +258,23 @@ namespace IngameScript
         string WorkerStateLine(WorkerEntry w)
         {
             _sb2.Clear();
-            _sb2.Append(AmsProtocol.StateCodeLabel(w.StateCode));
+            _sb2.Ap(AmsProtocol.StateCodeLabel(w.StateCode));
             if (w.RtbCode != 0)
-                _sb2.Append(' ').Append(AmsProtocol.RtbCodeLabel(w.RtbCode));
-            if (w.HeadExcluded) _sb2.Append(" held");
-            if (w.HoverCommanded) _sb2.Append(" hover");
+                _sb2.Ap(' ').Ap(AmsProtocol.RtbCodeLabel(w.RtbCode));
+            if (w.HeadExcluded) _sb2.Ap(" held");
+            if (w.HoverCommanded) _sb2.Ap(" hover");
             return _sb2.ToString();
         }
 
         string WorkerStatLine(WorkerEntry w)
         {
             _sb2.Clear();
-            _sb2.Append("S#").Append(w.ShaftIdx)
-                .Append(" D").Append(w.DepthM.ToString("0"))
-                .Append(" Ore").Append(w.DrillPct)
-                .Append("% Bat").Append(w.BattPct).Append('%');
+            _sb2.Ap("S#").Ap(w.ShaftIdx)
+                .Ap(" D").Ap(w.DepthM.ToString("0"))
+                .Ap(" Ore").Ap(w.DrillPct)
+                .Ap("% Bat").Ap(w.BattPct).Ap('%');
             if (w.H2Pct >= 0)
-                _sb2.Append(" H2").Append(w.H2Pct).Append('%');
+                _sb2.Ap(" H2").Ap(w.H2Pct).Ap('%');
             return _sb2.ToString();
         }
 
@@ -283,33 +283,33 @@ namespace IngameScript
             _sb2.Clear();
             if (w == null || !w.HasTelemetry)
             {
-                _sb2.Append("no pos");
+                _sb2.Ap("no pos");
                 return _sb2.ToString();
             }
             IMyShipController c = _blocks.Controller;
-            bool haveCtrl = c != null && !c.Closed;
-            Vector3D origin = haveCtrl ? c.GetPosition() : Me.GetPosition();
+            bool haveCtrl = c != null && !c.Cls();
+            Vector3D origin = haveCtrl ? c.Pos() : Me.Pos();
             Vector3D delta = w.Pos - origin;
             double dist = delta.Length();
-            if (dist >= 10000) _sb2.Append((dist / 1000.0).ToString("0")).Append("km");
-            else if (dist >= 1000) _sb2.Append((dist / 1000.0).ToString("0.00")).Append("km");
-            else _sb2.Append(dist.ToString("0")).Append('m');
+            if (dist >= 10000) _sb2.Ap((dist / 1000.0).ToString("0")).Ap("km");
+            else if (dist >= 1000) _sb2.Ap((dist / 1000.0).ToString("0.00")).Ap("km");
+            else _sb2.Ap(dist.ToString("0")).Ap('m');
             if (haveCtrl && dist > 1.0)
             {
-                double fwd = Vector3D.Dot(delta, c.WorldMatrix.Forward);
-                double right = Vector3D.Dot(delta, c.WorldMatrix.Right);
+                double fwd = Mx.Dot(delta, c.Wm().Forward);
+                double right = Mx.Dot(delta, c.Wm().Right);
                 double deg = Math.Atan2(right, fwd) * (180.0 / Math.PI);
-                _sb2.Append(deg < 0 ? " L" : " R").Append(Math.Abs(deg).ToString("0"));
+                _sb2.Ap(deg < 0 ? " L" : " R").Ap(Mx.Abs(deg).ToString("0"));
             }
             double age = (_tick - w.TelemetryTick) / 60.0;
             if (age < 0) age = 0;
-            _sb2.Append(' ').Append(age.ToString("0")).Append('s');
-            if (haveCtrl && w.Vel.LengthSquared() > 1.0)
+            _sb2.Ap(' ').Ap(age.ToString("0")).Ap('s');
+            if (haveCtrl && w.Vel.Lsq() > 1.0)
             {
-                double fd = Vector3D.Dot(w.Vel, c.WorldMatrix.Forward);
-                double rd = Vector3D.Dot(w.Vel, c.WorldMatrix.Right);
+                double fd = Mx.Dot(w.Vel, c.Wm().Forward);
+                double rd = Mx.Dot(w.Vel, c.Wm().Right);
                 double hdg = Math.Atan2(rd, fd) * (180.0 / Math.PI);
-                _sb2.Append(" hdg ").Append(hdg < 0 ? "L" : "R").Append(Math.Abs(hdg).ToString("0"));
+                _sb2.Ap(" hdg ").Ap(hdg < 0 ? "L" : "R").Ap(Mx.Abs(hdg).ToString("0"));
             }
             return _sb2.ToString();
         }
@@ -318,10 +318,10 @@ namespace IngameScript
         {
             if (Me.SurfaceCount > 0)
                 PaintOne(Me.GetSurface(0), text, flush);
-            for (int i = 0; i < _blocks.Lcds.Count; i++)
+            for (int i = 0; i < _blocks.Lcds.Cnt(); i++)
             {
                 IMyTextPanel lcd = _blocks.Lcds[i];
-                if (lcd != null && !lcd.Closed)
+                if (lcd != null && !lcd.Cls())
                     PaintOne(lcd, text, flush);
             }
         }
@@ -354,10 +354,10 @@ namespace IngameScript
 
         void PaintQuota(string text)
         {
-            for (int i = 0; i < _blocks.QuotaLcds.Count; i++)
+            for (int i = 0; i < _blocks.QuotaLcds.Cnt(); i++)
             {
                 IMyTextPanel lcd = _blocks.QuotaLcds[i];
-                if (lcd == null || lcd.Closed) continue;
+                if (lcd == null || lcd.Cls()) continue;
                 if (lcd.ContentType != ContentType.TEXT_AND_IMAGE)
                     lcd.ContentType = ContentType.TEXT_AND_IMAGE;
                 if (lcd.Alignment != TextAlignment.LEFT)
@@ -372,8 +372,8 @@ namespace IngameScript
             Vector2 view;
             Vector2 area;
             Viewport(surf, out view, out area);
-            float pad = Math.Max(4f, Math.Min(area.X, area.Y) * 0.02f);
-            bool alert = _warnLevel > 0 || _cfg.BadCustomData || _alert != MotherAlert.None || _blocks.Connectors.Count == 0 || _motherCargoFull || MotherTooClose();
+            float pad = Mx.Max(4f, Mx.Min(area.X, area.Y) * 0.02f);
+            bool alert = _warnLevel > 0 || _cfg.BadCustomData || _alert != MotherAlert.None || _blocks.Connectors.Cnt() == 0 || _motherCargoFull || MotherTooClose();
             int cards = 2;
             if (_jobPct >= 0) cards++;
             if (alert) cards++;
@@ -382,7 +382,7 @@ namespace IngameScript
             else if (area.X >= area.Y * 0.9f) cols = 2;
             if (cols > cards) cols = cards;
             int cRows = (cards + cols - 1) / cols;
-            float topH = area.Y * (_registry.Workers.Count == 0 ? 0.62f : 0.40f);
+            float topH = area.Y * (_registry.Workers.Cnt() == 0 ? 0.62f : 0.40f);
             float minTop = cRows * 36f + pad * (cRows + 1f);
             if (topH < minTop) topH = minTop;
             if (topH > area.Y * 0.72f) topH = area.Y * 0.72f;
@@ -405,18 +405,18 @@ namespace IngameScript
                     frame.Add(new MySprite());
                 frame.Add(new MySprite(SpriteType.TEXTURE, "SquareSimple", view + area * 0.5f, area, Color.Black));
                 int idx = 0;
-                DrawAt(ref frame, surf, view, pad, cols, tileW, tileH, idx, new Color(70, 140, 200), "AMSM", act, job, "");
+                DrawAt(ref frame, surf, view, pad, cols, tileW, tileH, idx, Mx.Col(70, 140, 200), "AMSM", act, job, "");
                 idx++;
-                DrawAt(ref frame, surf, view, pad, cols, tileW, tileH, idx, new Color(70, 140, 200), "Surface", surfLine, ores, "");
+                DrawAt(ref frame, surf, view, pad, cols, tileW, tileH, idx, Mx.Col(70, 140, 200), "Surface", surfLine, ores, "");
                 idx++;
                 if (_jobPct >= 0)
                 {
-                    DrawAt(ref frame, surf, view, pad, cols, tileW, tileH, idx, new Color(50, 180, 90), "Quota", pct, "", "");
+                    DrawAt(ref frame, surf, view, pad, cols, tileW, tileH, idx, Mx.Col(50, 180, 90), "Quota", pct, "", "");
                     idx++;
                 }
                 if (alert)
                 {
-                    Color bar = _warnLevel == 2 ? new Color(200, 60, 50) : new Color(220, 140, 40);
+                    Color bar = _warnLevel == 2 ? Mx.Col(200, 60, 50) : Mx.Col(220, 140, 40);
                     DrawAt(ref frame, surf, view, pad, cols, tileW, tileH, idx, bar, "Alert", alertText, "", "");
                 }
                 DrawWorkers(ref frame, surf, view, area, pad, topH);
@@ -429,13 +429,13 @@ namespace IngameScript
 
         void DrawWorkers(ref MySpriteDrawFrame frame, IMyTextSurface surf, Vector2 view, Vector2 area, float pad, float topH)
         {
-            int n = _registry.Workers.Count;
+            int n = _registry.Workers.Cnt();
             float bodyTop = topH;
             float bodyH = area.Y - topH;
             if (bodyH < 28f) bodyH = 28f;
             if (n == 0)
             {
-                DrawCard(ref frame, surf, view + new Vector2(pad, bodyTop + pad), area.X - pad * 2f, Math.Max(28f, bodyH - pad * 2f), new Color(120, 120, 120), "Workers", "None registered yet", "", "");
+                DrawCard(ref frame, surf, view + Mx.V2(pad, bodyTop + pad), area.X - pad * 2f, Mx.Max(28f, bodyH - pad * 2f), Mx.Col(120, 120, 120), "Workers", "None registered yet", "", "");
                 return;
             }
             int cols = 1;
@@ -463,7 +463,7 @@ namespace IngameScript
                 pages = (n + fit - 1) / fit;
                 if (pages < 1) pages = 1;
                 _sb2.Clear();
-                _sb2.Append("Miners ").Append(((_tick / 300) % pages) + 1).Append('/').Append(pages);
+                _sb2.Ap("Miners ").Ap(((_tick / 300) % pages) + 1).Ap('/').Ap(pages);
                 pageLabel = _sb2.ToString();
             }
             int page = pages <= 1 ? 0 : (int)((_tick / 300) % pages);
@@ -481,7 +481,7 @@ namespace IngameScript
             if (pageLabel.Length > 0)
             {
                 float sc = FitText(surf, pageLabel, "Debug", area.X - pad * 2f, 16f, 0.7f);
-                frame.Add(new MySprite(SpriteType.TEXT, pageLabel, view + new Vector2(pad, topH), new Vector2(area.X - pad * 2f, 16f), new Color(180, 180, 190), "Debug", TextAlignment.LEFT, sc));
+                frame.Add(new MySprite(SpriteType.TEXT, pageLabel, view + Mx.V2(pad, topH), Mx.V2(area.X - pad * 2f, 16f), Mx.Col(180, 180, 190), "Debug", TextAlignment.LEFT, sc));
             }
             for (int i = 0; i < shown; i++)
             {
@@ -491,7 +491,7 @@ namespace IngameScript
                 string place = WorkerPlace(w);
                 int col = i % cols;
                 int row = i / cols;
-                Vector2 tl = view + new Vector2(pad + col * (tileW + pad), bodyTop + pad + row * (tileH + pad));
+                Vector2 tl = view + Mx.V2(pad + col * (tileW + pad), bodyTop + pad + row * (tileH + pad));
                 DrawCard(ref frame, surf, tl, tileW, tileH, StateBar(w), w.Name, state, stats, place);
             }
         }
@@ -500,28 +500,28 @@ namespace IngameScript
         {
             int col = index % cols;
             int row = index / cols;
-            Vector2 tl = view + new Vector2(pad + col * (tileW + pad), pad + row * (tileH + pad));
+            Vector2 tl = view + Mx.V2(pad + col * (tileW + pad), pad + row * (tileH + pad));
             DrawCard(ref frame, surf, tl, tileW, tileH, bar, a, b, c, d);
         }
 
         static Color StateBar(WorkerEntry w)
         {
-            if (w != null && w.HeadExcluded) return new Color(200, 60, 50);
+            if (w != null && w.HeadExcluded) return Mx.Col(200, 60, 50);
             int s = w == null ? 0 : w.StateCode;
-            if (s <= AmsProtocol.StIdle) return new Color(120, 120, 120);
-            if (s == AmsProtocol.StDocked) return new Color(70, 120, 210);
-            if (s == AmsProtocol.StUndocking || s == AmsProtocol.StTransit) return new Color(70, 190, 200);
-            if (s >= AmsProtocol.StDigging && s <= AmsProtocol.StBackingOut) return new Color(50, 180, 80);
-            if (AmsProtocol.IsDockingState(s)) return new Color(220, 190, 50);
-            if (s == AmsProtocol.StStopped) return new Color(220, 130, 40);
-            return new Color(140, 140, 140);
+            if (s <= AmsProtocol.StIdle) return Mx.Col(120, 120, 120);
+            if (s == AmsProtocol.StDocked) return Mx.Col(70, 120, 210);
+            if (s == AmsProtocol.StUndocking || s == AmsProtocol.StTransit) return Mx.Col(70, 190, 200);
+            if (s >= AmsProtocol.StDigging && s <= AmsProtocol.StBackingOut) return Mx.Col(50, 180, 80);
+            if (AmsProtocol.IsDockingState(s)) return Mx.Col(220, 190, 50);
+            if (s == AmsProtocol.StStopped) return Mx.Col(220, 130, 40);
+            return Mx.Col(140, 140, 140);
         }
 
         void BeginScript(IMyTextSurface surf)
         {
             if (surf.ContentType != ContentType.SCRIPT)
                 surf.ContentType = ContentType.SCRIPT;
-            if (!string.IsNullOrEmpty(surf.Script))
+            if (!Mx.IsE(surf.Script))
                 surf.Script = "";
             surf.ScriptBackgroundColor = Color.Black;
         }
@@ -541,13 +541,13 @@ namespace IngameScript
             if (b == null) b = "";
             if (c == null) c = "";
             if (d == null) d = "";
-            frame.Add(new MySprite(SpriteType.CLIP_RECT, null, tl, new Vector2(tw, th)));
-            frame.Add(new MySprite(SpriteType.TEXTURE, "SquareSimple", tl + new Vector2(tw * 0.5f, th * 0.5f), new Vector2(tw, th), new Color(20, 20, 24)));
-            float barW = Math.Max(4f, Math.Min(tw * 0.07f, 12f));
-            float inn = Math.Max(2f, Math.Min(th * 0.08f, 8f));
+            frame.Add(new MySprite(SpriteType.CLIP_RECT, null, tl, Mx.V2(tw, th)));
+            frame.Add(new MySprite(SpriteType.TEXTURE, "SquareSimple", tl + Mx.V2(tw * 0.5f, th * 0.5f), Mx.V2(tw, th), Mx.Col(20, 20, 24)));
+            float barW = Mx.Max(4f, Mx.Min(tw * 0.07f, 12f));
+            float inn = Mx.Max(2f, Mx.Min(th * 0.08f, 8f));
             float barH = th - inn * 2f;
             if (barH < 4f) barH = 4f;
-            frame.Add(new MySprite(SpriteType.TEXTURE, "SquareSimple", tl + new Vector2(inn + barW * 0.5f, th * 0.5f), new Vector2(barW, barH), bar));
+            frame.Add(new MySprite(SpriteType.TEXTURE, "SquareSimple", tl + Mx.V2(inn + barW * 0.5f, th * 0.5f), Mx.V2(barW, barH), bar));
             float textW = tw - barW - inn * 3f;
             if (textW < 8f) textW = 8f;
             int n = 0;
@@ -561,18 +561,18 @@ namespace IngameScript
             float x = inn * 2f + barW;
             float y = inn;
             y = DrawLine(ref frame, surf, tl, x, y, textW, lineH, a, Color.White, 1.05f);
-            y = DrawLine(ref frame, surf, tl, x, y, textW, lineH, b, new Color(190, 190, 200), bCap);
-            y = DrawLine(ref frame, surf, tl, x, y, textW, lineH, c, new Color(190, 190, 200), 0.85f);
-            DrawLine(ref frame, surf, tl, x, y, textW, lineH, d, new Color(170, 170, 185), 0.8f);
+            y = DrawLine(ref frame, surf, tl, x, y, textW, lineH, b, Mx.Col(190, 190, 200), bCap);
+            y = DrawLine(ref frame, surf, tl, x, y, textW, lineH, c, Mx.Col(190, 190, 200), 0.85f);
+            DrawLine(ref frame, surf, tl, x, y, textW, lineH, d, Mx.Col(170, 170, 185), 0.8f);
             frame.Add(new MySprite(SpriteType.CLIP_RECT));
         }
 
         float DrawLine(ref MySpriteDrawFrame frame, IMyTextSurface surf, Vector2 tl, float x, float y, float textW, float lineH, string text, Color color, float cap)
         {
-            if (string.IsNullOrEmpty(text)) return y;
+            if (Mx.IsE(text)) return y;
             float sc = FitText(surf, text, "Debug", textW, lineH, cap);
             Vector2 sz = Measure(surf, text, "Debug", sc);
-            frame.Add(new MySprite(SpriteType.TEXT, text, tl + new Vector2(x, y), new Vector2(textW, sz.Y), color, "Debug", TextAlignment.LEFT, sc));
+            frame.Add(new MySprite(SpriteType.TEXT, text, tl + Mx.V2(x, y), Mx.V2(textW, sz.Y), color, "Debug", TextAlignment.LEFT, sc));
             return y + lineH;
         }
 
@@ -588,11 +588,11 @@ namespace IngameScript
 
         static float FitText(IMyTextSurface surf, string text, string font, float maxW, float maxH, float cap)
         {
-            if (string.IsNullOrEmpty(text) || maxW < 1f || maxH < 1f) return 0.2f;
+            if (Mx.IsE(text) || maxW < 1f || maxH < 1f) return 0.2f;
             Vector2 m = Measure(surf, text, font, 1f);
             float sc = cap;
-            if (m.X > 0f) sc = Math.Min(sc, maxW / m.X);
-            if (m.Y > 0f) sc = Math.Min(sc, maxH / m.Y);
+            if (m.X > 0f) sc = Mx.Min(sc, maxW / m.X);
+            if (m.Y > 0f) sc = Mx.Min(sc, maxH / m.Y);
             if (sc < 0.15f) sc = 0.15f;
             return sc;
         }

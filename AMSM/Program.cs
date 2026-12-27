@@ -23,7 +23,7 @@ namespace IngameScript
             _tx.DefaultTicks = _cfg.TxTicks;
             _alert = _blocks.Scan(GridTerminalSystem, Me, _cfg);
             bool capturedAny = false;
-            for (int i = 0; i < _registry.Workers.Count; i++)
+            for (int i = 0; i < _registry.Workers.Cnt(); i++)
             {
                 WorkerEntry w = _registry.Workers[i];
                 IMyShipConnector c = _blocks.FindConstructConnector(w.WorkerGridId);
@@ -55,7 +55,7 @@ namespace IngameScript
 
         void LoadStorage()
         {
-            if (string.IsNullOrEmpty(Storage)) return;
+            if (Mx.IsE(Storage)) return;
             string[] lines = Storage.Split('\n');
             for (int i = 0; i < lines.Length; i++)
             {
@@ -96,11 +96,11 @@ namespace IngameScript
         public void Save()
         {
             StringBuilder sb = new StringBuilder(2048);
-            sb.Append("D|").Append(AmsProtocol.FmtD(_cfg.MaxDepth)).Append('\n');
+            sb.Ap("D|").Ap(AmsProtocol.FmtD(_cfg.MaxDepth)).Ap('\n');
             _lidar.Serialize(sb);
             _registry.Serialize(sb);
             _plan.Serialize(sb);
-            if (_jobClosing) sb.Append("K|1\n");
+            if (_jobClosing) sb.Ap("K|1\n");
             AppendCatalogStorage(sb);
             AppendMenuSnap(sb);
             AppendHeldStorage(sb);
@@ -109,7 +109,7 @@ namespace IngameScript
 
         public void Main(string argument, UpdateType updateSource)
         {
-            if ((updateSource & (UpdateType.Terminal | UpdateType.Trigger | UpdateType.Script)) != 0 && !string.IsNullOrEmpty(argument))
+            if ((updateSource & (UpdateType.Terminal | UpdateType.Trigger | UpdateType.Script)) != 0 && !Mx.IsE(argument))
                 HandleCommand(argument);
 
             if ((updateSource & UpdateType.IGC) != 0)
@@ -149,7 +149,7 @@ namespace IngameScript
                 _displayDirty = false;
                 UpdateDisplay();
             }
-            else if (!string.IsNullOrEmpty(_lastText))
+            else if (!Mx.IsE(_lastText))
             {
                 Echo(_lastText);
             }

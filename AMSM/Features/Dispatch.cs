@@ -129,10 +129,10 @@ namespace IngameScript
                 int sent = 0;
                 string lastName = "";
                 WorkerEntry nameMatch = null;
-                for (int i = 0; i < _registry.Workers.Count; i++)
+                for (int i = 0; i < _registry.Workers.Cnt(); i++)
                 {
                     WorkerEntry w = _registry.Workers[i];
-                    if (filter.Length > 0 && w.Name.IndexOf(filter, StringComparison.OrdinalIgnoreCase) < 0)
+                    if (filter.Length > 0 && w.Name.IxI(filter) < 0)
                         continue;
                     if (filter.Length > 0 && nameMatch == null) nameMatch = w;
                     if (w.StateCode >= AmsProtocol.StTransit && w.StateCode <= AmsProtocol.StEjecting)

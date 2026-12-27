@@ -140,7 +140,7 @@ namespace IngameScript
             if (!_menuOpen) return;
             IMyTerminalBlock block = GridTerminalSystem.GetBlockWithId(_menuSeatId);
             IMyShipController seat = block as IMyShipController;
-            if (seat == null || seat.Closed || !seat.IsUnderControl)
+            if (seat == null || seat.Cls() || !seat.IsUnderControl)
             {
                 CloseMenu();
                 return;
@@ -343,11 +343,11 @@ namespace IngameScript
             {
                 AddRow(3, 20, "Catalog", _cfg.Catalog ? "on" : "off");
                 AddRow(1, 18, "Broadcast all GPS", "");
-                if (_veins.Count == 0)
+                if (_veins.Cnt() == 0)
                     AddRow(0, 0, "Marks", "none");
                 else
                 {
-                    for (int i = 0; i < _veins.Count; i++)
+                    for (int i = 0; i < _veins.Cnt(); i++)
                     {
                         _sb2.Clear();
                         AppendGpsTileCoords(_sb2, i);
@@ -371,11 +371,11 @@ namespace IngameScript
             else if (_menuPage == 5)
             {
                 // Dedicated Connectors page: every main-grid connector by block name, with its dock role.
-                if (_blocks.AllConnectors.Count == 0)
+                if (_blocks.AllConnectors.Cnt() == 0)
                     AddRow(0, 0, "Connectors", "none");
                 else
                 {
-                    for (int i = 0; i < _blocks.AllConnectors.Count; i++)
+                    for (int i = 0; i < _blocks.AllConnectors.Cnt(); i++)
                     {
                         IMyShipConnector conn = _blocks.AllConnectors[i];
                         string name = conn != null && conn.CustomName != null ? conn.CustomName : "Connector";
@@ -388,8 +388,8 @@ namespace IngameScript
             else
                 AddRow(3, 21, "Text Panels", _cfg.TextPanels ? "text" : "sprites");
 
-            if (_menuRows.Count == 0) _menuRow = 0;
-            else if (_menuRow >= _menuRows.Count) _menuRow = _menuRows.Count - 1;
+            if (_menuRows.Cnt() == 0) _menuRow = 0;
+            else if (_menuRow >= _menuRows.Cnt()) _menuRow = _menuRows.Cnt() - 1;
             else if (_menuRow < 0) _menuRow = 0;
         }
 
@@ -407,46 +407,46 @@ namespace IngameScript
         {
             BuildMenuRows();
             _sb.Clear();
-            _sb.Append("AMSM ").Append(MenuPageName(_menuPage));
+            _sb.Ap("AMSM ").Ap(MenuPageName(_menuPage));
             if (_menuPage == 1)
-                _sb.Append("  step ").Append(QuotaStepLabel());
-            _sb.Append("  ").Append(_menuPage + 1).Append("/7\n");
-            _sb.Append(_lastAction).Append('\n');
+                _sb.Ap("  step ").Ap(QuotaStepLabel());
+            _sb.Ap("  ").Ap(_menuPage + 1).Ap("/7\n");
+            _sb.Ap(_lastAction).Ap('\n');
             int first = 0;
-            int last = _menuRows.Count - 1;
-            bool connPage = _menuPage == 5 && _blocks.AllConnectors.Count > 0;
+            int last = _menuRows.Cnt() - 1;
+            bool connPage = _menuPage == 5 && _blocks.AllConnectors.Cnt() > 0;
             bool fallbackHint = connPage && _blocks.UsingFallbackJobDocks;
             // Text Panels mode is a 1-column list: a window of 8 tiles that keeps the selection visible.
             // Sprite mode keeps _connTop row aligned for DrawMenuGrid, so never move it here.
-            if (_cfg.TextPanels && (_menuRows.Count > 8 || fallbackHint))
+            if (_cfg.TextPanels && (_menuRows.Cnt() > 8 || fallbackHint))
             {
                 const int win = 8;
-                int n = _menuRows.Count;
+                int n = _menuRows.Cnt();
                 if (_menuRow < _connTop) _connTop = _menuRow;
                 if (_menuRow >= _connTop + win) _connTop = _menuRow - win + 1;
                 if (_connTop > n - win) _connTop = n - win;
                 if (_connTop < 0) _connTop = 0;
                 first = _connTop;
-                last = Math.Min(n - 1, first + win - 1);
+                last = Mx.Min(n - 1, first + win - 1);
                 if (n > win || fallbackHint)
                 {
                     if (n > win)
-                        _sb.Append(first > 0 ? "^ " : "  ").Append(first + 1).Append('-').Append(last + 1).Append(" / ").Append(n)
-                           .Append(last < n - 1 ? " v" : "");
-                    if (fallbackHint) _sb.Append(n > win ? "  " : "").Append("No JOB set - using all");
-                    _sb.Append('\n');
+                        _sb.Ap(first > 0 ? "^ " : "  ").Ap(first + 1).Ap('-').Ap(last + 1).Ap(" / ").Ap(n)
+                           .Ap(last < n - 1 ? " v" : "");
+                    if (fallbackHint) _sb.Ap(n > win ? "  " : "").Ap("No JOB set - using all");
+                    _sb.Ap('\n');
                 }
             }
             for (int i = first; i <= last; i++)
             {
                 MenuRow row = _menuRows[i];
-                _sb.Append(i == _menuRow ? "> " : "  ");
-                _sb.Append(row.Label);
-                if (!string.IsNullOrEmpty(row.Value))
-                    _sb.Append("  ").Append(row.Value);
-                _sb.Append('\n');
+                _sb.Ap(i == _menuRow ? "> " : "  ");
+                _sb.Ap(row.Label);
+                if (!Mx.IsE(row.Value))
+                    _sb.Ap("  ").Ap(row.Value);
+                _sb.Ap('\n');
             }
-            _sb.Append(MenuNavCols() > 1 ? GridHint : MenuHint).Append('\n');
+            _sb.Ap(MenuNavCols() > 1 ? GridHint : MenuHint).Ap('\n');
             return _sb.ToString();
         }
 
@@ -466,7 +466,7 @@ namespace IngameScript
 
         void AdjustRow(int dir)
         {
-            if (_menuRow < 0 || _menuRow >= _menuRows.Count) return;
+            if (_menuRow < 0 || _menuRow >= _menuRows.Cnt()) return;
             MenuRow row = _menuRows[_menuRow];
             if (row.Kind == 2) NudgeNumber(row.Id, dir);
             else if (row.Kind == 3) FlipToggle(row.Id);
@@ -476,7 +476,7 @@ namespace IngameScript
 
         void ApplyRow()
         {
-            if (_menuRow < 0 || _menuRow >= _menuRows.Count) return;
+            if (_menuRow < 0 || _menuRow >= _menuRows.Cnt()) return;
             MenuRow row = _menuRows[_menuRow];
             if (row.Kind == 1)
             {
@@ -620,13 +620,13 @@ namespace IngameScript
         // Only the role lines in the connector's Custom Data change; other content is kept.
         void CycleConnectorRole(int index, int dir)
         {
-            if (index < 0 || index >= _blocks.AllConnectors.Count)
+            if (index < 0 || index >= _blocks.AllConnectors.Cnt())
             {
                 _lastAction = "Connector missing";
                 return;
             }
             IMyShipConnector conn = _blocks.AllConnectors[index];
-            if (conn == null || conn.Closed)
+            if (conn == null || conn.Cls())
             {
                 _lastAction = "Connector missing";
                 return;
@@ -643,10 +643,10 @@ namespace IngameScript
             int next = dir < 0 ? role - 1 : role + 1;
             if (next > 2) next = 0;
             if (next < 0) next = 2;
-            if (next == 2 && string.IsNullOrEmpty(emTag)) next = dir < 0 ? 1 : 0;
+            if (next == 2 && Mx.IsE(emTag)) next = dir < 0 ? 1 : 0;
 
             ConnectorStamp.RemoveLine(conn, jobTag);
-            if (!string.IsNullOrEmpty(emTag)) ConnectorStamp.RemoveLine(conn, emTag);
+            if (!Mx.IsE(emTag)) ConnectorStamp.RemoveLine(conn, emTag);
             if (next == 1) ConnectorStamp.AppendLine(conn, jobTag);
             else if (next == 2) ConnectorStamp.AppendLine(conn, emTag);
 
@@ -698,10 +698,10 @@ namespace IngameScript
         {
             IMyShipController any = null;
             IMyShipController pit = null;
-            for (int i = 0; i < _blocks.Controllers.Count; i++)
+            for (int i = 0; i < _blocks.Controllers.Cnt(); i++)
             {
                 IMyShipController c = _blocks.Controllers[i];
-                if (c == null || c.Closed || !c.IsUnderControl) continue;
+                if (c == null || c.Cls() || !c.IsUnderControl) continue;
                 if (any == null) any = c;
                 if (pit == null && (c is IMyCockpit)) pit = c;
             }
@@ -724,7 +724,7 @@ namespace IngameScript
 
         void RememberHeld(long id)
         {
-            for (int i = 0; i < _heldIds.Count; i++)
+            for (int i = 0; i < _heldIds.Cnt(); i++)
                 if (_heldIds[i] == id) return;
             _heldIds.Add(id);
         }
@@ -737,17 +737,17 @@ namespace IngameScript
         {
             List<IMyShipController> list = _blocks.Controllers;
             bool spareCockpit = false;
-            for (int i = 0; i < list.Count; i++)
+            for (int i = 0; i < list.Cnt(); i++)
             {
                 IMyShipController c = list[i];
-                if (c == null || c.Closed || !CanDriveShip(c)) continue;
+                if (c == null || c.Cls() || !CanDriveShip(c)) continue;
                 if (!c.IsUnderControl && c is IMyCockpit) spareCockpit = true;
             }
             bool changed = false;
-            for (int i = 0; i < list.Count; i++)
+            for (int i = 0; i < list.Cnt(); i++)
             {
                 IMyShipController c = list[i];
-                if (c == null || c.Closed || !CanDriveShip(c) || c.IsUnderControl) continue;
+                if (c == null || c.Cls() || !CanDriveShip(c) || c.IsUnderControl) continue;
                 if (!c.ControlThrusters) SetThrusters(c, true);
                 bool main = !spareCockpit || c is IMyCockpit;
                 if (c.IsMainCockpit != main) SetMain(c, main);
@@ -764,15 +764,15 @@ namespace IngameScript
         // menu seat its thruster/wheel control back through the terminal properties.
         void ReleaseHeldMain()
         {
-            for (int i = 0; i < _heldIds.Count; i++)
+            for (int i = 0; i < _heldIds.Cnt(); i++)
             {
                 IMyShipController c = GridTerminalSystem.GetBlockWithId(_heldIds[i]) as IMyShipController;
-                if (c != null && !c.Closed) SetMain(c, false);
+                if (c != null && !c.Cls()) SetMain(c, false);
             }
             _heldIds.Clear();
             long id = _releaseSeatId != 0 ? _releaseSeatId : _menuSeatId;
             IMyShipController seat = id != 0 ? GridTerminalSystem.GetBlockWithId(id) as IMyShipController : null;
-            if (seat == null || seat.Closed) seat = FindOccupied();
+            if (seat == null || seat.Cls()) seat = FindOccupied();
             if (seat == null) return;
             SetThrusters(seat, true);
             SetWheels(seat, true);
@@ -781,7 +781,7 @@ namespace IngameScript
         // Recompile while the menu was open: the menu starts closed, so hand Main Cockpit back (Storage H| lines).
         void RestoreHeldAfterRecompile()
         {
-            if (_heldIds.Count == 0) return;
+            if (_heldIds.Cnt() == 0) return;
             _releaseSeatId = _snapId;
             ReleaseHeldMain();
             _releaseSeatId = 0;
@@ -789,8 +789,8 @@ namespace IngameScript
 
         void AppendHeldStorage(StringBuilder sb)
         {
-            for (int i = 0; i < _heldIds.Count; i++)
-                sb.Append("H|").Append(_heldIds[i]).Append('\n');
+            for (int i = 0; i < _heldIds.Cnt(); i++)
+                sb.Ap("H|").Ap(_heldIds[i]).Ap('\n');
         }
 
         void LoadHeldLine(string line)
@@ -807,7 +807,7 @@ namespace IngameScript
             {
                 IMyTerminalBlock block = GridTerminalSystem.GetBlockWithId(id);
                 c = block as IMyShipController;
-                if (c != null && (c.Closed || !c.IsUnderControl))
+                if (c != null && (c.Cls() || !c.IsUnderControl))
                     c = null;
             }
             if (c == null)
@@ -858,9 +858,9 @@ namespace IngameScript
         {
             _seatIni.Clear();
             MyIniParseResult res;
-            if (string.IsNullOrEmpty(data) || !_seatIni.TryParse(data, out res)) return -1;
+            if (Mx.IsE(data) || !_seatIni.TryParse(data, out res)) return -1;
             if (!_seatIni.ContainsKey(SeatSec, "Menu")) return -1;
-            string v = _seatIni.Get(SeatSec, "Menu").ToString("").Trim();
+            string v = Mx.IniS(_seatIni, SeatSec, "Menu");
             int n;
             if (v.Length == 0 || !int.TryParse(v, out n)) return -2;
             if (n == -1) return -1;
@@ -873,14 +873,14 @@ namespace IngameScript
         {
             _seatIni.Clear();
             MyIniParseResult res;
-            if (string.IsNullOrEmpty(data) || !_seatIni.TryParse(data, out res)) return -1;
+            if (Mx.IsE(data) || !_seatIni.TryParse(data, out res)) return -1;
             if (ownSectionOnly)
                 return ParseLcd1(_seatIni, SeatSec, count);
             _seatSecs.Clear();
             _seatIni.GetSections(_seatSecs);
-            for (int i = 0; i < _seatSecs.Count; i++)
+            for (int i = 0; i < _seatSecs.Cnt(); i++)
             {
-                if (string.Equals(_seatSecs[i], SeatSec, StringComparison.OrdinalIgnoreCase)) continue;
+                if (Mx.EqI(_seatSecs[i], SeatSec)) continue;
                 int n = ParseLcd1(_seatIni, _seatSecs[i], count);
                 if (n >= 0) return n;
             }
@@ -890,7 +890,7 @@ namespace IngameScript
         static int ParseLcd1(MyIni ini, string sec, int count)
         {
             if (!ini.ContainsKey(sec, "LCD1")) return -1;
-            string v = ini.Get(sec, "LCD1").ToString("").Trim();
+            string v = Mx.IniS(ini, sec, "LCD1");
             int n;
             if (v.Length == 0 || !int.TryParse(v, out n)) return -1;
             if (n < 0 || n >= count) return -1;
@@ -993,23 +993,23 @@ namespace IngameScript
         void AppendMenuSnap(StringBuilder sb)
         {
             if (!_snapValid) return;
-            sb.Append("N|").Append(_snapId).Append('|').Append(_snapIdx).Append('|')
-              .Append(_snapCt).Append('|').Append(_snapAlign).Append('|')
-              .Append(AmsProtocol.FmtD(_snapSize)).Append('|');
+            sb.Ap("N|").Ap(_snapId).Ap('|').Ap(_snapIdx).Ap('|')
+              .Ap(_snapCt).Ap('|').Ap(_snapAlign).Ap('|')
+              .Ap(AmsProtocol.FmtD(_snapSize)).Ap('|');
             AppendColor(sb, _snapFontC);
-            sb.Append('|');
+            sb.Ap('|');
             AppendColor(sb, _snapBgC);
-            sb.Append('|');
+            sb.Ap('|');
             AppendColor(sb, _snapScriptFg);
-            sb.Append('|');
+            sb.Ap('|');
             AppendColor(sb, _snapScriptBg);
-            sb.Append('|').Append(Esc(_snapFont)).Append('|').Append(Esc(_snapScript)).Append('\n');
-            sb.Append("Z|").Append(Esc(_snapText)).Append('\n');
+            sb.Ap('|').Ap(Esc(_snapFont)).Ap('|').Ap(Esc(_snapScript)).Ap('\n');
+            sb.Ap("Z|").Ap(Esc(_snapText)).Ap('\n');
         }
 
         static void AppendColor(StringBuilder sb, Color c)
         {
-            sb.Append(c.R).Append('|').Append(c.G).Append('|').Append(c.B).Append('|').Append(c.A);
+            sb.Ap(c.R).Ap('|').Ap(c.G).Ap('|').Ap(c.B).Ap('|').Ap(c.A);
         }
 
         static bool ParseColor(string[] p, int i, out Color c)
@@ -1032,47 +1032,47 @@ namespace IngameScript
             if (g > 255) g = 255;
             if (b > 255) b = 255;
             if (a > 255) a = 255;
-            c = new Color(r, g, b, a);
+            c = Mx.Col(r, g, b, a);
             return true;
         }
 
         static string Esc(string s)
         {
-            if (string.IsNullOrEmpty(s)) return "";
+            if (Mx.IsE(s)) return "";
             StringBuilder sb = new StringBuilder(s.Length + 8);
             for (int i = 0; i < s.Length; i++)
             {
                 char c = s[i];
-                if (c == '~') sb.Append("~t");
-                else if (c == '|') sb.Append("~p");
-                else if (c == '\n') sb.Append("~n");
-                else if (c == '\r') sb.Append("~r");
-                else sb.Append(c);
+                if (c == '~') sb.Ap("~t");
+                else if (c == '|') sb.Ap("~p");
+                else if (c == '\n') sb.Ap("~n");
+                else if (c == '\r') sb.Ap("~r");
+                else sb.Ap(c);
             }
             return sb.ToString();
         }
 
         static string Unesc(string s)
         {
-            if (string.IsNullOrEmpty(s)) return "";
+            if (Mx.IsE(s)) return "";
             StringBuilder sb = new StringBuilder(s.Length);
             for (int i = 0; i < s.Length; i++)
             {
                 char c = s[i];
                 if (c != '~' || i + 1 >= s.Length)
                 {
-                    sb.Append(c);
+                    sb.Ap(c);
                     continue;
                 }
                 char d = s[++i];
-                if (d == 't') sb.Append('~');
-                else if (d == 'p') sb.Append('|');
-                else if (d == 'n') sb.Append('\n');
-                else if (d == 'r') sb.Append('\r');
+                if (d == 't') sb.Ap('~');
+                else if (d == 'p') sb.Ap('|');
+                else if (d == 'n') sb.Ap('\n');
+                else if (d == 'r') sb.Ap('\r');
                 else
                 {
-                    sb.Append('~');
-                    sb.Append(d);
+                    sb.Ap('~');
+                    sb.Ap(d);
                 }
             }
             return sb.ToString();
@@ -1105,10 +1105,10 @@ namespace IngameScript
             IMyTextSurface surf = MenuSurface();
             if (surf != null) return surf;
             if (Me.SurfaceCount > 0) return Me.GetSurface(0);
-            for (int i = 0; i < _blocks.Lcds.Count; i++)
+            for (int i = 0; i < _blocks.Lcds.Cnt(); i++)
             {
                 IMyTextPanel lcd = _blocks.Lcds[i];
-                if (lcd != null && !lcd.Closed) return lcd;
+                if (lcd != null && !lcd.Cls()) return lcd;
             }
             return null;
         }
@@ -1116,7 +1116,7 @@ namespace IngameScript
         // Columns used by navigation and by every drawn menu surface, computed live from the layout surface width.
         int MenuNavCols()
         {
-            int n = _menuRows.Count;
+            int n = _menuRows.Cnt();
             if (_cfg.TextPanels || n <= 0) return 1;
             IMyTextSurface surf = MenuLayoutSurface();
             if (surf == null) return n < 2 ? n : 2;
@@ -1130,7 +1130,7 @@ namespace IngameScript
         // Edges wrap. With one column (narrow LCD or Text Panels mode) W/S move up/down and A/D adjust the value.
         void MoveMenuSelection(string cmd)
         {
-            int n = _menuRows.Count;
+            int n = _menuRows.Cnt();
             if (n <= 0) return;
             int cols = MenuNavCols();
             if (cols <= 1 && (cmd == "left" || cmd == "right"))
@@ -1156,7 +1156,7 @@ namespace IngameScript
             else
             {
                 int rowStart = row * cols;
-                int rowLen = Math.Min(cols, n - rowStart);
+                int rowLen = Mx.Min(cols, n - rowStart);
                 col += cmd == "left" ? -1 : 1;
                 if (col < 0) col = rowLen - 1;
                 if (col >= rowLen) col = 0;
@@ -1167,11 +1167,11 @@ namespace IngameScript
         // Every menu page: worker-style cards in a grid sized from the surface, scrolling by row.
         void DrawMenuGrid(ref MySpriteDrawFrame frame, IMyTextSurface surf, Vector2 view, Vector2 area, float pad, float top, float bodyH)
         {
-            int n = _menuRows.Count;
+            int n = _menuRows.Cnt();
             bool connPage = _menuPage == 5;
-            if (connPage && _blocks.AllConnectors.Count == 0)
+            if (connPage && _blocks.AllConnectors.Cnt() == 0)
             {
-                DrawCard(ref frame, surf, view + new Vector2(pad, top), area.X - pad * 2f, Math.Min(bodyH, 110f), new Color(120, 120, 120), "Connectors", "None on this grid", "", "");
+                DrawCard(ref frame, surf, view + Mx.V2(pad, top), area.X - pad * 2f, Mx.Min(bodyH, 110f), Mx.Col(120, 120, 120), "Connectors", "None on this grid", "", "");
                 return;
             }
             if (n == 0) return;
@@ -1200,24 +1200,24 @@ namespace IngameScript
             _connTop = topRow * cols;
 
             int start = _connTop;
-            int end = Math.Min(n, start + visRows * cols);
+            int end = Mx.Min(n, start + visRows * cols);
             if (labelH > 0f)
             {
                 _sb2.Clear();
                 if (rows > visRows)
                 {
-                    if (start > 0) _sb2.Append("^ ");
-                    _sb2.Append(start + 1).Append('-').Append(end).Append(" / ").Append(n);
-                    if (end < n) _sb2.Append(" v");
+                    if (start > 0) _sb2.Ap("^ ");
+                    _sb2.Ap(start + 1).Ap('-').Ap(end).Ap(" / ").Ap(n);
+                    if (end < n) _sb2.Ap(" v");
                 }
                 if (fallbackHint)
                 {
-                    if (_sb2.Length > 0) _sb2.Append("   ");
-                    _sb2.Append("No JOB set - using all");
+                    if (_sb2.Length > 0) _sb2.Ap("   ");
+                    _sb2.Ap("No JOB set - using all");
                 }
                 string label = _sb2.ToString();
                 float lsc = FitText(surf, label, "Debug", area.X - pad * 2f, 16f, 0.7f);
-                frame.Add(new MySprite(SpriteType.TEXT, label, view + new Vector2(pad, top), new Vector2(area.X - pad * 2f, 16f), new Color(180, 180, 190), "Debug", TextAlignment.LEFT, lsc));
+                frame.Add(new MySprite(SpriteType.TEXT, label, view + Mx.V2(pad, top), Mx.V2(area.X - pad * 2f, 16f), Mx.Col(180, 180, 190), "Debug", TextAlignment.LEFT, lsc));
             }
 
             float tileW = (area.X - pad * (cols + 1f)) / cols;
@@ -1231,36 +1231,36 @@ namespace IngameScript
                 MenuRow mr = _menuRows[i];
                 string name = mr.Label ?? "";
                 string val = mr.Value ?? "";
-                Color bar = new Color(70, 80, 96);
-                Color vc = new Color(190, 190, 200);
+                Color bar = Mx.Col(70, 80, 96);
+                Color vc = Mx.Col(190, 190, 200);
                 bool roleTile = false;
                 int role = 0;
-                if (mr.Kind == 6 && i < _blocks.AllConnectors.Count)
+                if (mr.Kind == 6 && i < _blocks.AllConnectors.Cnt())
                 {
                     roleTile = true;
                     IMyShipConnector conn = _blocks.AllConnectors[i];
                     if (conn != null && conn.CustomName != null) name = conn.CustomName;
                     role = MotherBlocks.RoleOf(conn, jobTag, _cfg.EmergencyTag);
-                    bar = role == 2 ? new Color(220, 130, 40) : role == 1 ? new Color(50, 180, 80) : new Color(120, 120, 120);
+                    bar = role == 2 ? Mx.Col(220, 130, 40) : role == 1 ? Mx.Col(50, 180, 80) : Mx.Col(120, 120, 120);
                     val = role == 2 ? "EMERG" : role == 1 ? "JOB" : "OFF";
-                    vc = role == 2 ? new Color(240, 160, 60) : role == 1 ? new Color(90, 220, 110) : new Color(150, 150, 160);
+                    vc = role == 2 ? Mx.Col(240, 160, 60) : role == 1 ? Mx.Col(90, 220, 110) : Mx.Col(150, 150, 160);
                 }
                 int k = i - start;
-                Vector2 tl = view + new Vector2(pad + (k % cols) * (tileW + pad), gridTop + pad + (k / cols) * (tileH + pad));
+                Vector2 tl = view + Mx.V2(pad + (k % cols) * (tileW + pad), gridTop + pad + (k / cols) * (tileH + pad));
                 bool sel = i == _menuRow;
-                Color cyan = new Color(80, 200, 220);
+                Color cyan = Mx.Col(80, 200, 220);
                 if (sel)
                 {
-                    float b = Math.Max(2f, pad * 0.5f);
-                    frame.Add(new MySprite(SpriteType.TEXTURE, "SquareSimple", tl + new Vector2(tileW * 0.5f, tileH * 0.5f), new Vector2(tileW + b * 2f, tileH + b * 2f), cyan));
+                    float b = Mx.Max(2f, pad * 0.5f);
+                    frame.Add(new MySprite(SpriteType.TEXTURE, "SquareSimple", tl + Mx.V2(tileW * 0.5f, tileH * 0.5f), Mx.V2(tileW + b * 2f, tileH + b * 2f), cyan));
                 }
                 // Catalog cluster tiles: the short coordinate line may grow up to the title size when the tile has room.
                 DrawCard(ref frame, surf, tl, tileW, tileH, sel ? cyan : bar, name, val, "", "", mr.Kind == 5 ? 1.05f : 0.9f);
                 if (roleTile)
                 {
                     // Role line in its role colour, over the card's grey second line.
-                    float inn = Math.Max(2f, Math.Min(tileH * 0.08f, 8f));
-                    float barW = Math.Max(4f, Math.Min(tileW * 0.07f, 12f));
+                    float inn = Mx.Max(2f, Mx.Min(tileH * 0.08f, 8f));
+                    float barW = Mx.Max(4f, Mx.Min(tileW * 0.07f, 12f));
                     float lineH = (tileH - inn * 2f) / 2f;
                     float textW = tileW - barW - inn * 3f;
                     if (textW < 8f) textW = 8f;
@@ -1276,12 +1276,12 @@ namespace IngameScript
             Vector2 area;
             Viewport(surf, out view, out area);
             _sb2.Clear();
-            _sb2.Append("AMSM  ").Append(MenuPageName(_menuPage));
+            _sb2.Ap("AMSM  ").Ap(MenuPageName(_menuPage));
             if (_menuPage == 1)
-                _sb2.Append("  step ").Append(QuotaStepLabel());
+                _sb2.Ap("  step ").Ap(QuotaStepLabel());
             string head = _sb2.ToString();
-            float pad = Math.Max(4f, Math.Min(area.X, area.Y) * 0.02f);
-            float headMax = Math.Min(area.Y * 0.1f, 32f);
+            float pad = Mx.Max(4f, Mx.Min(area.X, area.Y) * 0.02f);
+            float headMax = Mx.Min(area.Y * 0.1f, 32f);
             float headSc = FitText(surf, head, "Debug", area.X - pad * 2f, headMax, 1.1f);
             Vector2 headSz = Measure(surf, head, "Debug", headSc);
             string hint = MenuNavCols() > 1 ? GridHint : MenuHint;
@@ -1293,15 +1293,15 @@ namespace IngameScript
                 if (flush)
                     frame.Add(new MySprite());
                 frame.Add(new MySprite(SpriteType.TEXTURE, "SquareSimple", view + area * 0.5f, area, Color.Black));
-                frame.Add(new MySprite(SpriteType.TEXT, head, view + new Vector2(pad, pad * 0.4f), new Vector2(area.X - pad * 2f, headSz.Y), Color.White, "Debug", TextAlignment.LEFT, headSc));
+                frame.Add(new MySprite(SpriteType.TEXT, head, view + Mx.V2(pad, pad * 0.4f), Mx.V2(area.X - pad * 2f, headSz.Y), Color.White, "Debug", TextAlignment.LEFT, headSc));
                 float hintY = area.Y - hintSz.Y - pad * 0.4f;
-                frame.Add(new MySprite(SpriteType.TEXT, hint, view + new Vector2(pad, hintY), new Vector2(area.X - pad * 2f, hintSz.Y), new Color(160, 160, 170), "Debug", TextAlignment.LEFT, hintSc));
+                frame.Add(new MySprite(SpriteType.TEXT, hint, view + Mx.V2(pad, hintY), Mx.V2(area.X - pad * 2f, hintSz.Y), Mx.Col(160, 160, 170), "Debug", TextAlignment.LEFT, hintSc));
                 float top = pad * 0.4f + headSz.Y + pad * 0.5f;
-            if (!string.IsNullOrEmpty(_lastAction))
+            if (!Mx.IsE(_lastAction))
             {
                 float actSc = FitText(surf, _lastAction, "Debug", area.X - pad * 2f, 20f, 0.65f);
                 Vector2 actSz = Measure(surf, _lastAction, "Debug", actSc);
-                frame.Add(new MySprite(SpriteType.TEXT, _lastAction, view + new Vector2(pad, top), new Vector2(area.X - pad * 2f, actSz.Y), new Color(200, 200, 140), "Debug", TextAlignment.LEFT, actSc));
+                frame.Add(new MySprite(SpriteType.TEXT, _lastAction, view + Mx.V2(pad, top), Mx.V2(area.X - pad * 2f, actSz.Y), Mx.Col(200, 200, 140), "Debug", TextAlignment.LEFT, actSc));
                 top += actSz.Y + pad * 0.3f;
             }
                 float bodyH = hintY - top - pad;

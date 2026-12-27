@@ -36,7 +36,7 @@ namespace IngameScript
 
         void SendBind(long workerPbId, IMyShipConnector conn, long bound)
         {
-            if (workerPbId == 0 || conn == null || conn.Closed || bound == Me.EntityId) return;
+            if (workerPbId == 0 || conn == null || conn.Cls() || bound == Me.EntityId) return;
             int seq = _tx.NextSeq();
             string payload = AmsProtocol.EncodeBind(seq, Me.EntityId, Me.CubeGrid.EntityId, conn.EntityId);
             _tx.EnqueueUnicast("BND_" + workerPbId, workerPbId, _cfg.ChannelTag, payload, _cfg.TxTicks);
@@ -45,7 +45,7 @@ namespace IngameScript
         void HandleIgcMessage(MyIGCMessage msg)
         {
             string data = msg.Data as string;
-            if (string.IsNullOrEmpty(data)) return;
+            if (Mx.IsE(data)) return;
             string[] p = data.Split('|');
             if (p.Length < 3) return;
 
@@ -303,10 +303,10 @@ namespace IngameScript
         void TickDockBeacons()
         {
             TickDockGrants();
-            double motherSpd = (_blocks.Controller != null && !_blocks.Controller.Closed)
+            double motherSpd = (_blocks.Controller != null && !_blocks.Controller.Cls())
                 ? _blocks.Controller.GetShipVelocities().LinearVelocity.Length() : 0.0;
             Vector3D motherPos = Me.CubeGrid.WorldVolume.Center;
-            for (int i = 0; i < _registry.Workers.Count; i++)
+            for (int i = 0; i < _registry.Workers.Cnt(); i++)
             {
                 WorkerEntry w = _registry.Workers[i];
                 bool airborne = AmsProtocol.IsAirborneState(w.StateCode);
@@ -332,23 +332,23 @@ namespace IngameScript
 
         bool CaptureMotherDockFrame(WorkerEntry w, IMyShipConnector conn)
         {
-            if (w == null || conn == null || conn.Closed) return false;
-            if (conn.Status != MyShipConnectorStatus.Connected || conn.OtherConnector == null) return false;
+            if (w == null || conn == null || conn.Cls()) return false;
+            if (conn.NotConn() || conn.OtherConnector == null) return false;
 
-            Vector3D rawOut = conn.OtherConnector.GetPosition() - conn.GetPosition();
-            if (rawOut.LengthSquared() < 0.0025) return false;
+            Vector3D rawOut = conn.OtherConnector.Pos() - conn.Pos();
+            if (rawOut.Lsq() < 0.0025) return false;
 
-            MatrixD wm = conn.WorldMatrix;
+            MatrixD wm = conn.Wm();
             int axis = AmsProtocol.SnapToCardinalAxis(wm, rawOut);
-            double lx = Vector3D.Dot(rawOut, wm.Right);
-            double ly = Vector3D.Dot(rawOut, wm.Up);
-            double lz = Vector3D.Dot(rawOut, wm.Backward);
+            double lx = Mx.Dot(rawOut, wm.Right);
+            double ly = Mx.Dot(rawOut, wm.Up);
+            double lz = Mx.Dot(rawOut, wm.Backward);
 
             bool changed = !w.HasDockFrame
                 || w.LocalApproachAxis != axis
-                || Math.Abs(w.LocalOffX - lx) > 0.02
-                || Math.Abs(w.LocalOffY - ly) > 0.02
-                || Math.Abs(w.LocalOffZ - lz) > 0.02;
+                || Mx.Abs(w.LocalOffX - lx) > 0.02
+                || Mx.Abs(w.LocalOffY - ly) > 0.02
+                || Mx.Abs(w.LocalOffZ - lz) > 0.02;
 
             w.HasDockFrame = true;
             w.LocalApproachAxis = axis;
@@ -360,19 +360,19 @@ namespace IngameScript
 
         void ResolveMotherDockPose(WorkerEntry w, IMyShipConnector conn, out Vector3D dockPos, out Vector3D approachFwd, out Vector3D approachUp)
         {
-            if (conn.Status == MyShipConnectorStatus.Connected && conn.OtherConnector != null)
+            if (conn.IsConn() && conn.OtherConnector != null)
                 CaptureMotherDockFrame(w, conn);
 
-            MatrixD wm = conn.WorldMatrix;
+            MatrixD wm = conn.Wm();
             int axis = (w != null && w.HasDockFrame) ? w.LocalApproachAxis : AmsProtocol.GuessDefaultConnectorAxis(conn);
             int upAxis = AmsProtocol.GetPerpCardinalAxisIndex(axis);
             approachFwd = AmsProtocol.GetCardinalAxis(wm, axis);
             approachUp = AmsProtocol.GetCardinalAxis(wm, upAxis);
 
             if (w != null && w.HasDockFrame)
-                dockPos = conn.GetPosition() + wm.Right * w.LocalOffX + wm.Up * w.LocalOffY + wm.Backward * w.LocalOffZ;
+                dockPos = conn.Pos() + wm.Right * w.LocalOffX + wm.Up * w.LocalOffY + wm.Backward * w.LocalOffZ;
             else
-                dockPos = conn.GetPosition() + approachFwd * 0.30;
+                dockPos = conn.Pos() + approachFwd * 0.30;
         }
 
         void SendDockBeaconNow(WorkerEntry w)
@@ -396,7 +396,7 @@ namespace IngameScript
 
             Vector3D linVel = Vector3D.Zero;
             double angSpeed = 0;
-            if (_blocks.Controller != null && !_blocks.Controller.Closed)
+            if (_blocks.Controller != null && !_blocks.Controller.Cls())
             {
                 MyShipVelocities v = _blocks.Controller.GetShipVelocities();
                 linVel = v.LinearVelocity;
@@ -411,7 +411,7 @@ namespace IngameScript
             _blocks.ComputeMotherBounds(Me.CubeGrid, out motherCenter, out halfExt, out motherRadius);
             double clearDist = AmsProtocol.ComputeClearApproachDist(Me.CubeGrid, motherCenter, halfExt, dockPos, approachFwd, _cfg.MotherClearanceMargin);
 
-            int ready = (w.DockCleared && conn.IsWorking && !conn.ThrowOut && conn.Status != MyShipConnectorStatus.Connected) ? 1 : 0;
+            int ready = (w.DockCleared && conn.IsWorking && !conn.ThrowOut && conn.NotConn()) ? 1 : 0;
             int seq = _tx.NextSeq();
             string payload = AmsProtocol.EncodeDockBcn(
                 seq,
@@ -425,7 +425,7 @@ namespace IngameScript
                 motherRadius,
                 clearDist,
                 Me.CubeGrid.EntityId,
-                Me.CubeGrid.WorldMatrix,
+                Me.CubeGrid.Wm(),
                 halfExt);
 
             _tx.EnqueueUnicast("BCN_" + w.WorkerPbId, w.WorkerPbId, _cfg.ChannelTag, payload, _cfg.TxTicks);

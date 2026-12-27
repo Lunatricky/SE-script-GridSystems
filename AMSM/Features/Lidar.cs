@@ -24,7 +24,7 @@ namespace IngameScript
         public void TickCharge(MotherBlocks blocks, MotherSettings cfg)
         {
             IMyCameraBlock cam = blocks.LidarCamera;
-            if (cam == null || cam.Closed) return;
+            if (cam == null || cam.Cls()) return;
             bool want = cam.AvailableScanRange < ChargeCap(cfg);
             if (cam.EnableRaycast != want) cam.EnableRaycast = want;
         }
@@ -32,7 +32,7 @@ namespace IngameScript
         public bool Scan(MotherBlocks blocks, MotherSettings cfg, double rangeOverride)
         {
             IMyCameraBlock cam = blocks.LidarCamera;
-            if (cam == null || cam.Closed || !cam.IsWorking)
+            if (cam == null || cam.Cls() || !cam.IsWorking)
             {
                 LastScanStatus = "No working LIDAR camera";
                 return false;
@@ -62,7 +62,7 @@ namespace IngameScript
                 return false;
             }
 
-            Vector3D camPos = cam.GetPosition();
+            Vector3D camPos = cam.Pos();
             Vector3D hit = h.HitPosition.Value;
             Vector3D delta = hit - camPos;
             double dist = delta.Length();
@@ -78,8 +78,8 @@ namespace IngameScript
             SurfaceDistance = dist;
             DigDir = delta / dist;
             IMyShipController ctrl = blocks.Controller;
-            Vector3D up = (ctrl != null && !ctrl.Closed) ? ctrl.WorldMatrix.Up : cam.WorldMatrix.Up;
-            ScanUp = up.LengthSquared() > 0.01 ? Vector3D.Normalize(up) : Vector3D.Up;
+            Vector3D up = (ctrl != null && !ctrl.Cls()) ? ctrl.Wm().Up : cam.Wm().Up;
+            ScanUp = up.Lsq() > 0.01 ? Mx.Nrm(up) : Vector3D.Up;
             HitLabel = DetectedTypeLabel(h.Type);
             LastScanStatus = "Hit " + HitLabel + " @ " + dist.ToString("0.0") + "m";
             return true;
@@ -97,18 +97,18 @@ namespace IngameScript
         public void Serialize(StringBuilder sb)
         {
             if (!HasTarget) return;
-            sb.Append("T|")
-              .Append(AmsProtocol.FmtD(HitPos.X)).Append('|')
-              .Append(AmsProtocol.FmtD(HitPos.Y)).Append('|')
-              .Append(AmsProtocol.FmtD(HitPos.Z)).Append('|')
-              .Append(AmsProtocol.FmtD(DigDir.X)).Append('|')
-              .Append(AmsProtocol.FmtD(DigDir.Y)).Append('|')
-              .Append(AmsProtocol.FmtD(DigDir.Z)).Append('|')
-              .Append(AmsProtocol.FmtD(SurfaceDistance)).Append('|')
-              .Append(HitLabel).Append('|')
-              .Append(AmsProtocol.FmtD(ScanUp.X)).Append('|')
-              .Append(AmsProtocol.FmtD(ScanUp.Y)).Append('|')
-              .Append(AmsProtocol.FmtD(ScanUp.Z)).Append('\n');
+            sb.Ap("T|")
+              .Ap(AmsProtocol.FmtD(HitPos.X)).Ap('|')
+              .Ap(AmsProtocol.FmtD(HitPos.Y)).Ap('|')
+              .Ap(AmsProtocol.FmtD(HitPos.Z)).Ap('|')
+              .Ap(AmsProtocol.FmtD(DigDir.X)).Ap('|')
+              .Ap(AmsProtocol.FmtD(DigDir.Y)).Ap('|')
+              .Ap(AmsProtocol.FmtD(DigDir.Z)).Ap('|')
+              .Ap(AmsProtocol.FmtD(SurfaceDistance)).Ap('|')
+              .Ap(HitLabel).Ap('|')
+              .Ap(AmsProtocol.FmtD(ScanUp.X)).Ap('|')
+              .Ap(AmsProtocol.FmtD(ScanUp.Y)).Ap('|')
+              .Ap(AmsProtocol.FmtD(ScanUp.Z)).Ap('\n');
         }
 
         public void DeserializeLine(string line)
@@ -126,7 +126,7 @@ namespace IngameScript
 
             HitPos = new Vector3D(hx, hy, hz);
             DigDir = new Vector3D(dx, dy, dz);
-            if (DigDir.LengthSquared() < 0.01) return;
+            if (DigDir.Lsq() < 0.01) return;
             DigDir.Normalize();
             SurfaceDistance = sd;
             HitLabel = p[8];
@@ -135,7 +135,7 @@ namespace IngameScript
             if (p.Length >= 12 && AmsProtocol.TryParseDouble(p[9], out ux) && AmsProtocol.TryParseDouble(p[10], out uy) && AmsProtocol.TryParseDouble(p[11], out uz))
             {
                 Vector3D su = new Vector3D(ux, uy, uz);
-                if (su.LengthSquared() > 0.01) ScanUp = Vector3D.Normalize(su);
+                if (su.Lsq() > 0.01) ScanUp = Mx.Nrm(su);
             }
             HasTarget = true;
             LastScanStatus = "Restored " + HitLabel + " @ " + sd.ToString("0.0") + "m";

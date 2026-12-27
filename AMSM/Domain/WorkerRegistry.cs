@@ -75,7 +75,7 @@ namespace IngameScript
 
         public WorkerEntry GetOrAdd(long workerPbId)
         {
-            for (int i = 0; i < Workers.Count; i++)
+            for (int i = 0; i < Workers.Cnt(); i++)
             {
                 if (Workers[i].WorkerPbId == workerPbId)
                     return Workers[i];
@@ -88,7 +88,7 @@ namespace IngameScript
 
         public WorkerEntry FindByPb(long workerPbId)
         {
-            for (int i = 0; i < Workers.Count; i++)
+            for (int i = 0; i < Workers.Cnt(); i++)
                 if (Workers[i].WorkerPbId == workerPbId) return Workers[i];
             return null;
         }
@@ -96,7 +96,7 @@ namespace IngameScript
         public bool Remove(long workerPbId)
         {
             if (workerPbId == 0) return false;
-            for (int i = Workers.Count - 1; i >= 0; i--)
+            for (int i = Workers.Cnt() - 1; i >= 0; i--)
             {
                 if (Workers[i].WorkerPbId != workerPbId) continue;
                 Workers.RemoveAt(i);
@@ -107,7 +107,7 @@ namespace IngameScript
 
         public bool AnyActiveOrReturning()
         {
-            for (int i = 0; i < Workers.Count; i++)
+            for (int i = 0; i < Workers.Cnt(); i++)
             {
                 int s = Workers[i].StateCode;
                 if (Workers[i].WantsBeacon || AmsProtocol.IsAirborneState(s))
@@ -121,7 +121,7 @@ namespace IngameScript
         // e.g. a persisted entry left behind after the worker PB was replaced/re-pasted.
         public void Dedupe(WorkerEntry live, int nowTick)
         {
-            for (int i = Workers.Count - 1; i >= 0; i--)
+            for (int i = Workers.Cnt() - 1; i >= 0; i--)
             {
                 WorkerEntry o = Workers[i];
                 if (o == live) continue;
@@ -152,28 +152,28 @@ namespace IngameScript
 
         public void Serialize(StringBuilder sb)
         {
-            for (int i = 0; i < Workers.Count; i++)
+            for (int i = 0; i < Workers.Cnt(); i++)
             {
                 WorkerEntry w = Workers[i];
-                sb.Append("W|")
-                  .Append(w.WorkerPbId).Append('|')
-                  .Append(w.WorkerGridId).Append('|')
-                  .Append(w.MotherConnId).Append('|')
-                  .Append(AmsProtocol.SanitizeName(w.Name)).Append('|')
-                  .Append(w.HasDockFrame ? 1 : 0).Append('|')
-                  .Append(w.LocalApproachAxis).Append('|')
-                  .Append(AmsProtocol.FmtD(w.LocalOffX)).Append('|')
-                  .Append(AmsProtocol.FmtD(w.LocalOffY)).Append('|')
-                  .Append(AmsProtocol.FmtD(w.LocalOffZ)).Append('|')
-                  .Append(w.HoverSlot).Append('|')
-                  .Append(AmsProtocol.FmtD(w.SpacingX)).Append('|')
-                  .Append(AmsProtocol.FmtD(w.SpacingY)).Append('|')
-                  .Append(w.HexHead ? 1 : 0).Append('|')
-                  .Append(AmsProtocol.FmtD(w.HoverClearance)).Append('|')
-                  .Append(AmsProtocol.FmtD(w.ReportedRadius)).Append('|')
-                  .Append(w.HasHead ? 1 : 0).Append('|')
-                  .Append(AmsProtocol.FmtD(w.HullW)).Append('|')
-                  .Append(AmsProtocol.FmtD(w.HullH)).Append('\n');
+                sb.Ap("W|")
+                  .Ap(w.WorkerPbId).Ap('|')
+                  .Ap(w.WorkerGridId).Ap('|')
+                  .Ap(w.MotherConnId).Ap('|')
+                  .Ap(AmsProtocol.SanitizeName(w.Name)).Ap('|')
+                  .Ap(w.HasDockFrame ? 1 : 0).Ap('|')
+                  .Ap(w.LocalApproachAxis).Ap('|')
+                  .Ap(AmsProtocol.FmtD(w.LocalOffX)).Ap('|')
+                  .Ap(AmsProtocol.FmtD(w.LocalOffY)).Ap('|')
+                  .Ap(AmsProtocol.FmtD(w.LocalOffZ)).Ap('|')
+                  .Ap(w.HoverSlot).Ap('|')
+                  .Ap(AmsProtocol.FmtD(w.SpacingX)).Ap('|')
+                  .Ap(AmsProtocol.FmtD(w.SpacingY)).Ap('|')
+                  .Ap(w.HexHead ? 1 : 0).Ap('|')
+                  .Ap(AmsProtocol.FmtD(w.HoverClearance)).Ap('|')
+                  .Ap(AmsProtocol.FmtD(w.ReportedRadius)).Ap('|')
+                  .Ap(w.HasHead ? 1 : 0).Ap('|')
+                  .Ap(AmsProtocol.FmtD(w.HullW)).Ap('|')
+                  .Ap(AmsProtocol.FmtD(w.HullH)).Ap('\n');
             }
         }
 
@@ -190,7 +190,7 @@ namespace IngameScript
             w.WorkerGridId = gridId;
             w.MotherConnId = connId;
             w.Name = p[4];
-            for (int i = Workers.Count - 1; i >= 0; i--)
+            for (int i = Workers.Cnt() - 1; i >= 0; i--)
                 if (Workers[i] != w && gridId != 0 && Workers[i].WorkerGridId == gridId) Workers.RemoveAt(i);
             if (p.Length >= 10)
             {

@@ -25,20 +25,20 @@ namespace IngameScript
             double bestStop = 0;
             double bestClose = 0;
 
-            if (_blocks.Controller != null && !_blocks.Controller.Closed)
+            if (_blocks.Controller != null && !_blocks.Controller.Cls())
             {
                 Vector3D mVel = _blocks.Controller.GetShipVelocities().LinearVelocity;
                 Vector3D mCenter, mHalf;
                 double mRad;
                 _blocks.ComputeMotherBounds(Me.CubeGrid, out mCenter, out mHalf, out mRad);
-                MatrixD mWm = Me.CubeGrid.WorldMatrix;
-                MatrixD ctrlWm = _blocks.Controller.WorldMatrix;
+                MatrixD mWm = Me.CubeGrid.Wm();
+                MatrixD ctrlWm = _blocks.Controller.Wm();
 
                 MyShipMass sm = _blocks.Controller.CalculateShipMass();
                 double mass = sm.PhysicalMass > 1.0 ? sm.PhysicalMass : (sm.TotalMass > 1.0 ? sm.TotalMass : 10000.0);
                 bool summedThrust = false;
 
-                for (int i = 0; i < _registry.Workers.Count; i++)
+                for (int i = 0; i < _registry.Workers.Cnt(); i++)
                 {
                     WorkerEntry w = _registry.Workers[i];
                     if (!AmsProtocol.IsAirborneState(w.StateCode)) continue;
@@ -55,14 +55,14 @@ namespace IngameScript
                     if (centerDist < 0.1) continue;
 
                     Vector3D relVel = mVel - w.Vel;
-                    double relSpdSq = relVel.LengthSquared();
+                    double relSpdSq = relVel.Lsq();
                     if (relSpdSq < 4.0) continue; // < 2 m/s relative speed
 
-                    double vClose = Vector3D.Dot(relVel, relPos) / centerDist;
+                    double vClose = Mx.Dot(relVel, relPos) / centerDist;
                     if (vClose <= 2.0) continue;
 
                     // Closest point of approach check: only warn if closing corridor actually threatens worker
-                    double tCpa = Vector3D.Dot(relPos, relVel) / relSpdSq;
+                    double tCpa = Mx.Dot(relPos, relVel) / relSpdSq;
                     if (tCpa <= 0.0) continue;
                     Vector3D cpaPos = wPos - relVel * tCpa;
                     double cpaClearance = DistanceToObb(cpaPos, mCenter, mWm, mHalf);
@@ -77,7 +77,7 @@ namespace IngameScript
                     Vector3D brakeDir = -(relVel / Math.Sqrt(relSpdSq));
                     double aMother = ComputeMotherBrakeAccel(ctrlWm, mass, brakeDir);
                     double stopDist = (vClose * vClose) / (2.0 * aMother);
-                    double dist = Math.Max(0.0, DistanceToObb(wPos, mCenter, mWm, mHalf) - wRad);
+                    double dist = Mx.Max(0.0, DistanceToObb(wPos, mCenter, mWm, mHalf) - wRad);
 
                     int level = 0;
                     if (dist < 2.0 * stopDist)
@@ -110,16 +110,16 @@ namespace IngameScript
 
         void UpdateWarningSounds(int prevLevel, int curLevel)
         {
-            if (_blocks.SoundBlocks.Count == 0) return;
+            if (_blocks.SoundBlocks.Cnt() == 0) return;
 
             if (curLevel == 0)
             {
                 if (prevLevel > 0)
                 {
-                    for (int i = 0; i < _blocks.SoundBlocks.Count; i++)
+                    for (int i = 0; i < _blocks.SoundBlocks.Cnt(); i++)
                     {
                         IMySoundBlock sb = _blocks.SoundBlocks[i];
-                        if (sb != null && !sb.Closed) sb.Stop();
+                        if (sb != null && !sb.Cls()) sb.Stop();
                     }
                 }
                 return;
@@ -128,10 +128,10 @@ namespace IngameScript
             if (curLevel > prevLevel || (_tick - _lastSoundPlayTick) >= 180)
             {
                 _lastSoundPlayTick = _tick;
-                for (int i = 0; i < _blocks.SoundBlocks.Count; i++)
+                for (int i = 0; i < _blocks.SoundBlocks.Cnt(); i++)
                 {
                     IMySoundBlock sb = _blocks.SoundBlocks[i];
-                    if (sb != null && !sb.Closed && sb.IsFunctional)
+                    if (sb != null && !sb.Cls() && sb.IsFunctional)
                         sb.Play();
                 }
             }
@@ -141,17 +141,17 @@ namespace IngameScript
         {
             double[] ax = _blocks.AxisForce;
             for (int i = 0; i < 6; i++) ax[i] = 0;
-            for (int i = 0; i < _blocks.Thrusters.Count; i++)
+            for (int i = 0; i < _blocks.Thrusters.Cnt(); i++)
             {
                 IMyThrust t = _blocks.Thrusters[i];
-                if (t == null || t.Closed || !t.IsWorking) continue;
+                if (t == null || t.Cls() || !t.IsWorking) continue;
                 double f = t.MaxEffectiveThrust;
                 if (f <= 0) continue;
-                Vector3D push = -t.WorldMatrix.Forward;
-                double r = Vector3D.Dot(push, refMat.Right);
-                double u = Vector3D.Dot(push, refMat.Up);
-                double b = Vector3D.Dot(push, refMat.Backward);
-                double ar = Math.Abs(r), au = Math.Abs(u), ab = Math.Abs(b);
+                Vector3D push = -t.Wm().Forward;
+                double r = Mx.Dot(push, refMat.Right);
+                double u = Mx.Dot(push, refMat.Up);
+                double b = Mx.Dot(push, refMat.Backward);
+                double ar = Mx.Abs(r), au = Mx.Abs(u), ab = Mx.Abs(b);
                 if (ar >= au && ar >= ab) ax[r > 0 ? 0 : 1] += f;
                 else if (au >= ar && au >= ab) ax[u > 0 ? 2 : 3] += f;
                 else ax[b > 0 ? 4 : 5] += f;
@@ -161,9 +161,9 @@ namespace IngameScript
         double ComputeMotherBrakeAccel(MatrixD refMat, double mass, Vector3D brakeDir)
         {
             double[] ax = _blocks.AxisForce;
-            double dr = Vector3D.Dot(brakeDir, refMat.Right);
-            double du = Vector3D.Dot(brakeDir, refMat.Up);
-            double db = Vector3D.Dot(brakeDir, refMat.Backward);
+            double dr = Mx.Dot(brakeDir, refMat.Right);
+            double du = Mx.Dot(brakeDir, refMat.Up);
+            double db = Mx.Dot(brakeDir, refMat.Backward);
 
             double force = 0;
             if (dr > 0) force += dr * ax[0]; else if (dr < 0) force += (-dr) * ax[1];
@@ -179,12 +179,12 @@ namespace IngameScript
         static double DistanceToObb(Vector3D pos, Vector3D center, MatrixD wm, Vector3D half)
         {
             Vector3D d = pos - center;
-            double lx = Math.Abs(Vector3D.Dot(d, wm.Right));
-            double ly = Math.Abs(Vector3D.Dot(d, wm.Up));
-            double lz = Math.Abs(Vector3D.Dot(d, wm.Backward));
-            double dx = Math.Max(0.0, lx - half.X);
-            double dy = Math.Max(0.0, ly - half.Y);
-            double dz = Math.Max(0.0, lz - half.Z);
+            double lx = Mx.Abs(Mx.Dot(d, wm.Right));
+            double ly = Mx.Abs(Mx.Dot(d, wm.Up));
+            double lz = Mx.Abs(Mx.Dot(d, wm.Backward));
+            double dx = Mx.Max(0.0, lx - half.X);
+            double dy = Mx.Max(0.0, ly - half.Y);
+            double dz = Mx.Max(0.0, lz - half.Z);
             return Math.Sqrt(dx * dx + dy * dy + dz * dz);
         }
     }

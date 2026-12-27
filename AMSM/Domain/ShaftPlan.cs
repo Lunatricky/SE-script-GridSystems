@@ -40,14 +40,14 @@ namespace IngameScript
         public double MaxOreEnd = -9999.0;
         public int NextIndex = 1;
 
-        public int VisitedCount { get { return _visited.Count; } }
-        public int OpenCount { get { return _frontier.Count + _assigned.Count; } }
-        public bool HasFrame { get { return DigDir.LengthSquared() > 0.5; } }
+        public int VisitedCount { get { return _visited.Cnt(); } }
+        public int OpenCount { get { return _frontier.Cnt() + _assigned.Cnt(); } }
+        public bool HasFrame { get { return DigDir.Lsq() > 0.5; } }
 
         // Shaft mouth in world space. Same axes as the worker vein planner.
         public Vector3D CellWorld(int q, int r)
         {
-            if (DigDir.LengthSquared() < 0.25)
+            if (DigDir.Lsq() < 0.25)
                 return Origin;
             double x;
             double y;
@@ -61,27 +61,27 @@ namespace IngameScript
                 x = SpacingX * q;
                 y = SpacingY * r;
             }
-            Vector3D dig = Vector3D.Normalize(DigDir);
+            Vector3D dig = Mx.Nrm(DigDir);
             Vector3D up = UpHint;
-            if (up.LengthSquared() > 1e-4)
+            if (up.Lsq() > 1e-4)
             {
-                Vector3D proj = up - dig * Vector3D.Dot(up, dig);
-                if (proj.LengthSquared() > 1e-4)
+                Vector3D proj = up - dig * Mx.Dot(up, dig);
+                if (proj.Lsq() > 1e-4)
                 {
-                    Vector3D upAxis = Vector3D.Normalize(proj);
-                    Vector3D rightAxis = Vector3D.Normalize(Vector3D.Cross(dig, upAxis));
+                    Vector3D upAxis = Mx.Nrm(proj);
+                    Vector3D rightAxis = Mx.Nrm(Mx.Crs(dig, upAxis));
                     return Origin + rightAxis * x + upAxis * y;
                 }
             }
-            Vector3D upRef = Math.Abs(Vector3D.Dot(dig, Vector3D.Up)) < 0.9 ? Vector3D.Up : Vector3D.Right;
-            Vector3D right = Vector3D.Normalize(Vector3D.Cross(dig, upRef));
-            Vector3D fallbackUp = Vector3D.Normalize(Vector3D.Cross(right, dig));
+            Vector3D upRef = Mx.Abs(Mx.Dot(dig, Vector3D.Up)) < 0.9 ? Vector3D.Up : Vector3D.Right;
+            Vector3D right = Mx.Nrm(Mx.Crs(dig, upRef));
+            Vector3D fallbackUp = Mx.Nrm(Mx.Crs(right, dig));
             return Origin + right * x + fallbackUp * y;
         }
 
         public bool HasOpenWork()
         {
-            return _frontier.Count > 0 || _assigned.Count > 0;
+            return _frontier.Cnt() > 0 || _assigned.Cnt() > 0;
         }
 
         public void Clear()
@@ -110,9 +110,9 @@ namespace IngameScript
 
         public bool SameTarget(Vector3D hit, Vector3D digDir)
         {
-            if (!HasFrame || digDir.LengthSquared() < 0.01) return false;
-            Vector3D nd = Vector3D.Normalize(digDir);
-            return Vector3D.DistanceSquared(Origin, hit) <= 4.0 && Vector3D.Dot(DigDir, nd) > 0.999;
+            if (!HasFrame || digDir.Lsq() < 0.01) return false;
+            Vector3D nd = Mx.Nrm(digDir);
+            return Vector3D.DistanceSquared(Origin, hit) <= 4.0 && Mx.Dot(DigDir, nd) > 0.999;
         }
 
         public void Begin(int jobId, Vector3D hit, Vector3D digDir, Vector3D upHint, double spacingX, double spacingY, bool hex, double standoff, double maxDepth)
@@ -123,8 +123,8 @@ namespace IngameScript
             Active = true;
             JobId = jobId;
             Origin = hit;
-            DigDir = Vector3D.Normalize(digDir);
-            UpHint = upHint.LengthSquared() > 1e-4 ? Vector3D.Normalize(upHint) : Vector3D.Zero;
+            DigDir = Mx.Nrm(digDir);
+            UpHint = upHint.Lsq() > 1e-4 ? Mx.Nrm(upHint) : Vector3D.Zero;
             SpacingX = spacingX > 1.5 ? spacingX : 3.2;
             SpacingY = spacingY > 1.5 ? spacingY : 3.2;
             Hex = hex;
@@ -143,7 +143,7 @@ namespace IngameScript
             r = 0;
             index = 0;
             if (workerId == 0) return false;
-            for (int i = 0; i < _assigned.Count; i++)
+            for (int i = 0; i < _assigned.Cnt(); i++)
             {
                 if (_assigned[i].Owner != workerId) continue;
                 q = _assigned[i].Q;
@@ -169,7 +169,7 @@ namespace IngameScript
             }
         }
 
-        public int FrontierCount { get { return _frontier.Count; } }
+        public int FrontierCount { get { return _frontier.Cnt(); } }
 
         public void GetFrontierCell(int i, out int q, out int r)
         {
@@ -177,7 +177,7 @@ namespace IngameScript
             r = _frontier[i].R;
         }
 
-        public int AssignedCount { get { return _assigned.Count; } }
+        public int AssignedCount { get { return _assigned.Cnt(); } }
 
         public void GetAssignedCell(int i, out int q, out int r, out long owner)
         {
@@ -198,7 +198,7 @@ namespace IngameScript
         {
             best = -1;
             int bestScore = int.MaxValue;
-            for (int i = 0; i < _frontier.Count; i++)
+            for (int i = 0; i < _frontier.Cnt(); i++)
             {
                 if (allowed != null && (i >= allowed.Length || !allowed[i])) continue;
                 Cell c = _frontier[i];
@@ -223,7 +223,7 @@ namespace IngameScript
             q = 0;
             r = 0;
             index = 0;
-            if (!Active || workerId == 0 || _frontier.Count == 0) return false;
+            if (!Active || workerId == 0 || _frontier.Cnt() == 0) return false;
             if (TryGetOwner(workerId, out q, out r, out index)) return true;
 
             int best;
@@ -277,7 +277,7 @@ namespace IngameScript
             {
                 for (int r = -ring; r <= ring; r++)
                 {
-                    if (Math.Max(Math.Abs(q), Math.Abs(r)) != ring) continue;
+                    if (Mx.Max(Mx.Abs(q), Mx.Abs(r)) != ring) continue;
                     SeedCell(q, r);
                 }
             }
@@ -301,7 +301,7 @@ namespace IngameScript
                 return;
             }
 
-            for (int i = _assigned.Count - 1; i >= 0; i--)
+            for (int i = _assigned.Cnt() - 1; i >= 0; i--)
             {
                 if (_assigned[i].Q == q && _assigned[i].R == r)
                 {
@@ -363,21 +363,21 @@ namespace IngameScript
 
         bool IsVisited(int q, int r)
         {
-            for (int i = 0; i < _visited.Count; i++)
+            for (int i = 0; i < _visited.Cnt(); i++)
                 if (_visited[i].Q == q && _visited[i].R == r) return true;
             return false;
         }
 
         bool IsAssigned(int q, int r)
         {
-            for (int i = 0; i < _assigned.Count; i++)
+            for (int i = 0; i < _assigned.Cnt(); i++)
                 if (_assigned[i].Q == q && _assigned[i].R == r) return true;
             return false;
         }
 
         bool IsFrontier(int q, int r)
         {
-            for (int i = 0; i < _frontier.Count; i++)
+            for (int i = 0; i < _frontier.Cnt(); i++)
                 if (_frontier[i].Q == q && _frontier[i].R == r) return true;
             return false;
         }
@@ -387,51 +387,51 @@ namespace IngameScript
             if (Hex)
             {
                 int s = -q - r;
-                return Math.Max(Math.Abs(q), Math.Max(Math.Abs(r), Math.Abs(s)));
+                return Mx.Max(Mx.Abs(q), Mx.Max(Mx.Abs(r), Mx.Abs(s)));
             }
-            return Math.Max(Math.Abs(q), Math.Abs(r));
+            return Mx.Max(Mx.Abs(q), Mx.Abs(r));
         }
 
         public void Serialize(StringBuilder sb)
         {
             if (!HasFrame && !Active) return;
-            sb.Append("P|").Append(Active ? 1 : 0).Append('|').Append(JobId).Append('|')
-              .Append(AmsProtocol.FmtD(Origin.X)).Append('|').Append(AmsProtocol.FmtD(Origin.Y)).Append('|').Append(AmsProtocol.FmtD(Origin.Z)).Append('|')
-              .Append(DigDir.X.ToString("0.#####")).Append('|').Append(DigDir.Y.ToString("0.#####")).Append('|').Append(DigDir.Z.ToString("0.#####")).Append('|')
-              .Append(AmsProtocol.FmtD(SpacingX)).Append('|').Append(AmsProtocol.FmtD(SpacingY)).Append('|').Append(Hex ? 1 : 0).Append('|')
-              .Append(AmsProtocol.FmtD(Standoff)).Append('|').Append(AmsProtocol.FmtD(MaxDepth)).Append('|')
-              .Append(AmsProtocol.FmtD(SafeStandoff)).Append('|')
-              .Append(AmsProtocol.FmtD(MinOreStart)).Append('|').Append(AmsProtocol.FmtD(MaxOreEnd)).Append('|')
-              .Append(NextIndex).Append('|')
-              .Append(AmsProtocol.FmtD(UpHint.X)).Append('|').Append(AmsProtocol.FmtD(UpHint.Y)).Append('|').Append(AmsProtocol.FmtD(UpHint.Z))
-              .Append('\n');
-            sb.Append("F|");
+            sb.Ap("P|").Ap(Active ? 1 : 0).Ap('|').Ap(JobId).Ap('|')
+              .Ap(AmsProtocol.FmtD(Origin.X)).Ap('|').Ap(AmsProtocol.FmtD(Origin.Y)).Ap('|').Ap(AmsProtocol.FmtD(Origin.Z)).Ap('|')
+              .Ap(DigDir.X.ToString("0.#####")).Ap('|').Ap(DigDir.Y.ToString("0.#####")).Ap('|').Ap(DigDir.Z.ToString("0.#####")).Ap('|')
+              .Ap(AmsProtocol.FmtD(SpacingX)).Ap('|').Ap(AmsProtocol.FmtD(SpacingY)).Ap('|').Ap(Hex ? 1 : 0).Ap('|')
+              .Ap(AmsProtocol.FmtD(Standoff)).Ap('|').Ap(AmsProtocol.FmtD(MaxDepth)).Ap('|')
+              .Ap(AmsProtocol.FmtD(SafeStandoff)).Ap('|')
+              .Ap(AmsProtocol.FmtD(MinOreStart)).Ap('|').Ap(AmsProtocol.FmtD(MaxOreEnd)).Ap('|')
+              .Ap(NextIndex).Ap('|')
+              .Ap(AmsProtocol.FmtD(UpHint.X)).Ap('|').Ap(AmsProtocol.FmtD(UpHint.Y)).Ap('|').Ap(AmsProtocol.FmtD(UpHint.Z))
+              .Ap('\n');
+            sb.Ap("F|");
             AppendQr(sb, _frontier);
-            sb.Append('\n');
-            sb.Append("A|");
-            for (int i = 0; i < _assigned.Count; i++)
+            sb.Ap('\n');
+            sb.Ap("A|");
+            for (int i = 0; i < _assigned.Cnt(); i++)
             {
-                if (i > 0) sb.Append(';');
-                sb.Append(_assigned[i].Q).Append(',').Append(_assigned[i].R).Append(',').Append(_assigned[i].Owner).Append(',').Append(_assigned[i].Index);
+                if (i > 0) sb.Ap(';');
+                sb.Ap(_assigned[i].Q).Ap(',').Ap(_assigned[i].R).Ap(',').Ap(_assigned[i].Owner).Ap(',').Ap(_assigned[i].Index);
             }
-            sb.Append('\n');
-            sb.Append("U|");
+            sb.Ap('\n');
+            sb.Ap("U|");
             AppendQr(sb, _visited);
-            sb.Append('\n');
+            sb.Ap('\n');
         }
 
         static void AppendQr(StringBuilder sb, List<Cell> list)
         {
-            for (int i = 0; i < list.Count; i++)
+            for (int i = 0; i < list.Cnt(); i++)
             {
-                if (i > 0) sb.Append(';');
-                sb.Append(list[i].Q).Append(',').Append(list[i].R);
+                if (i > 0) sb.Ap(';');
+                sb.Ap(list[i].Q).Ap(',').Ap(list[i].R);
             }
         }
 
         public void DeserializeLine(string line)
         {
-            if (string.IsNullOrEmpty(line)) return;
+            if (Mx.IsE(line)) return;
             if (line.StartsWith("P|"))
             {
                 ReadHeader(line);
@@ -480,11 +480,11 @@ namespace IngameScript
             if (!AmsProtocol.TryParseDouble(p[16], out maxOre)) return;
             if (!AmsProtocol.TryParseInt(p[17], out nextIdx)) return;
             Vector3D dir = new Vector3D(dx, dy, dz);
-            if (dir.LengthSquared() < 0.01) return;
+            if (dir.Lsq() < 0.01) return;
             Active = active != 0;
             JobId = jobId;
             Origin = new Vector3D(ox, oy, oz);
-            DigDir = Vector3D.Normalize(dir);
+            DigDir = Mx.Nrm(dir);
             SpacingX = sx > 1.5 ? sx : 3.2;
             SpacingY = sy > 1.5 ? sy : 3.2;
             Hex = hex != 0;
@@ -508,7 +508,7 @@ namespace IngameScript
 
         static void ParseQr(string s, List<Cell> dst)
         {
-            if (string.IsNullOrEmpty(s)) return;
+            if (Mx.IsE(s)) return;
             string[] items = s.Split(';');
             for (int i = 0; i < items.Length; i++)
             {
@@ -528,7 +528,7 @@ namespace IngameScript
 
         void ParseAssigned(string s)
         {
-            if (string.IsNullOrEmpty(s)) return;
+            if (Mx.IsE(s)) return;
             string[] items = s.Split(';');
             for (int i = 0; i < items.Length; i++)
             {

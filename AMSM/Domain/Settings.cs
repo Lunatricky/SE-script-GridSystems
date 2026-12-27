@@ -113,7 +113,7 @@ namespace IngameScript
             _ini.Clear();
             WriteOwned(hasSnap, migrateLegacy);
             if (hasSnap) WriteForeign(migrateLegacy);
-            if (!string.IsNullOrEmpty(endContent)) _ini.EndContent = endContent;
+            if (!Mx.IsE(endContent)) _ini.EndContent = endContent;
 
             string body = _ini.ToString();
             if (body.Length == 0 || body[body.Length - 1] != '\n') body += "\n";
@@ -123,14 +123,14 @@ namespace IngameScript
 
         static bool MentionsOwnedSection(string raw)
         {
-            return raw.IndexOf("[" + LegacySec + "]", StringComparison.OrdinalIgnoreCase) >= 0
-                || raw.IndexOf("[" + SecComms + "]", StringComparison.OrdinalIgnoreCase) >= 0
-                || raw.IndexOf("[" + SecScan + "]", StringComparison.OrdinalIgnoreCase) >= 0
-                || raw.IndexOf("[" + SecDock + "]", StringComparison.OrdinalIgnoreCase) >= 0
-                || raw.IndexOf("[" + SecTags + "]", StringComparison.OrdinalIgnoreCase) >= 0
-                || raw.IndexOf("[" + SecDisplay + "]", StringComparison.OrdinalIgnoreCase) >= 0
-                || raw.IndexOf("[" + SecQuotas + "]", StringComparison.OrdinalIgnoreCase) >= 0
-                || raw.IndexOf("[" + SecCatalog + "]", StringComparison.OrdinalIgnoreCase) >= 0;
+            return raw.IxI("[" + LegacySec + "]") >= 0
+                || raw.IxI("[" + SecComms + "]") >= 0
+                || raw.IxI("[" + SecScan + "]") >= 0
+                || raw.IxI("[" + SecDock + "]") >= 0
+                || raw.IxI("[" + SecTags + "]") >= 0
+                || raw.IxI("[" + SecDisplay + "]") >= 0
+                || raw.IxI("[" + SecQuotas + "]") >= 0
+                || raw.IxI("[" + SecCatalog + "]") >= 0;
         }
 
         void ReadFromParsed(bool migrateLegacy)
@@ -189,15 +189,15 @@ namespace IngameScript
 
         void ReadTagsSection(string sec)
         {
-            if (_ini.ContainsKey(sec, "Reference")) ReferenceTag = _ini.Get(sec, "Reference").ToString("").Trim();
-            if (_ini.ContainsKey(sec, "Camera")) CameraTag = _ini.Get(sec, "Camera").ToString("").Trim();
-            if (_ini.ContainsKey(sec, "Connector")) ConnectorTag = _ini.Get(sec, "Connector").ToString("").Trim();
+            if (_ini.ContainsKey(sec, "Reference")) ReferenceTag = Mx.IniS(_ini, sec, "Reference");
+            if (_ini.ContainsKey(sec, "Camera")) CameraTag = Mx.IniS(_ini, sec, "Camera");
+            if (_ini.ContainsKey(sec, "Connector")) ConnectorTag = Mx.IniS(_ini, sec, "Connector");
             // A blank Connector tag never means "every connector": fall back to the default job tag.
             if (ConnectorTag.Length == 0) ConnectorTag = "[AMS Dock]";
-            if (_ini.ContainsKey(sec, "Lcd")) LcdTag = _ini.Get(sec, "Lcd").ToString("").Trim();
-            if (_ini.ContainsKey(sec, "Sound")) SoundTag = _ini.Get(sec, "Sound").ToString("").Trim();
-            if (_ini.ContainsKey(sec, "Quota")) QuotaTag = _ini.Get(sec, "Quota").ToString("").Trim();
-            if (_ini.ContainsKey(sec, "Emergency")) EmergencyTag = _ini.Get(sec, "Emergency").ToString("").Trim();
+            if (_ini.ContainsKey(sec, "Lcd")) LcdTag = Mx.IniS(_ini, sec, "Lcd");
+            if (_ini.ContainsKey(sec, "Sound")) SoundTag = Mx.IniS(_ini, sec, "Sound");
+            if (_ini.ContainsKey(sec, "Quota")) QuotaTag = Mx.IniS(_ini, sec, "Quota");
+            if (_ini.ContainsKey(sec, "Emergency")) EmergencyTag = Mx.IniS(_ini, sec, "Emergency");
         }
 
         void ReadDisplaySection()
@@ -291,11 +291,11 @@ namespace IngameScript
             _snapVal.Clear();
             _secBuf.Clear();
             _ini.GetSections(_secBuf);
-            for (int s = 0; s < _secBuf.Count; s++)
+            for (int s = 0; s < _secBuf.Cnt(); s++)
             {
                 _keyBuf.Clear();
                 _ini.GetKeys(_secBuf[s], _keyBuf);
-                for (int k = 0; k < _keyBuf.Count; k++)
+                for (int k = 0; k < _keyBuf.Cnt(); k++)
                 {
                     MyIniKey item = _keyBuf[k];
                     _snapSec.Add(item.Section);
@@ -307,10 +307,10 @@ namespace IngameScript
 
         int FindSnap(string section, string key)
         {
-            for (int i = 0; i < _snapKey.Count; i++)
+            for (int i = 0; i < _snapKey.Cnt(); i++)
             {
-                if (string.Equals(_snapSec[i], section, StringComparison.OrdinalIgnoreCase)
-                    && string.Equals(_snapKey[i], key, StringComparison.OrdinalIgnoreCase))
+                if (Mx.EqI(_snapSec[i], section)
+                    && Mx.EqI(_snapKey[i], key))
                     return i;
             }
             return -1;
@@ -333,35 +333,35 @@ namespace IngameScript
 
         static bool IsOwnedSection(string sec)
         {
-            return string.Equals(sec, LegacySec, StringComparison.OrdinalIgnoreCase)
-                || string.Equals(sec, SecComms, StringComparison.OrdinalIgnoreCase)
-                || string.Equals(sec, SecScan, StringComparison.OrdinalIgnoreCase)
-                || string.Equals(sec, SecDock, StringComparison.OrdinalIgnoreCase)
-                || string.Equals(sec, SecTags, StringComparison.OrdinalIgnoreCase)
-                || string.Equals(sec, SecDisplay, StringComparison.OrdinalIgnoreCase)
-                || string.Equals(sec, SecQuotas, StringComparison.OrdinalIgnoreCase)
-                || string.Equals(sec, SecCatalog, StringComparison.OrdinalIgnoreCase)
+            return Mx.EqI(sec, LegacySec)
+                || Mx.EqI(sec, SecComms)
+                || Mx.EqI(sec, SecScan)
+                || Mx.EqI(sec, SecDock)
+                || Mx.EqI(sec, SecTags)
+                || Mx.EqI(sec, SecDisplay)
+                || Mx.EqI(sec, SecQuotas)
+                || Mx.EqI(sec, SecCatalog)
                 || sec.StartsWith(HeaderPrefix, StringComparison.OrdinalIgnoreCase);
         }
 
         static bool IsOwnedLegacyTagKey(string key)
         {
-            return string.Equals(key, "Reference", StringComparison.OrdinalIgnoreCase)
-                || string.Equals(key, "Camera", StringComparison.OrdinalIgnoreCase)
-                || string.Equals(key, "Connector", StringComparison.OrdinalIgnoreCase)
-                || string.Equals(key, "Lcd", StringComparison.OrdinalIgnoreCase)
-                || string.Equals(key, "Sound", StringComparison.OrdinalIgnoreCase)
-                || string.Equals(key, "Emergency", StringComparison.OrdinalIgnoreCase);
+            return Mx.EqI(key, "Reference")
+                || Mx.EqI(key, "Camera")
+                || Mx.EqI(key, "Connector")
+                || Mx.EqI(key, "Lcd")
+                || Mx.EqI(key, "Sound")
+                || Mx.EqI(key, "Emergency");
         }
 
         void WriteForeign(bool migrateLegacy)
         {
-            for (int i = 0; i < _snapKey.Count; i++)
+            for (int i = 0; i < _snapKey.Cnt(); i++)
             {
                 string sec = _snapSec[i];
                 if (IsOwnedSection(sec)) continue;
                 if (migrateLegacy
-                    && string.Equals(sec, LegacyTagSec, StringComparison.OrdinalIgnoreCase)
+                    && Mx.EqI(sec, LegacyTagSec)
                     && IsOwnedLegacyTagKey(_snapKey[i]))
                     continue;
                 _ini.Set(sec, _snapKey[i], _snapVal[i]);

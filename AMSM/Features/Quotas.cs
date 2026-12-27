@@ -106,10 +106,10 @@ namespace IngameScript
             if (GridTerminalSystem == null) return;
             _invBlocks.Clear();
             GridTerminalSystem.GetBlocksOfType<IMyTerminalBlock>(_invBlocks);
-            for (int b = 0; b < _invBlocks.Count; b++)
+            for (int b = 0; b < _invBlocks.Cnt(); b++)
             {
                 IMyTerminalBlock block = _invBlocks[b];
-                if (block == null || block.Closed || block.InventoryCount <= 0 || !block.IsSameConstructAs(Me))
+                if (block == null || block.Cls() || block.InventoryCount <= 0 || !block.IsSameConstructAs(Me))
                     continue;
                 int n = block.InventoryCount;
                 for (int k = 0; k < n; k++)
@@ -118,7 +118,7 @@ namespace IngameScript
                     if (inv == null) continue;
                     _invItems.Clear();
                     inv.GetItems(_invItems);
-                    for (int t = 0; t < _invItems.Count; t++)
+                    for (int t = 0; t < _invItems.Cnt(); t++)
                     {
                         MyItemType type = _invItems[t].Type;
                         int idx = AmsProtocol.OreIndex(type.SubtypeId.ToString());
@@ -257,7 +257,7 @@ namespace IngameScript
                 return _plan.Origin;
             if (w.HasTelemetry)
                 return w.Pos;
-            return Me.GetPosition();
+            return Me.Pos();
         }
 
         // Returns true when the catalog changed (new cluster or new ore bit in a cluster).
@@ -275,7 +275,7 @@ namespace IngameScript
         {
             int best = -1;
             double bestD = CatalogClusterRadius * CatalogClusterRadius;
-            for (int i = 0; i < _veins.Count; i++)
+            for (int i = 0; i < _veins.Cnt(); i++)
             {
                 VeinMark v = _veins[i];
                 double dx = v.X - x;
@@ -311,7 +311,7 @@ namespace IngameScript
             mark.Z = z;
             mark.Sent = sent;
             _veins.Add(mark);
-            if (_veins.Count > VeinCap)
+            if (_veins.Cnt() > VeinCap)
                 _veins.RemoveAt(0);
             return true;
         }
@@ -358,14 +358,14 @@ namespace IngameScript
 
         void AppendCatalogStorage(StringBuilder sb)
         {
-            sb.Append("O|").Append(_jobOreMask).Append('\n');
-            for (int i = 0; i < _veins.Count; i++)
+            sb.Ap("O|").Ap(_jobOreMask).Ap('\n');
+            for (int i = 0; i < _veins.Cnt(); i++)
             {
                 VeinMark v = _veins[i];
-                sb.Append("G|M|").Append(v.OreMask).Append('|')
-                  .Append(AmsProtocol.FmtD(v.X)).Append('|')
-                  .Append(AmsProtocol.FmtD(v.Y)).Append('|')
-                  .Append(AmsProtocol.FmtD(v.Z)).Append('|').Append(v.Sent ? '1' : '0').Append('\n');
+                sb.Ap("G|M|").Ap(v.OreMask).Ap('|')
+                  .Ap(AmsProtocol.FmtD(v.X)).Ap('|')
+                  .Ap(AmsProtocol.FmtD(v.Y)).Ap('|')
+                  .Ap(AmsProtocol.FmtD(v.Z)).Ap('|').Ap(v.Sent ? '1' : '0').Ap('\n');
             }
         }
 
@@ -386,10 +386,10 @@ namespace IngameScript
         IMyChatBroadcastControllerComponent PickChatBroadcast()
         {
             IMyChatBroadcastControllerComponent chat = null;
-            for (int b = 0; b < _blocks.Broadcasts.Count && chat == null; b++)
+            for (int b = 0; b < _blocks.Broadcasts.Cnt() && chat == null; b++)
             {
                 IMyBroadcastController bc = _blocks.Broadcasts[b];
-                if (bc == null || bc.Closed || !bc.IsWorking) continue;
+                if (bc == null || bc.Cls() || !bc.IsWorking) continue;
                 IMyChatBroadcastControllerComponent c;
                 if (bc.Components.TryGet<IMyChatBroadcastControllerComponent>(out c))
                     chat = c;
@@ -413,7 +413,7 @@ namespace IngameScript
                 // antenna receivers, which can skip the seated player. Local grid delivery reaches
                 // everyone seated on the construct.
                 chat.UseAntenna = false;
-                for (int i = 0; i < _veins.Count; i++)
+                for (int i = 0; i < _veins.Cnt(); i++)
                 {
                     if (mode == -2)
                     {
@@ -438,12 +438,12 @@ namespace IngameScript
         // Catalog menu: index < 0 broadcasts every saved cluster GPS, else just that cluster.
         void BroadcastCatalogGps(int index)
         {
-            if (_veins.Count == 0)
+            if (_veins.Cnt() == 0)
             {
                 _lastAction = "Catalog empty";
                 return;
             }
-            if (index >= _veins.Count) return;
+            if (index >= _veins.Cnt()) return;
             IMyChatBroadcastControllerComponent chat = FindChatBroadcast();
             if (chat == null)
             {
@@ -462,7 +462,7 @@ namespace IngameScript
             if (chat == null) return;
             // Only touch the block when something is waiting to be sent.
             bool pending = false;
-            for (int i = 0; i < _veins.Count; i++)
+            for (int i = 0; i < _veins.Cnt(); i++)
             {
                 if (!_veins[i].Sent) { pending = true; break; }
             }
@@ -493,12 +493,12 @@ namespace IngameScript
         {
             // Own builder: callers append the label into _qsb.
             StringBuilder sb = new StringBuilder(24);
-            sb.Append("AMS");
+            sb.Ap("AMS");
             int mask = _veins[index].OreMask;
             for (int i = 1; i < AmsProtocol.OreCount; i++)
             {
                 if ((mask & (1 << i)) == 0) continue;
-                sb.Append(' ').Append(OreSymbol(i));
+                sb.Ap(' ').Ap(OreSymbol(i));
             }
             return sb.ToString();
         }
@@ -512,37 +512,37 @@ namespace IngameScript
         void AppendGpsCoords(StringBuilder sb, int index)
         {
             VeinMark v = _veins[index];
-            sb.Append(GpsMeter(v.X)).Append(':').Append(GpsMeter(v.Y)).Append(':').Append(GpsMeter(v.Z));
+            sb.Ap(GpsMeter(v.X)).Ap(':').Ap(GpsMeter(v.Y)).Ap(':').Ap(GpsMeter(v.Z));
         }
 
         void AppendGps(StringBuilder sb, int index)
         {
-            sb.Append("GPS:").Append(VeinLabel(index)).Append(':');
+            sb.Ap("GPS:").Ap(VeinLabel(index)).Ap(':');
             AppendGpsCoords(sb, index);
-            sb.Append(':');
+            sb.Ap(':');
         }
 
         // Catalog menu tile value: just the rounded coordinates, so the line stays short and scales up.
         void AppendGpsTileCoords(StringBuilder sb, int index)
         {
             VeinMark v = _veins[index];
-            sb.Append(GpsMeter(v.X)).Append(", ").Append(GpsMeter(v.Y)).Append(", ").Append(GpsMeter(v.Z));
+            sb.Ap(GpsMeter(v.X)).Ap(", ").Ap(GpsMeter(v.Y)).Ap(", ").Ap(GpsMeter(v.Z));
         }
         string BuildQuotaText()
         {
             _qsb.Clear();
             for (int i = 0; i < AmsProtocol.OreCount; i++)
             {
-                _qsb.Append(AmsProtocol.OreName(i)).Append("  ").Append(FormatQty(_have[i])).Append(" / ");
-                if (_cfg.Quota[i] <= 0) _qsb.Append("--");
-                else _qsb.Append(FormatQty(_cfg.Quota[i]));
-                _qsb.Append('\n');
+                _qsb.Ap(AmsProtocol.OreName(i)).Ap("  ").Ap(FormatQty(_have[i])).Ap(" / ");
+                if (_cfg.Quota[i] <= 0) _qsb.Ap("--");
+                else _qsb.Ap(FormatQty(_cfg.Quota[i]));
+                _qsb.Ap('\n');
             }
-            _qsb.Append("Catalog: ").Append(_cfg.Catalog ? "on" : "off").Append('\n');
-            for (int i = 0; i < _veins.Count; i++)
+            _qsb.Ap("Catalog: ").Ap(_cfg.Catalog ? "on" : "off").Ap('\n');
+            for (int i = 0; i < _veins.Cnt(); i++)
             {
                 AppendGps(_qsb, i);
-                _qsb.Append('\n');
+                _qsb.Ap('\n');
             }
             return _qsb.ToString();
         }

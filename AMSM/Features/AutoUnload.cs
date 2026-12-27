@@ -28,7 +28,7 @@ namespace IngameScript
             _lastUnloadTick = _tick;
 
             bool anyDocked = false;
-            for (int i = 0; i < _blocks.Connectors.Count && !anyDocked; i++)
+            for (int i = 0; i < _blocks.Connectors.Cnt() && !anyDocked; i++)
             {
                 IMyShipConnector c = _blocks.Connectors[i];
                 if (IsDockedRegisteredWorker(c)) anyDocked = true;
@@ -44,7 +44,7 @@ namespace IngameScript
 
             int budget = UnloadMaxTransfers;
             bool blocked = false;
-            for (int i = 0; i < _blocks.Connectors.Count; i++)
+            for (int i = 0; i < _blocks.Connectors.Cnt(); i++)
             {
                 IMyShipConnector c = _blocks.Connectors[i];
                 if (!IsDockedRegisteredWorker(c)) continue;
@@ -56,11 +56,11 @@ namespace IngameScript
 
         bool IsDockedRegisteredWorker(IMyShipConnector c)
         {
-            if (c == null || c.Closed || c.Status != MyShipConnectorStatus.Connected) return false;
+            if (c == null || c.Cls() || c.NotConn()) return false;
             IMyShipConnector other = c.OtherConnector;
             if (other == null || other.CubeGrid == null) return false;
             long gridId = other.CubeGrid.EntityId;
-            for (int i = 0; i < _registry.Workers.Count; i++)
+            for (int i = 0; i < _registry.Workers.Cnt(); i++)
             {
                 WorkerEntry w = _registry.Workers[i];
                 if (w.WorkerGridId != 0 && w.WorkerGridId == gridId) return true;
@@ -74,15 +74,15 @@ namespace IngameScript
             _unloadSrc.Clear();
             if (workerConn.HasInventory) _unloadSrc.Add(workerConn);
             IMyCubeGrid grid = workerConn.CubeGrid;
-            for (int i = 0; i < _unloadScan.Count; i++)
+            for (int i = 0; i < _unloadScan.Cnt(); i++)
             {
                 IMyTerminalBlock b = _unloadScan[i];
-                if (b == null || b.Closed || b.CubeGrid != grid || b == workerConn || !b.HasInventory) continue;
+                if (b == null || b.Cls() || b.CubeGrid != grid || b == workerConn || !b.HasInventory) continue;
                 if (b is IMyCargoContainer || b is IMyShipDrill) _unloadSrc.Add(b);
             }
 
             bool blocked = false;
-            for (int s = 0; s < _unloadSrc.Count; s++)
+            for (int s = 0; s < _unloadSrc.Cnt(); s++)
             {
                 IMyInventory src = _unloadSrc[s].GetInventory(0);
                 if (src == null) continue;
@@ -93,17 +93,17 @@ namespace IngameScript
                     _unloadItems.Clear();
                     src.GetItems(_unloadItems);
                     int oreAt = -1;
-                    for (int k = 0; k < _unloadItems.Count; k++)
+                    for (int k = 0; k < _unloadItems.Cnt(); k++)
                     {
                         if (_unloadItems[k].Type.TypeId == "MyObjectBuilder_Ore") { oreAt = k; break; }
                     }
                     if (oreAt < 0) break;
                     MyInventoryItem item = _unloadItems[oreAt];
                     bool moved = false;
-                    for (int d = 0; d < _blocks.MotherCargo.Count && !moved; d++)
+                    for (int d = 0; d < _blocks.MotherCargo.Cnt() && !moved; d++)
                     {
                         IMyCargoContainer box = _blocks.MotherCargo[d];
-                        if (box == null || box.Closed || !box.HasInventory) continue;
+                        if (box == null || box.Cls() || !box.HasInventory) continue;
                         IMyInventory dst = box.GetInventory(0);
                         if (dst == null || dst.CurrentVolume >= dst.MaxVolume) continue;
                         if (!src.IsConnectedTo(dst)) continue;
