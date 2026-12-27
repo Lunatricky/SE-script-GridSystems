@@ -139,28 +139,25 @@ namespace IngameScript
             ReleaseDockSeats();
         }
 
+        // The dock warning uses the shared seat hold: the open menu's hold, a key wait on the same seat, or a new hold.
         void HoldDockSeats()
         {
-            if (dockSeatsHeld || gc.Cockpits.Count <= 1 || !CockpitOccupied())
+            if (dockSeatsHeld || gc.Cockpits.Count <= 1)
                 return;
-            pi.HoldSeat(gc.Controllers);
-            dockSeatsHeld = true;
+            var seat = hold.Active ? hold.Seat : OccupiedSeat();
+            if (seat != null && hold.Begin(seat, gc.Controllers))
+                dockSeatsHeld = true;
         }
 
+        // Leaving the warning is a close path: the hold stays until the seat has no move or roll input.
+        // An open menu still owns the seat and releases it when it closes.
         void ReleaseDockSeats()
         {
             if (!dockSeatsHeld)
                 return;
             dockSeatsHeld = false;
-            // Menu or a key close still owns the seat. Resetting here would thrust up.
-            if (menuToggle || menuSeatHold)
-                return;
-            if (ControlHeld())
-            {
-                BeginSeatHold();
-                return;
-            }
-            pi.ResetControllers(gc.Controllers);
+            if (!menuToggle)
+                hold.End();
         }
 
         // latch false: the dock command found a real hold, so a hand disconnect still exits through the auto check.
@@ -252,43 +249,14 @@ namespace IngameScript
             return null;
         }
 
-        bool PlayerInSeat() { return OccupiedSeat() != null; }
-
-        bool PlayerInCockpit()
-        {
-            for (int i = 0; i < gc.Cockpits.Count; i++)
-            {
-                var seat = gc.Cockpits[i];
-                if (!Hlp.D(seat) && seat.IsUnderControl)
-                    return true;
-            }
-            return false;
-        }
-
+        // The hold ends at once when the menu seat empties or is removed; the menu closes with it.
         void CloseMenuIfSeatEmpty()
         {
-            if (!menuToggle || PlayerInSeat())
-                return;
-            menuHud.ReleaseScreenMarker();
-            menuToggle = false;
-            menuSeatHold = false;
-            seatHoldKeys = 0;
-            pi.ResetControllers(gc.Controllers);
-            gc.ReleaseBorrowed();
-            SaveSnaps();
-            gc.ReloadLCDs();
+            if (menuToggle && !hold.Active)
+                CloseMenu();
         }
 
-        bool CockpitOccupied()
-        {
-            for (int i = 0; i < gc.Controllers.Count; i++)
-            {
-                var seat = gc.Controllers[i];
-                if (!Hlp.D(seat) && seat.IsUnderControl)
-                    return true;
-            }
-            return false;
-        }
+        bool CockpitOccupied() => OccupiedSeat() != null;
 
         void DrawDockWarning()
         {
@@ -361,10 +329,7 @@ namespace IngameScript
             if (gc == null || gc.GridTS == null || ic == null)
                 return;
 
-            string current = ic.DockTriggerTag ?? "", pad = ic.LandingPadTag ?? "";;
-
-            FillConnectorGroup(dockTriggerConnectors, ic.DockTriggerGroup);
-            FillConnectorGroup(landingPadConnectors, ic.LandingPadGroup);
+            FillDockLists();
             gc.GetSameConstructBlocks(constructConnectors, "");
 
             for (int i = 0; i < constructConnectors.Count; i++)
@@ -385,8 +350,7 @@ namespace IngameScript
                 return;
 
             FillGearGroup(dockTriggerGroup, ic.DockTriggerGroup);
-            FillConnectorGroup(dockTriggerConnectors, ic.DockTriggerGroup);
-            FillConnectorGroup(landingPadConnectors, ic.LandingPadGroup);
+            FillDockLists();
             CopyBlockIds(sampleTriggerGearIds, dockTriggerGroup);
             CopyBlockIds(sampleTriggerConnectorIds, dockTriggerConnectors);
             CopyBlockIds(samplePadConnectorIds, landingPadConnectors);
@@ -405,6 +369,13 @@ namespace IngameScript
             CopyBlockIds(lastTriggerGearIds, dockTriggerGroup);
             CopyBlockIds(lastTriggerConnectorIds, dockTriggerConnectors);
             CopyBlockIds(lastPadConnectorIds, landingPadConnectors);
+        }
+
+        // Dock trigger and landing pad connector groups.
+        void FillDockLists()
+        {
+            FillConnectorGroup(dockTriggerConnectors, ic.DockTriggerGroup);
+            FillConnectorGroup(landingPadConnectors, ic.LandingPadGroup);
         }
 
         void FillGearGroup(List<IMyLandingGear> dest, string groupName)
@@ -608,8 +579,7 @@ namespace IngameScript
                 return false;
 
             string trigger = ic.DockTriggerTag ?? "", pad = ic.LandingPadTag ?? "";
-            FillConnectorGroup(dockTriggerConnectors, ic.DockTriggerGroup);
-            FillConnectorGroup(landingPadConnectors, ic.LandingPadGroup);
+            FillDockLists();
             for (int i = 0; i < gc.Connectors.Count; i++)
             {
                 var connector = gc.Connectors[i];
@@ -700,8 +670,7 @@ namespace IngameScript
                 return false;
             bool done = false;
             string trigger = ic.DockTriggerTag ?? "", pad = ic.LandingPadTag ?? "";
-            FillConnectorGroup(dockTriggerConnectors, ic.DockTriggerGroup);
-            FillConnectorGroup(landingPadConnectors, ic.LandingPadGroup);
+            FillDockLists();
             for (int i = 0; i < gc.Connectors.Count; i++)
             {
                 var connector = gc.Connectors[i];

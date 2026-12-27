@@ -3,6 +3,7 @@ using SpaceEngineers.Game.ModAPI.Ingame;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text;
 using VRageMath;
 
 namespace IngameScript
@@ -15,86 +16,38 @@ namespace IngameScript
             inputLock = 0;
         }
 
-        void HoldMenuSeat()
+        // Shared seat hold (Shared/SeatHold.cs): reapplied every tick while the menu is open and during the key wait
+        // after it closes. Menu keys read the held seat.
+        void TickHold()
         {
-            if (!PlayerInSeat())
-                return;
-            pi.HoldSeat(gc.Controllers);
+            hold.Tick(gc.Controllers);
+            if (hold.Active)
+                pi.Use(hold.Seat);
+            if (hold.Changed)
+                SaveSnaps();
         }
 
-        void CloseMenuFromC()
-        {
-            menuHud.ReleaseScreenMarker();
-            menuToggle = false;
-            gc.ReleaseBorrowed();
-            SaveSnaps();
-            gc.ReloadLCDs();
-            BeginSeatHold();
-        }
-
-        void CloseMenuFromSpace()
+        // Every menu close (argument, C, Space, seat left). The hold stays until the menu seat has no move or roll
+        // input. A dock warning on screen keeps the hold until the warning ends.
+        void CloseMenu()
         {
             menuHud.ReleaseScreenMarker();
             menuToggle = false;
             gc.ReleaseBorrowed();
+            if (!dockSeatsHeld)
+                hold.End();
             SaveSnaps();
             gc.ReloadLCDs();
-            BeginSeatHold();
         }
 
+        // Storage: surface snapshots (S| lines) and the seat hold (H| lines).
         void SaveSnaps()
         {
-            if (gc.Snaps != null)
-                Storage = gc.Snaps.Save();
+            var s = new StringBuilder(gc.Snaps.Save());
+            hold.Save(s);
+            hold.Changed = false;
+            Storage = s.ToString();
         }
-
-        // Every key that is down at the close keeps the spare cockpit main. A key pressed later does not.
-        void BeginSeatHold()
-        {
-            int held = ReadHeldKeys();
-            if (held != 0)
-            {
-                menuSeatHold = true;
-                seatHoldKeys = held;
-                HoldMenuSeat();
-                return;
-            }
-
-            menuSeatHold = false;
-            seatHoldKeys = 0;
-            pi.ResetControllers(gc.Controllers);
-        }
-
-        void ReleaseMenuSeatHold()
-        {
-            if (!menuSeatHold)
-                return;
-            if ((ReadHeldKeys() & seatHoldKeys) != 0)
-            {
-                HoldMenuSeat();
-                return;
-            }
-
-            menuSeatHold = false;
-            seatHoldKeys = 0;
-            pi.ResetControllers(gc.Controllers);
-        }
-
-        int ReadHeldKeys()
-        {
-            int keys = 0;
-            if (pi.W()) keys |= 1;
-            if (pi.A()) keys |= 2;
-            if (pi.S()) keys |= 4;
-            if (pi.D()) keys |= 8;
-            if (pi.Q()) keys |= 16;
-            if (pi.E()) keys |= 32;
-            if (pi.C()) keys |= 64;
-            if (pi.Space()) keys |= 128;
-            return keys;
-        }
-
-        bool ControlHeld() => ReadHeldKeys() != 0;
 
         void AbortShipContext(GridContext gc)
         {

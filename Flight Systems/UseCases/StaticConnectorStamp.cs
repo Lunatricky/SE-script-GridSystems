@@ -69,9 +69,7 @@ namespace IngameScript
             int i = 0;
             while (i <= before.Length)
             {
-                int nl = before.IndexOf('\n', i), end = nl < 0 ? before.Length : nl, contentEnd = end;
-                if (contentEnd > i && before[contentEnd - 1] == '\r')
-                    contentEnd--;
+                int nl, contentEnd = LineEnd(before, i, out nl);
                 if (contentEnd > i)
                 {
                     var line = before.Substring(i, contentEnd - i);
@@ -93,9 +91,7 @@ namespace IngameScript
             int i = 0;
             while (i <= data.Length)
             {
-                int nl = data.IndexOf('\n', i), end = nl < 0 ? data.Length : nl, contentEnd = end;
-                if (contentEnd > i && data[contentEnd - 1] == '\r')
-                    contentEnd--;
+                int nl, contentEnd = LineEnd(data, i, out nl);
                 // No trailing newline. Do not invent a blank line past the last one.
                 if (contentEnd == i && nl < 0)
                     break;
@@ -153,9 +149,7 @@ namespace IngameScript
             int i = 0;
             while (i <= data.Length)
             {
-                int nl = data.IndexOf('\n', i), end = nl < 0 ? data.Length : nl, contentEnd = end;
-                if (contentEnd > i && data[contentEnd - 1] == '\r')
-                    contentEnd--;
+                int nl, contentEnd = LineEnd(data, i, out nl);
                 var line = contentEnd > i ? data.Substring(i, contentEnd - i).Trim() : "";
                 if (line.Length > 1 && line[0] == '[' && line[line.Length - 1] == ']')
                     inConnector = line == "[Connector]";
@@ -204,10 +198,8 @@ namespace IngameScript
             int i = 0;
             while (i <= data.Length)
             {
-                int nl = data.IndexOf('\n', i), end = nl < 0 ? data.Length : nl, contentEnd = end;
-                if (contentEnd > i && data[contentEnd - 1] == '\r')
-                    contentEnd--;
-                if (contentEnd - i == line.Length && LineEquals(data, i, line))
+                int nl, contentEnd = LineEnd(data, i, out nl);
+                if (contentEnd - i == line.Length && string.Compare(data, i, line, 0, line.Length, Hlp.OC) == 0)
                     return true;
                 if (nl < 0)
                     break;
@@ -233,14 +225,12 @@ namespace IngameScript
             RemoveExactLineFrom(block, line);
         }
 
-        static bool LineEquals(string data, int start, string line)
+        // End of the line that starts at i, without its \r. nl is the index of its \n, or -1 on the last line.
+        static int LineEnd(string data, int i, out int nl)
         {
-            for (int c = 0; c < line.Length; c++)
-            {
-                if (char.ToUpperInvariant(data[start + c]) != char.ToUpperInvariant(line[c]))
-                    return false;
-            }
-            return true;
+            nl = data.IndexOf('\n', i);
+            int e = nl < 0 ? data.Length : nl;
+            return e > i && data[e - 1] == '\r' ? e - 1 : e;
         }
 
         static string AppendExactLine(string data, string line)
@@ -260,9 +250,7 @@ namespace IngameScript
             int i = 0;
             while (i <= data.Length)
             {
-                int nl = data.IndexOf('\n', i), end = nl < 0 ? data.Length : nl, contentEnd = end;
-                if (contentEnd > i && data[contentEnd - 1] == '\r')
-                    contentEnd--;
+                int nl, contentEnd = LineEnd(data, i, out nl);
                 if (contentEnd - i == line.Length && string.Compare(data, i, line, 0, line.Length, Hlp.OC) == 0)
                 {
                     if (nl < 0)

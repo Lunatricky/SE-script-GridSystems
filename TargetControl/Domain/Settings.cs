@@ -67,7 +67,7 @@ namespace IngameScript
                 else if (p[0] == "hitids")
                     foreach (var s in p[1].Split(',')) { long id; if (long.TryParse(s, out id) && !hitIds.Contains(id)) hitIds.Add(id); }
             }
-            for (int i = 1; i < lines.Length; i++) { LoadTargetLine(lines[i]); LoadHeldLine(lines[i]); LoadSnapLine(lines[i]); }
+            for (int i = 1; i < lines.Length; i++) { LoadTargetLine(lines[i]); hold.Load(lines[i]); LoadSnapLine(lines[i]); }
         }
 
         string savedStorage = "";
@@ -84,7 +84,8 @@ namespace IngameScript
                 sb.Append('|').Append(g.HasVel ? 1 : 0).Append('|').Append((int)g.Type).Append('|').Append((int)g.Rel).Append('|').Append(g.Sources);
                 sb.Append('|').Append((g.Name ?? "").Replace('|', '/').Replace('\n', ' '));
             }
-            SaveHeld(sb);
+            hold.Save(sb);
+            hold.Changed = false;
             SaveSnaps(sb);
             string s = sb.ToString();
             if (s != savedStorage) { Storage = s; savedStorage = s; }

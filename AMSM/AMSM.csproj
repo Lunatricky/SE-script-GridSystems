@@ -23,6 +23,7 @@
   <ItemGroup>
     <Compile Include="..\Shared\AmsProtocol.cs" Link="Shared\AmsProtocol.cs" />
     <Compile Include="..\Shared\RepeatIgcSender.cs" Link="Shared\RepeatIgcSender.cs" />
+    <Compile Include="..\Shared\SeatHold.cs" Link="Shared\SeatHold.cs" />
     <Compile Include="Program.cs" />
     <Compile Include="Enums\Kinds.cs" />
     <Compile Include="Domain\Settings.cs" />

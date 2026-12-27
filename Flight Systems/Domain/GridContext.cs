@@ -135,7 +135,6 @@ namespace IngameScript
                 {
                     var remote = (IMyRemoteControl)block;
                     remote.SetValueBool("ControlThrusters", true);
-                    remote.SetValueBool("MainCockpit", false);
                     var remoteName = remote.CustomName;
                     if (Controller == null && remoteName != null && remoteName.IndexOf(ic.ControllerTag, Hlp.OC) >= 0)
                         Controller = remote;
@@ -147,7 +146,6 @@ namespace IngameScript
                     if (cockpit.CanControlShip)
                     {
                         cockpit.SetValueBool("ControlThrusters", true);
-                        cockpit.SetValueBool("MainCockpit", false);
                         Cockpits.Add(cockpit);
                         Controllers.Add(cockpit);
                     }
@@ -239,7 +237,7 @@ namespace IngameScript
                     continue;
 
                 var name = cam.CustomName ?? "";
-                if (!Hlp.E(tag) && Hlp.Has(name, tag))
+                if (Hlp.Has(name, tag))
                 {
                     rayCamera = cam;
                     break;
@@ -382,7 +380,7 @@ namespace IngameScript
                     continue;
 
                 var name = block.CustomName ?? "";
-                if (Hlp.E(cockpitTag) || !Hlp.Has(name, cockpitTag))
+                if (!Hlp.Has(name, cockpitTag))
                     continue;
 
                 seenCockpits.Add(cockpit.EntityId);
@@ -414,7 +412,7 @@ namespace IngameScript
                 var cockpit = block as IMyCockpit;
                 if (cockpit != null)
                 {
-                    if (!Hlp.E(cockpitTag) && Hlp.Has(name, cockpitTag))
+                    if (Hlp.Has(name, cockpitTag))
                     {
                         seenCockpits.Add(cockpit.EntityId);
                         BindTaggedCockpit(cockpit);
@@ -422,16 +420,13 @@ namespace IngameScript
                     continue;
                 }
 
-                var tagged1 = !Hlp.E(lcd1Tag) && Hlp.Has(name, lcd1Tag);
-                var tagged2 = !Hlp.E(lcd2Tag) && Hlp.Has(name, lcd2Tag);
-                var taggedS = !Hlp.E(lcdMenuTag) && Hlp.Has(name, lcdMenuTag);
+                var tagged1 = Hlp.Has(name, lcd1Tag);
+                var tagged2 = Hlp.Has(name, lcd2Tag);
+                var taggedS = Hlp.Has(name, lcdMenuTag);
 
-                if (tagged1 || tagged2 || taggedS)
-                {
-                    if (tagged1) AddAllSurfaces(provider, Lcds1, true);
-                    if (tagged2) AddAllSurfaces(provider, Lcds2, true);
-                    if (taggedS) AddAllSurfaces(provider, lcdsMenu, true);
-                }
+                if (tagged1) AddAllSurfaces(provider, Lcds1, true);
+                if (tagged2) AddAllSurfaces(provider, Lcds2, true);
+                if (taggedS) AddAllSurfaces(provider, lcdsMenu, true);
             }
 
             PruneCockpitSpriteInis(seenCockpits);
@@ -440,7 +435,7 @@ namespace IngameScript
 
             PbBars = null;
             var meName = Me.CustomName ?? "";
-            if (Me.SurfaceCount > 1 && !((!Hlp.E(lcd1Tag) && Hlp.Has(meName, lcd1Tag)) || (!Hlp.E(lcd2Tag) && Hlp.Has(meName, lcd2Tag)) || (!Hlp.E(lcdMenuTag) && Hlp.Has(meName, lcdMenuTag))))
+            if (Me.SurfaceCount > 1 && !((Hlp.Has(meName, lcd1Tag)) || (Hlp.Has(meName, lcd2Tag)) || (Hlp.Has(meName, lcdMenuTag))))
                 PbBars = SetupSurface(Me.GetSurface(1));
 
             if (screenIni != null)

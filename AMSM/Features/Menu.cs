@@ -26,12 +26,9 @@ namespace IngameScript
         readonly MyIni _seatIni = new MyIni();
         readonly List<string> _seatSecs = new List<string>(4);
         readonly List<MenuRow> _menuRows = new List<MenuRow>(24);
-        readonly List<long> _heldIds = new List<long>(8);
 
         bool _menuOpen;
-        bool _menuReleasePending;
         long _menuSeatId;
-        long _releaseSeatId;
         int _menuSurf = -1;
         int _menuPage;
         int _menuRow;
@@ -75,6 +72,13 @@ namespace IngameScript
                 _displayDirty = true;
                 return;
             }
+            // Shared seat hold: refuses when no other controller can fly the ship or another script holds a seat.
+            if (!_hold.Begin(seat, _blocks.Controllers))
+            {
+                _lastAction = _hold.Note;
+                _displayDirty = true;
+                return;
+            }
             EnsureSeatMenu(seat);
             _menuSeatId = seat.EntityId;
             _menuSurf = MenuSurfaceIndex(seat);
@@ -86,7 +90,6 @@ namespace IngameScript
             if (_menuSurf >= 0)
                 TakeSnap(seat, _menuSurf);
             _menuOpen = true;
-            HoldMenuSeat();
             // C already held must not close the menu on the open tick.
             _inputLock = 0;
             _menuIsLocked = false;
@@ -100,23 +103,16 @@ namespace IngameScript
             if (_snapValid) Save();
         }
 
+        // Every close path (argument, C, Space, seat left): the hold stays until the menu seat has no move or roll input.
         void CloseMenu()
         {
-            _releaseSeatId = _menuSeatId;
             if (_snapValid)
                 RestoreMenuSnap();
             _snapValid = false;
             _menuOpen = false;
             _menuSeatId = 0;
             _menuSurf = -1;
-            if (MoveHeld())
-                _menuReleasePending = true;
-            else
-            {
-                ReleaseHeldMain();
-                _menuReleasePending = false;
-                _releaseSeatId = 0;
-            }
+            _hold.End();
             _lastAction = "Menu closed";
             _lastText = "";
             _displayDirty = true;
@@ -125,28 +121,18 @@ namespace IngameScript
 
         void TickMenu()
         {
-            if (_menuReleasePending)
-            {
-                if (MoveHeld())
-                    HoldMenuSeat();
-                else
-                {
-                    ReleaseHeldMain();
-                    _menuReleasePending = false;
-                    _releaseSeatId = 0;
-                    Save();
-                }
-            }
+            // Reapplied every tick while the menu is open and during the key wait after it closes.
+            _hold.Tick(_blocks.Controllers);
+            if (_hold.Changed) Save();
             if (!_menuOpen) return;
             IMyTerminalBlock block = GridTerminalSystem.GetBlockWithId(_menuSeatId);
             IMyShipController seat = block as IMyShipController;
-            if (seat == null || seat.Cls() || !seat.IsUnderControl)
+            // The hold ends at once when the menu seat empties or is removed; the menu closes with it.
+            if (seat == null || !_hold.Active)
             {
                 CloseMenu();
                 return;
             }
-            // Keep the hold every tick while the menu owns the seat (same as Flight Systems).
-            HoldMenuSeat();
             ReadMenuKeys(seat);
         }
 
@@ -707,121 +693,6 @@ namespace IngameScript
             }
             if (pit != null) return pit;
             return any;
-        }
-
-        // Keen's ControlThrusters / IsMainCockpit setters silently no-op when another seat on the grid is main.
-        // SetValueBool uses the terminal property path, which writes the private fields (same as Flight Systems).
-        static void SetThrusters(IMyShipController c, bool on) { c.SetValueBool("ControlThrusters", on); }
-        static void SetWheels(IMyShipController c, bool on) { c.SetValueBool("ControlWheels", on); }
-        static void SetMain(IMyShipController c, bool on) { c.SetValueBool("MainCockpit", on); }
-
-        // Passenger seats cannot fly the ship, so they can neither lock the seated player nor keep scripts flying.
-        static bool CanDriveShip(IMyShipController c)
-        {
-            IMyCockpit pit = c as IMyCockpit;
-            return pit == null || pit.CanControlShip;
-        }
-
-        void RememberHeld(long id)
-        {
-            for (int i = 0; i < _heldIds.Cnt(); i++)
-                if (_heldIds[i] == id) return;
-            _heldIds.Add(id);
-        }
-
-        // Flight Systems hold: every empty controller that can drive becomes main so scripts keep flying the ship
-        // while the occupied seat only drives the menu. A spare cockpit is preferred as main; a remote is main only
-        // when no spare cockpit exists. The seated cockpit keeps ControlThrusters on (off kills dampeners);
-        // another controller being main locks its input. Never gyro or thruster overrides.
-        void HoldMenuSeat()
-        {
-            List<IMyShipController> list = _blocks.Controllers;
-            bool spareCockpit = false;
-            for (int i = 0; i < list.Cnt(); i++)
-            {
-                IMyShipController c = list[i];
-                if (c == null || c.Cls() || !CanDriveShip(c)) continue;
-                if (!c.IsUnderControl && c is IMyCockpit) spareCockpit = true;
-            }
-            bool changed = false;
-            for (int i = 0; i < list.Cnt(); i++)
-            {
-                IMyShipController c = list[i];
-                if (c == null || c.Cls() || !CanDriveShip(c) || c.IsUnderControl) continue;
-                if (!c.ControlThrusters) SetThrusters(c, true);
-                bool main = !spareCockpit || c is IMyCockpit;
-                if (c.IsMainCockpit != main) SetMain(c, main);
-                if (main && !_heldIds.Contains(c.EntityId))
-                {
-                    RememberHeld(c.EntityId);
-                    changed = true;
-                }
-            }
-            if (changed) Save();
-        }
-
-        // Same as Flight Systems ResetControllers: clear Main Cockpit on the held controllers and give the
-        // menu seat its thruster/wheel control back through the terminal properties.
-        void ReleaseHeldMain()
-        {
-            for (int i = 0; i < _heldIds.Cnt(); i++)
-            {
-                IMyShipController c = GridTerminalSystem.GetBlockWithId(_heldIds[i]) as IMyShipController;
-                if (c != null && !c.Cls()) SetMain(c, false);
-            }
-            _heldIds.Clear();
-            long id = _releaseSeatId != 0 ? _releaseSeatId : _menuSeatId;
-            IMyShipController seat = id != 0 ? GridTerminalSystem.GetBlockWithId(id) as IMyShipController : null;
-            if (seat == null || seat.Cls()) seat = FindOccupied();
-            if (seat == null) return;
-            SetThrusters(seat, true);
-            SetWheels(seat, true);
-        }
-
-        // Recompile while the menu was open: the menu starts closed, so hand Main Cockpit back (Storage H| lines).
-        void RestoreHeldAfterRecompile()
-        {
-            if (_heldIds.Cnt() == 0) return;
-            _releaseSeatId = _snapId;
-            ReleaseHeldMain();
-            _releaseSeatId = 0;
-        }
-
-        void AppendHeldStorage(StringBuilder sb)
-        {
-            for (int i = 0; i < _heldIds.Cnt(); i++)
-                sb.Ap("H|").Ap(_heldIds[i]).Ap('\n');
-        }
-
-        void LoadHeldLine(string line)
-        {
-            long id;
-            if (AmsProtocol.TryParseLong(line.Substring(2), out id) && id != 0)
-                RememberHeld(id);
-        }
-        bool MoveHeld()
-        {
-            long id = _releaseSeatId != 0 ? _releaseSeatId : _menuSeatId;
-            IMyShipController c = null;
-            if (id != 0)
-            {
-                IMyTerminalBlock block = GridTerminalSystem.GetBlockWithId(id);
-                c = block as IMyShipController;
-                if (c != null && (c.Cls() || !c.IsUnderControl))
-                    c = null;
-            }
-            if (c == null)
-                c = FindOccupied();
-            if (c == null) return false;
-            double mx = c.MoveIndicator.X;
-            double my = c.MoveIndicator.Y;
-            double mz = c.MoveIndicator.Z;
-            double roll = c.RollIndicator;
-            if (mx < 0) mx = -mx;
-            if (my < 0) my = -my;
-            if (mz < 0) mz = -mz;
-            if (roll < 0) roll = -roll;
-            return mx > 0.1 || my > 0.1 || mz > 0.1 || roll > 0.1;
         }
 
         void EnsureSeatMenu(IMyTerminalBlock seat)

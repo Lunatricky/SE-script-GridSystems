@@ -9,14 +9,7 @@ namespace IngameScript
 {
     partial class Program : MyGridProgram
     {
-        private bool IsShipControlled()
-        {
-            foreach (var controller in gc.Controllers)
-            {
-                if (controller.IsUnderControl) return true;
-            }
-            return false;
-        }
+        bool IsShipControlled() => OccupiedSeat() != null;
 
         bool CheckIni()
         {
@@ -107,7 +100,8 @@ namespace IngameScript
         void AnalogThrust()
         {
             pi.OcupiedController(gc.Controllers);
-            if (gc.ForwardThrusters.Count == 0)
+            // No throttle while any script's menu holds this seat or during the key wait after a menu closed.
+            if (hold.Active || hold.Held(pi.Seat) || gc.ForwardThrusters.Count == 0)
                 return;
 
             if (pi.W())

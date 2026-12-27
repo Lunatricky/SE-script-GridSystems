@@ -42,10 +42,6 @@ namespace IngameScript
                 case 1:
                     ic.ParseIni();
                     gc.Setup(ic);
-                    // Setup turns thrust on for every cockpit. The occupied seat is the menu keyboard.
-                    // The remote in gc.Controller keeps its thrust.
-                    if (menuToggle || menuSeatHold)
-                        HoldMenuSeat();
                     // A quiet reload skips the tag sync and the LCD rebind. After an undock it keeps the LCD rebind.
                     if (quiet)
                         rp = afterUndock ? 3 : 4;

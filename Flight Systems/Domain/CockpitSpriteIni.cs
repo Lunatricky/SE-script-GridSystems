@@ -3,25 +3,13 @@ using VRage.Game.ModAPI.Ingame.Utilities;
 
 namespace IngameScript
 {
-    public interface ICockpitSpriteSlots
-    {
-        string Lcd1 { get; }
-        string Lcd2 { get; }
-        string LcdMenu { get; } // Custom Data key is Menu
-    }
-
-    public interface IBlockIniSync
-    {
-        bool Sync(IMyTerminalBlock block);
-    }
-
     /// <summary>
     /// Copy-paste helper: tagged-cockpit Custom Data for sprite slots.
     /// Writes LCD1 / LCD2 (empty until the player sets a surface index). Menu is not
     /// inserted by Sync: a missing Menu key means auto (-1); empty means never.
     /// Sync() rewrites the template and returns true when a value changed.
     /// </summary>
-    public class CockpitSpriteIni : ICockpitSpriteSlots, IBlockIniSync
+    public class CockpitSpriteIni
     {
         public const string Section = "Flight Systems",
             LCD1 = "LCD1",
@@ -41,16 +29,7 @@ namespace IngameScript
             if (block == null || !ini.TryParse(Hlp.Cd(block)))
                 ini.Clear();
 
-            Lcd1 = Hlp.G(ini, Section, LCD1, "");
-            Lcd2 = Hlp.G(ini, Section, LCD2, "");
-            bool hasMenu = ini.ContainsKey(Section, MENU);
-            LcdMenu = hasMenu ? Hlp.G(ini, Section, MENU, "") : "";
-
-            var changed = false;
-            changed |= snapshot.ReadAndDetectChange(ini, Section, LCD1, Lcd1 ?? "");
-            changed |= snapshot.ReadAndDetectChange(ini, Section, LCD2, Lcd2 ?? "");
-            if (hasMenu)
-                changed |= snapshot.ReadAndDetectChange(ini, Section, MENU, LcdMenu ?? "");
+            var changed = ReadSlots();
 
             var iniText = ini.ToString();
             if (iniText != block.CustomData)
@@ -72,15 +51,23 @@ namespace IngameScript
                 ini.Clear();
 
             ini.Set(Section, key, index.ToString());
+            ReadSlots();
+            block.CustomData = ini.ToString();
+        }
+
+        // Reads LCD1 / LCD2 / Menu from the parsed ini and writes them back through the snapshot.
+        // Menu is only written when the key is present. True when a value changed.
+        bool ReadSlots()
+        {
             Lcd1 = Hlp.G(ini, Section, LCD1, "");
             Lcd2 = Hlp.G(ini, Section, LCD2, "");
             bool hasMenu = ini.ContainsKey(Section, MENU);
             LcdMenu = hasMenu ? Hlp.G(ini, Section, MENU, "") : "";
-            snapshot.ReadAndDetectChange(ini, Section, LCD1, Lcd1 ?? "");
-            snapshot.ReadAndDetectChange(ini, Section, LCD2, Lcd2 ?? "");
+            bool changed = snapshot.ReadAndDetectChange(ini, Section, LCD1, Lcd1);
+            changed |= snapshot.ReadAndDetectChange(ini, Section, LCD2, Lcd2);
             if (hasMenu)
-                snapshot.ReadAndDetectChange(ini, Section, MENU, LcdMenu ?? "");
-            block.CustomData = ini.ToString();
+                changed |= snapshot.ReadAndDetectChange(ini, Section, MENU, LcdMenu);
+            return changed;
         }
 
         // First time the player runs the menu from this seat: write Menu=-1 if the key is missing.

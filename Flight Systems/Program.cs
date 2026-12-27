@@ -63,9 +63,8 @@ namespace IngameScript
             samplePadConnectorIds = new List<long>();
         int groupSyncTicks;
         bool menuToggle,
-            menuIsLocked,
-            menuSeatHold;
-        int seatHoldKeys;
+            menuIsLocked;
+        SeatHold hold;
         string textModeEcho;
 
         double planetRadius = 0;
@@ -85,7 +84,7 @@ namespace IngameScript
             ic = new IniContext(gc);
             sb = new SystemBools();
             stt = new SpeedTimeTracker();
-            pi = new PlayerInput(gc.Controllers);
+            pi = new PlayerInput();
             command = new Command();
             menuHud = new MenuScreens();
             hudStack1 = new Sprites(ic);
@@ -95,6 +94,11 @@ namespace IngameScript
             gc.Snaps = new SurfaceSnap();
             gc.Snaps.Load(Storage);
             gc.ReleaseBorrowed();
+            // The menu starts closed: hand back a seat hold saved before the recompile.
+            hold = new SeatHold(GridTerminalSystem, Me, "Flight Systems");
+            foreach (var l in (Storage ?? "").Split('\n'))
+                hold.Load(l);
+            hold.Start();
             SaveSnaps();
 
             rp = 1;
@@ -121,14 +125,8 @@ namespace IngameScript
                         );
 
                         double value;
-                        try
-                        {
-                            value = double.Parse(parts[1]);
-                        }
-                        catch (Exception)
-                        {
+                        if (parts.Length < 2 || !double.TryParse(parts[1], out value))
                             return;
-                        }
                         switch (parts[0])
                         {
                             case IniContext.MAX_SPEED:
@@ -171,36 +169,24 @@ namespace IngameScript
                     if (!menuToggle)
                     {
                         // Occupied seat only. A missing [Flight Systems] Menu key is written as -1 (auto).
-                        // Original gate: another cockpit (or docked) so a spare can stay MainCockpit for scripts/dampeners.
-                        if (!PlayerInSeat())
-                        {
-                            Echo("FS menu: sit in a cockpit or seat");
-                        }
-                        else if (!(gc.Cockpits.Count > 1 || isDocked))
-                        {
-                            Echo("FS menu: need another cockpit (or dock) so scripts keep ship control");
-                        }
+                        // The seat hold refuses when no other controller can fly the ship or another script holds a seat.
+                        var seat = OccupiedSeat();
+                        if (seat == null)
+                            textModeEcho = "FS menu: sit in a cockpit or seat";
+                        else if (!hold.Begin(seat, gc.Controllers))
+                            textModeEcho = "FS menu: " + hold.Note;
                         else
                         {
+                            textModeEcho = null;
                             menuToggle = true;
-                            menuSeatHold = false;
                             menuHud.ShowHome();
-                            CockpitSpriteIni.EnsureMenuAuto(OccupiedSeat());
-                            gc.BindOccupiedMenuSeat(OccupiedSeat());
+                            CockpitSpriteIni.EnsureMenuAuto(seat);
+                            gc.BindOccupiedMenuSeat(seat);
                             SaveSnaps();
-                            HoldMenuSeat();
                         }
                     }
                     else
-                    {
-                        menuToggle = false;
-                        menuHud.ReleaseScreenMarker();
-                        menuSeatHold = false;
-                        pi.ResetControllers(gc.Controllers);
-                        gc.ReleaseBorrowed();
-                        SaveSnaps();
-                        gc.ReloadLCDs();
-                    }
+                        CloseMenu();
                 }
                 else if (!DroppedArg(argument))
                     command = new Command(argument);
@@ -214,6 +200,7 @@ namespace IngameScript
 
             if (rp > 0)
             {
+                TickHold();
                 Phase();
                 Echo(rl);
                 return;
@@ -247,6 +234,7 @@ namespace IngameScript
                 }
             }
 
+            TickHold();
             CloseMenuIfSeatEmpty();
 
             inputLock++;
@@ -255,12 +243,6 @@ namespace IngameScript
                 inputLock = 0;
                 menuIsLocked = false;
             }
-
-            ReleaseMenuSeatHold();
-
-            // Keep the hold every tick while the menu or the key hold owns the seat (same as TargetControl).
-            if (menuToggle || menuSeatHold)
-                HoldMenuSeat();
 
             if (dockWarning)
             {
@@ -289,12 +271,12 @@ namespace IngameScript
                     RefreshHudLines();
                     if (menuHud.ShouldClose(ic))
                     {
-                        CloseMenuFromC();
+                        CloseMenu();
                         menuHud.FlightSystemIdle(ic, gc, sb, menuStack);
                         // menuToggle is false now. Rebind so the shared panel is the flight HUD, not the idle list.
                         RefreshHudLines();
                         Sprites.PaintHud();
-                        task = Task.ResetControllers;
+                        task = Task.CloseMenu;
                         Echo(rl + GetRuntimeInfo());
                         return;
                     }
@@ -303,7 +285,7 @@ namespace IngameScript
                         pi, gc, ic, sb, command, menuToggle,
                         () => { ic.ClearRestoreHold(); AbortShipContext(gc); },
                         () => SoftAbort(gc),
-                        CloseMenuFromSpace,
+                        CloseMenu,
                         LockInput);
                     // A pick tagged a block. Rebuild the LCD lists, then put the menu back on the occupied seat.
                     if (menuHud.ScreensChanged)

@@ -7,6 +7,7 @@ namespace IngameScript
     {
         readonly MotherSettings _cfg = new MotherSettings();
         readonly MotherBlocks _blocks = new MotherBlocks();
+        readonly SeatHold _hold;
         readonly WorkerRegistry _registry = new WorkerRegistry();
         readonly MotherLidar _lidar = new MotherLidar();
         readonly RepeatIgcSender _tx = new RepeatIgcSender();
@@ -19,6 +20,7 @@ namespace IngameScript
 
         public Program()
         {
+            _hold = new SeatHold(GridTerminalSystem, Me, "AMSM");
             _cfg.SyncCustomData(Me);
             _tx.DefaultTicks = _cfg.TxTicks;
             _alert = _blocks.Scan(GridTerminalSystem, Me, _cfg);
@@ -46,7 +48,8 @@ namespace IngameScript
                 RestoreMenuSnap();
                 _snapValid = false;
             }
-            RestoreHeldAfterRecompile();
+            // The menu starts closed: hand back a seat hold saved before the recompile.
+            _hold.Start();
             Save();
             PrimeQuotas();
             Runtime.UpdateFrequency = UpdateFrequency.Update10;
@@ -87,8 +90,8 @@ namespace IngameScript
                     LoadSnapLine(line);
                 else if (line.StartsWith("Z|"))
                     _snapText = Unesc(line.Substring(2));
-                else if (line.StartsWith("H|"))
-                    LoadHeldLine(line);
+                else
+                    _hold.Load(line);
             }
             if (_plan.JobId > _jobCounter) _jobCounter = _plan.JobId;
         }
@@ -103,7 +106,8 @@ namespace IngameScript
             if (_jobClosing) sb.Ap("K|1\n");
             AppendCatalogStorage(sb);
             AppendMenuSnap(sb);
-            AppendHeldStorage(sb);
+            _hold.Save(sb);
+            _hold.Changed = false;
             Storage = sb.ToString();
         }
 
@@ -140,7 +144,7 @@ namespace IngameScript
             }
             if (isU1 || isU10) _lidar.TickCharge(_blocks, _cfg);
 
-            UpdateFrequency want = (_tx.HasActive || _menuOpen) ? UpdateFrequency.Update1 : UpdateFrequency.Update10;
+            UpdateFrequency want = (_tx.HasActive || _menuOpen || _hold.Busy) ? UpdateFrequency.Update1 : UpdateFrequency.Update10;
             if (Runtime.UpdateFrequency != want)
                 Runtime.UpdateFrequency = want;
 

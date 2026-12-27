@@ -15,6 +15,7 @@ namespace IngameScript
             public long Id;
         }
         bool menuOpen;
+        SeatHold hold;
         View view = View.List;
         long selId;
         int cursor;                 // selected row index in rows (0 = title)
@@ -34,24 +35,24 @@ namespace IngameScript
         void OpenMenu()
         {
             if (!BindMenuCockpit()) return;
+            // Shared seat hold: refuses when no other controller can fly the ship or another script holds a seat.
+            if (!hold.Begin(menuCockpit, seats)) { msg = hold.Note; menuCockpit = null; return; }
             EnsureSection(menuCockpit, true, false, false);
             menuOpen = true; view = View.List; cursor = 1;
             wWas = sWas = aWas = dWas = false;
             spaceWas = false; cWas = true;   // C already held must not close the menu on the open tick
-            inputWait = false;
-            HoldSeat();
             CollectLcds();
-            if (menuOpen)
-                msg = menuSurfaces.Count + transientMenu.Count == 0
+            msg = menuSurfaces.Count + transientMenu.Count == 0
                     ? "menu open (no screen: set Menu= on the cockpit or name an LCD [TC_menu])"
                     : "menu open";
         }
 
+        // Every close path (argument, C, seat left): the hold stays until the menu seat has no move or roll input.
         void CloseMenu()
         {
             menuOpen = false; view = View.List;
             markId = 0; markIdx = -1;
-            if (InputHeld(menuCockpit)) { inputWait = true; waitSeat = menuCockpit; } else ReleaseSeat();
+            hold.End();
             menuCockpit = null;
             CollectLcds();   // restores every borrowed surface
             msg = "menu closed";

@@ -2,7 +2,7 @@
 {
     enum Task
     {
-        ResetControllers,
+        CloseMenu,
         IsDocked,
         CheckIni,
         PhysicsUpdate,

@@ -21,6 +21,7 @@
     <PackageReference Include="Mal.Mdk2.References" Version="2.2.9" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="..\Shared\SeatHold.cs" Link="Shared\SeatHold.cs" />
     <Compile Include="Program.cs" />
     <Compile Include="Domain\Settings.cs" />
     <Compile Include="Domain\Blocks.cs" />
@@ -28,7 +29,6 @@
     <Compile Include="Domain\Tally.cs" />
     <Compile Include="Features\Menu.cs" />
     <Compile Include="Features\Designate.cs" />
-    <Compile Include="Features\SeatHold.cs" />
     <Compile Include="Features\SurfaceSnap.cs" />
     <Compile Include="Features\Screens.cs" />
     <Compile Include="Features\Draw.cs" />

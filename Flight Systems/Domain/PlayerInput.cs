@@ -1,25 +1,19 @@
 ﻿using Sandbox.ModAPI.Ingame;
-using Sandbox.ModAPI.Interfaces;
 using System.Collections.Generic;
+using VRageMath;
 
 namespace IngameScript
 {
+    // Move and roll keys of the seat a player sits in. While a menu is open the shared seat hold (Shared/SeatHold.cs)
+    // makes another controller main, which locks this seat's flight input, so the keys only drive the menu.
     class PlayerInput
     {
-        /// <summary>
-        /// Only allow player input when MainState = Idle
-        /// so gyro lock won't interfere with gyro override from flight systems
-        /// </summary>
-        /// 
-
+        const float DeadZone = 0.1f;
         IMyShipController controller;
-        float DeadZone;
 
+        public IMyShipController Seat => controller;
 
-        public PlayerInput(List<IMyShipController> controllers, float deadZone = 0.1f)
-        {
-            DeadZone = deadZone;
-        }
+        public void Use(IMyShipController seat) { controller = seat; }
 
         public void OcupiedController(List<IMyShipController> controllers)
         {
@@ -30,55 +24,17 @@ namespace IngameScript
             }
         }
 
-        // Keen's IMyShipController.ControlThrusters / IsMainCockpit setters silently no-op when another seat
-        // on the grid is main. SetValueBool uses the terminal property path, which writes the private fields.
-        static void SetThrusters(IMyShipController c, bool on) { c.SetValueBool("ControlThrusters", on); }
-        static void SetWheels(IMyShipController c, bool on) { c.SetValueBool("ControlWheels", on); }
-        static void SetMain(IMyShipController c, bool on) { c.SetValueBool("MainCockpit", on); }
-
-        // Every empty controller becomes main so scripts (GPS/cnav/dampeners) keep flying the ship while
-        // the occupied seat only drives the menu. Call this only while that hold is on.
-        // The seated cockpit keeps ControlThrusters on (off kills dampeners). Another controller being main locks its input.
-        public void HoldSeat(List<IMyShipController> controllers)
-        {
-            // A spare cockpit is preferred as main. A remote is main only when no spare cockpit exists,
-            // so a remote later in the list cannot take main away from the cockpit.
-            bool spareCockpit = false;
-            foreach (var block in controllers)
-            {
-                if (block.IsUnderControl)
-                    this.controller = block;
-                else if (block is IMyCockpit)
-                    spareCockpit = true;
-            }
-            foreach (var block in controllers)
-            {
-                if (block.IsUnderControl)
-                    continue;
-                if (!block.ControlThrusters) SetThrusters(block, true);
-                var main = !spareCockpit || block is IMyCockpit;
-                if (block.IsMainCockpit != main)
-                    SetMain(block, main);
-            }
-        }
-
-        public void ResetControllers(List<IMyShipController> controllers)
-        {
-            foreach (var c in controllers)
-                SetMain(c, false);
-            if (controller == null) return;
-            SetThrusters(controller, true);
-            SetWheels(controller, true);
-        }
-
         // controller stays null until someone has sat in a seat since compile, so every read is null-safe.
-        public bool W() => controller != null && controller.MoveIndicator.Z < - DeadZone;
-        public bool S() => controller != null && controller.MoveIndicator.Z > DeadZone;
-        public bool A() => controller != null && controller.MoveIndicator.X < -DeadZone;
-        public bool D() => controller != null && controller.MoveIndicator.X > DeadZone;
-        public bool E() => controller != null && controller.RollIndicator > DeadZone;
-        public bool Q() => controller != null && controller.RollIndicator < -DeadZone;
-        public bool Space() => controller != null && controller.MoveIndicator.Y > DeadZone;
-        public bool C() => controller != null && controller.MoveIndicator.Y < - DeadZone;
+        Vector3 Mv => controller == null ? Vector3.Zero : controller.MoveIndicator;
+        float Roll => controller == null ? 0 : controller.RollIndicator;
+
+        public bool W() => Mv.Z < -DeadZone;
+        public bool S() => Mv.Z > DeadZone;
+        public bool A() => Mv.X < -DeadZone;
+        public bool D() => Mv.X > DeadZone;
+        public bool E() => Roll > DeadZone;
+        public bool Q() => Roll < -DeadZone;
+        public bool Space() => Mv.Y > DeadZone;
+        public bool C() => Mv.Y < -DeadZone;
     }
 }

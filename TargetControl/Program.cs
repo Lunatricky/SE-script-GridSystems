@@ -19,7 +19,7 @@ namespace IngameScript
     //   Domain/Tally.cs       HIT broadcasts (deduped by missile PB id), launch count, ReportHit=true on missile PBs
     //   Features/Menu.cs      cockpit menu rows, input, orders to the mother
     //   Features/Designate.cs designator camera ([TC_cam]): fire at an enemy hit or along the camera direction
-    //   Features/SeatHold.cs  FS-style seat hold while the menu is open
+    //   Shared/SeatHold.cs    menu seat hold shared with Flight Systems and AMSM
     //   Features/SurfaceSnap.cs  snapshot / restore of surfaces the menu borrows (cockpit screen, Screens marker)
     //   Features/Screens.cs   Screens page: assign Info / Menu surfaces in game
     //   LCDInfo/Draw.cs       sprite menu / idle list
@@ -29,10 +29,13 @@ namespace IngameScript
         public Program()
         {
             Load();
+            hold = new SeatHold(GridTerminalSystem, Me, "TargetControl");
             LoadStorage();
             hitLsn = IGC.RegisterBroadcastListener(tag);
             Runtime.UpdateFrequency = UpdateFrequency.Update1;
             FindBlocks();
+            // The menu starts closed: hand back a seat hold saved before the recompile.
+            hold.Start();
         }
 
         public void Save() { SaveStore(); }
@@ -51,12 +54,14 @@ namespace IngameScript
                     ScanSources();
                     CountLaunches();
                     Expire();
-                    if (releasePending && !menuOpen && !inputWait) ReleaseSeat();
                     SaveStore();
                 }
                 LockInputTick();
-                if (inputWait && !InputHeld(waitSeat)) { inputWait = false; waitSeat = null; ReleaseSeat(); }
-                if (menuOpen) { HoldSeat(); if (menuOpen) MenuInput(); }
+                // Seat hold: reapplied every tick while the menu is open and during the key wait after it closes.
+                hold.Tick(seats);
+                if (hold.Changed) SaveStore();
+                // The hold ends at once when the menu seat empties or is removed; the menu closes with it.
+                if (menuOpen) { if (hold.Active) MenuInput(); else CloseMenu(); }
                 Draw();
             }
             Echo("Target Control [" + tag + "]"

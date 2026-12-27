@@ -60,6 +60,7 @@
     <Compile Include="Features\Climb.cs" />
     <Compile Include="Features\Reload.cs" />
     <Compile Include="Features\MenuHold.cs" />
+    <Compile Include="..\Shared\SeatHold.cs" Link="Shared\SeatHold.cs" />
     <Compile Include="Features\Landing.cs" />
     <Compile Include="Program.cs" />
   </ItemGroup>
