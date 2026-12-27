@@ -596,13 +596,13 @@ namespace IngameScript
 
             Vector3D motherCenter, halfExt;
             double motherRadius;
-            AmsProtocol.ComputeGridBounds(Me.CubeGrid, out motherCenter, out halfExt, out motherRadius);
+            _blocks.ComputeMotherBounds(Me.CubeGrid, out motherCenter, out halfExt, out motherRadius);
             double clearDist = _cfg.MotherClearanceMargin;
             if (conn != null)
             {
                 Vector3D dockPos, approachFwd, approachUp;
                 ResolveMotherDockPose(w, conn, out dockPos, out approachFwd, out approachUp);
-                clearDist = AmsProtocol.ComputeClearApproachDist(Me.CubeGrid, dockPos, approachFwd, _cfg.MotherClearanceMargin);
+                clearDist = AmsProtocol.ComputeClearApproachDist(Me.CubeGrid, motherCenter, halfExt, dockPos, approachFwd, _cfg.MotherClearanceMargin);
             }
 
             int seq = _tx.NextSeq();
@@ -654,7 +654,7 @@ namespace IngameScript
             ComputeWorkerSpot(w);
             Vector3D center, half;
             double rad;
-            AmsProtocol.ComputeGridBounds(Me.CubeGrid, out center, out half, out rad);
+            _blocks.ComputeMotherBounds(Me.CubeGrid, out center, out half, out rad);
             MatrixD wm = Me.CubeGrid.WorldMatrix;
             int seq = _tx.NextSeq();
             int share = ShareConnectors() ? 1 : 0;
@@ -693,7 +693,7 @@ namespace IngameScript
 
             Vector3D center, half;
             double rad;
-            AmsProtocol.ComputeGridBounds(Me.CubeGrid, out center, out half, out rad);
+            _blocks.ComputeMotherBounds(Me.CubeGrid, out center, out half, out rad);
             MatrixD wm = Me.CubeGrid.WorldMatrix;
             double support = Math.Abs(Vector3D.Dot(wm.Right, dir)) * half.X
                 + Math.Abs(Vector3D.Dot(wm.Up, dir)) * half.Y

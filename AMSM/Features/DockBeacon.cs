@@ -408,8 +408,8 @@ namespace IngameScript
 
             Vector3D motherCenter, halfExt;
             double motherRadius;
-            AmsProtocol.ComputeGridBounds(Me.CubeGrid, out motherCenter, out halfExt, out motherRadius);
-            double clearDist = AmsProtocol.ComputeClearApproachDist(Me.CubeGrid, dockPos, approachFwd, _cfg.MotherClearanceMargin);
+            _blocks.ComputeMotherBounds(Me.CubeGrid, out motherCenter, out halfExt, out motherRadius);
+            double clearDist = AmsProtocol.ComputeClearApproachDist(Me.CubeGrid, motherCenter, halfExt, dockPos, approachFwd, _cfg.MotherClearanceMargin);
 
             int ready = (w.DockCleared && conn.IsWorking && !conn.ThrowOut && conn.Status != MyShipConnectorStatus.Connected) ? 1 : 0;
             int seq = _tx.NextSeq();

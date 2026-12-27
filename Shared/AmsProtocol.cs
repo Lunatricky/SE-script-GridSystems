@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using Sandbox.ModAPI.Ingame;
 using VRage.Game.ModAPI.Ingame;
 using VRageMath;
 
@@ -171,6 +173,101 @@ namespace IngameScript
             radius = halfExtents.Length();
         }
 
+        static readonly List<IMyCubeGrid> _constructGrids = new List<IMyCubeGrid>(8);
+        static readonly List<IMyMechanicalConnectionBlock> _mechBuf = new List<IMyMechanicalConnectionBlock>(16);
+
+        static bool ContainsGrid(List<IMyCubeGrid> grids, IMyCubeGrid g)
+        {
+            for (int i = 0; i < grids.Count; i++)
+                if (grids[i] == g) return true;
+            return false;
+        }
+
+        // Grids joined to root by rotors, hinges, pistons or wheels (followed through nested subgrids).
+        // Grids docked by connectors or landing gear are never followed, so a docked ship is not part of the construct.
+        public static void CollectConstructGrids(IMyGridTerminalSystem gts, IMyCubeGrid root, List<IMyCubeGrid> grids)
+        {
+            grids.Clear();
+            if (root == null) return;
+            grids.Add(root);
+            if (gts == null) return;
+            _mechBuf.Clear();
+            gts.GetBlocksOfType<IMyMechanicalConnectionBlock>(_mechBuf);
+            bool grew = true;
+            int guard = 0;
+            while (grew && guard < 32)
+            {
+                grew = false;
+                guard++;
+                for (int i = 0; i < _mechBuf.Count; i++)
+                {
+                    IMyMechanicalConnectionBlock m = _mechBuf[i];
+                    if (m == null || m.Closed) continue;
+                    IMyCubeGrid a = m.CubeGrid;
+                    IMyCubeGrid b = m.TopGrid;
+                    if (a == null || b == null || a == b) continue;
+                    bool aIn = ContainsGrid(grids, a);
+                    bool bIn = ContainsGrid(grids, b);
+                    if (aIn && !bIn) { grids.Add(b); grew = true; }
+                    else if (bIn && !aIn) { grids.Add(a); grew = true; }
+                }
+            }
+            _mechBuf.Clear();
+        }
+
+        // Union of the whole-grid cell bounds (armor and nonfunctional blocks included) of root and its mechanical
+        // subgrids, as an OBB in refGrid's axes: world centre, half-extents (X = Right, Y = Up, Z = Backward) and
+        // circumsphere radius. With no subgrids this equals ComputeGridBounds(refGrid) when root == refGrid.
+        public static void ComputeConstructBounds(IMyGridTerminalSystem gts, IMyCubeGrid root, IMyCubeGrid refGrid,
+            out Vector3D worldCenter, out Vector3D halfExtents, out double radius)
+        {
+            Vector3D lmin, lmax;
+            ComputeConstructBox(gts, root, refGrid, out worldCenter, out halfExtents, out radius, out lmin, out lmax);
+        }
+
+        // Same union box, also returning its min/max corners in refGrid-local coordinates (relative to refGrid origin).
+        public static void ComputeConstructBox(IMyGridTerminalSystem gts, IMyCubeGrid root, IMyCubeGrid refGrid,
+            out Vector3D worldCenter, out Vector3D halfExtents, out double radius, out Vector3D localMin, out Vector3D localMax)
+        {
+            if (refGrid == null) refGrid = root;
+            CollectConstructGrids(gts, root, _constructGrids);
+            MatrixD rm = refGrid.WorldMatrix;
+            MatrixD inv = MatrixD.Invert(rm);
+            Vector3D mn = new Vector3D(double.MaxValue);
+            Vector3D mx = new Vector3D(double.MinValue);
+            for (int g = 0; g < _constructGrids.Count; g++)
+            {
+                IMyCubeGrid grid = _constructGrids[g];
+                if (grid == null || grid.Closed) continue;
+                double gs = grid.GridSize;
+                Vector3D gmin = new Vector3D(grid.Min.X - 0.5, grid.Min.Y - 0.5, grid.Min.Z - 0.5) * gs;
+                Vector3D gmax = new Vector3D(grid.Max.X + 0.5, grid.Max.Y + 0.5, grid.Max.Z + 0.5) * gs;
+                MatrixD toRef = grid.WorldMatrix * inv;
+                for (int c = 0; c < 8; c++)
+                {
+                    Vector3D corner = new Vector3D((c & 1) == 0 ? gmin.X : gmax.X, (c & 2) == 0 ? gmin.Y : gmax.Y, (c & 4) == 0 ? gmin.Z : gmax.Z);
+                    Vector3D p = Vector3D.Transform(corner, toRef);
+                    mn = Vector3D.Min(mn, p);
+                    mx = Vector3D.Max(mx, p);
+                }
+            }
+            _constructGrids.Clear();
+            if (mn.X > mx.X)
+            {
+                ComputeGridBounds(refGrid, out worldCenter, out halfExtents, out radius);
+                Vector3D lc = Vector3D.Transform(worldCenter, inv);
+                localMin = lc - halfExtents;
+                localMax = lc + halfExtents;
+                return;
+            }
+            localMin = mn;
+            localMax = mx;
+            Vector3D centerLocal = (mn + mx) * 0.5;
+            halfExtents = (mx - mn) * 0.5;
+            worldCenter = Vector3D.Transform(centerLocal, rm);
+            radius = halfExtents.Length();
+        }
+
         // Snaps a world direction to the nearest cardinal local axis of wm:
         // 0=Forward, 1=Backward, 2=Up, 3=Down, 4=Right, 5=Left
         public static int SnapToCardinalAxis(MatrixD wm, Vector3D worldDir)
@@ -266,6 +363,17 @@ namespace IngameScript
             Vector3D center, half;
             double rad;
             ComputeGridBounds(grid, out center, out half, out rad);
+            return ClearApproachFromBox(grid, center, half, connPos, approachFwd, safetyMargin);
+        }
+
+        // Clear approach distance using a precomputed construct box (main grid + mechanical subgrids) in grid's axes.
+        public static double ComputeClearApproachDist(IMyCubeGrid grid, Vector3D center, Vector3D half, Vector3D connPos, Vector3D approachFwd, double safetyMargin)
+        {
+            return ClearApproachFromBox(grid, center, half, connPos, approachFwd, safetyMargin);
+        }
+
+        static double ClearApproachFromBox(IMyCubeGrid grid, Vector3D center, Vector3D half, Vector3D connPos, Vector3D approachFwd, double safetyMargin)
+        {
             Vector3D fwd = approachFwd.LengthSquared() > 0.01 ? Vector3D.Normalize(approachFwd) : Vector3D.Up;
             MatrixD wm = grid.WorldMatrix;
             double projHalf = Math.Abs(Vector3D.Dot(wm.Right, fwd)) * half.X

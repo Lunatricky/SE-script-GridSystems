@@ -64,6 +64,13 @@ namespace IngameScript
         public readonly SensorSubBox[] ApproachBoxes = new SensorSubBox[3];
         public int ApproachBoxCount = 1;
         readonly List<Vector2D> _drillLocalBuf = new List<Vector2D>(32);
+        IMyGridTerminalSystem _gts;
+        IMyCubeGrid _rootGrid;
+        // Full construct box (main grid + mechanical subgrids) in the reference frame used for the sensor:
+        // X = Right, Y = Up, Z = Backward, relative to that frame's origin (controller, or the PB without one).
+        Vector3D _hullMin, _hullMax;
+        // Distance from the drill center back to the rearmost point of the full construct along the controller Backward.
+        public double HullRearExtent = 4.0;
         public readonly double[] AxisForce = new double[6];
 
         public bool HasStoneEjector
@@ -139,6 +146,8 @@ namespace IngameScript
 
         public void Scan(IMyGridTerminalSystem gts, IMyProgrammableBlock me, WorkerSettings cfg)
         {
+            _gts = gts;
+            _rootGrid = me.CubeGrid;
             _scanBuf.Clear();
             _allCtrls.Clear();
             _filtCtrls.Clear();
@@ -394,15 +403,16 @@ namespace IngameScript
         void ComputeHullSize()
         {
             double hullW = 0.0, hullH = 0.0;
-            IMyCubeGrid hullGrid = Controller != null ? Controller.CubeGrid : null;
+            IMyCubeGrid hullGrid = Controller != null ? Controller.CubeGrid : _rootGrid;
             if (hullGrid != null)
             {
                 Vector3D hullCenter, halfExt;
                 double hullRadius;
-                AmsProtocol.ComputeGridBounds(hullGrid, out hullCenter, out halfExt, out hullRadius);
+                // Whole construct: main grid plus rotor/hinge/piston/wheel subgrids, armor included.
+                AmsProtocol.ComputeConstructBounds(_gts, _rootGrid != null ? _rootGrid : hullGrid, hullGrid, out hullCenter, out halfExt, out hullRadius);
                 // halfExt is in grid-local axes: X = Right, Y = Up, Z = Backward.
                 MatrixD gwm = hullGrid.WorldMatrix;
-                MatrixD m = Controller.WorldMatrix;
+                MatrixD m = Controller != null ? Controller.WorldMatrix : gwm;
                 Vector3D gx = gwm.Right, gy = gwm.Up, gz = gwm.Backward;
                 Vector3D cRight = m.Right, cUp = m.Up;
                 hullW = 2.0 * (Math.Abs(Vector3D.Dot(gx, cRight)) * halfExt.X + Math.Abs(Vector3D.Dot(gy, cRight)) * halfExt.Y + Math.Abs(Vector3D.Dot(gz, cRight)) * halfExt.Z);
@@ -586,15 +596,6 @@ namespace IngameScript
             }
         }
 
-        static double DistToGridEdge(MatrixD gridWm, Vector3D gridCenter, Vector3D halfExt, Vector3D fromPos, Vector3D unitDir)
-        {
-            double projHalf = Math.Abs(Vector3D.Dot(gridWm.Right, unitDir)) * halfExt.X
-                + Math.Abs(Vector3D.Dot(gridWm.Up, unitDir)) * halfExt.Y
-                + Math.Abs(Vector3D.Dot(gridWm.Backward, unitDir)) * halfExt.Z;
-            double centerAlong = Vector3D.Dot(gridCenter - fromPos, unitDir);
-            return Math.Max(0.0, centerAlong + projHalf);
-        }
-
         static float MapFaceExtent(
             Vector3D sensorFaceDir,
             MatrixD refMat,
@@ -629,8 +630,24 @@ namespace IngameScript
 
         void ComputeBoundsAndSensor(IMyProgrammableBlock me, WorkerSettings cfg)
         {
-            Vector3D gridCenter, halfExt;
-            AmsProtocol.ComputeGridBounds(me.CubeGrid, out gridCenter, out halfExt, out MinerRadius);
+            MatrixD refMat0 = Controller != null ? Controller.WorldMatrix : me.WorldMatrix;
+            IMyCubeGrid refGrid0 = Controller != null ? Controller.CubeGrid : me.CubeGrid;
+            Vector3D gridCenter, halfExt, hullMinRef, hullMaxRef;
+            AmsProtocol.ComputeConstructBox(_gts, me.CubeGrid, refGrid0, out gridCenter, out halfExt, out MinerRadius, out hullMinRef, out hullMaxRef);
+            // Convert the construct box from refGrid0 axes into the reference (controller) frame.
+            MatrixD gwm0 = refGrid0.WorldMatrix;
+            _hullMin = new Vector3D(double.MaxValue);
+            _hullMax = new Vector3D(double.MinValue);
+            for (int c = 0; c < 8; c++)
+            {
+                Vector3D corner = new Vector3D((c & 1) == 0 ? hullMinRef.X : hullMaxRef.X, (c & 2) == 0 ? hullMinRef.Y : hullMaxRef.Y, (c & 4) == 0 ? hullMinRef.Z : hullMaxRef.Z);
+                Vector3D w = gwm0.Translation + gwm0.Right * corner.X + gwm0.Up * corner.Y + gwm0.Backward * corner.Z;
+                Vector3D rel = w - refMat0.Translation;
+                Vector3D p = new Vector3D(Vector3D.Dot(rel, refMat0.Right), Vector3D.Dot(rel, refMat0.Up), Vector3D.Dot(rel, refMat0.Backward));
+                _hullMin = Vector3D.Min(_hullMin, p);
+                _hullMax = Vector3D.Max(_hullMax, p);
+            }
+            HullRearExtent = Math.Max(0.5, _hullMax.Z + DrillCenterLocal.Z);
             SensorNoseOffset = 2.0;
             SensorDrillTipOffset = 2.0;
 
@@ -673,17 +690,20 @@ namespace IngameScript
             if (!AvoidSensor.DetectNeutral) AvoidSensor.DetectNeutral = true;
             if (!AvoidSensor.DetectEnemy) AvoidSensor.DetectEnemy = true;
 
-            MatrixD wm = me.CubeGrid.WorldMatrix;
             MatrixD sm = AvoidSensor.WorldMatrix;
             Vector3D sensorPos = AvoidSensor.GetPosition();
 
-            // Compute ship extents from sensor position in the reference controller's frame
-            double distFwd = DistToGridEdge(wm, gridCenter, halfExt, sensorPos, refMat.Forward);
-            double distBack = DistToGridEdge(wm, gridCenter, halfExt, sensorPos, refMat.Backward);
-            double distRight = DistToGridEdge(wm, gridCenter, halfExt, sensorPos, refMat.Right);
-            double distLeft = DistToGridEdge(wm, gridCenter, halfExt, sensorPos, refMat.Left);
-            double distUp = DistToGridEdge(wm, gridCenter, halfExt, sensorPos, refMat.Up);
-            double distDown = DistToGridEdge(wm, gridCenter, halfExt, sensorPos, refMat.Down);
+            // Compute full construct extents (main grid + mechanical subgrids) from the sensor position in the reference frame
+            Vector3D sRel = sensorPos - refMat.Translation;
+            double sX = Vector3D.Dot(sRel, refMat.Right);
+            double sY = Vector3D.Dot(sRel, refMat.Up);
+            double sZ = Vector3D.Dot(sRel, refMat.Backward);
+            double distFwd = Math.Max(0.0, sZ - _hullMin.Z);
+            double distBack = Math.Max(0.0, _hullMax.Z - sZ);
+            double distRight = Math.Max(0.0, _hullMax.X - sX);
+            double distLeft = Math.Max(0.0, sX - _hullMin.X);
+            double distUp = Math.Max(0.0, _hullMax.Y - sY);
+            double distDown = Math.Max(0.0, sY - _hullMin.Y);
 
             SensorNoseOffset = distFwd;
             double drillTipFwd = double.MinValue;

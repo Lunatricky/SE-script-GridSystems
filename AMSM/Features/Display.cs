@@ -195,7 +195,7 @@ namespace IngameScript
             if (!_plan.Active || !_plan.HasFrame) return false;
             Vector3D c, half;
             double rad, wr = 5.0;
-            AmsProtocol.ComputeGridBounds(Me.CubeGrid, out c, out half, out rad);
+            _blocks.ComputeMotherBounds(Me.CubeGrid, out c, out half, out rad);
             for (int i = 0; i < _registry.Workers.Count; i++)
             {
                 WorkerEntry w = _registry.Workers[i];

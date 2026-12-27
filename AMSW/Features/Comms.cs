@@ -381,6 +381,16 @@ namespace IngameScript
                 if (_state == MinerState.BackingOut) { _shaftQueued = true; return; }
                 if (_state == MinerState.FinalDocking) return;
                 if (_rtb == RtbReason.Recalled) return;
+                // Still inside a shaft (digging, ejecting, or hull not fully out): back straight out first, then hop.
+                if (HullInsideShaft() && (_state == MinerState.Digging || _state == MinerState.EjectingStone || _state == MinerState.TransitToStandoff))
+                {
+                    _shaftQueued = true;
+                    _flight.SetDrills(_blocks, false);
+                    ResetShaftRecovery(_currentDepth);
+                    SetState(MinerState.BackingOut);
+                    Save();
+                    return;
+                }
                 StartAssignedShaft();
                 return;
             }

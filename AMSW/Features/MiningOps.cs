@@ -292,6 +292,24 @@ namespace IngameScript
             _displayDirty = true;
         }
 
+        // Drill-center depth along DigDir at which the rearmost point of the whole hull (subgrids included) has left the entry plane.
+        double HullOutDepth()
+        {
+            return -(_blocks.HullRearExtent + 1.0);
+        }
+
+        double DrillDepthNow()
+        {
+            if (_blocks.Controller == null || !_vein.HasPlan) return _currentDepth;
+            return Vector3D.Dot(_blocks.GetDrillCenterWorld() - _vein.CurrentEntryPos(), _vein.DigDir);
+        }
+
+        // True while any part of the hull is still past the shaft entry plane.
+        bool HullInsideShaft()
+        {
+            return _vein.HasPlan && DrillDepthNow() > HullOutDepth();
+        }
+
         void ResetShaftRecovery(double depth)
         {
             _shaftAligning = false;
@@ -483,6 +501,16 @@ namespace IngameScript
             _isLateralHop = close;
             bool docked = _state == MinerState.Docked
                 || (_blocks.DockConnector != null && _blocks.DockConnector.Status == MyShipConnectorStatus.Connected);
+            // Never hop or fly to another shaft while any part of the hull is still inside the shaft: back straight out first.
+            if (!docked && HullInsideShaft())
+            {
+                _isLateralHop = false;
+                _shaftQueued = true;
+                ResetShaftRecovery(_currentDepth);
+                SetState(MinerState.BackingOut);
+                Save();
+                return;
+            }
             if (docked) BeginUndock();
             else SetState(MinerState.TransitToStandoff);
             Save();
@@ -1204,9 +1232,11 @@ namespace IngameScript
             // Continuous shaft-line & orientation lock (never veer off; zero axial thrust until squared up & centered)
             if (_recoverStage != 2)
             {
-                if (!_shaftAligning && (fwdErr > ShaftFwdTolRad || rollErr > ShaftRollTolRad || latDist > ShaftLatTol))
+                // Inside the shaft, lateral offset no longer triggers the stop-and-center gate (no sideways centering there).
+                bool latGate = depth <= 0.0;
+                if (!_shaftAligning && (fwdErr > ShaftFwdTolRad || rollErr > ShaftRollTolRad || (latGate && latDist > ShaftLatTol)))
                     _shaftAligning = true;
-                else if (_shaftAligning && fwdErr < ShaftFwdClearRad && rollErr < ShaftRollClearRad && latDist < ShaftLatClear)
+                else if (_shaftAligning && fwdErr < ShaftFwdClearRad && rollErr < ShaftRollClearRad && (!latGate || latDist < ShaftLatClear))
                     _shaftAligning = false;
             }
 
@@ -1226,9 +1256,14 @@ namespace IngameScript
                     // Pure gyro re-alignment with zero linear thrust
                     SetShaftNote("Re-aligning");
                 }
+                else if (depth > 0.0)
+                {
+                    // Inside the shaft: never strafe sideways to center; hold the line and keep the locked orientation.
+                    SetShaftNote("Holding line");
+                }
                 else
                 {
-                    // Pull gently back onto exact parallel shaft centerline
+                    // Before the drills enter: pull gently back onto exact parallel shaft centerline
                     Vector3D pull = latErr * 1.2;
                     double pLen = pull.Length();
                     if (pLen > 1.0) pull *= (1.0 / pLen);
@@ -1256,30 +1291,12 @@ namespace IngameScript
             if (_recoverStage == 2)
             {
                 _recoverTicks++;
-                Vector3D targetOffset = Vector3D.Zero;
-                // Forward dig: short nudge backward. Backing out: always pull backward (-DigDir), never forward into the snag.
-                double nudgeAxial = isForwardDig ? -axialSign * 0.35 : -0.5;
-                double wiggleOffset = isForwardDig ? 0.45 : 0.35;
-                switch (_wiggleStep)
-                {
-                    case 0: targetOffset = _vein.RightAxis * wiggleOffset; break;
-                    case 1: targetOffset = -_vein.RightAxis * wiggleOffset; break;
-                    case 2: targetOffset = _vein.UpAxis * wiggleOffset; break;
-                    case 3: targetOffset = -_vein.UpAxis * wiggleOffset; break;
-                    default:
-                        // Short opposite-direction nudge (1-2 m) back along centerline
-                        targetOffset = Vector3D.Zero;
-                        nudgeAxial = isForwardDig ? -axialSign * 0.9 : -0.9;
-                        break;
-                }
+                // Axial back-and-forth only: never sideways inside the shaft. Even steps back off, odd steps push on.
+                double nudgeAxial = (_wiggleStep & 1) == 0 ? -0.6 : 0.5;
+                if (!isForwardDig && nudgeAxial > 0.0) nudgeAxial = 0.35;
 
-                SetShaftNote("Wiggle " + (_wiggleStep + 1) + "/5");
-                Vector3D wTarget = nearestOnLine + targetOffset;
-                Vector3D wLat = (wTarget - drillPos) * 1.2;
-                double wLen = wLat.Length();
-                double wLatCap = isForwardDig ? 0.6 : 0.5;
-                if (wLen > wLatCap) wLat *= (wLatCap / wLen);
-                Vector3D wVel = _vein.DigDir * nudgeAxial + wLat;
+                SetShaftNote("Axial shuffle " + (_wiggleStep + 1) + "/5");
+                Vector3D wVel = _vein.DigDir * nudgeAxial;
 
                 _flight.FlyVelocity(_blocks, wVel, ctrlMat, _vein.DigDir, _vein.UpAxis, true, 2.0, capPct, capAccel);
 
@@ -1305,7 +1322,8 @@ namespace IngameScript
             double lMag = latVel.Length();
             if (lMag > 1.2) latVel *= (1.2 / lMag);
             // Backing out: no sideways pull toward the centerline, which can pin a grazing hull against the wall. Pure axial reverse.
-            if (!isForwardDig) latVel = Vector3D.Zero;
+            // Forward digging inside the shaft (drills past the entry plane): axial only too.
+            if (!isForwardDig || depth > 0.0) latVel = Vector3D.Zero;
             Vector3D normalVel = _vein.DigDir * (desiredAxialSpeed * axialSign) + latVel;
             _flight.FlyVelocity(_blocks, normalVel, ctrlMat, _vein.DigDir, _vein.UpAxis, true, 2.2, capPct, capAccel);
         }
@@ -1403,7 +1421,8 @@ namespace IngameScript
                     double targetDepth = _ejectShufflePhase == 0
                         ? (_ejectShuffleAnchorDepth - EjectShuffleDist)
                         : _ejectShuffleAnchorDepth;
-                    Vector3D targetPos = entry + _vein.DigDir * targetDepth;
+                    // Axial only: keep the current lateral offset instead of steering back to the centerline.
+                    Vector3D targetPos = pos + _vein.DigDir * (targetDepth - d);
                     _flight.FlyPointTo(_blocks, pos, targetPos, Vector3D.Zero, EjectShuffleSpeed,
                         _blocks.Controller.WorldMatrix, _vein.DigDir, _vein.UpAxis, true, 1.2, 2.5, capPct, capAccel);
 
@@ -1448,8 +1467,8 @@ namespace IngameScript
                 }
             }
 
-            // Hold drill center smoothly on tunnel centerline under low thrust cap
-            Vector3D holdPos = entry + _vein.DigDir * d;
+            // Hold position without sideways centering while inside the shaft, under low thrust cap
+            Vector3D holdPos = pos;
             _flight.FlyPointTo(_blocks, pos, holdPos, Vector3D.Zero, 1.5,
                 _blocks.Controller.WorldMatrix, _vein.DigDir, _vein.UpAxis, true, 1.2, 2.5, capPct, capAccel);
 
@@ -1585,6 +1604,22 @@ namespace IngameScript
                 }
             }
 
+            // Mother behind stopped the reverse while the hull is still inside: hold straight, locked orientation,
+            // and retry the reverse; never turn, strafe or hop until the whole hull is out.
+            if (HullInsideShaft())
+            {
+                if (BackoutWouldHitMother())
+                {
+                    SetShaftNote("Mother behind, hull still in shaft");
+                    TickShaftMotion(pos, depth, 0.0, -1, false);
+                }
+                else
+                {
+                    SetShaftNote("Backing out hull");
+                    TickShaftMotion(pos, depth, _cfg.BackoutSpeed, -1, false);
+                }
+                return;
+            }
             // Reached verified open space outside the asteroid!
             _backoutClearTicks = 0;
             _backoutMarginSet = false;

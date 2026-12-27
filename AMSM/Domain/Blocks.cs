@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Sandbox.ModAPI.Ingame;
 using SpaceEngineers.Game.ModAPI.Ingame;
+using VRage.Game.ModAPI.Ingame;
 using VRageMath;
 
 namespace IngameScript
@@ -14,6 +15,16 @@ namespace IngameScript
         readonly List<IMyCameraBlock> _allCams = new List<IMyCameraBlock>(16);
         readonly List<IMyCameraBlock> _filtCams = new List<IMyCameraBlock>(16);
         readonly List<IMyShipConnector> _allConns = new List<IMyShipConnector>(16);
+        IMyGridTerminalSystem _gts;
+        IMyCubeGrid _rootGrid;
+
+        // Mother bounds: whole main grid plus rotor/hinge/piston/wheel subgrids (armor included), never connector-docked ships.
+        // OBB in Me.CubeGrid axes, same convention as AmsProtocol.ComputeGridBounds.
+        public void ComputeMotherBounds(IMyCubeGrid fallbackGrid, out Vector3D center, out Vector3D half, out double radius)
+        {
+            IMyCubeGrid root = _rootGrid != null ? _rootGrid : fallbackGrid;
+            AmsProtocol.ComputeConstructBounds(_gts, root, root, out center, out half, out radius);
+        }
 
         public IMyShipController Controller;
         public IMyCameraBlock LidarCamera;
@@ -78,6 +89,8 @@ namespace IngameScript
 
         public MotherAlert Scan(IMyGridTerminalSystem gts, IMyProgrammableBlock me, MotherSettings cfg)
         {
+            _gts = gts;
+            _rootGrid = me.CubeGrid;
             _scanBuf.Clear();
             _allCtrls.Clear();
             _filtCtrls.Clear();

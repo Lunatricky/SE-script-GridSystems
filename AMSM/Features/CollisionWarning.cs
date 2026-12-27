@@ -30,7 +30,7 @@ namespace IngameScript
                 Vector3D mVel = _blocks.Controller.GetShipVelocities().LinearVelocity;
                 Vector3D mCenter, mHalf;
                 double mRad;
-                AmsProtocol.ComputeGridBounds(Me.CubeGrid, out mCenter, out mHalf, out mRad);
+                _blocks.ComputeMotherBounds(Me.CubeGrid, out mCenter, out mHalf, out mRad);
                 MatrixD mWm = Me.CubeGrid.WorldMatrix;
                 MatrixD ctrlWm = _blocks.Controller.WorldMatrix;
 
