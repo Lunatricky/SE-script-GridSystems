@@ -36,7 +36,7 @@ namespace IngameScript
         int _menuPage;
         int _menuRow;
         int _connTop; // first visible tile index of the menu grid (row aligned)
-        int _connCols; // columns actually rendered on the menu seat surface (0 = not drawn yet)
+
         bool _spaceSet; // Space+A/D adjusted a value, so the Space release must not apply
         int _quotaStep;
         int _inputLock;
@@ -78,7 +78,6 @@ namespace IngameScript
             EnsureSeatMenu(seat);
             _menuSeatId = seat.EntityId;
             _menuSurf = MenuSurfaceIndex(seat);
-            _connCols = 0;
             _connTop = 0;
             _spaceSet = false;
             _menuPage = 0;
@@ -418,7 +417,8 @@ namespace IngameScript
             bool connPage = _menuPage == 5 && _blocks.AllConnectors.Count > 0;
             bool fallbackHint = connPage && _blocks.UsingFallbackJobDocks;
             // Text Panels mode is a 1-column list: a window of 8 tiles that keeps the selection visible.
-            if (_menuRows.Count > 8 || fallbackHint)
+            // Sprite mode keeps _connTop row aligned for DrawMenuGrid, so never move it here.
+            if (_cfg.TextPanels && (_menuRows.Count > 8 || fallbackHint))
             {
                 const int win = 8;
                 int n = _menuRows.Count;
@@ -1099,28 +1099,31 @@ namespace IngameScript
             return sp.GetSurface(_menuSurf);
         }
 
-        // Columns the menu seat surface uses for navigation (1 in Text Panels mode or before the first draw estimate).
+        // Surface whose grid every menu screen copies: the menu seat surface, else the PB screen, else the first info LCD.
+        IMyTextSurface MenuLayoutSurface()
+        {
+            IMyTextSurface surf = MenuSurface();
+            if (surf != null) return surf;
+            if (Me.SurfaceCount > 0) return Me.GetSurface(0);
+            for (int i = 0; i < _blocks.Lcds.Count; i++)
+            {
+                IMyTextPanel lcd = _blocks.Lcds[i];
+                if (lcd != null && !lcd.Closed) return lcd;
+            }
+            return null;
+        }
+
+        // Columns used by navigation and by every drawn menu surface, computed live from the layout surface width.
         int MenuNavCols()
         {
             int n = _menuRows.Count;
             if (_cfg.TextPanels || n <= 0) return 1;
-            int cols;
-            if (_connCols > 0) cols = _connCols;
-            else
-            {
-                IMyTextSurface surf = MenuSurface();
-                if (surf == null) cols = 2;
-                else
-                {
-                    Vector2 view;
-                    Vector2 area;
-                    Viewport(surf, out view, out area);
-                    cols = ConnectorCols(area, n);
-                }
-            }
-            if (cols > n) cols = n;
-            if (cols < 1) cols = 1;
-            return cols;
+            IMyTextSurface surf = MenuLayoutSurface();
+            if (surf == null) return n < 2 ? n : 2;
+            Vector2 view;
+            Vector2 area;
+            Viewport(surf, out view, out area);
+            return ConnectorCols(area, n);
         }
 
         // Grid navigation for every menu page: W/S move one row (same column), A/D one column (same row).
@@ -1172,10 +1175,10 @@ namespace IngameScript
                 return;
             }
             if (n == 0) return;
-            int cols = ConnectorCols(area, n);
-            // Remember the column count drawn on the menu seat surface so navigation matches it.
-            IMyTextSurface menuSurf = MenuSurface();
-            if (menuSurf != null && surf.SurfaceSize == menuSurf.SurfaceSize && surf.TextureSize == menuSurf.TextureSize) _connCols = cols;
+            // Same column count on every menu screen and in navigation, so movement always matches the drawn grid.
+            int cols = MenuNavCols();
+            if (cols > n) cols = n;
+            if (cols < 1) cols = 1;
             int rows = (n + cols - 1) / cols;
             // Visible rows from the available height: cards about 100 px tall, 1 to 6 rows.
             int visRows = (int)((bodyH + pad) / (100f + pad));
