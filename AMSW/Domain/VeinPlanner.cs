@@ -31,7 +31,7 @@ namespace IngameScript
 
         public bool HasOreStartDepth { get { return MinOreStartDepth > -9000.0; } }
         public bool HasOreEndDepth { get { return MaxOreEndDepth > -9000.0; } }
-        public bool HasPlan { get { return _hasFrame && DigDir.LengthSquared() > 0.5; } }
+        public bool HasPlan { get { return _hasFrame && DigDir.Lsq() > 0.5; } }
         public bool HasShaft { get { return HasPlan && _hasShaft && ShaftIndex > 0; } }
 
         public double EffectiveSearchDepth
@@ -52,11 +52,11 @@ namespace IngameScript
         {
             _hasFrame = false;
             _hasShaft = false;
-            OriginHit = Vector3D.Zero;
-            DigDir = Vector3D.Zero;
-            RightAxis = Vector3D.Zero;
-            UpAxis = Vector3D.Zero;
-            MotherUp = Vector3D.Zero;
+            OriginHit = Mx.Zero;
+            DigDir = Mx.Zero;
+            RightAxis = Mx.Zero;
+            UpAxis = Mx.Zero;
+            MotherUp = Mx.Zero;
             CurrentQ = 0;
             CurrentR = 0;
             ShaftIndex = 0;
@@ -67,44 +67,44 @@ namespace IngameScript
 
         public bool MatchesTarget(Vector3D hit, Vector3D digDir)
         {
-            if (!HasPlan || digDir.LengthSquared() < 0.01) return false;
-            Vector3D nd = Vector3D.Normalize(digDir);
-            return Vector3D.DistanceSquared(OriginHit, hit) <= 4.0 && Vector3D.Dot(DigDir, nd) > 0.999;
+            if (!HasPlan || digDir.Lsq() < 0.01) return false;
+            Vector3D nd = Mx.Nrm(digDir);
+            return Vector3D.DistanceSquared(OriginHit, hit) <= 4.0 && Mx.Dot(DigDir, nd) > 0.999;
         }
 
         public void SetMotherUp(Vector3D motherUp)
         {
-            MotherUp = motherUp.LengthSquared() > 1e-4 ? Vector3D.Normalize(motherUp) : Vector3D.Zero;
-            if (DigDir.LengthSquared() > 0.5) ComputeAxes();
+            MotherUp = motherUp.Lsq() > 1e-4 ? Mx.Nrm(motherUp) : Mx.Zero;
+            if (DigDir.Lsq() > 0.5) ComputeAxes();
         }
 
         void ComputeAxes()
         {
-            if (MotherUp.LengthSquared() > 1e-4)
+            if (MotherUp.Lsq() > 1e-4)
             {
-                Vector3D projUp = MotherUp - DigDir * Vector3D.Dot(MotherUp, DigDir);
-                if (projUp.LengthSquared() > 1e-4)
+                Vector3D projUp = MotherUp - DigDir * Mx.Dot(MotherUp, DigDir);
+                if (projUp.Lsq() > 1e-4)
                 {
-                    UpAxis = Vector3D.Normalize(projUp);
-                    RightAxis = Vector3D.Normalize(Vector3D.Cross(DigDir, UpAxis));
+                    UpAxis = Mx.Nrm(projUp);
+                    RightAxis = Mx.Nrm(Mx.Crs(DigDir, UpAxis));
                     return;
                 }
             }
-            Vector3D upRef = Math.Abs(Vector3D.Dot(DigDir, Vector3D.Up)) < 0.9 ? Vector3D.Up : Vector3D.Right;
-            RightAxis = Vector3D.Normalize(Vector3D.Cross(DigDir, upRef));
-            UpAxis = Vector3D.Normalize(Vector3D.Cross(RightAxis, DigDir));
+            Vector3D upRef = Mx.Abs(Mx.Dot(DigDir, Vector3D.Up)) < 0.9 ? Vector3D.Up : Vector3D.Right;
+            RightAxis = Mx.Nrm(Mx.Crs(DigDir, upRef));
+            UpAxis = Mx.Nrm(Mx.Crs(RightAxis, DigDir));
         }
 
         public void Reset(Vector3D hit, Vector3D digDir, double spacingX, double spacingY, bool hexPacking, double standoff, double maxDepth, Vector3D motherUp)
         {
             OriginHit = hit;
-            DigDir = Vector3D.Normalize(digDir);
+            DigDir = Mx.Nrm(digDir);
             SpacingX = spacingX > 1.5 ? spacingX : 3.2;
             SpacingY = spacingY > 1.5 ? spacingY : 3.2;
             HexPacking = hexPacking;
             StandoffDist = standoff > 6.0 ? standoff : 16.0;
             MaxDepth = maxDepth >= 5.0 ? maxDepth : 10.0;
-            MotherUp = motherUp.LengthSquared() > 1e-4 ? Vector3D.Normalize(motherUp) : Vector3D.Zero;
+            MotherUp = motherUp.Lsq() > 1e-4 ? Mx.Nrm(motherUp) : Mx.Zero;
             ComputeAxes();
             CurrentQ = 0;
             CurrentR = 0;
@@ -134,26 +134,26 @@ namespace IngameScript
         public void Serialize(StringBuilder sb)
         {
             if (!HasPlan) return;
-            sb.Append("S|")
-              .Append(AmsProtocol.FmtD(OriginHit.X)).Append('|')
-              .Append(AmsProtocol.FmtD(OriginHit.Y)).Append('|')
-              .Append(AmsProtocol.FmtD(OriginHit.Z)).Append('|')
-              .Append(DigDir.X.ToString("0.#####")).Append('|')
-              .Append(DigDir.Y.ToString("0.#####")).Append('|')
-              .Append(DigDir.Z.ToString("0.#####")).Append('|')
-              .Append(AmsProtocol.FmtD(SpacingX)).Append('|')
-              .Append(AmsProtocol.FmtD(SpacingY)).Append('|')
-              .Append(HexPacking ? 1 : 0).Append('|')
-              .Append(AmsProtocol.FmtD(StandoffDist)).Append('|')
-              .Append(AmsProtocol.FmtD(MaxDepth)).Append('|')
-              .Append(CurrentQ).Append('|')
-              .Append(CurrentR).Append('|')
-              .Append(ShaftIndex).Append('|')
-              .Append(_hasShaft ? 1 : 0).Append('|')
-              .Append(AmsProtocol.FmtD(MinOreStartDepth)).Append('|')
-              .Append(AmsProtocol.FmtD(MaxOreEndDepth)).Append('|')
-              .Append(AmsProtocol.FmtD(SafeStandoff)).Append('|')
-              .Append(AmsProtocol.FmtD(RowShiftX)).Append('|').Append(AmsProtocol.FmtD(ColShiftY)).Append('\n');
+            sb.Ap("S|")
+              .Ap(AmsProtocol.FmtD(OriginHit.X)).Ap('|')
+              .Ap(AmsProtocol.FmtD(OriginHit.Y)).Ap('|')
+              .Ap(AmsProtocol.FmtD(OriginHit.Z)).Ap('|')
+              .Ap(DigDir.X.ToString("0.#####")).Ap('|')
+              .Ap(DigDir.Y.ToString("0.#####")).Ap('|')
+              .Ap(DigDir.Z.ToString("0.#####")).Ap('|')
+              .Ap(AmsProtocol.FmtD(SpacingX)).Ap('|')
+              .Ap(AmsProtocol.FmtD(SpacingY)).Ap('|')
+              .Ap(HexPacking ? 1 : 0).Ap('|')
+              .Ap(AmsProtocol.FmtD(StandoffDist)).Ap('|')
+              .Ap(AmsProtocol.FmtD(MaxDepth)).Ap('|')
+              .Ap(CurrentQ).Ap('|')
+              .Ap(CurrentR).Ap('|')
+              .Ap(ShaftIndex).Ap('|')
+              .Ap(_hasShaft ? 1 : 0).Ap('|')
+              .Ap(AmsProtocol.FmtD(MinOreStartDepth)).Ap('|')
+              .Ap(AmsProtocol.FmtD(MaxOreEndDepth)).Ap('|')
+              .Ap(AmsProtocol.FmtD(SafeStandoff)).Ap('|')
+              .Ap(AmsProtocol.FmtD(RowShiftX)).Ap('|').Ap(AmsProtocol.FmtD(ColShiftY)).Ap('\n');
         }
 
         public bool DeserializeLine(string line)
@@ -179,10 +179,10 @@ namespace IngameScript
             if (!AmsProtocol.TryParseInt(p[15], out hasShaft)) return false;
             if (!AmsProtocol.TryParseDouble(p[16], out minOre)) return false;
             if (!AmsProtocol.TryParseDouble(p[17], out maxOre)) return false;
-            Vector3D dir = new Vector3D(dx, dy, dz);
-            if (dir.LengthSquared() < 0.01) return false;
-            OriginHit = new Vector3D(ox, oy, oz);
-            DigDir = Vector3D.Normalize(dir);
+            Vector3D dir = Mx.V3(dx, dy, dz);
+            if (dir.Lsq() < 0.01) return false;
+            OriginHit = Mx.V3(ox, oy, oz);
+            DigDir = Mx.Nrm(dir);
             SpacingX = sx > 1.5 ? sx : 3.2;
             SpacingY = sy > 1.5 ? sy : 3.2;
             HexPacking = hex != 0;

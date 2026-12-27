@@ -28,6 +28,7 @@
     <Compile Include="Enums\Kinds.cs" />
     <Compile Include="Domain\Settings.cs" />
     <Compile Include="Domain\Blocks.cs" />
+    <Compile Include="Domain\Minify.cs" />
     <Compile Include="Domain\VeinPlanner.cs" />
     <Compile Include="Domain\InventoryTracker.cs" />
     <Compile Include="Features\FlightControl.cs" />

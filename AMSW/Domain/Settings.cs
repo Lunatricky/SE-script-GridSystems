@@ -168,7 +168,7 @@ namespace IngameScript
             _ini.Clear();
             WriteOwned(hasSnap, migrateLegacy);
             if (hasSnap) WriteForeign(migrateLegacy);
-            if (!string.IsNullOrEmpty(endContent)) _ini.EndContent = endContent;
+            if (!Mx.IsE(endContent)) _ini.EndContent = endContent;
 
             string body = _ini.ToString();
             if (body.Length == 0 || body[body.Length - 1] != '\n') body += "\n";
@@ -178,13 +178,13 @@ namespace IngameScript
 
         static bool MentionsOwnedSection(string raw)
         {
-            return raw.IndexOf("[" + LegacySec + "]", StringComparison.OrdinalIgnoreCase) >= 0
-                || raw.IndexOf("[" + SecComms + "]", StringComparison.OrdinalIgnoreCase) >= 0
-                || raw.IndexOf("[" + SecTransit + "]", StringComparison.OrdinalIgnoreCase) >= 0
-                || raw.IndexOf("[" + SecMining + "]", StringComparison.OrdinalIgnoreCase) >= 0
-                || raw.IndexOf("[" + SecSafety + "]", StringComparison.OrdinalIgnoreCase) >= 0
-                || raw.IndexOf("[" + SecDock + "]", StringComparison.OrdinalIgnoreCase) >= 0
-                || raw.IndexOf("[" + SecTags + "]", StringComparison.OrdinalIgnoreCase) >= 0;
+            return raw.IxI("[" + LegacySec + "]") >= 0
+                || raw.IxI("[" + SecComms + "]") >= 0
+                || raw.IxI("[" + SecTransit + "]") >= 0
+                || raw.IxI("[" + SecMining + "]") >= 0
+                || raw.IxI("[" + SecSafety + "]") >= 0
+                || raw.IxI("[" + SecDock + "]") >= 0
+                || raw.IxI("[" + SecTags + "]") >= 0;
         }
 
         void ReadFromParsed(bool migrateLegacy)
@@ -197,7 +197,7 @@ namespace IngameScript
                 ReadMiningSection(LegacySec);
                 ReadSafetySection(LegacySec);
                 ReadDockSection(LegacySec);
-                if (_ini.ContainsKey(LegacySec, "LcdTag")) LcdTag = _ini.Get(LegacySec, "LcdTag").ToString(LcdTag).Trim();
+                if (_ini.ContainsKey(LegacySec, "LcdTag")) LcdTag = Mx.IniS(_ini, LegacySec, "LcdTag", LcdTag);
                 if (_ini.ContainsSection(LegacyTagSec)) ReadTagsSection(LegacyTagSec);
             }
 
@@ -211,7 +211,7 @@ namespace IngameScript
 
         void ReadCommsSection(string sec)
         {
-            string tag = _ini.Get(sec, "ChannelTag").ToString(ChannelTag).Trim();
+            string tag = Mx.IniS(_ini, sec, "ChannelTag", ChannelTag);
             if (tag.Length > 0) ChannelTag = tag;
             int tx = _ini.Get(sec, "TxTicks").ToInt32(TxTicks);
             if (tx >= 4 && tx <= 40) TxTicks = tx;
@@ -219,81 +219,81 @@ namespace IngameScript
 
         void ReadTransitSection(string sec)
         {
-            double cs = _ini.Get(sec, "CruiseSpeed").ToDouble(CruiseSpeed);
+            double cs = Mx.IniD(_ini, sec, "CruiseSpeed", CruiseSpeed);
             if (cs >= 3 && cs <= 80) CruiseSpeed = cs;
-            double oss = _ini.Get(sec, "OpenSpaceSpeed").ToDouble(OpenSpaceSpeed);
+            double oss = Mx.IniD(_ini, sec, "OpenSpaceSpeed", OpenSpaceSpeed);
             if (oss >= 10 && oss <= 100) OpenSpaceSpeed = oss;
-            double acd = _ini.Get(sec, "AsteroidClearDist").ToDouble(AsteroidClearDist);
+            double acd = Mx.IniD(_ini, sec, "AsteroidClearDist", AsteroidClearDist);
             if (acd >= 30 && acd <= 600) AsteroidClearDist = acd;
-            double iom = _ini.Get(sec, "InsideObbMaxSpeed").ToDouble(InsideObbMaxSpeed);
+            double iom = Mx.IniD(_ini, sec, "InsideObbMaxSpeed", InsideObbMaxSpeed);
             if (iom >= 1.0 && iom <= 10.0) InsideObbMaxSpeed = iom;
-            double sm = _ini.Get(sec, "SensorMargin").ToDouble(SensorMargin);
+            double sm = Mx.IniD(_ini, sec, "SensorMargin", SensorMargin);
             if (sm >= 1 && sm <= 20) SensorMargin = sm;
-            double msm = _ini.Get(sec, "HullMargin").ToDouble(MotherSafetyMargin);
+            double msm = Mx.IniD(_ini, sec, "HullMargin", MotherSafetyMargin);
             if (msm >= 2 && msm <= 50) MotherSafetyMargin = msm;
         }
 
         void ReadMiningSection(string sec)
         {
-            double ms = _ini.Get(sec, "MineSpeed").ToDouble(MineSpeed);
+            double ms = Mx.IniD(_ini, sec, "MineSpeed", MineSpeed);
             if (ms >= 0.1 && ms <= 4) MineSpeed = ms;
-            double ra = _ini.Get(sec, "RockApproachSpeed").ToDouble(RockApproachSpeed);
+            double ra = Mx.IniD(_ini, sec, "RockApproachSpeed", RockApproachSpeed);
             if (ra >= 0.5 && ra <= 15) RockApproachSpeed = ra;
-            double clr = _ini.Get(sec, "ClearSpeed").ToDouble(ClearSpeed);
+            double clr = Mx.IniD(_ini, sec, "ClearSpeed", ClearSpeed);
             if (clr >= 0.3 && clr <= 3.0) ClearSpeed = clr;
-            double clm = _ini.Get(sec, "ClearMargin").ToDouble(ClearMargin);
+            double clm = Mx.IniD(_ini, sec, "ClearMargin", ClearMargin);
             if (clm == 0.0 || (clm >= 2.0 && clm <= 20.0)) ClearMargin = clm;
-            double bks = _ini.Get(sec, "BackoutSpeed").ToDouble(BackoutSpeed);
+            double bks = Mx.IniD(_ini, sec, "BackoutSpeed", BackoutSpeed);
             if (bks >= 0.5 && bks <= 12) BackoutSpeed = bks;
-            double stc = _ini.Get(sec, "ShaftThrustCapPct").ToDouble(ShaftThrustCapPct);
+            double stc = Mx.IniD(_ini, sec, "ShaftThrustCapPct", ShaftThrustCapPct);
             if (stc >= 10 && stc <= 60) ShaftThrustCapPct = stc;
-            double sma = _ini.Get(sec, "ShaftMaxAccel").ToDouble(ShaftMaxAccel);
+            double sma = Mx.IniD(_ini, sec, "ShaftMaxAccel", ShaftMaxAccel);
             if (sma >= 0.8 && sma <= 8.0) ShaftMaxAccel = sma;
-            double dd = _ini.Get(sec, "DepleteDist").ToDouble(DepleteDist);
+            double dd = Mx.IniD(_ini, sec, "DepleteDist", DepleteDist);
             if (dd >= 1.5 && dd <= 30) DepleteDist = dd;
-            double sod = _ini.Get(sec, "StoneOnlyDist").ToDouble(StoneOnlyDist);
+            double sod = Mx.IniD(_ini, sec, "StoneOnlyDist", StoneOnlyDist);
             if (sod >= 0.5 && sod <= 15) StoneOnlyDist = sod;
-            double msp = _ini.Get(sec, "MaxStonePct").ToDouble(MaxStonePct);
+            double msp = Mx.IniD(_ini, sec, "MaxStonePct", MaxStonePct);
             if (msp >= 30 && msp <= 100) MaxStonePct = msp;
-            double sp = _ini.Get(sec, "ShaftSpacing").ToDouble(ShaftSpacingOverride);
+            double sp = Mx.IniD(_ini, sec, "ShaftSpacing", ShaftSpacingOverride);
             if (sp >= 1.5 && sp <= 20) ShaftSpacingOverride = sp;
-            double ss = _ini.Get(sec, "StuckSec").ToDouble(StuckSec);
+            double ss = Mx.IniD(_ini, sec, "StuckSec", StuckSec);
             if (ss >= 5 && ss <= 120) StuckSec = ss;
         }
 
         void ReadSafetySection(string sec)
         {
-            double df = _ini.Get(sec, "DrillFullPct").ToDouble(DrillFullPct);
+            double df = Mx.IniD(_ini, sec, "DrillFullPct", DrillFullPct);
             if (df >= 50 && df <= 99.5) DrillFullPct = df;
-            double lb = _ini.Get(sec, "LowBattPct").ToDouble(LowBattPct);
+            double lb = Mx.IniD(_ini, sec, "LowBattPct", LowBattPct);
             if (lb >= 5 && lb <= 60) LowBattPct = lb;
-            double lh = _ini.Get(sec, "LowH2Pct").ToDouble(LowH2Pct);
+            double lh = Mx.IniD(_ini, sec, "LowH2Pct", LowH2Pct);
             if (lh >= 5 && lh <= 60) LowH2Pct = lh;
-            double rc = _ini.Get(sec, "ResumeCargoPct").ToDouble(ResumeCargoPct);
+            double rc = Mx.IniD(_ini, sec, "ResumeCargoPct", ResumeCargoPct);
             if (rc >= 0 && rc <= 50) ResumeCargoPct = rc;
-            double rb = _ini.Get(sec, "ResumeBattPct").ToDouble(ResumeBattPct);
+            double rb = Mx.IniD(_ini, sec, "ResumeBattPct", ResumeBattPct);
             if (rb >= 10 && rb <= 100) ResumeBattPct = rb;
-            double rh = _ini.Get(sec, "ResumeH2Pct").ToDouble(ResumeH2Pct);
+            double rh = Mx.IniD(_ini, sec, "ResumeH2Pct", ResumeH2Pct);
             if (rh >= 10 && rh <= 100) ResumeH2Pct = rh;
         }
 
         void ReadDockSection(string sec)
         {
-            double ad = _ini.Get(sec, "HoverDist").ToDouble(_ini.Get(sec, "ApproachDist").ToDouble(ApproachDist));
+            double ad = Mx.IniD(_ini, sec, "HoverDist", _ini.Get(sec, "ApproachDist").ToDouble(ApproachDist));
             if (ad >= 15 && ad <= 120) ApproachDist = ad;
-            double hc = _ini.Get(sec, "HoverClearance").ToDouble(HoverClearance);
+            double hc = Mx.IniD(_ini, sec, "HoverClearance", HoverClearance);
             if (hc >= 5 && hc <= 150) HoverClearance = hc;
-            double smin = _ini.Get(sec, "ShadowMinClearance").ToDouble(ShadowMinClearance);
+            double smin = Mx.IniD(_ini, sec, "ShadowMinClearance", ShadowMinClearance);
             if (smin >= 15 && smin <= 150) ShadowMinClearance = smin;
-            double smax = _ini.Get(sec, "ShadowMaxClearance").ToDouble(ShadowMaxClearance);
+            double smax = Mx.IniD(_ini, sec, "ShadowMaxClearance", ShadowMaxClearance);
             if (smax >= ShadowMinClearance && smax <= 300) ShadowMaxClearance = smax;
-            double ud = _ini.Get(sec, "UndockDist").ToDouble(UndockDist);
+            double ud = Mx.IniD(_ini, sec, "UndockDist", UndockDist);
             if (ud >= 5 && ud <= 40) UndockDist = ud;
-            double mds = _ini.Get(sec, "MaxDockMotherSpeed").ToDouble(MaxDockMotherSpeed);
+            double mds = Mx.IniD(_ini, sec, "MaxDockMotherSpeed", MaxDockMotherSpeed);
             if (mds >= 0.5 && mds <= 40) MaxDockMotherSpeed = mds;
-            double mda = _ini.Get(sec, "MaxDockMotherAngSpeed").ToDouble(MaxDockMotherAngSpeed);
+            double mda = Mx.IniD(_ini, sec, "MaxDockMotherAngSpeed", MaxDockMotherAngSpeed);
             if (mda >= 0.01 && mda <= 0.5) MaxDockMotherAngSpeed = mda;
-            double mdc = _ini.Get(sec, "MaxDockMotherAccel").ToDouble(MaxDockMotherAccel);
+            double mdc = Mx.IniD(_ini, sec, "MaxDockMotherAccel", MaxDockMotherAccel);
             if (mdc >= 0.2 && mdc <= 10) MaxDockMotherAccel = mdc;
             int ds = _ini.Get(sec, "DockSettleTicks").ToInt32(DockSettleTicks);
             if (ds >= 30 && ds <= 360) DockSettleTicks = ds;
@@ -301,14 +301,14 @@ namespace IngameScript
 
         void ReadTagsSection(string sec)
         {
-            if (_ini.ContainsKey(sec, "Reference")) ReferenceTag = _ini.Get(sec, "Reference").ToString("").Trim();
-            if (_ini.ContainsKey(sec, "Sensor")) SensorTag = _ini.Get(sec, "Sensor").ToString("").Trim();
-            if (_ini.ContainsKey(sec, "DockConnector")) DockConnectorTag = _ini.Get(sec, "DockConnector").ToString("").Trim();
-            if (_ini.ContainsKey(sec, "Ejector")) EjectorTag = _ini.Get(sec, "Ejector").ToString("").Trim();
-            if (_ini.ContainsKey(sec, "Drill")) DrillTag = _ini.Get(sec, "Drill").ToString("").Trim();
-            if (_ini.ContainsKey(sec, "Cargo")) CargoTag = _ini.Get(sec, "Cargo").ToString("").Trim();
-            if (_ini.ContainsKey(sec, "Lcd")) LcdTag = _ini.Get(sec, "Lcd").ToString("").Trim();
-            if (_ini.ContainsKey(sec, "Ignore")) IgnoreTag = _ini.Get(sec, "Ignore").ToString("").Trim();
+            if (_ini.ContainsKey(sec, "Reference")) ReferenceTag = Mx.IniS(_ini, sec, "Reference", "");
+            if (_ini.ContainsKey(sec, "Sensor")) SensorTag = Mx.IniS(_ini, sec, "Sensor", "");
+            if (_ini.ContainsKey(sec, "DockConnector")) DockConnectorTag = Mx.IniS(_ini, sec, "DockConnector", "");
+            if (_ini.ContainsKey(sec, "Ejector")) EjectorTag = Mx.IniS(_ini, sec, "Ejector", "");
+            if (_ini.ContainsKey(sec, "Drill")) DrillTag = Mx.IniS(_ini, sec, "Drill", "");
+            if (_ini.ContainsKey(sec, "Cargo")) CargoTag = Mx.IniS(_ini, sec, "Cargo", "");
+            if (_ini.ContainsKey(sec, "Lcd")) LcdTag = Mx.IniS(_ini, sec, "Lcd", "");
+            if (_ini.ContainsKey(sec, "Ignore")) IgnoreTag = Mx.IniS(_ini, sec, "Ignore", "");
         }
 
         void WriteOwned(bool hasSnap, bool migrateLegacy)
@@ -368,11 +368,11 @@ namespace IngameScript
             _snapVal.Clear();
             _secBuf.Clear();
             _ini.GetSections(_secBuf);
-            for (int s = 0; s < _secBuf.Count; s++)
+            for (int s = 0; s < _secBuf.Cnt(); s++)
             {
                 _keyBuf.Clear();
                 _ini.GetKeys(_secBuf[s], _keyBuf);
-                for (int k = 0; k < _keyBuf.Count; k++)
+                for (int k = 0; k < _keyBuf.Cnt(); k++)
                 {
                     MyIniKey item = _keyBuf[k];
                     _snapSec.Add(item.Section);
@@ -384,10 +384,10 @@ namespace IngameScript
 
         int FindSnap(string section, string key)
         {
-            for (int i = 0; i < _snapKey.Count; i++)
+            for (int i = 0; i < _snapKey.Cnt(); i++)
             {
-                if (string.Equals(_snapSec[i], section, StringComparison.OrdinalIgnoreCase)
-                    && string.Equals(_snapKey[i], key, StringComparison.OrdinalIgnoreCase))
+                if (Mx.EqI(_snapSec[i], section)
+                    && Mx.EqI(_snapKey[i], key))
                     return i;
             }
             return -1;
@@ -410,36 +410,36 @@ namespace IngameScript
 
         static bool IsOwnedSection(string sec)
         {
-            return string.Equals(sec, LegacySec, StringComparison.OrdinalIgnoreCase)
-                || string.Equals(sec, SecComms, StringComparison.OrdinalIgnoreCase)
-                || string.Equals(sec, SecTransit, StringComparison.OrdinalIgnoreCase)
-                || string.Equals(sec, SecMining, StringComparison.OrdinalIgnoreCase)
-                || string.Equals(sec, SecSafety, StringComparison.OrdinalIgnoreCase)
-                || string.Equals(sec, SecDock, StringComparison.OrdinalIgnoreCase)
-                || string.Equals(sec, SecTags, StringComparison.OrdinalIgnoreCase)
+            return Mx.EqI(sec, LegacySec)
+                || Mx.EqI(sec, SecComms)
+                || Mx.EqI(sec, SecTransit)
+                || Mx.EqI(sec, SecMining)
+                || Mx.EqI(sec, SecSafety)
+                || Mx.EqI(sec, SecDock)
+                || Mx.EqI(sec, SecTags)
                 || sec.StartsWith(HeaderPrefix, StringComparison.OrdinalIgnoreCase);
         }
 
         static bool IsOwnedLegacyTagKey(string key)
         {
-            return string.Equals(key, "Reference", StringComparison.OrdinalIgnoreCase)
-                || string.Equals(key, "Sensor", StringComparison.OrdinalIgnoreCase)
-                || string.Equals(key, "DockConnector", StringComparison.OrdinalIgnoreCase)
-                || string.Equals(key, "Ejector", StringComparison.OrdinalIgnoreCase)
-                || string.Equals(key, "Drill", StringComparison.OrdinalIgnoreCase)
-                || string.Equals(key, "Cargo", StringComparison.OrdinalIgnoreCase)
-                || string.Equals(key, "Lcd", StringComparison.OrdinalIgnoreCase)
-                || string.Equals(key, "Ignore", StringComparison.OrdinalIgnoreCase);
+            return Mx.EqI(key, "Reference")
+                || Mx.EqI(key, "Sensor")
+                || Mx.EqI(key, "DockConnector")
+                || Mx.EqI(key, "Ejector")
+                || Mx.EqI(key, "Drill")
+                || Mx.EqI(key, "Cargo")
+                || Mx.EqI(key, "Lcd")
+                || Mx.EqI(key, "Ignore");
         }
 
         void WriteForeign(bool migrateLegacy)
         {
-            for (int i = 0; i < _snapKey.Count; i++)
+            for (int i = 0; i < _snapKey.Cnt(); i++)
             {
                 string sec = _snapSec[i];
                 if (IsOwnedSection(sec)) continue;
                 if (migrateLegacy
-                    && string.Equals(sec, LegacyTagSec, StringComparison.OrdinalIgnoreCase)
+                    && Mx.EqI(sec, LegacyTagSec)
                     && IsOwnedLegacyTagKey(_snapKey[i]))
                     continue;
                 _ini.Set(sec, _snapKey[i], _snapVal[i]);

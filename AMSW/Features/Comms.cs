@@ -50,9 +50,9 @@ namespace IngameScript
         IMyShipConnector DockedOther()
         {
             IMyShipConnector c = _blocks.DockConnector;
-            if (c == null || c.Closed || c.Status != MyShipConnectorStatus.Connected) return null;
+            if (c == null || c.Cls() || c.NotConn()) return null;
             IMyShipConnector o = c.OtherConnector;
-            if (o == null || o.Closed) return null;
+            if (o == null || o.Cls()) return null;
             return o;
         }
 
@@ -108,14 +108,14 @@ namespace IngameScript
             _hovU = hu;
             _hovB = hb;
             _hasHover = true;
-            _lanePos = new Vector3D(lx, ly, lz);
+            _lanePos = Mx.V3(lx, ly, lz);
             _hasLane = true;
             _shareConnectors = share != 0;
-            if (hasFrame && half.X > 0.1 && fwd.LengthSquared() > 0.25 && up.LengthSquared() > 0.25)
+            if (hasFrame && half.X > 0.1 && fwd.Lsq() > 0.25 && up.Lsq() > 0.25)
             {
                 _hovCenter = center;
-                _hovFrameF = Vector3D.Normalize(fwd);
-                _hovFrameU = Vector3D.Normalize(up);
+                _hovFrameF = Mx.Nrm(fwd);
+                _hovFrameU = Mx.Nrm(up);
                 _hovFrameH = half;
                 _hasHoverFrame = true;
             }
@@ -124,8 +124,8 @@ namespace IngameScript
             if (_tick - _rejectHoverTick < 20) return;
 
             bool connected = _blocks.DockConnector != null
-                && !_blocks.DockConnector.Closed
-                && _blocks.DockConnector.Status == MyShipConnectorStatus.Connected;
+                && !_blocks.DockConnector.Cls()
+                && _blocks.DockConnector.IsConn();
             if (InShadowPhase() && !connected)
             {
                 ArmCommandedHover();
@@ -175,7 +175,7 @@ namespace IngameScript
             _endStayDock = -1;
             if (!_hasJobObb && _hasHoverFrame)
             {
-                double rad = _hovFrameH.Length();
+                double rad = _hovFrameH.Len();
                 if (rad < 0.5) rad = 1.0;
                 SetJobMotherBounds(true, _hovCenter, rad, _cfg.UndockDist, true, _hovFrameF, _hovFrameU, _hovFrameH);
             }
@@ -207,7 +207,7 @@ namespace IngameScript
         void HandleIgcMessage(MyIGCMessage msg)
         {
             string data = msg.Data as string;
-            if (string.IsNullOrEmpty(data)) return;
+            if (Mx.IsE(data)) return;
             string[] p = data.Split('|');
             if (p.Length < 3) return;
 
@@ -252,12 +252,12 @@ namespace IngameScript
                 _motherConnId = motherConnId;
                 _activeJobId = jobId;
 
-                Vector3D hit = new Vector3D(hx, hy, hz);
-                Vector3D dir = new Vector3D(dx, dy, dz);
-                if (dir.LengthSquared() < 0.01) return;
+                Vector3D hit = Mx.V3(hx, hy, hz);
+                Vector3D dir = Mx.V3(dx, dy, dz);
+                if (dir.Lsq() < 0.01) return;
 
                 bool hasBounds = false;
-                Vector3D mCenter = Vector3D.Zero;
+                Vector3D mCenter = Mx.Zero;
                 double mRadius = 0.0;
                 double mClear = _cfg.UndockDist;
                 if (p.Length >= 19)
@@ -270,7 +270,7 @@ namespace IngameScript
                         && AmsProtocol.TryParseDouble(p[16], out mRad)
                         && AmsProtocol.TryParseDouble(p[17], out clr))
                     {
-                        mCenter = new Vector3D(mcx, mcy, mcz);
+                        mCenter = Mx.V3(mcx, mcy, mcz);
                         mRadius = mRad;
                         mClear = clr;
                         hasBounds = mRad > 0.5;
@@ -279,14 +279,14 @@ namespace IngameScript
                             Bind(msg.Source != 0 ? msg.Source : motherId, mGid);
                     }
                 }
-                Vector3D oF = Vector3D.Zero, oU = oF, oH = oF;
+                Vector3D oF = Mx.Zero, oU = oF, oH = oF;
                 bool hasObb = hasBounds && AmsProtocol.TryParseObb(p, 19, out oF, out oU, out oH);
                 SetJobMotherBounds(hasBounds, mCenter, mRadius, mClear, hasObb, oF, oU, oH);
                 if (!_blocks.SensorOk()) { Echo("Need Sensor: JOB refused"); _displayDirty = true; return; }
-                Vector3D motherUp = Vector3D.Zero;
+                Vector3D motherUp = Mx.Zero;
                 double mux, muy, muz;
                 if (p.Length >= 31 && AmsProtocol.TryParseDouble(p[28], out mux) && AmsProtocol.TryParseDouble(p[29], out muy) && AmsProtocol.TryParseDouble(p[30], out muz))
-                    motherUp = new Vector3D(mux, muy, muz);
+                    motherUp = Mx.V3(mux, muy, muz);
                 bool hasShaft = true;
                 int shaftIdx = 1;
                 int sq = 0;
@@ -330,7 +330,7 @@ namespace IngameScript
                 _shareConnectors = share != 0;
                 NoteMotherRx();
                 BeginJob(hit, dir, standoff, maxDepth, motherUp, hasShaft, shaftIdx, sq, sr, spX, spY, hex, oreStart, oreEnd, safe);
-                if (haveHover) ApplyHover(hr, hu, hb, lx, ly, lz, share, 0, false, Vector3D.Zero, Vector3D.Forward, Vector3D.Up, Vector3D.Zero);
+                if (haveHover) ApplyHover(hr, hu, hb, lx, ly, lz, share, 0, false, Mx.Zero, Vector3D.Forward, Vector3D.Up, Mx.Zero);
                 SendAck();
                 Save();
                 return;
@@ -426,10 +426,10 @@ namespace IngameScript
                 int hold = 0;
                 if (p.Length >= 10) AmsProtocol.TryParseInt(p[9], out hold);
                 bool hasFrame = false;
-                Vector3D center = Vector3D.Zero;
+                Vector3D center = Mx.Zero;
                 Vector3D fwd = Vector3D.Forward;
                 Vector3D up = Vector3D.Up;
-                Vector3D half = Vector3D.Zero;
+                Vector3D half = Mx.Zero;
                 double cx, cy, cz, fx, fy, fz, ux, uy, uz, hx, hy, hz;
                 if (p.Length >= 22
                     && AmsProtocol.TryParseDouble(p[10], out cx)
@@ -445,10 +445,10 @@ namespace IngameScript
                     && AmsProtocol.TryParseDouble(p[20], out hy)
                     && AmsProtocol.TryParseDouble(p[21], out hz))
                 {
-                    center = new Vector3D(cx, cy, cz);
-                    fwd = new Vector3D(fx, fy, fz);
-                    up = new Vector3D(ux, uy, uz);
-                    half = new Vector3D(hx, hy, hz);
+                    center = Mx.V3(cx, cy, cz);
+                    fwd = Mx.V3(fx, fy, fz);
+                    up = Mx.V3(ux, uy, uz);
+                    half = Mx.V3(hx, hy, hz);
                     hasFrame = true;
                 }
                 ApplyHover(hr, hu, hb, lx, ly, lz, share, hold, hasFrame, center, fwd, up, half);
@@ -475,7 +475,7 @@ namespace IngameScript
                 AmsProtocol.TryParseInt(p[15], out ready);
 
                 bool hasBounds = false;
-                Vector3D mCenter = new Vector3D(px, py, pz);
+                Vector3D mCenter = Mx.V3(px, py, pz);
                 double mRadius = 0.0;
                 double mClear = _cfg.ApproachDist;
                 if (p.Length >= 22)
@@ -488,7 +488,7 @@ namespace IngameScript
                         && AmsProtocol.TryParseDouble(p[19], out mRad)
                         && AmsProtocol.TryParseDouble(p[20], out clr))
                     {
-                        mCenter = new Vector3D(mcx, mcy, mcz);
+                        mCenter = Mx.V3(mcx, mcy, mcz);
                         mRadius = mRad;
                         mClear = clr;
                         hasBounds = mRad > 0.5;
@@ -497,16 +497,16 @@ namespace IngameScript
                             Bind(msg.Source, mGid);
                     }
                 }
-                Vector3D bF = Vector3D.Zero, bU = bF, bH = bF;
+                Vector3D bF = Mx.Zero, bU = bF, bH = bF;
                 bool bObb = hasBounds && AmsProtocol.TryParseObb(p, 22, out bF, out bU, out bH);
                 if (_motherPbId != 0 && msg.Source != _motherPbId) return;
                 if (_motherPbId == 0) Bind(msg.Source, 0);
                 NoteMotherRx();
                 OnDockBeaconReceived(
-                    new Vector3D(px, py, pz),
-                    new Vector3D(fx, fy, fz),
-                    new Vector3D(ux, uy, uz),
-                    new Vector3D(vx, vy, vz),
+                    Mx.V3(px, py, pz),
+                    Mx.V3(fx, fy, fz),
+                    Mx.V3(ux, uy, uz),
+                    Mx.V3(vx, vy, vz),
                     ang,
                     ready,
                     hasBounds,
@@ -575,7 +575,7 @@ namespace IngameScript
             CancelResume();
             _flight.SetDrills(_blocks, false);
             bool docked = _state == MinerState.Docked
-                || (_blocks.DockConnector != null && _blocks.DockConnector.Status == MyShipConnectorStatus.Connected);
+                || (_blocks.DockConnector != null && _blocks.DockConnector.IsConn());
             if (docked)
             {
                 if (stay != 0)
@@ -663,8 +663,8 @@ namespace IngameScript
             int h2 = _inv.GetH2Pct(_blocks);
             int drill = (int)(_inv.GetDrillFillRatio(_blocks) * 100.0);
             int seq = _tx.NextSeq();
-            Vector3D wPos = _blocks.Controller != null && !_blocks.Controller.Closed ? _blocks.Controller.GetPosition() : Me.GetPosition();
-            Vector3D wVel = _blocks.Controller != null && !_blocks.Controller.Closed ? _blocks.Controller.GetShipVelocities().LinearVelocity : Vector3D.Zero;
+            Vector3D wPos = _blocks.Controller != null && !_blocks.Controller.Cls() ? _blocks.Controller.Pos() : Me.Pos();
+            Vector3D wVel = _blocks.Controller != null && !_blocks.Controller.Cls() ? _blocks.Controller.GetShipVelocities().LinearVelocity : Mx.Zero;
             int ores = _inv.NoteFoundOre(_blocks);
             int docked = DockedOther() != null ? 1 : 0;
             string payload = AmsProtocol.EncodeStat(

@@ -79,33 +79,33 @@ namespace IngameScript
 
         public bool HasStoneEjector
         {
-            get { return EjectConnectors.Count > 0; }
+            get { return EjectConnectors.Cnt() > 0; }
         }
 
         public bool HasH2
         {
-            get { return H2Tanks.Count > 0; }
+            get { return H2Tanks.Cnt() > 0; }
         }
 
         static bool HasTag(string text, string tag)
         {
-            return !string.IsNullOrEmpty(tag) && !string.IsNullOrEmpty(text)
-                && text.IndexOf(tag, StringComparison.OrdinalIgnoreCase) >= 0;
+            return !Mx.IsE(tag) && !Mx.IsE(text)
+                && text.IxI(tag) >= 0;
         }
 
         static void ApplyTagFilter<T>(List<T> all, List<T> dest, string tag) where T : class, IMyTerminalBlock
         {
             dest.Clear();
-            if (!string.IsNullOrEmpty(tag))
+            if (!Mx.IsE(tag))
             {
-                for (int i = 0; i < all.Count; i++)
+                for (int i = 0; i < all.Cnt(); i++)
                 {
                     if (HasTag(all[i].CustomName, tag))
                         dest.Add(all[i]);
                 }
-                if (dest.Count > 0) return;
+                if (dest.Cnt() > 0) return;
             }
-            for (int i = 0; i < all.Count; i++)
+            for (int i = 0; i < all.Cnt(); i++)
                 dest.Add(all[i]);
         }
 
@@ -116,7 +116,7 @@ namespace IngameScript
             IMyShipController remote = null;
             IMyShipController first = null;
 
-            for (int i = 0; i < list.Count; i++)
+            for (int i = 0; i < list.Cnt(); i++)
             {
                 IMyShipController sc = list[i];
                 if (first == null) first = sc;
@@ -183,10 +183,10 @@ namespace IngameScript
 
             gts.GetBlocksOfType<IMyTerminalBlock>(_scanBuf);
 
-            for (int i = 0; i < _scanBuf.Count; i++)
+            for (int i = 0; i < _scanBuf.Cnt(); i++)
             {
                 IMyTerminalBlock b = _scanBuf[i];
-                if (b == null || b.Closed || b.CubeGrid != me.CubeGrid) continue;
+                if (b == null || b.Cls() || b.CubeGrid != me.CubeGrid) continue;
 
                 bool isAmsLcd = false;
                 IMyTextPanel lcd = b as IMyTextPanel;
@@ -250,7 +250,7 @@ namespace IngameScript
                 if (tank != null)
                 {
                     AllGasTanks.Add(tank);
-                    if (tank.BlockDefinition.SubtypeName.IndexOf("Hydrogen", StringComparison.OrdinalIgnoreCase) >= 0)
+                    if (tank.BlockDefinition.SubtypeName.IxI("Hydrogen") >= 0)
                         H2Tanks.Add(tank);
                     continue;
                 }
@@ -260,7 +260,7 @@ namespace IngameScript
             }
 
             // If only a backup battery exists on the grid, keep it in main Batteries list
-            if (BackupBattery != null && Batteries.Count == 0)
+            if (BackupBattery != null && Batteries.Cnt() == 0)
             {
                 Batteries.Add(BackupBattery);
                 BackupBattery = null;
@@ -276,7 +276,7 @@ namespace IngameScript
             ComputeDrillSpacing(cfg);
             ComputeBoundsAndSensor(me, cfg);
             if (Controller != null)
-                FlightMath.SumThrustAxes(Thrusters, Controller.WorldMatrix, AxisForce);
+                FlightMath.SumThrustAxes(Thrusters, Controller.Wm(), AxisForce);
         }
 
         bool IsStoneSorter(IMyConveyorSorter s)
@@ -284,7 +284,7 @@ namespace IngameScript
             if (s.Mode != MyConveyorSorterMode.Whitelist) return false;
             _filterBuf.Clear();
             s.GetFilterList(_filterBuf);
-            for (int i = 0; i < _filterBuf.Count; i++)
+            for (int i = 0; i < _filterBuf.Cnt(); i++)
             {
                 MyInventoryItemFilter f = _filterBuf[i];
                 if (f.ItemId == (MyDefinitionId)MyItemType.MakeOre("Stone"))
@@ -296,29 +296,29 @@ namespace IngameScript
         void ClassifyConnectors(WorkerSettings cfg)
         {
             // First identify stone ejectors: explicit Ejector tag if any match, else ThrowOut / name heuristic
-            if (!string.IsNullOrEmpty(cfg.EjectorTag))
+            if (!Mx.IsE(cfg.EjectorTag))
             {
-                for (int i = 0; i < _allConns.Count; i++)
+                for (int i = 0; i < _allConns.Cnt(); i++)
                 {
                     if (HasTag(_allConns[i].CustomName, cfg.EjectorTag))
                         EjectConnectors.Add(_allConns[i]);
                 }
             }
 
-            if (EjectConnectors.Count == 0)
+            if (EjectConnectors.Cnt() == 0)
             {
-                for (int i = 0; i < _allConns.Count; i++)
+                for (int i = 0; i < _allConns.Cnt(); i++)
                 {
                     IMyShipConnector c = _allConns[i];
-                    bool namedEject = c.CustomName.IndexOf("eject", StringComparison.OrdinalIgnoreCase) >= 0
-                        || c.CustomName.IndexOf("stone", StringComparison.OrdinalIgnoreCase) >= 0
-                        || c.CustomName.IndexOf("poop", StringComparison.OrdinalIgnoreCase) >= 0;
+                    bool namedEject = c.CustomName.IxI("eject") >= 0
+                        || c.CustomName.IxI("stone") >= 0
+                        || c.CustomName.IxI("poop") >= 0;
                     if (c.ThrowOut || namedEject || (c.CollectAll && !c.IsConnected && c.EntityId != SavedDockConnId))
                         EjectConnectors.Add(c);
                 }
             }
 
-            for (int i = 0; i < _allConns.Count; i++)
+            for (int i = 0; i < _allConns.Cnt(); i++)
             {
                 IMyShipConnector c = _allConns[i];
                 if (!EjectConnectors.Contains(c))
@@ -330,7 +330,7 @@ namespace IngameScript
             // Pick docking connector: saved ID > currently connected > first candidate
             if (SavedDockConnId != 0)
             {
-                for (int i = 0; i < _dockCandidates.Count; i++)
+                for (int i = 0; i < _dockCandidates.Cnt(); i++)
                 {
                     if (_dockCandidates[i].EntityId == SavedDockConnId)
                     {
@@ -342,9 +342,9 @@ namespace IngameScript
 
             if (DockConnector == null)
             {
-                for (int i = 0; i < _dockCandidates.Count; i++)
+                for (int i = 0; i < _dockCandidates.Cnt(); i++)
                 {
-                    if (_dockCandidates[i].Status == MyShipConnectorStatus.Connected)
+                    if (_dockCandidates[i].IsConn())
                     {
                         DockConnector = _dockCandidates[i];
                         break;
@@ -352,7 +352,7 @@ namespace IngameScript
                 }
             }
 
-            if (DockConnector == null && _dockCandidates.Count > 0)
+            if (DockConnector == null && _dockCandidates.Cnt() > 0)
                 DockConnector = _dockCandidates[0];
 
             if (DockConnector != null)
@@ -361,35 +361,35 @@ namespace IngameScript
 
         void ComputeDrillCenter()
         {
-            DrillCenterLocal = Vector3D.Zero;
+            DrillCenterLocal = Mx.Zero;
             if (Controller == null) return;
-            MatrixD m = Controller.WorldMatrix;
-            Vector3D sum = Vector3D.Zero;
+            MatrixD m = Controller.Wm();
+            Vector3D sum = Mx.Zero;
             int n = 0;
-            for (int i = 0; i < Drills.Count; i++)
+            for (int i = 0; i < Drills.Cnt(); i++)
             {
                 IMyShipDrill d = Drills[i];
-                if (d == null || d.Closed || !d.IsFunctional) continue;
-                sum += d.GetPosition();
+                if (d == null || d.Cls() || !d.IsFunctional) continue;
+                sum += d.Pos();
                 n++;
             }
             if (n == 0) return;
             Vector3D off = sum / n - m.Translation;
-            DrillCenterLocal = new Vector3D(Vector3D.Dot(off, m.Right), Vector3D.Dot(off, m.Up), Vector3D.Dot(off, m.Forward));
+            DrillCenterLocal = Mx.V3(Mx.Dot(off, m.Right), Mx.Dot(off, m.Up), Mx.Dot(off, m.Forward));
         }
 
         public Vector3D GetDrillCenterWorld()
         {
-            if (Controller == null) return Vector3D.Zero;
-            MatrixD m = Controller.WorldMatrix;
+            if (Controller == null) return Mx.Zero;
+            MatrixD m = Controller.Wm();
             return m.Translation + m.Right * DrillCenterLocal.X + m.Up * DrillCenterLocal.Y + m.Forward * DrillCenterLocal.Z;
         }
 
         // Controller position that puts the drill center on drillTarget once aligned to (shaftFwd, shaftUp); Cross(Fwd, Up) == Right
         public Vector3D ControllerTargetForDrillPoint(Vector3D drillTarget, Vector3D shaftFwd, Vector3D shaftUp)
         {
-            Vector3D right = Vector3D.Normalize(Vector3D.Cross(shaftFwd, shaftUp));
-            Vector3D up = Vector3D.Cross(right, shaftFwd);
+            Vector3D right = Mx.Nrm(Mx.Crs(shaftFwd, shaftUp));
+            Vector3D up = Mx.Crs(right, shaftFwd);
             return drillTarget - (right * DrillCenterLocal.X + up * DrillCenterLocal.Y + shaftFwd * DrillCenterLocal.Z);
         }
 
@@ -415,12 +415,12 @@ namespace IngameScript
                 // Whole construct: main grid plus rotor/hinge/piston/wheel subgrids, armor included.
                 AmsProtocol.ComputeConstructBounds(_gts, _rootGrid != null ? _rootGrid : hullGrid, hullGrid, out hullCenter, out halfExt, out hullRadius);
                 // halfExt is in grid-local axes: X = Right, Y = Up, Z = Backward.
-                MatrixD gwm = hullGrid.WorldMatrix;
-                MatrixD m = Controller != null ? Controller.WorldMatrix : gwm;
+                MatrixD gwm = hullGrid.Wm();
+                MatrixD m = Controller != null ? Controller.Wm() : gwm;
                 Vector3D gx = gwm.Right, gy = gwm.Up, gz = gwm.Backward;
                 Vector3D cRight = m.Right, cUp = m.Up;
-                hullW = 2.0 * (Math.Abs(Vector3D.Dot(gx, cRight)) * halfExt.X + Math.Abs(Vector3D.Dot(gy, cRight)) * halfExt.Y + Math.Abs(Vector3D.Dot(gz, cRight)) * halfExt.Z);
-                hullH = 2.0 * (Math.Abs(Vector3D.Dot(gx, cUp)) * halfExt.X + Math.Abs(Vector3D.Dot(gy, cUp)) * halfExt.Y + Math.Abs(Vector3D.Dot(gz, cUp)) * halfExt.Z);
+                hullW = 2.0 * (Mx.Abs(Mx.Dot(gx, cRight)) * halfExt.X + Mx.Abs(Mx.Dot(gy, cRight)) * halfExt.Y + Mx.Abs(Mx.Dot(gz, cRight)) * halfExt.Z);
+                hullH = 2.0 * (Mx.Abs(Mx.Dot(gx, cUp)) * halfExt.X + Mx.Abs(Mx.Dot(gy, cUp)) * halfExt.Y + Mx.Abs(Mx.Dot(gz, cUp)) * halfExt.Z);
             }
             HullW = hullW > 0.5 ? hullW : AutoSpacingX;
             HullH = hullH > 0.5 ? hullH : AutoSpacingY;
@@ -430,7 +430,7 @@ namespace IngameScript
         // leaves a strip; every other shaft row (column) is shifted by half the gap so its cuts cover the strip.
         double GapShift(bool sideways, double cutDiam)
         {
-            int n = _drillLocalBuf.Count;
+            int n = _drillLocalBuf.Cnt();
             if (n < 2) return 0.0;
             double[] v = new double[n];
             for (int i = 0; i < n; i++) v[i] = sideways ? _drillLocalBuf[i].X : _drillLocalBuf[i].Y;
@@ -450,7 +450,7 @@ namespace IngameScript
             ApproachBoxCount = 1;
             ApproachBoxes[0] = MakeSubBox(-0.6, 0.6, -0.6, 0.6);
 
-            if (Controller == null || Drills.Count == 0)
+            if (Controller == null || Drills.Cnt() == 0)
             {
                 double defSp = cfg.ShaftSpacingOverride > 0.5 ? cfg.ShaftSpacingOverride : 3.2;
                 AutoShaftSpacing = defSp;
@@ -460,19 +460,19 @@ namespace IngameScript
                 return;
             }
 
-            MatrixD m = Controller.WorldMatrix;
-            Vector3D origin = Controller.GetPosition();
+            MatrixD m = Controller.Wm();
+            Vector3D origin = Controller.Pos();
             _drillLocalBuf.Clear();
-            double minR = double.MaxValue, maxR = double.MinValue;
-            double minU = double.MaxValue, maxU = double.MinValue;
+            double minR = Mx.DMax, maxR = Mx.DMin;
+            double minU = Mx.DMax, maxU = Mx.DMin;
 
-            for (int i = 0; i < Drills.Count; i++)
+            for (int i = 0; i < Drills.Cnt(); i++)
             {
                 IMyShipDrill d = Drills[i];
-                if (d == null || d.Closed || !d.IsFunctional) continue;
-                Vector3D rel = d.GetPosition() - origin;
-                double r = Vector3D.Dot(rel, m.Right);
-                double u = Vector3D.Dot(rel, m.Up);
+                if (d == null || d.Cls() || !d.IsFunctional) continue;
+                Vector3D rel = d.Pos() - origin;
+                double r = Mx.Dot(rel, m.Right);
+                double u = Mx.Dot(rel, m.Up);
                 _drillLocalBuf.Add(new Vector2D(r, u));
                 if (r < minR) minR = r;
                 if (r > maxR) maxR = r;
@@ -480,7 +480,7 @@ namespace IngameScript
                 if (u > maxU) maxU = u;
             }
 
-            if (_drillLocalBuf.Count == 0)
+            if (_drillLocalBuf.Cnt() == 0)
             {
                 double defSp = cfg.ShaftSpacingOverride > 0.5 ? cfg.ShaftSpacingOverride : 3.2;
                 AutoShaftSpacing = defSp;
@@ -501,7 +501,7 @@ namespace IngameScript
             double spanU = (maxU - minU) + cutDiam;
 
             // Detect non-rectangular (e.g. 6-drill quasi-hex / cross / diamond) heads via missing bounding-box corners
-            if (_drillLocalBuf.Count >= 3 && (maxR - minR) > 0.25 && (maxU - minU) > 0.25)
+            if (_drillLocalBuf.Cnt() >= 3 && (maxR - minR) > 0.25 && (maxU - minU) > 0.25)
             {
                 double cornerThreshSq = (drillStep * 0.42) * (drillStep * 0.42);
                 int missingCorners = 0;
@@ -511,8 +511,8 @@ namespace IngameScript
                     for (int cy = 0; cy < 2; cy++)
                     {
                         double cu = cy == 0 ? minU : maxU;
-                        double bestSq = double.MaxValue;
-                        for (int i = 0; i < _drillLocalBuf.Count; i++)
+                        double bestSq = Mx.DMax;
+                        for (int i = 0; i < _drillLocalBuf.Cnt(); i++)
                         {
                             double dr = _drillLocalBuf[i].X - cr;
                             double du = _drillLocalBuf[i].Y - cu;
@@ -541,7 +541,7 @@ namespace IngameScript
                 if (IsHexDrillHead) spY = spY / 0.8660254;
                 AutoSpacingX = FlightMath.Clamp(spX, 2.2, 60.0);
                 AutoSpacingY = FlightMath.Clamp(spY, 2.2, 60.0);
-                AutoShaftSpacing = Math.Min(AutoSpacingX, AutoSpacingY);
+                AutoShaftSpacing = Mx.Min(AutoSpacingX, AutoSpacingY);
             }
             ComputeHullSize();
             RowShiftX = GapShift(true, cutDiam);
@@ -562,17 +562,17 @@ namespace IngameScript
                 double halfU = (maxU - minU) * 0.5;
 
                 // Box 0: wide-short middle band (drills near vertical middle)
-                double b0MinR = double.MaxValue, b0MaxR = double.MinValue, b0MinU = double.MaxValue, b0MaxU = double.MinValue;
+                double b0MinR = Mx.DMax, b0MaxR = Mx.DMin, b0MinU = Mx.DMax, b0MaxU = Mx.DMin;
                 int b0Count = 0;
                 // Box 1: tall-narrow center band (drills near horizontal middle)
-                double b1MinR = double.MaxValue, b1MaxR = double.MinValue, b1MinU = double.MaxValue, b1MaxU = double.MinValue;
+                double b1MinR = Mx.DMax, b1MaxR = Mx.DMin, b1MinU = Mx.DMax, b1MaxU = Mx.DMin;
                 int b1Count = 0;
 
-                for (int i = 0; i < _drillLocalBuf.Count; i++)
+                for (int i = 0; i < _drillLocalBuf.Cnt(); i++)
                 {
                     double r = _drillLocalBuf[i].X;
                     double u = _drillLocalBuf[i].Y;
-                    if (Math.Abs(u - midU) <= halfU * 0.65)
+                    if (Mx.Abs(u - midU) <= halfU * 0.65)
                     {
                         b0Count++;
                         if (r < b0MinR) b0MinR = r;
@@ -580,7 +580,7 @@ namespace IngameScript
                         if (u < b0MinU) b0MinU = u;
                         if (u > b0MaxU) b0MaxU = u;
                     }
-                    if (Math.Abs(r - midR) <= halfR * 0.65)
+                    if (Mx.Abs(r - midR) <= halfR * 0.65)
                     {
                         b1Count++;
                         if (r < b1MinR) b1MinR = r;
@@ -594,8 +594,8 @@ namespace IngameScript
                 {
                     SensorSubBox b0 = MakeSubBox(b0MinR - insetRad, b0MaxR + insetRad, b0MinU - insetRad, b0MaxU + insetRad);
                     SensorSubBox b1 = MakeSubBox(b1MinR - insetRad, b1MaxR + insetRad, b1MinU - insetRad, b1MaxU + insetRad);
-                    bool distinct = Math.Abs(b0.MaxX - b1.MaxX) > 0.25 || Math.Abs(b0.MinX - b1.MinX) > 0.25
-                        || Math.Abs(b0.MaxY - b1.MaxY) > 0.25 || Math.Abs(b0.MinY - b1.MinY) > 0.25;
+                    bool distinct = Mx.Abs(b0.MaxX - b1.MaxX) > 0.25 || Mx.Abs(b0.MinX - b1.MinX) > 0.25
+                        || Mx.Abs(b0.MaxY - b1.MaxY) > 0.25 || Mx.Abs(b0.MinY - b1.MinY) > 0.25;
                     ApproachBoxes[0] = b0;
                     if (distinct)
                     {
@@ -610,8 +610,8 @@ namespace IngameScript
                 else
                 {
                     // Fallback: single conservative inner core box strictly inside the cluster
-                    double coreHalfR = Math.Max(insetRad, halfR * 0.65 + insetRad * 0.5);
-                    double coreHalfU = Math.Max(insetRad, halfU * 0.65 + insetRad * 0.5);
+                    double coreHalfR = Mx.Max(insetRad, halfR * 0.65 + insetRad * 0.5);
+                    double coreHalfU = Mx.Max(insetRad, halfU * 0.65 + insetRad * 0.5);
                     ApproachBoxes[0] = MakeSubBox(midR - coreHalfR, midR + coreHalfR, midU - coreHalfU, midU + coreHalfU);
                     ApproachBoxCount = 1;
                 }
@@ -628,71 +628,71 @@ namespace IngameScript
             float extUp,
             float extDown)
         {
-            if (Vector3D.Dot(sensorFaceDir, refMat.Forward) > 0.5) return extFwd;
-            if (Vector3D.Dot(sensorFaceDir, refMat.Backward) > 0.5) return extBack;
-            if (Vector3D.Dot(sensorFaceDir, refMat.Left) > 0.5) return extLeft;
-            if (Vector3D.Dot(sensorFaceDir, refMat.Right) > 0.5) return extRight;
-            if (Vector3D.Dot(sensorFaceDir, refMat.Up) > 0.5) return extUp;
+            if (Mx.Dot(sensorFaceDir, refMat.Forward) > 0.5) return extFwd;
+            if (Mx.Dot(sensorFaceDir, refMat.Backward) > 0.5) return extBack;
+            if (Mx.Dot(sensorFaceDir, refMat.Left) > 0.5) return extLeft;
+            if (Mx.Dot(sensorFaceDir, refMat.Right) > 0.5) return extRight;
+            if (Mx.Dot(sensorFaceDir, refMat.Up) > 0.5) return extUp;
             return extDown;
         }
 
         public float GetSensorForwardExtend()
         {
-            if (AvoidSensor == null || AvoidSensor.Closed) return 50.0f;
-            MatrixD sm = AvoidSensor.WorldMatrix;
-            Vector3D shipFwd = Controller != null && !Controller.Closed ? Controller.WorldMatrix.Forward : sm.Forward;
+            if (AvoidSensor == null || AvoidSensor.Cls()) return 50.0f;
+            MatrixD sm = AvoidSensor.Wm();
+            Vector3D shipFwd = Controller != null && !Controller.Cls() ? Controller.Wm().Forward : sm.Forward;
 
-            if (Vector3D.Dot(sm.Forward, shipFwd) > 0.5) return AvoidSensor.FrontExtend;
-            if (Vector3D.Dot(sm.Backward, shipFwd) > 0.5) return AvoidSensor.BackExtend;
-            if (Vector3D.Dot(sm.Left, shipFwd) > 0.5) return AvoidSensor.LeftExtend;
-            if (Vector3D.Dot(sm.Right, shipFwd) > 0.5) return AvoidSensor.RightExtend;
-            if (Vector3D.Dot(sm.Up, shipFwd) > 0.5) return AvoidSensor.TopExtend;
+            if (Mx.Dot(sm.Forward, shipFwd) > 0.5) return AvoidSensor.FrontExtend;
+            if (Mx.Dot(sm.Backward, shipFwd) > 0.5) return AvoidSensor.BackExtend;
+            if (Mx.Dot(sm.Left, shipFwd) > 0.5) return AvoidSensor.LeftExtend;
+            if (Mx.Dot(sm.Right, shipFwd) > 0.5) return AvoidSensor.RightExtend;
+            if (Mx.Dot(sm.Up, shipFwd) > 0.5) return AvoidSensor.TopExtend;
             return AvoidSensor.BottomExtend;
         }
 
         void ComputeBoundsAndSensor(IMyProgrammableBlock me, WorkerSettings cfg)
         {
-            MatrixD refMat0 = Controller != null ? Controller.WorldMatrix : me.WorldMatrix;
+            MatrixD refMat0 = Controller != null ? Controller.Wm() : me.Wm();
             IMyCubeGrid refGrid0 = Controller != null ? Controller.CubeGrid : me.CubeGrid;
             Vector3D gridCenter, halfExt, hullMinRef, hullMaxRef;
             AmsProtocol.ComputeConstructBox(_gts, me.CubeGrid, refGrid0, out gridCenter, out halfExt, out MinerRadius, out hullMinRef, out hullMaxRef);
             // Convert the construct box from refGrid0 axes into the reference (controller) frame.
-            MatrixD gwm0 = refGrid0.WorldMatrix;
-            _hullMin = new Vector3D(double.MaxValue);
-            _hullMax = new Vector3D(double.MinValue);
+            MatrixD gwm0 = refGrid0.Wm();
+            _hullMin = Mx.V3(Mx.DMax);
+            _hullMax = Mx.V3(Mx.DMin);
             for (int c = 0; c < 8; c++)
             {
-                Vector3D corner = new Vector3D((c & 1) == 0 ? hullMinRef.X : hullMaxRef.X, (c & 2) == 0 ? hullMinRef.Y : hullMaxRef.Y, (c & 4) == 0 ? hullMinRef.Z : hullMaxRef.Z);
+                Vector3D corner = Mx.V3((c & 1) == 0 ? hullMinRef.X : hullMaxRef.X, (c & 2) == 0 ? hullMinRef.Y : hullMaxRef.Y, (c & 4) == 0 ? hullMinRef.Z : hullMaxRef.Z);
                 Vector3D w = gwm0.Translation + gwm0.Right * corner.X + gwm0.Up * corner.Y + gwm0.Backward * corner.Z;
                 Vector3D rel = w - refMat0.Translation;
-                Vector3D p = new Vector3D(Vector3D.Dot(rel, refMat0.Right), Vector3D.Dot(rel, refMat0.Up), Vector3D.Dot(rel, refMat0.Backward));
+                Vector3D p = Mx.V3(Mx.Dot(rel, refMat0.Right), Mx.Dot(rel, refMat0.Up), Mx.Dot(rel, refMat0.Backward));
                 _hullMin = Vector3D.Min(_hullMin, p);
                 _hullMax = Vector3D.Max(_hullMax, p);
             }
-            HullRearExtent = Math.Max(0.5, _hullMax.Z + DrillCenterLocal.Z);
-            HullLeft = Math.Max(0.1, DrillCenterLocal.X - _hullMin.X);
-            HullRight = Math.Max(0.1, _hullMax.X - DrillCenterLocal.X);
-            HullDown = Math.Max(0.1, DrillCenterLocal.Y - _hullMin.Y);
-            HullUp = Math.Max(0.1, _hullMax.Y - DrillCenterLocal.Y);
+            HullRearExtent = Mx.Max(0.5, _hullMax.Z + DrillCenterLocal.Z);
+            HullLeft = Mx.Max(0.1, DrillCenterLocal.X - _hullMin.X);
+            HullRight = Mx.Max(0.1, _hullMax.X - DrillCenterLocal.X);
+            HullDown = Mx.Max(0.1, DrillCenterLocal.Y - _hullMin.Y);
+            HullUp = Mx.Max(0.1, _hullMax.Y - DrillCenterLocal.Y);
             SensorNoseOffset = 2.0;
             SensorDrillTipOffset = 2.0;
 
             ApplyTagFilter(_allSensors, _filtSensors, cfg.SensorTag);
-            if (_filtSensors.Count == 0) return;
+            if (_filtSensors.Cnt() == 0) return;
 
-            MatrixD refMat = Controller != null ? Controller.WorldMatrix : me.WorldMatrix;
+            MatrixD refMat = Controller != null ? Controller.Wm() : me.Wm();
 
             // Accept ANY sensor orientation: prefer working > functional, tie-break by closest to nose
             IMySensorBlock best = null;
             bool bestWorking = false;
-            double bestFwdPos = double.MinValue;
+            double bestFwdPos = Mx.DMin;
 
-            for (int i = 0; i < _filtSensors.Count; i++)
+            for (int i = 0; i < _filtSensors.Cnt(); i++)
             {
                 IMySensorBlock s = _filtSensors[i];
-                if (s == null || s.Closed || !s.IsFunctional) continue;
+                if (s == null || s.Cls() || !s.IsFunctional) continue;
                 bool working = s.IsWorking;
-                double fwdPos = Vector3D.Dot(s.GetPosition() - gridCenter, refMat.Forward);
+                double fwdPos = Mx.Dot(s.Pos() - gridCenter, refMat.Forward);
                 if (best == null || (working && !bestWorking) || (working == bestWorking && fwdPos > bestFwdPos))
                 {
                     best = s;
@@ -716,32 +716,32 @@ namespace IngameScript
             if (!AvoidSensor.DetectNeutral) AvoidSensor.DetectNeutral = true;
             if (!AvoidSensor.DetectEnemy) AvoidSensor.DetectEnemy = true;
 
-            MatrixD sm = AvoidSensor.WorldMatrix;
-            Vector3D sensorPos = AvoidSensor.GetPosition();
+            MatrixD sm = AvoidSensor.Wm();
+            Vector3D sensorPos = AvoidSensor.Pos();
 
             // Compute full construct extents (main grid + mechanical subgrids) from the sensor position in the reference frame
             Vector3D sRel = sensorPos - refMat.Translation;
-            double sX = Vector3D.Dot(sRel, refMat.Right);
-            double sY = Vector3D.Dot(sRel, refMat.Up);
-            double sZ = Vector3D.Dot(sRel, refMat.Backward);
-            double distFwd = Math.Max(0.0, sZ - _hullMin.Z);
-            double distBack = Math.Max(0.0, _hullMax.Z - sZ);
-            double distRight = Math.Max(0.0, _hullMax.X - sX);
-            double distLeft = Math.Max(0.0, sX - _hullMin.X);
-            double distUp = Math.Max(0.0, _hullMax.Y - sY);
-            double distDown = Math.Max(0.0, sY - _hullMin.Y);
+            double sX = Mx.Dot(sRel, refMat.Right);
+            double sY = Mx.Dot(sRel, refMat.Up);
+            double sZ = Mx.Dot(sRel, refMat.Backward);
+            double distFwd = Mx.Max(0.0, sZ - _hullMin.Z);
+            double distBack = Mx.Max(0.0, _hullMax.Z - sZ);
+            double distRight = Mx.Max(0.0, _hullMax.X - sX);
+            double distLeft = Mx.Max(0.0, sX - _hullMin.X);
+            double distUp = Mx.Max(0.0, _hullMax.Y - sY);
+            double distDown = Mx.Max(0.0, sY - _hullMin.Y);
 
             SensorNoseOffset = distFwd;
-            double drillTipFwd = double.MinValue;
+            double drillTipFwd = Mx.DMin;
             double drillHalfLen = (me.CubeGrid.GridSizeEnum == VRage.Game.MyCubeSize.Large) ? 2.5 : 1.5;
-            for (int i = 0; i < Drills.Count; i++)
+            for (int i = 0; i < Drills.Cnt(); i++)
             {
                 IMyShipDrill d = Drills[i];
-                if (d == null || d.Closed || !d.IsFunctional) continue;
-                double tip = Vector3D.Dot(d.GetPosition() - sensorPos, refMat.Forward) + drillHalfLen;
+                if (d == null || d.Cls() || !d.IsFunctional) continue;
+                double tip = Mx.Dot(d.Pos() - sensorPos, refMat.Forward) + drillHalfLen;
                 if (tip > drillTipFwd) drillTipFwd = tip;
             }
-            SensorDrillTipOffset = drillTipFwd > double.MinValue ? Math.Max(0.1, drillTipFwd) : Math.Max(0.1, distFwd);
+            SensorDrillTipOffset = drillTipFwd > Mx.DMin ? Mx.Max(0.1, drillTipFwd) : Mx.Max(0.1, distFwd);
 
             _sB = distBack; _sL = distLeft; _sR = distRight; _sU = distUp; _sD = distDown;
             SetSensorBox(50, cfg.SensorMargin);
@@ -752,17 +752,17 @@ namespace IngameScript
         // Sensor is required for jobs; docked power-down may switch it off, so check functional, not working
         public bool SensorOk()
         {
-            return AvoidSensor != null && !AvoidSensor.Closed && AvoidSensor.IsFunctional;
+            return AvoidSensor != null && !AvoidSensor.Cls() && AvoidSensor.IsFunctional;
         }
 
         // Sizes the sensor box in the controller frame (fwd = forward reach from sensor), mapped onto any sensor orientation
         public void SetSensorBox(double fwd, double margin)
         {
-            if (AvoidSensor == null || AvoidSensor.Closed) return;
-            MatrixD sm = AvoidSensor.WorldMatrix;
-            MatrixD refMat = Controller != null && !Controller.Closed ? Controller.WorldMatrix : sm;
+            if (AvoidSensor == null || AvoidSensor.Cls()) return;
+            MatrixD sm = AvoidSensor.Wm();
+            MatrixD refMat = Controller != null && !Controller.Cls() ? Controller.Wm() : sm;
             float extFwd = (float)FlightMath.Clamp(fwd, 1.0, 50.0);
-            float extBack = (float)FlightMath.Clamp(Math.Max(2.0, _sB + 1.0), 1.0, 50.0);
+            float extBack = (float)FlightMath.Clamp(Mx.Max(2.0, _sB + 1.0), 1.0, 50.0);
             float extLeft = (float)FlightMath.Clamp(_sL + margin, 1.0, 50.0);
             float extRight = (float)FlightMath.Clamp(_sR + margin, 1.0, 50.0);
             float extUp = (float)FlightMath.Clamp(_sU + margin, 1.0, 50.0);
@@ -776,20 +776,20 @@ namespace IngameScript
             float wantTop = MapFaceExtent(sm.Up, refMat, extFwd, extBack, extLeft, extRight, extUp, extDown);
             float wantBottom = MapFaceExtent(sm.Down, refMat, extFwd, extBack, extLeft, extRight, extUp, extDown);
 
-            if (Math.Abs(AvoidSensor.FrontExtend - wantFront) > 0.25f) AvoidSensor.FrontExtend = wantFront;
-            if (Math.Abs(AvoidSensor.BackExtend - wantBack) > 0.25f) AvoidSensor.BackExtend = wantBack;
-            if (Math.Abs(AvoidSensor.RightExtend - wantRight) > 0.25f) AvoidSensor.RightExtend = wantRight;
-            if (Math.Abs(AvoidSensor.LeftExtend - wantLeft) > 0.25f) AvoidSensor.LeftExtend = wantLeft;
-            if (Math.Abs(AvoidSensor.TopExtend - wantTop) > 0.25f) AvoidSensor.TopExtend = wantTop;
-            if (Math.Abs(AvoidSensor.BottomExtend - wantBottom) > 0.25f) AvoidSensor.BottomExtend = wantBottom;
+            if (Mx.Abs(AvoidSensor.FrontExtend - wantFront) > 0.25f) AvoidSensor.FrontExtend = wantFront;
+            if (Mx.Abs(AvoidSensor.BackExtend - wantBack) > 0.25f) AvoidSensor.BackExtend = wantBack;
+            if (Mx.Abs(AvoidSensor.RightExtend - wantRight) > 0.25f) AvoidSensor.RightExtend = wantRight;
+            if (Mx.Abs(AvoidSensor.LeftExtend - wantLeft) > 0.25f) AvoidSensor.LeftExtend = wantLeft;
+            if (Mx.Abs(AvoidSensor.TopExtend - wantTop) > 0.25f) AvoidSensor.TopExtend = wantTop;
+            if (Mx.Abs(AvoidSensor.BottomExtend - wantBottom) > 0.25f) AvoidSensor.BottomExtend = wantBottom;
         }
 
         // Sizes the sensor box tightly around the full ship hull + uniform margin on all 6 sides (shaft exit clearance check)
         public void SetSensorHullClearanceBox(double margin)
         {
-            if (AvoidSensor == null || AvoidSensor.Closed) return;
-            MatrixD sm = AvoidSensor.WorldMatrix;
-            MatrixD refMat = Controller != null && !Controller.Closed ? Controller.WorldMatrix : sm;
+            if (AvoidSensor == null || AvoidSensor.Cls()) return;
+            MatrixD sm = AvoidSensor.Wm();
+            MatrixD refMat = Controller != null && !Controller.Cls() ? Controller.Wm() : sm;
             float extFwd = (float)FlightMath.Clamp(SensorNoseOffset + margin, 1.0, 50.0);
             float extBack = (float)FlightMath.Clamp(_sB + margin, 1.0, 50.0);
             float extLeft = (float)FlightMath.Clamp(_sL + margin, 1.0, 50.0);
@@ -804,26 +804,26 @@ namespace IngameScript
             float wantTop = MapFaceExtent(sm.Up, refMat, extFwd, extBack, extLeft, extRight, extUp, extDown);
             float wantBottom = MapFaceExtent(sm.Down, refMat, extFwd, extBack, extLeft, extRight, extUp, extDown);
 
-            if (Math.Abs(AvoidSensor.FrontExtend - wantFront) > 0.15f) AvoidSensor.FrontExtend = wantFront;
-            if (Math.Abs(AvoidSensor.BackExtend - wantBack) > 0.15f) AvoidSensor.BackExtend = wantBack;
-            if (Math.Abs(AvoidSensor.RightExtend - wantRight) > 0.15f) AvoidSensor.RightExtend = wantRight;
-            if (Math.Abs(AvoidSensor.LeftExtend - wantLeft) > 0.15f) AvoidSensor.LeftExtend = wantLeft;
-            if (Math.Abs(AvoidSensor.TopExtend - wantTop) > 0.15f) AvoidSensor.TopExtend = wantTop;
-            if (Math.Abs(AvoidSensor.BottomExtend - wantBottom) > 0.15f) AvoidSensor.BottomExtend = wantBottom;
+            if (Mx.Abs(AvoidSensor.FrontExtend - wantFront) > 0.15f) AvoidSensor.FrontExtend = wantFront;
+            if (Mx.Abs(AvoidSensor.BackExtend - wantBack) > 0.15f) AvoidSensor.BackExtend = wantBack;
+            if (Mx.Abs(AvoidSensor.RightExtend - wantRight) > 0.15f) AvoidSensor.RightExtend = wantRight;
+            if (Mx.Abs(AvoidSensor.LeftExtend - wantLeft) > 0.15f) AvoidSensor.LeftExtend = wantLeft;
+            if (Mx.Abs(AvoidSensor.TopExtend - wantTop) > 0.15f) AvoidSensor.TopExtend = wantTop;
+            if (Mx.Abs(AvoidSensor.BottomExtend - wantBottom) > 0.15f) AvoidSensor.BottomExtend = wantBottom;
         }
 
         // Sizes the approach sensor to inset sub-box [boxIndex] (strictly inside the drill footprint) with forward lookahead
         public void SetSensorApproachBox(int boxIndex, double lookahead)
         {
-            if (AvoidSensor == null || AvoidSensor.Closed) return;
+            if (AvoidSensor == null || AvoidSensor.Cls()) return;
             if (boxIndex < 0 || boxIndex >= ApproachBoxCount) boxIndex = 0;
             SensorSubBox box = ApproachBoxes[boxIndex];
 
-            MatrixD sm = AvoidSensor.WorldMatrix;
-            MatrixD refMat = Controller != null && !Controller.Closed ? Controller.WorldMatrix : sm;
-            Vector3D sRel = AvoidSensor.GetPosition() - refMat.Translation;
-            double sX = Vector3D.Dot(sRel, refMat.Right);
-            double sY = Vector3D.Dot(sRel, refMat.Up);
+            MatrixD sm = AvoidSensor.Wm();
+            MatrixD refMat = Controller != null && !Controller.Cls() ? Controller.Wm() : sm;
+            Vector3D sRel = AvoidSensor.Pos() - refMat.Translation;
+            double sX = Mx.Dot(sRel, refMat.Right);
+            double sY = Mx.Dot(sRel, refMat.Up);
 
             float extFwd = (float)FlightMath.Clamp(SensorDrillTipOffset + lookahead, 0.5, 50.0);
             float extBack = 0.1f;
@@ -839,39 +839,39 @@ namespace IngameScript
             float wantTop = MapFaceExtent(sm.Up, refMat, extFwd, extBack, extLeft, extRight, extUp, extDown);
             float wantBottom = MapFaceExtent(sm.Down, refMat, extFwd, extBack, extLeft, extRight, extUp, extDown);
 
-            if (Math.Abs(AvoidSensor.FrontExtend - wantFront) > 0.1f) AvoidSensor.FrontExtend = wantFront;
-            if (Math.Abs(AvoidSensor.BackExtend - wantBack) > 0.1f) AvoidSensor.BackExtend = wantBack;
-            if (Math.Abs(AvoidSensor.RightExtend - wantRight) > 0.1f) AvoidSensor.RightExtend = wantRight;
-            if (Math.Abs(AvoidSensor.LeftExtend - wantLeft) > 0.1f) AvoidSensor.LeftExtend = wantLeft;
-            if (Math.Abs(AvoidSensor.TopExtend - wantTop) > 0.1f) AvoidSensor.TopExtend = wantTop;
-            if (Math.Abs(AvoidSensor.BottomExtend - wantBottom) > 0.1f) AvoidSensor.BottomExtend = wantBottom;
+            if (Mx.Abs(AvoidSensor.FrontExtend - wantFront) > 0.1f) AvoidSensor.FrontExtend = wantFront;
+            if (Mx.Abs(AvoidSensor.BackExtend - wantBack) > 0.1f) AvoidSensor.BackExtend = wantBack;
+            if (Mx.Abs(AvoidSensor.RightExtend - wantRight) > 0.1f) AvoidSensor.RightExtend = wantRight;
+            if (Mx.Abs(AvoidSensor.LeftExtend - wantLeft) > 0.1f) AvoidSensor.LeftExtend = wantLeft;
+            if (Mx.Abs(AvoidSensor.TopExtend - wantTop) > 0.1f) AvoidSensor.TopExtend = wantTop;
+            if (Mx.Abs(AvoidSensor.BottomExtend - wantBottom) > 0.1f) AvoidSensor.BottomExtend = wantBottom;
         }
 
         readonly double[] _dmgAxis = new double[6];
 
         public bool HasCriticalDamage()
         {
-            if (Controller == null || Controller.Closed || !Controller.IsFunctional) return true;
-            if (DockConnector == null || DockConnector.Closed || !DockConnector.IsFunctional) return true;
+            if (Controller == null || Controller.Cls() || !Controller.IsFunctional) return true;
+            if (DockConnector == null || DockConnector.Cls() || !DockConnector.IsFunctional) return true;
 
             int workingDrills = 0;
-            for (int i = 0; i < Drills.Count; i++)
+            for (int i = 0; i < Drills.Cnt(); i++)
             {
                 IMyShipDrill d = Drills[i];
-                if (d == null || d.Closed || !d.IsFunctional) return true;
+                if (d == null || d.Cls() || !d.IsFunctional) return true;
                 workingDrills++;
             }
             if (workingDrills == 0) return true;
             if (!SensorOk()) return true;
 
             int workingGyros = 0;
-            for (int i = 0; i < Gyros.Count; i++)
-                if (Gyros[i] != null && !Gyros[i].Closed && Gyros[i].IsFunctional) workingGyros++;
+            for (int i = 0; i < Gyros.Cnt(); i++)
+                if (Gyros[i] != null && !Gyros[i].Cls() && Gyros[i].IsFunctional) workingGyros++;
             if (workingGyros == 0) return true;
 
-            FlightMath.SumThrustAxes(Thrusters, Controller.WorldMatrix, AxisForce);
+            FlightMath.SumThrustAxes(Thrusters, Controller.Wm(), AxisForce);
             // Damage check counts switched-off thrusters: docked power-down turns them off, which was cancelling the auto-resume
-            FlightMath.SumThrustAxes(Thrusters, Controller.WorldMatrix, _dmgAxis, true);
+            FlightMath.SumThrustAxes(Thrusters, Controller.Wm(), _dmgAxis, true);
             if (!FlightMath.HasAllSixThrustAxes(_dmgAxis)) return true;
 
             return false;

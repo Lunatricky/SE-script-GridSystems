@@ -21,7 +21,7 @@ namespace IngameScript
             bool queued = _shaftQueued;
             ReleaseCoordHold();
             bool docked = _state == MinerState.Docked
-                || (_blocks.DockConnector != null && _blocks.DockConnector.Status == MyShipConnectorStatus.Connected);
+                || (_blocks.DockConnector != null && _blocks.DockConnector.IsConn());
             if (docked)
             {
                 _sresPending = false;
@@ -98,7 +98,7 @@ namespace IngameScript
                 _hasBeacon = false;
                 _motherPbId = 0;
                 _motherGridId = 0;
-                if (_blocks.DockConnector != null && _blocks.DockConnector.Status == MyShipConnectorStatus.Connected)
+                if (_blocks.DockConnector != null && _blocks.DockConnector.IsConn())
                 {
                     _flight.EnterDockedPowerMode(_blocks);
                     SetState(MinerState.Docked);

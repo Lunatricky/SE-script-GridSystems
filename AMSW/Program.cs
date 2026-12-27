@@ -39,7 +39,7 @@ namespace IngameScript
             _unicastListener = IGC.UnicastListener;
             _unicastListener.SetMessageCallback("UNI");
 
-            if (_blocks.DockConnector != null && _blocks.DockConnector.Status == MyShipConnectorStatus.Connected)
+            if (_blocks.DockConnector != null && _blocks.DockConnector.IsConn())
             {
                 if (CaptureWorkerDockFrame()) Save();
                 _flight.EnterDockedPowerMode(_blocks);
@@ -86,7 +86,7 @@ namespace IngameScript
             {
                 _backoutClearTicks = 0;
                 _backoutMarginSet = false;
-                _backoutStartDepth = _blocks.Controller != null ? Vector3D.Dot(_blocks.GetDrillCenterWorld() - _vein.CurrentEntryPos(), _vein.DigDir) : _currentDepth;
+                _backoutStartDepth = _blocks.Controller != null ? Mx.Dot(_blocks.GetDrillCenterWorld() - _vein.CurrentEntryPos(), _vein.DigDir) : _currentDepth;
                 ArmHullClearanceSensor();
             }
             else if (next == MinerState.Digging || next == MinerState.EjectingStone)
@@ -147,9 +147,9 @@ namespace IngameScript
 
         void LoadStorage()
         {
-            if (string.IsNullOrEmpty(Storage)) return;
+            if (Mx.IsE(Storage)) return;
             string[] lines = Storage.Split('\n');
-            Vector3D savedMotherUp = Vector3D.Zero;
+            Vector3D savedMotherUp = Mx.Zero;
             for (int i = 0; i < lines.Length; i++)
             {
                 string line = lines[i].Trim();
@@ -197,7 +197,7 @@ namespace IngameScript
                         && AmsProtocol.TryParseDouble(ap[4], out az))
                     {
                         _hasAsteroidPos = true;
-                        _asteroidPos = new Vector3D(ax, ay, az);
+                        _asteroidPos = Mx.V3(ax, ay, az);
                     }
                 }
                 else if (line.StartsWith("J|"))
@@ -217,7 +217,7 @@ namespace IngameScript
                         _lastOreDepth = sOreDepth > 0 ? sOreDepth : 0;
                         double mux, muy, muz;
                         if (jp.Length >= 7 && AmsProtocol.TryParseDouble(jp[4], out mux) && AmsProtocol.TryParseDouble(jp[5], out muy) && AmsProtocol.TryParseDouble(jp[6], out muz))
-                            savedMotherUp = new Vector3D(mux, muy, muz);
+                            savedMotherUp = Mx.V3(mux, muy, muz);
                     }
                 }
                 else if (line.StartsWith("V|"))
@@ -257,7 +257,7 @@ namespace IngameScript
                     }
                 }
             }
-            if (_vein.HasPlan && savedMotherUp.LengthSquared() > 1e-4)
+            if (_vein.HasPlan && savedMotherUp.Lsq() > 1e-4)
                 _vein.SetMotherUp(savedMotherUp);
             if (!_vein.HasPlan)
             {
@@ -272,45 +272,45 @@ namespace IngameScript
         public void Save()
         {
             StringBuilder sb = new StringBuilder(256);
-            sb.Append("C|").Append(_blocks.SavedDockConnId).Append('\n');
-            sb.Append("M|").Append(_motherPbId).Append('\n');
-            sb.Append("G|").Append(_motherGridId).Append('\n');
-            sb.Append("F|").Append(_hasWorkerDockFrame ? 1 : 0).Append('|')
-              .Append(_workerDockAxis).Append('|')
-              .Append(_workerDockUpAxis).Append('\n');
+            sb.Ap("C|").Ap(_blocks.SavedDockConnId).Ap('\n');
+            sb.Ap("M|").Ap(_motherPbId).Ap('\n');
+            sb.Ap("G|").Ap(_motherGridId).Ap('\n');
+            sb.Ap("F|").Ap(_hasWorkerDockFrame ? 1 : 0).Ap('|')
+              .Ap(_workerDockAxis).Ap('|')
+              .Ap(_workerDockUpAxis).Ap('\n');
             if (_hasAsteroidPos)
-                sb.Append("A|1|").Append(AmsProtocol.FmtD(_asteroidPos.X)).Append('|')
-                  .Append(AmsProtocol.FmtD(_asteroidPos.Y)).Append('|')
-                  .Append(AmsProtocol.FmtD(_asteroidPos.Z)).Append('\n');
+                sb.Ap("A|1|").Ap(AmsProtocol.FmtD(_asteroidPos.X)).Ap('|')
+                  .Ap(AmsProtocol.FmtD(_asteroidPos.Y)).Ap('|')
+                  .Ap(AmsProtocol.FmtD(_asteroidPos.Z)).Ap('\n');
             if (_vein.HasPlan)
             {
-                double savedDepth = Math.Max(_currentDepth, _resumeShaftDepth);
+                double savedDepth = Mx.Max(_currentDepth, _resumeShaftDepth);
                 if (savedDepth < 0) savedDepth = 0;
                 bool savedOre = _shaftFoundOre || _resumeShaftHadOre;
                 double savedOreDepth = _lastOreDepth > 0 ? _lastOreDepth : (savedOre ? savedDepth : 0);
-                sb.Append("J|").Append(AmsProtocol.FmtD(savedDepth)).Append('|')
-                  .Append(savedOre ? 1 : 0).Append('|')
-                  .Append(AmsProtocol.FmtD(savedOreDepth)).Append('|')
-                  .Append(AmsProtocol.FmtD(_vein.MotherUp.X)).Append('|')
-                  .Append(AmsProtocol.FmtD(_vein.MotherUp.Y)).Append('|')
-                  .Append(AmsProtocol.FmtD(_vein.MotherUp.Z)).Append('\n');
+                sb.Ap("J|").Ap(AmsProtocol.FmtD(savedDepth)).Ap('|')
+                  .Ap(savedOre ? 1 : 0).Ap('|')
+                  .Ap(AmsProtocol.FmtD(savedOreDepth)).Ap('|')
+                  .Ap(AmsProtocol.FmtD(_vein.MotherUp.X)).Ap('|')
+                  .Ap(AmsProtocol.FmtD(_vein.MotherUp.Y)).Ap('|')
+                  .Ap(AmsProtocol.FmtD(_vein.MotherUp.Z)).Ap('\n');
                 _vein.Serialize(sb);
             }
             if (_sresPending)
             {
-                sb.Append("R|").Append(_activeJobId).Append('|')
-                  .Append(_sresIdx).Append('|').Append(_sresQ).Append('|').Append(_sresR).Append('|')
-                  .Append(_sresExpand).Append('|')
-                  .Append(AmsProtocol.FmtD(_sresStart)).Append('|')
-                  .Append(AmsProtocol.FmtD(_sresEnd)).Append('|')
-                  .Append(AmsProtocol.FmtD(_sresSafe)).Append('\n');
+                sb.Ap("R|").Ap(_activeJobId).Ap('|')
+                  .Ap(_sresIdx).Ap('|').Ap(_sresQ).Ap('|').Ap(_sresR).Ap('|')
+                  .Ap(_sresExpand).Ap('|')
+                  .Ap(AmsProtocol.FmtD(_sresStart)).Ap('|')
+                  .Ap(AmsProtocol.FmtD(_sresEnd)).Ap('|')
+                  .Ap(AmsProtocol.FmtD(_sresSafe)).Ap('\n');
             }
             Storage = sb.ToString();
         }
 
         public void Main(string argument, UpdateType updateSource)
         {
-            if ((updateSource & (UpdateType.Terminal | UpdateType.Trigger | UpdateType.Script)) != 0 && !string.IsNullOrEmpty(argument))
+            if ((updateSource & (UpdateType.Terminal | UpdateType.Trigger | UpdateType.Script)) != 0 && !Mx.IsE(argument))
                 HandleCommand(argument);
 
             if ((updateSource & UpdateType.IGC) != 0)
@@ -344,7 +344,7 @@ namespace IngameScript
                 _displayDirty = false;
                 UpdateDisplay();
             }
-            else if (!string.IsNullOrEmpty(_lastText))
+            else if (!Mx.IsE(_lastText))
             {
                 Echo(_lastText);
             }

@@ -24,10 +24,10 @@ namespace IngameScript
         public double GetDrillFillRatio(WorkerBlocks blocks)
         {
             double cur = 0, max = 0;
-            for (int i = 0; i < blocks.Drills.Count; i++)
+            for (int i = 0; i < blocks.Drills.Cnt(); i++)
             {
                 IMyShipDrill d = blocks.Drills[i];
-                if (d == null || d.Closed || !d.IsFunctional) continue;
+                if (d == null || d.Cls() || !d.IsFunctional) continue;
                 IMyInventory inv = d.GetInventory(0);
                 if (inv == null) continue;
                 cur += (double)inv.CurrentVolume;
@@ -40,8 +40,8 @@ namespace IngameScript
         public double GetCargoFillRatio(WorkerBlocks blocks)
         {
             double cur = 0, max = 0;
-            for (int i = 0; i < blocks.Drills.Count; i++) AddVol(blocks.Drills[i], ref cur, ref max);
-            for (int i = 0; i < blocks.Cargo.Count; i++) AddVol(blocks.Cargo[i], ref cur, ref max);
+            for (int i = 0; i < blocks.Drills.Cnt(); i++) AddVol(blocks.Drills[i], ref cur, ref max);
+            for (int i = 0; i < blocks.Cargo.Cnt(); i++) AddVol(blocks.Cargo[i], ref cur, ref max);
             return max > 0.0001 ? (cur / max) : 0.0;
         }
 
@@ -49,20 +49,20 @@ namespace IngameScript
         public double GetResumeFillRatio(WorkerBlocks blocks)
         {
             double cur = 0, max = 0;
-            for (int i = 0; i < blocks.Drills.Count; i++) AddNonStoneVol(blocks.Drills[i], ref cur, ref max);
-            for (int i = 0; i < blocks.Cargo.Count; i++) AddNonStoneVol(blocks.Cargo[i], ref cur, ref max);
+            for (int i = 0; i < blocks.Drills.Cnt(); i++) AddNonStoneVol(blocks.Drills[i], ref cur, ref max);
+            for (int i = 0; i < blocks.Cargo.Cnt(); i++) AddNonStoneVol(blocks.Cargo[i], ref cur, ref max);
             return max > 0.0001 ? (cur / max) : 0.0;
         }
 
         void AddNonStoneVol(IMyTerminalBlock b, ref double cur, ref double max)
         {
-            if (b == null || b.Closed || !b.IsFunctional || b.InventoryCount == 0) return;
+            if (b == null || b.Cls() || !b.IsFunctional || b.InventoryCount == 0) return;
             IMyInventory inv = b.GetInventory(0);
             if (inv == null) return;
             double v = (double)inv.CurrentVolume;
             _items.Clear();
             inv.GetItems(_items);
-            for (int i = 0; i < _items.Count; i++)
+            for (int i = 0; i < _items.Cnt(); i++)
             {
                 MyItemType t = _items[i].Type;
                 if (t.TypeId == "MyObjectBuilder_Ore" && t.SubtypeId == "Stone")
@@ -74,7 +74,7 @@ namespace IngameScript
 
         static void AddVol(IMyTerminalBlock b, ref double cur, ref double max)
         {
-            if (b == null || b.Closed || !b.IsFunctional || b.InventoryCount == 0) return;
+            if (b == null || b.Cls() || !b.IsFunctional || b.InventoryCount == 0) return;
             IMyInventory inv = b.GetInventory(0);
             if (inv == null) return;
             cur += (double)inv.CurrentVolume;
@@ -88,24 +88,24 @@ namespace IngameScript
             nonStoneOre = 0;
             shipStone = 0;
             ejectorStone = 0;
-            for (int i = 0; i < blocks.Drills.Count; i++)
+            for (int i = 0; i < blocks.Drills.Cnt(); i++)
                 AddOreAndStone(blocks.Drills[i], ref nonStoneOre, ref shipStone, true);
-            for (int i = 0; i < blocks.Cargo.Count; i++)
+            for (int i = 0; i < blocks.Cargo.Cnt(); i++)
                 AddOreAndStone(blocks.Cargo[i], ref nonStoneOre, ref shipStone, true);
             if (blocks.DockConnector != null)
                 AddOreAndStone(blocks.DockConnector, ref nonStoneOre, ref shipStone, true);
-            for (int i = 0; i < blocks.EjectConnectors.Count; i++)
+            for (int i = 0; i < blocks.EjectConnectors.Cnt(); i++)
                 AddOreAndStone(blocks.EjectConnectors[i], ref nonStoneOre, ref ejectorStone, false);
         }
 
         void AddOreAndStone(IMyTerminalBlock b, ref double nonStoneOre, ref double stone, bool countNonStone)
         {
-            if (b == null || b.Closed || b.InventoryCount == 0) return;
+            if (b == null || b.Cls() || b.InventoryCount == 0) return;
             IMyInventory inv = b.GetInventory(0);
             if (inv == null) return;
             _items.Clear();
             inv.GetItems(_items);
-            for (int i = 0; i < _items.Count; i++)
+            for (int i = 0; i < _items.Cnt(); i++)
             {
                 MyItemType t = _items[i].Type;
                 if (t.TypeId != "MyObjectBuilder_Ore") continue;
@@ -119,10 +119,10 @@ namespace IngameScript
         public double GetEjectorVolume(WorkerBlocks blocks)
         {
             double vol = 0;
-            for (int i = 0; i < blocks.EjectConnectors.Count; i++)
+            for (int i = 0; i < blocks.EjectConnectors.Cnt(); i++)
             {
                 IMyShipConnector c = blocks.EjectConnectors[i];
-                if (c == null || c.Closed || c.InventoryCount == 0) continue;
+                if (c == null || c.Cls() || c.InventoryCount == 0) continue;
                 IMyInventory inv = c.GetInventory(0);
                 if (inv != null) vol += (double)inv.CurrentVolume;
             }
@@ -141,7 +141,7 @@ namespace IngameScript
             else
             {
                 EjectorEmptyTicks = 0;
-                if (Math.Abs(vol - LastEjectorVol) < 0.0001)
+                if (Mx.Abs(vol - LastEjectorVol) < 0.0001)
                     EjectorStallTicks++;
                 else
                     EjectorStallTicks = 0;
@@ -151,12 +151,12 @@ namespace IngameScript
 
         public int GetBatteryPct(WorkerBlocks blocks)
         {
-            if (blocks.Batteries.Count == 0) return 100;
+            if (blocks.Batteries.Cnt() == 0) return 100;
             double cur = 0, max = 0;
-            for (int i = 0; i < blocks.Batteries.Count; i++)
+            for (int i = 0; i < blocks.Batteries.Cnt(); i++)
             {
                 IMyBatteryBlock b = blocks.Batteries[i];
-                if (b == null || b.Closed || !b.IsFunctional) continue;
+                if (b == null || b.Cls() || !b.IsFunctional) continue;
                 cur += b.CurrentStoredPower;
                 max += b.MaxStoredPower;
             }
@@ -165,13 +165,13 @@ namespace IngameScript
 
         public int GetH2Pct(WorkerBlocks blocks)
         {
-            if (blocks.H2Tanks.Count == 0) return -1;
+            if (blocks.H2Tanks.Cnt() == 0) return -1;
             double sum = 0;
             int cnt = 0;
-            for (int i = 0; i < blocks.H2Tanks.Count; i++)
+            for (int i = 0; i < blocks.H2Tanks.Cnt(); i++)
             {
                 IMyGasTank t = blocks.H2Tanks[i];
-                if (t == null || t.Closed || !t.IsFunctional) continue;
+                if (t == null || t.Cls() || !t.IsFunctional) continue;
                 sum += t.FilledRatio;
                 cnt++;
             }
@@ -196,13 +196,13 @@ namespace IngameScript
         {
             for (int i = 0; i < AmsProtocol.OreCount; i++)
                 _oreNow[i] = 0;
-            for (int i = 0; i < blocks.Drills.Count; i++)
+            for (int i = 0; i < blocks.Drills.Cnt(); i++)
                 AddFound(blocks.Drills[i]);
-            for (int i = 0; i < blocks.Cargo.Count; i++)
+            for (int i = 0; i < blocks.Cargo.Cnt(); i++)
                 AddFound(blocks.Cargo[i]);
             if (blocks.DockConnector != null)
                 AddFound(blocks.DockConnector);
-            for (int i = 0; i < blocks.EjectConnectors.Count; i++)
+            for (int i = 0; i < blocks.EjectConnectors.Cnt(); i++)
                 AddFound(blocks.EjectConnectors[i]);
 
             if (!_oreReady)
@@ -224,12 +224,12 @@ namespace IngameScript
 
         void AddFound(IMyTerminalBlock b)
         {
-            if (b == null || b.Closed || b.InventoryCount == 0) return;
+            if (b == null || b.Cls() || b.InventoryCount == 0) return;
             IMyInventory inv = b.GetInventory(0);
             if (inv == null) return;
             _items.Clear();
             inv.GetItems(_items);
-            for (int i = 0; i < _items.Count; i++)
+            for (int i = 0; i < _items.Cnt(); i++)
             {
                 MyItemType t = _items[i].Type;
                 if (t.TypeId != "MyObjectBuilder_Ore") continue;

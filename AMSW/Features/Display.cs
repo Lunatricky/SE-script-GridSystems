@@ -13,100 +13,100 @@ namespace IngameScript
         void UpdateDisplay()
         {
             _sb.Clear();
-            _sb.Append("=== AMSW (Mining Worker) ===\n");
+            _sb.Ap("=== AMSW (Mining Worker) ===\n");
             if (_cfg.BadCustomData)
-                _sb.Append("WARN: Bad custom data (using last good)\n");
+                _sb.Ap("WARN: Bad custom data (using last good)\n");
 
-            _sb.Append("State: ").Append(MinerLabels.StateLabel(_state)).Append(_state == MinerState.Digging && !_aligned ? " (align)" : (!_digActive && _state == MinerState.Digging ? (_rockAheadSlowing ? " (braking)" : " (approach)") : (_clearingOverburden ? " (clearing)" : (_isLateralHop && _state == MinerState.TransitToStandoff ? " (hop)" : (_state == MinerState.Digging && _shaftFoundOre ? " (ore)" : ""))))).Append("\n");
+            _sb.Ap("State: ").Ap(MinerLabels.StateLabel(_state)).Ap(_state == MinerState.Digging && !_aligned ? " (align)" : (!_digActive && _state == MinerState.Digging ? (_rockAheadSlowing ? " (braking)" : " (approach)") : (_clearingOverburden ? " (clearing)" : (_isLateralHop && _state == MinerState.TransitToStandoff ? " (hop)" : (_state == MinerState.Digging && _shaftFoundOre ? " (ore)" : ""))))).Ap("\n");
             if (_rtb != RtbReason.None)
-                _sb.Append("RTB: ").Append(MinerLabels.RtbLabel(_rtb)).Append("\n");
+                _sb.Ap("RTB: ").Ap(MinerLabels.RtbLabel(_rtb)).Ap("\n");
             else if (_lastRtb != RtbReason.None && (_state == MinerState.Docked || _state == MinerState.Idle))
-                _sb.Append("Last return: ").Append(MinerLabels.RtbLabel(_lastRtb)).Append("\n");
+                _sb.Ap("Last return: ").Ap(MinerLabels.RtbLabel(_lastRtb)).Ap("\n");
             if (_motherDodgeActive && _motherDodgeNote.Length > 0)
-                _sb.Append("EVADE: ").Append(_motherDodgeNote).Append("\n");
+                _sb.Ap("EVADE: ").Ap(_motherDodgeNote).Ap("\n");
             if (_avoid.IsAvoiding && _avoid.StatusNote.Length > 0)
-                _sb.Append("Avoid: ").Append(_avoid.StatusNote).Append("\n");
+                _sb.Ap("Avoid: ").Ap(_avoid.StatusNote).Ap("\n");
             if (_shaftNote.Length > 0 && (_state >= MinerState.Digging && _state <= MinerState.BackingOut))
-                _sb.Append("Shaft: ").Append(_shaftNote).Append("\n");
+                _sb.Ap("Shaft: ").Ap(_shaftNote).Ap("\n");
             if (_dockNote.Length > 0 && (_state == MinerState.Undocking || (_state >= MinerState.Returning && _state <= MinerState.FinalDocking)))
-                _sb.Append("Dock: ").Append(_dockNote).Append("\n");
+                _sb.Ap("Dock: ").Ap(_dockNote).Ap("\n");
 
             int drillPct = (int)(_inv.GetDrillFillRatio(_blocks) * 100.0);
             int battPct = _inv.GetBatteryPct(_blocks);
             int h2Pct = _inv.GetH2Pct(_blocks);
 
-            _sb.Append("Shaft: #").Append(_vein.ShaftIndex)
-               .Append("  Depth: ").Append(_currentDepth.ToString("0.0"))
-               .Append(" / ").Append(_vein.EffectiveSearchDepth.ToString("0")).Append(" m\n");
-            _sb.Append("Drills: ").Append(drillPct).Append("%")
-               .Append("  Ejector: ").Append(_blocks.HasStoneEjector ? "YES" : "NO").Append("\n");
-            _sb.Append("Batt: ").Append(battPct).Append("%");
-            if (h2Pct >= 0) _sb.Append("  H2: ").Append(h2Pct).Append("%");
-            _sb.Append("\n");
-            _sb.Append("Head: ").Append(_blocks.IsHexDrillHead ? "Hex " : "Rect ")
-               .Append(_blocks.AutoSpacingX.ToString("0.0")).Append("x").Append(_blocks.AutoSpacingY.ToString("0.0")).Append("m")
-               .Append(" D:").Append(_blocks.Drills.Count)
-               .Append(" SBox:").Append(_blocks.ApproachBoxCount).Append("\n");
+            _sb.Ap("Shaft: #").Ap(_vein.ShaftIndex)
+               .Ap("  Depth: ").Ap(_currentDepth.ToString("0.0"))
+               .Ap(" / ").Ap(_vein.EffectiveSearchDepth.ToString("0")).Ap(" m\n");
+            _sb.Ap("Drills: ").Ap(drillPct).Ap("%")
+               .Ap("  Ejector: ").Ap(_blocks.HasStoneEjector ? "YES" : "NO").Ap("\n");
+            _sb.Ap("Batt: ").Ap(battPct).Ap("%");
+            if (h2Pct >= 0) _sb.Ap("  H2: ").Ap(h2Pct).Ap("%");
+            _sb.Ap("\n");
+            _sb.Ap("Head: ").Ap(_blocks.IsHexDrillHead ? "Hex " : "Rect ")
+               .Ap(_blocks.AutoSpacingX.ToString("0.0")).Ap("x").Ap(_blocks.AutoSpacingY.ToString("0.0")).Ap("m")
+               .Ap(" D:").Ap(_blocks.Drills.Cnt())
+               .Ap(" SBox:").Ap(_blocks.ApproachBoxCount).Ap("\n");
             IMySensorBlock sn = _blocks.AvoidSensor;
-            if (sn == null || sn.Closed)
-                _sb.Append("Sensor: NONE - Need Sensor\n");
+            if (sn == null || sn.Cls())
+                _sb.Ap("Sensor: NONE - Need Sensor\n");
             else if (!sn.IsFunctional)
-                _sb.Append("Sensor: DAMAGED - Need Sensor\n");
+                _sb.Ap("Sensor: DAMAGED - Need Sensor\n");
             else if (!sn.Enabled)
-                _sb.Append(_state == MinerState.Docked ? "Sensor: OFF (docked)\n" : "Sensor: OFF\n");
+                _sb.Ap(_state == MinerState.Docked ? "Sensor: OFF (docked)\n" : "Sensor: OFF\n");
             else if (_state == MinerState.TransitToStandoff && _isLateralHop)
             {
-                _sb.Append(_hopBacking ? "Hop: BACKING CLEAR\n" : "Hop: lateral [HULL CLEAR]\n");
+                _sb.Ap(_hopBacking ? "Hop: BACKING CLEAR\n" : "Hop: lateral [HULL CLEAR]\n");
             }
             else if (_state == MinerState.TransitToStandoff && _lastApproachLook > 0.1)
             {
-                _sb.Append("Transit: ").Append(_lastApproachTargetSpeed.ToString("0.0")).Append(" m/s  Look: ")
-                   .Append(_lastApproachLook.ToString("0.0")).Append(_rockAheadSlowing ? "m (ROCK)" : "m (clear)").Append(_pulseClearing ? " [PULSE]\n" : "\n");
+                _sb.Ap("Transit: ").Ap(_lastApproachTargetSpeed.ToString("0.0")).Ap(" m/s  Look: ")
+                   .Ap(_lastApproachLook.ToString("0.0")).Ap(_rockAheadSlowing ? "m (ROCK)" : "m (clear)").Ap(_pulseClearing ? " [PULSE]\n" : "\n");
             }
             else if (!_digActive && _state == MinerState.Digging && _aligned && _lastApproachLook > 0.1)
             {
-                _sb.Append("Approach: ").Append(_lastApproachTargetSpeed.ToString("0.0")).Append(" m/s  Look: ")
-                   .Append(_lastApproachLook.ToString("0.0")).Append(_rockAheadSlowing ? "m (ROCK)" : "m (clear)").Append(_pulseClearing ? " [PULSE]\n" : "\n");
+                _sb.Ap("Approach: ").Ap(_lastApproachTargetSpeed.ToString("0.0")).Ap(" m/s  Look: ")
+                   .Ap(_lastApproachLook.ToString("0.0")).Ap(_rockAheadSlowing ? "m (ROCK)" : "m (clear)").Ap(_pulseClearing ? " [PULSE]\n" : "\n");
             }
             else if (_digActive && _state == MinerState.Digging)
             {
                 double digSpd = _clearingOverburden ? _cfg.ClearSpeed : _cfg.MineSpeed;
-                _sb.Append("Dig: ").Append(digSpd.ToString("0.0")).Append(" m/s ");
+                _sb.Ap("Dig: ").Ap(digSpd.ToString("0.0")).Ap(" m/s ");
                 if (_clearingOverburden)
-                    if (_pulseClearing) _sb.Append("[CLEAR PULSE]");
-                    else _sb.Append("[CLEAR < ").Append((_vein.MinOreStartDepth - EffectiveClearMargin()).ToString("0.0")).Append("m]");
+                    if (_pulseClearing) _sb.Ap("[CLEAR PULSE]");
+                    else _sb.Ap("[CLEAR < ").Ap((_vein.MinOreStartDepth - EffectiveClearMargin()).ToString("0.0")).Ap("m]");
                 else if (_vein.HasOreStartDepth && _vein.HasOreEndDepth)
-                    _sb.Append("[Ore ").Append(_vein.MinOreStartDepth.ToString("0.0")).Append("..").Append(_vein.MaxOreEndDepth.ToString("0.0")).Append("m]");
+                    _sb.Ap("[Ore ").Ap(_vein.MinOreStartDepth.ToString("0.0")).Ap("..").Ap(_vein.MaxOreEndDepth.ToString("0.0")).Ap("m]");
                 else if (_vein.HasOreStartDepth)
-                    _sb.Append("[MINE Ore@").Append(_vein.MinOreStartDepth.ToString("0.0")).Append("m]");
+                    _sb.Ap("[MINE Ore@").Ap(_vein.MinOreStartDepth.ToString("0.0")).Ap("m]");
                 else
-                    _sb.Append("[MINE Ore:?]");
+                    _sb.Ap("[MINE Ore:?]");
                 if (_liveStonePct >= 0.0 && !_clearingOverburden)
-                    _sb.Append(" St:").Append(((int)System.Math.Round(_liveStonePct)).ToString()).Append("%");
-                _sb.Append("\n");
+                    _sb.Ap(" St:").Ap(((int)System.Math.Round(_liveStonePct)).ToString()).Ap("%");
+                _sb.Ap("\n");
             }
             else
             {
                 if (_flight.LastTransitSpeedCap > 0.1)
                 {
-                    _sb.Append("Sensor: ON  Cap: ").Append(_flight.LastTransitSpeedCap.ToString("0.0")).Append(" m/s");
-                    if (_transitSpeedNote.Length > 0) _sb.Append(" [").Append(_transitSpeedNote).Append("]");
-                    _sb.Append("\n");
+                    _sb.Ap("Sensor: ON  Cap: ").Ap(_flight.LastTransitSpeedCap.ToString("0.0")).Ap(" m/s");
+                    if (_transitSpeedNote.Length > 0) _sb.Ap(" [").Ap(_transitSpeedNote).Ap("]");
+                    _sb.Ap("\n");
                 }
                 else
                 {
-                    _sb.Append("Sensor: ON (ready)\n");
+                    _sb.Ap("Sensor: ON (ready)\n");
                 }
             }
             if (_state == MinerState.Docked && _resumeJobPending)
             {
-                _sb.Append("Resume: ").Append(_resumeWhy.Length > 0 ? _resumeWhy : "checking")
-                   .Append(" (Cargo ").Append(_resumeCargo).Append("%, Bat ").Append(_resumeBatt).Append("%");
-                if (_resumeH2 >= 0) _sb.Append(", H2 ").Append(_resumeH2).Append("%");
-                _sb.Append(")\n");
+                _sb.Ap("Resume: ").Ap(_resumeWhy.Length > 0 ? _resumeWhy : "checking")
+                   .Ap(" (Cargo ").Ap(_resumeCargo).Ap("%, Bat ").Ap(_resumeBatt).Ap("%");
+                if (_resumeH2 >= 0) _sb.Ap(", H2 ").Ap(_resumeH2).Ap("%");
+                _sb.Ap(")\n");
             }
             else if (_state == MinerState.Docked && IsResumableRtb(_lastRtb))
-                _sb.Append("Resume: none (no job to resume)\n");
+                _sb.Ap("Resume: none (no job to resume)\n");
 
             string text = _sb.ToString();
             Echo(text);
@@ -115,10 +115,10 @@ namespace IngameScript
             _lastText = text;
 
             WriteSurface(Me.GetSurface(0), text);
-            for (int i = 0; i < _blocks.Lcds.Count; i++)
+            for (int i = 0; i < _blocks.Lcds.Cnt(); i++)
             {
                 IMyTextPanel lcd = _blocks.Lcds[i];
-                if (lcd != null && !lcd.Closed)
+                if (lcd != null && !lcd.Cls())
                     WriteSurface(lcd, text);
             }
         }
