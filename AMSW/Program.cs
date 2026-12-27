@@ -78,6 +78,7 @@ namespace IngameScript
         {
             bool diggingShaft = next == MinerState.Digging && _aligned;
             _avoid.Reset();
+            ResetMotherDetour();
             if (!diggingShaft) { _clearingOverburden = false; _digActive = false; _flight.SetDrills(_blocks, false); }
             if (next != MinerState.TransitToStandoff) { _isLateralHop = false; _hopBacking = false; _hopClearTicks = 0; }
             if (next == MinerState.BackingOut)

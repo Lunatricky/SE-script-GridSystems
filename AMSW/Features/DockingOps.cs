@@ -42,6 +42,19 @@ namespace IngameScript
         Vector3D _motherDodgeDir;
         string _motherDodgeNote = "";
 
+        // Mother-OBB detour hysteresis: once routing around the mother, stay on the detour until the straight
+        // line to the goal clearly clears the routing box; the chosen detour waypoint is kept (mother-local)
+        // until it is reached or no longer valid. _motherTightTier holds the tight-box tier past the outer boundary.
+        bool _motherDetourActive;
+        bool _motherTightTier;
+        bool _hasMotherDetourWp;
+        bool _motherDetourWpTight;
+        Vector3D _motherDetourWpLocal;
+        const double MotherDetourPad = 4.0;       // detour waypoints sit this far outside the routing box face
+        const double MotherDetourExitMargin = 2.0; // active detour ends early only when pos -> goal clears routing box + this
+        const double MotherDetourReach = 3.0;     // distance at which the kept detour waypoint counts as reached
+        const double MotherTierMargin = 2.5;      // tight tier is kept until pos and goal are this far outside the outer box
+
         bool CaptureWorkerDockFrame()
         {
             IMyShipConnector wc = _blocks.DockConnector;
@@ -416,19 +429,94 @@ namespace IngameScript
             return Vector3D.Normalize(fb);
         }
 
+        void ResetMotherDetour()
+        {
+            _motherDetourActive = false;
+            _motherTightTier = false;
+            _hasMotherDetourWp = false;
+        }
+
         // Straight to goal unless that segment clips the mothership OBB + (miner radius + HullMargin).
+        // Hysteresis: a detour starts when pos -> goal hits the routing box, and ends only when pos -> goal clears
+        // the routing box inflated by MotherDetourExitMargin (2 m), or when the kept waypoint (4 m outside the face)
+        // is reached and pos -> goal clears the routing box itself. Waypoints are 4 m out and the exit margin is 2 m,
+        // so the band between them lets the worker leave the detour without the 2 m test trapping it at the waypoint.
         Vector3D RouteAroundMother(Vector3D pos, Vector3D goal, Vector3D center, bool hasObb, Vector3D f, Vector3D u, Vector3D h, out bool isDetour)
         {
             isDetour = false;
-            if (!hasObb) return goal;
+            if (!hasObb) { ResetMotherDetour(); return goal; }
             Vector3D hOuter = h + new Vector3D(HullInflate());
-            if (FlightMath.IsInsideBox(pos, center, f, u, hOuter) || FlightMath.IsInsideBox(goal, center, f, u, hOuter))
+            bool inOuter = FlightMath.IsInsideBox(pos, center, f, u, hOuter) || FlightMath.IsInsideBox(goal, center, f, u, hOuter);
+            if (_motherTightTier)
             {
-                // Inside the outer safety margin: route only around the tight hull box, slowly (ComputeTransitSpeed caps at InsideObbMaxSpeed).
-                Vector3D push = (_vein.HasPlan && _hasAsteroidPos && Vector3D.Distance(pos, _asteroidPos) < _cfg.AsteroidClearDist) ? _vein.DigDir : Vector3D.Zero;
-                return FlightMath.ComputeBoxAvoidWaypoint(pos, goal, center, f, u, h + new Vector3D(TightHullInflate()), out isDetour, push);
+                Vector3D hHold = hOuter + new Vector3D(MotherTierMargin);
+                if (!FlightMath.IsInsideBox(pos, center, f, u, hHold) && !FlightMath.IsInsideBox(goal, center, f, u, hHold))
+                    _motherTightTier = false;
             }
-            return FlightMath.ComputeBoxAvoidWaypoint(pos, goal, center, f, u, hOuter, out isDetour);
+            else if (inOuter)
+                _motherTightTier = true;
+            if (_hasMotherDetourWp && _motherDetourWpTight != _motherTightTier) _hasMotherDetourWp = false;
+
+            Vector3D hBox = _motherTightTier ? h + new Vector3D(TightHullInflate()) : hOuter;
+            Vector3D push = (_motherTightTier && _vein.HasPlan && _hasAsteroidPos && Vector3D.Distance(pos, _asteroidPos) < _cfg.AsteroidClearDist) ? _vein.DigDir : Vector3D.Zero;
+
+            bool blockedBase = FlightMath.SegmentHitsBox(pos, goal, center, f, u, hBox);
+            Vector3D hExit = hBox + new Vector3D(MotherDetourExitMargin);
+            bool goalInsideExit = FlightMath.IsInsideBox(goal, center, f, u, hExit);
+            if (_motherDetourActive)
+            {
+                // If the goal itself lies inside the exit band, fall back to the plain box test so the detour can still end.
+                if (!blockedBase && (goalInsideExit || !FlightMath.SegmentHitsBox(pos, goal, center, f, u, hExit)))
+                {
+                    _motherDetourActive = false;
+                    _hasMotherDetourWp = false;
+                }
+            }
+            else if (blockedBase)
+                _motherDetourActive = true;
+
+            if (!_motherDetourActive) return goal;
+            isDetour = true;
+
+            bool hasPrev = _hasMotherDetourWp;
+            Vector3D prevLocal = _motherDetourWpLocal;
+            if (_hasMotherDetourWp)
+            {
+                Vector3D wp = FlightMath.FromBoxLocal(_motherDetourWpLocal, center, f, u);
+                if (Vector3D.Distance(pos, wp) <= MotherDetourReach)
+                {
+                    if (!blockedBase)
+                    {
+                        // Reached the waypoint and the straight line to the goal clears the routing box: detour done.
+                        _motherDetourActive = false;
+                        _hasMotherDetourWp = false;
+                        isDetour = false;
+                        return goal;
+                    }
+                    _hasMotherDetourWp = false;
+                }
+                else
+                {
+                    bool posInside = FlightMath.IsInsideBox(pos, center, f, u, hBox);
+                    bool legClear = posInside || !FlightMath.SegmentHitsBox(pos, wp, center, f, u, hBox);
+                    bool goalInsideBase = FlightMath.IsInsideBox(goal, center, f, u, hBox);
+                    bool outClear = goalInsideBase || !FlightMath.SegmentHitsBox(wp, goal, center, f, u, hBox);
+                    if (legClear && outClear) return wp;
+                    _hasMotherDetourWp = false;
+                }
+            }
+
+            bool dummy;
+            Vector3D chosen;
+            if (blockedBase)
+                chosen = FlightMath.ComputeBoxAvoidWaypoint(pos, goal, center, f, u, hBox, out dummy, push, MotherDetourPad, hasPrev, prevLocal);
+            else
+                // Held by the exit margin only: the plain box is clear, so route around the exit box to get a waypoint beyond it.
+                chosen = FlightMath.ComputeBoxAvoidWaypoint(pos, goal, center, f, u, hExit, out dummy, push, MotherDetourPad - MotherDetourExitMargin + 1.0, hasPrev, prevLocal);
+            _motherDetourWpLocal = FlightMath.ToBoxLocal(chosen, center, f, u);
+            _motherDetourWpTight = _motherTightTier;
+            _hasMotherDetourWp = true;
+            return chosen;
         }
 
         // Hover point directly above the live (velocity-predicted) mother connector along its captured outward axis.
@@ -485,11 +573,13 @@ namespace IngameScript
             Vector3D estConn = EstimateMotherConnPos();
             Vector3D estCenter = EstimateMotherCenter();
             Vector3D highApproach = ComputeHighApproachPoint(estConn, estCenter);
-            Vector3D pos = _blocks.DockConnector.GetPosition();
+            // Route from the controller: the dock connector swings several metres when the worker turns in place.
+            Vector3D connPos = _blocks.DockConnector.GetPosition();
+            Vector3D pos = _blocks.Controller.GetPosition();
             double safeSpeed = ComputeTransitSpeed(pos, estCenter, _bcnHasObb, _bcnObbF, _bcnObbU, _bcnObbH);
 
             bool toLane;
-            Vector3D goal = ApplyReturnLane(_blocks.Controller.GetPosition(), highApproach, out toLane);
+            Vector3D goal = ApplyReturnLane(pos, highApproach, out toLane);
             bool isDetour = false;
             Vector3D navTarget = RouteAroundMother(pos, goal, estCenter, _bcnHasObb, _bcnObbF, _bcnObbU, _bcnObbH, out isDetour);
 
@@ -519,7 +609,8 @@ namespace IngameScript
             Vector3D desFwd = finalAlign ? -_bcnFwd : travelDir;
             MatrixD alignRef = finalAlign ? GetWorkerDockAlignMatrix() : _blocks.Controller.WorldMatrix;
 
-            _flight.FlyPointTo(_blocks, pos, navTarget, _bcnVel, safeSpeed,
+            // Close to the high approach on the straight final leg, fly the dock connector to it (dock alignment reference).
+            _flight.FlyPointTo(_blocks, finalAlign ? connPos : pos, navTarget, _bcnVel, safeSpeed,
                 alignRef, desFwd, _bcnUp, finalAlign, 0.85, 1.8);
 
             if (!toLane && !isDetour && goalDist < 6.0)
@@ -564,8 +655,9 @@ namespace IngameScript
                 : ComputeShadowApproachPoint(estConn, estCenter, out shadowClear);
 
             // Even while shadowing, never cut through the mothership hull if the mothership turned
+            Vector3D ctrlPos = _blocks.Controller.GetPosition();
             bool isDetour;
-            Vector3D navTarget = RouteAroundMother(connPos, goalPoint, estCenter, _bcnHasObb, _bcnObbF, _bcnObbU, _bcnObbH, out isDetour);
+            Vector3D navTarget = RouteAroundMother(ctrlPos, goalPoint, estCenter, _bcnHasObb, _bcnObbF, _bcnObbU, _bcnObbH, out isDetour);
 
             if (isShadowing)
             {
@@ -575,7 +667,7 @@ namespace IngameScript
                     _blocks.SetSensorBox(50, _cfg.SensorMargin);
                     SwitchSensorMode(1);
                 }
-                Vector3D toNav = navTarget - connPos;
+                Vector3D toNav = navTarget - ctrlPos;
                 Vector3D travelDir = toNav.LengthSquared() > 0.25 ? Vector3D.Normalize(toNav) : _blocks.Controller.WorldMatrix.Forward;
                 double safeSpd = _flight.ComputeSafeTransitSpeed(_blocks, _cfg);
                 if (_avoid.TickAvoid(_blocks, _flight, _blocks.Controller.GetPosition(), travelDir, safeSpd,
@@ -613,7 +705,8 @@ namespace IngameScript
             if (IsInsideMotherObb(connPos, estCenter, _bcnHasObb, _bcnObbF, _bcnObbU, _bcnObbH))
                 maxSpd = Math.Min(maxSpd, _cfg.InsideObbMaxSpeed);
 
-            _flight.FlyPointTo(_blocks, connPos, navTarget, _bcnVel, maxSpd,
+            // While clearing the mother hull fly the controller to the detour waypoint; otherwise fly the connector to the hover point.
+            _flight.FlyPointTo(_blocks, isDetour ? ctrlPos : connPos, navTarget, _bcnVel, maxSpd,
                 GetWorkerDockAlignMatrix(), -_bcnFwd, _bcnUp, true, 1.1, 2.2);
 
             if (isDetour)

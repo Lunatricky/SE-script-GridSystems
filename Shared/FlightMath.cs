@@ -305,6 +305,21 @@ namespace IngameScript
             return Math.Abs(lp.X) <= h.X && Math.Abs(lp.Y) <= h.Y && Math.Abs(lp.Z) <= h.Z;
         }
 
+        public static Vector3D ToBoxLocal(Vector3D p, Vector3D c, Vector3D f, Vector3D u)
+        {
+            return ToBox(p, c, f, u);
+        }
+
+        public static Vector3D FromBoxLocal(Vector3D l, Vector3D c, Vector3D f, Vector3D u)
+        {
+            return FromBox(l, c, f, u);
+        }
+
+        // Does world segment a -> b touch the oriented box (closed box: touching counts as a hit)?
+        public static bool SegmentHitsBox(Vector3D a, Vector3D b, Vector3D c, Vector3D f, Vector3D u, Vector3D h)
+        {
+            return SegHitsLocalBox(ToBox(a, c, f, u), ToBox(b, c, f, u), h);
+        }
         // Shortest distance from pos to the OBB surface (0 if inside).
         public static double DistanceToBox(Vector3D pos, Vector3D c, Vector3D f, Vector3D u, Vector3D h)
         {
@@ -351,7 +366,10 @@ namespace IngameScript
 
         // Returns goal when the straight segment pos -> goal stays clear of the (already inflated) box.
         // Otherwise returns the shortest single face-hop waypoint that clears the box; never orbits.
-        public static Vector3D ComputeBoxAvoidWaypoint(Vector3D pos, Vector3D goal, Vector3D c, Vector3D f, Vector3D u, Vector3D h, out bool isDetour, Vector3D avoidPushDir = default(Vector3D))
+        // Waypoints sit clearPad outside the box face. When hasPrefer is set, candidates whose score is within
+        // 1.5 m of the best (or exit faces within 0.75 m of the nearest) prefer the one nearest preferLocal,
+        // so nearly tied detour sides do not flip back and forth.
+        public static Vector3D ComputeBoxAvoidWaypoint(Vector3D pos, Vector3D goal, Vector3D c, Vector3D f, Vector3D u, Vector3D h, out bool isDetour, Vector3D avoidPushDir = default(Vector3D), double clearPad = 3.0, bool hasPrefer = false, Vector3D preferLocal = default(Vector3D))
         {
             isDetour = false;
             Vector3D lp = ToBox(pos, c, f, u);
@@ -366,22 +384,43 @@ namespace IngameScript
                 double bs = 1.0;
                 double bd = double.MaxValue;
                 bool avoid = avoidPushDir.LengthSquared() > 0.25;
-                for (int pass = 0; pass < (avoid ? 2 : 1); pass++)
+                int passes = avoid ? 2 : 1;
+                for (int pass = 0; pass < passes; pass++)
                 {
+                    bd = double.MaxValue;
                     for (int k = 0; k < 3; k++)
                     {
                         double s = lp.GetDim(k) >= 0 ? 1.0 : -1.0;
                         double pen = h.GetDim(k) - Math.Abs(lp.GetDim(k));
                         if (pen >= bd) continue;
                         Vector3D o = lp;
-                        o.SetDim(k, s * (h.GetDim(k) + 3.0));
+                        o.SetDim(k, s * (h.GetDim(k) + clearPad));
                         if (pass == 0 && avoid && Vector3D.Dot(FromBox(o, c, f, u) - pos, avoidPushDir) > 0.0) continue;
-                        bd = pen; bk = k; bs = s;
+                        bd = pen;
                     }
                     if (bd < double.MaxValue) break;
                 }
+                double bestPref = double.MaxValue;
+                bool found = false;
+                for (int pass = 0; pass < passes; pass++)
+                {
+                    for (int k = 0; k < 3; k++)
+                    {
+                        double s = lp.GetDim(k) >= 0 ? 1.0 : -1.0;
+                        double pen = h.GetDim(k) - Math.Abs(lp.GetDim(k));
+                        if (pen > bd + 0.75) continue;
+                        Vector3D o = lp;
+                        o.SetDim(k, s * (h.GetDim(k) + clearPad));
+                        if (pass == 0 && avoid && Vector3D.Dot(FromBox(o, c, f, u) - pos, avoidPushDir) > 0.0) continue;
+                        double dp = hasPrefer ? (o - preferLocal).LengthSquared() : pen;
+                        if (found && dp >= bestPref) continue;
+                        if (!hasPrefer && pen > bd + 1e-6) continue;
+                        found = true; bestPref = dp; bk = k; bs = s;
+                    }
+                    if (found) break;
+                }
                 Vector3D ex = lp;
-                ex.SetDim(bk, bs * (h.GetDim(bk) + 3.0));
+                ex.SetDim(bk, bs * (h.GetDim(bk) + clearPad));
                 return FromBox(ex, c, f, u);
             }
 
@@ -392,12 +431,67 @@ namespace IngameScript
                     for (int s = -1; s <= 1; s += 2)
                     {
                         Vector3D w = src == 0 ? lp : lg;
-                        w.SetDim(k, s * (h.GetDim(k) + 3.0));
+                        w.SetDim(k, s * (h.GetDim(k) + clearPad));
                         if (SegHitsLocalBox(lp, w, h)) continue;
                         double sc = (w - lp).Length() + (lg - w).Length();
                         if (SegHitsLocalBox(w, lg, h)) sc += 1e5;
-                        if (sc < bestScore) { bestScore = sc; best = w; }
+                        if (sc < bestScore) bestScore = sc;
                     }
+            double bestTie = double.MaxValue;
+            for (int src = 0; src < 2; src++)
+                for (int k = 0; k < 3; k++)
+                    for (int s = -1; s <= 1; s += 2)
+                    {
+                        Vector3D w = src == 0 ? lp : lg;
+                        w.SetDim(k, s * (h.GetDim(k) + clearPad));
+                        if (SegHitsLocalBox(lp, w, h)) continue;
+                        double sc = (w - lp).Length() + (lg - w).Length();
+                        if (SegHitsLocalBox(w, lg, h)) sc += 1e5;
+                        if (sc > bestScore + 1.5) continue;
+                        double tie = hasPrefer ? (w - preferLocal).LengthSquared() : sc;
+                        if (tie < bestTie) { bestTie = tie; best = w; }
+                    }
+            // Dead end: every reachable hop still leaves w -> goal blocked, and the chosen hop sits on the face
+            // the worker is already in front of (e.g. straight below the mother with the goal straight above).
+            // Flying there cannot get around, so take the best reachable hop on another axis instead.
+            if (SegHitsLocalBox(best, lg, h))
+            {
+                int dom = -1;
+                double domOut = 0.0;
+                for (int k = 0; k < 3; k++)
+                {
+                    double o = Math.Abs(lp.GetDim(k)) - h.GetDim(k);
+                    if (o > domOut) { domOut = o; dom = k; }
+                }
+                bool onDom = dom >= 0 && Math.Abs(Math.Abs(best.GetDim(dom)) - (h.GetDim(dom) + clearPad)) < 0.05;
+                if (onDom)
+                {
+                    double altScore = double.MaxValue;
+                    double altTie = double.MaxValue;
+                    bool foundAlt = false;
+                    Vector3D alt = best;
+                    for (int src = 0; src < 2; src++)
+                        for (int k = 0; k < 3; k++)
+                        {
+                            if (k == dom) continue;
+                            for (int s = -1; s <= 1; s += 2)
+                            {
+                                Vector3D w = src == 0 ? lp : lg;
+                                w.SetDim(k, s * (h.GetDim(k) + clearPad));
+                                if (SegHitsLocalBox(lp, w, h)) continue;
+                                double sc = (w - lp).Length() + (lg - w).Length();
+                                if (SegHitsLocalBox(w, lg, h)) sc += 1e5;
+                                double tie = hasPrefer ? (w - preferLocal).LengthSquared() : sc;
+                                if (!foundAlt || sc < altScore - 1.5 || (sc <= altScore + 1.5 && tie < altTie))
+                                {
+                                    if (!foundAlt || sc < altScore) altScore = sc;
+                                    altTie = tie; alt = w; foundAlt = true;
+                                }
+                            }
+                        }
+                    if (foundAlt) best = alt;
+                }
+            }
             return FromBox(best, c, f, u);
         }
     }
