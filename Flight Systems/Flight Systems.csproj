@@ -1,0 +1,73 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>netframework48</TargetFramework>
+    <RootNamespace>IngameScript</RootNamespace>
+    <AssemblyName>Flight Systems</AssemblyName>
+    <LangVersion>6</LangVersion>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <Configurations>Release;Debug</Configurations>
+    <Platforms>x64</Platforms>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Mal.Mdk2.PbAnalyzers" Version="2.2.1">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+    <PackageReference Include="Mal.Mdk2.PbPackager" Version="2.3.3">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+    <PackageReference Include="Mal.Mdk2.References" Version="2.2.9" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="Domain\SystemBools.cs" />
+    <Compile Include="Domain\IniSnapshot.cs" />
+    <Compile Include="Domain\CockpitSpriteIni.cs" />
+    <Compile Include="Domain\SurfaceSnap.cs" />
+    <Compile Include="Domain\GpsWaypoint.cs" />
+    <Compile Include="Domain\GpsStore.cs" />
+    <Compile Include="Domain\IniContext.cs" />
+    <Compile Include="Enums\ShipType.cs" />
+    <Compile Include="Enums\EnumLabels.cs" />
+    <Compile Include="Enums\Task.cs" />
+    <Compile Include="Enums\Step.cs" />
+    <Compile Include="Features\Sprites.cs" />
+    <Compile Include="Features\Lcd1Display.cs" />
+    <Compile Include="Features\Lcd2Display.cs" />
+    <Compile Include="Features\MenuScreens.cs" />
+    <Compile Include="Features\GpsMenu.cs" />
+    <Compile Include="Domain\PhysicsContext.cs" />
+    <Compile Include="Domain\SpeedTimeTracker.cs" />
+    <Compile Include="Domain\SpeedTime.cs" />
+    <Compile Include="Domain\PlayerInput.cs" />
+    <Compile Include="UseCases\Command.cs" />
+    <Compile Include="UseCases\CommandParam.cs" />
+    <Compile Include="Domain\ColorMap.cs" />
+    <Compile Include="Domain\UtilsHelpder.cs" />
+    <Compile Include="Domain\Hlp.cs" />
+    <Compile Include="Domain\VectorHelper.cs" />
+    <Compile Include="Domain\GridContext.cs" />
+    <Compile Include="UseCases\RenameSubgrids.cs" />
+    <Compile Include="UseCases\StaticConnectorStamp.cs" />
+    <Compile Include="Enums\ParamType.cs" />
+    <Compile Include="Enums\AutoLandState.cs" />
+    <Compile Include="Enums\MainState.cs" />
+    <Compile Include="Features\Display.cs" />
+    <Compile Include="Features\FlightLoop.cs" />
+    <Compile Include="Features\Docking.cs" />
+    <Compile Include="Features\FlightModes.cs" />
+    <Compile Include="Features\Climb.cs" />
+    <Compile Include="Features\Reload.cs" />
+    <Compile Include="Features\MenuHold.cs" />
+    <Compile Include="Features\Landing.cs" />
+    <Compile Include="Program.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <AdditionalFiles Include="thumb.png" />
+  </ItemGroup>
+  <!-- After the MDK deploy: drop the safe line breaks MDK minify inserts, in script.cs only (see strip-deploy-newlines.ps1). -->
+  <Target Name="StripDeployedNewlines" AfterTargets="MdkPack" Condition="'$(Configuration)' == 'Release'">
+    <Exec Command="powershell -NoProfile -ExecutionPolicy Bypass -File &quot;$(MSBuildProjectDirectory)\strip-deploy-newlines.ps1&quot;" />
+  </Target>
+</Project>

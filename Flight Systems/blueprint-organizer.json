@@ -1,0 +1,34 @@
+{
+    "code":  "FS",
+    "name":  "Flight Systems",
+    "pbTag":  "[FS]",
+    "deploy":  "Flight Systems",
+    "customData":  [
+                       "Flight Systems",
+                       "Toggles",
+                       "Command",
+                       "Grid tags",
+                       "Dock groups and tags",
+                       "Params",
+                       "Screen Colors",
+                       "GPS Library",
+                       "Connector",
+                       "FS_*"
+                   ],
+    "ownsWholePbCustomData":  false,
+    "blockTags":  [
+                      "[FS_reference]",
+                      "[FS_cockpit]",
+                      "[FS_ignore]",
+                      "[FS_lcd1]",
+                      "[FS_lcd2]",
+                      "[FS_menu]",
+                      "[FS_ray]",
+                      "[FS_backup]",
+                      "[FS_override]",
+                      "[FS_trigger]",
+                      "[FS_pad]",
+                      "[FS_home]"
+                  ],
+    "notes":  "INI sections found in Domain/IniContext.cs, CockpitSpriteIni.cs, GpsStore.cs and StaticConnectorStamp.cs. \u0027Flight Systems\u0027 is on the PB and on cockpits (LCD1/LCD2/Menu keys) and connectors; \u0027Connector\u0027 is on connectors; \u0027GPS Library\u0027 is on the PB until the GPS Manager takes it over; FS_* are tag lines such as [FS_home] kept in block Custom Data. Legacy non-INI lines FS_DOCK=... and FS_STATIC=1 are removed by the script itself."
+}

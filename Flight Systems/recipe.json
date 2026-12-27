@@ -1,0 +1,429 @@
+{
+  "code": "FS",
+  "name": "Flight Systems",
+  "setups": {
+    "Minimal": {
+      "description": "Flight Systems on a ship with only what it needs to fly: the [FS] PB, a Remote Control, thrusters and gyros. No docking, screens or fuel features.",
+      "blocks": [
+        {
+          "type": "Remote",
+          "count": 1,
+          "note": "GridContext ctor: no IMyRemoteControl -> Controller==null -> ControllerErrorMessage() and the context stops. A cockpit alone is not enough (Controller is always an IMyRemoteControl)."
+        },
+        {
+          "type": "Remote",
+          "tag": "[FS_reference]",
+          "required": false,
+          "note": "GridContext ctor picks the RC whose name contains the 'RC' key of [Grid tags] (default [FS_reference]) as Controller; otherwise the first Remote Control found. Tag it when the grid has several RCs."
+        },
+        {
+          "type": "Thruster",
+          "count": 1,
+          "note": "GridContext ctor: AtmoThrusters+HydroThrusters+IonThrusters (own grid only, by subtype containing atmo/hydro/ion) == 0 -> ThrusterErrorMessage() and the context stops."
+        },
+        {
+          "type": "Gyro",
+          "count": 1,
+          "note": "GridContext ctor adds own-grid gyros without an error, but Cruise / CNav / Orbit / Land / GPS steer through them (PhysicsContext), so flight modes do nothing without one."
+        }
+      ],
+      "pbTags": [
+        {
+          "pbName": "PB [FS]",
+          "note": "Program runs on the PB; SETest finds it by the [FS] tag."
+        }
+      ],
+      "customData": [
+        {
+          "section": "Toggles",
+          "text": "Flight Systems=True\nAnalog Throtle=False\nLow Fuel Auto Land=False\nDock Mode=False\nControl Antennas=False\nRename Subgrids=False\nChange Screen Colors=False\nKeep LCD Transparency=True\nText Panels=False",
+          "required": false,
+          "note": "FS writes this section itself on first run (IniContext.ParseIni/WriteCustomData SetKept); listing it gives a test copy the code defaults. Keys already present are never changed. Defaults from IniContext Default* consts."
+        },
+        {
+          "section": "Params",
+          "text": "Max Speed=Infinity\nCruise Speed=100\nCnav Alt=1000\nDist to GPS=500\nMin Fuel=20",
+          "required": false,
+          "note": "FS writes this section itself on first run (IniContext.ParseIni/WriteCustomData SetKept); listing it gives a test copy the code defaults. Keys already present are never changed. Max Speed=Infinity is accepted by ParseIni (speedText == \"Infinity\")."
+        }
+      ],
+      "sidecar": {
+        "tags": [
+          "fs-minimal"
+        ]
+      }
+    },
+    "Docking": {
+      "description": "Flight Systems with Dock Mode: a ship connector, optional dock groups/tags. Dock Mode toggle on. For the dock GPS test beds use DockShip / DockStation / DockTarget.",
+      "blocks": [
+        {
+          "type": "Remote",
+          "count": 1,
+          "note": "GridContext ctor: no IMyRemoteControl -> Controller==null -> ControllerErrorMessage() and the context stops. A cockpit alone is not enough (Controller is always an IMyRemoteControl)."
+        },
+        {
+          "type": "Remote",
+          "tag": "[FS_reference]",
+          "required": false,
+          "note": "GridContext ctor picks the RC whose name contains the 'RC' key of [Grid tags] (default [FS_reference]) as Controller; otherwise the first Remote Control found. Tag it when the grid has several RCs."
+        },
+        {
+          "type": "Thruster",
+          "count": 1,
+          "note": "GridContext ctor: AtmoThrusters+HydroThrusters+IonThrusters (own grid only, by subtype containing atmo/hydro/ion) == 0 -> ThrusterErrorMessage() and the context stops."
+        },
+        {
+          "type": "Gyro",
+          "count": 1,
+          "note": "GridContext ctor adds own-grid gyros without an error, but Cruise / CNav / Orbit / Land / GPS steer through them (PhysicsContext), so flight modes do nothing without one."
+        },
+        {
+          "type": "ShipConnector",
+          "count": 1,
+          "note": "Program.ConnectorSafeToDock(): dock detection loops gc.Connectors (own construct, not [FS_ignore]); no connector -> never isDocked through a connector."
+        },
+        {
+          "type": "ShipConnector",
+          "tag": "[FS_home]",
+          "tagIn": "customData",
+          "required": false,
+          "note": "IniContext.HomeConnector() and MenuScreens.BlockMarked(): the home connector is the one whose Custom Data holds the exact line [FS_home] (StaticConnectorStamp.HasExactLine on connector.CustomData). The block NAME is never read, so the tag must be a line in Custom Data. Optional: without it no home point is used."
+        },
+        {
+          "type": "ShipConnector",
+          "tag": "[FS_trigger]",
+          "tagIn": "customData",
+          "required": false,
+          "note": "Program.ConnectorIsTrigger(): the ship's own connected connector triggers Dock Mode when it is in the 'Dock trigger' group, or its Custom Data holds the exact line [FS_trigger] (Trigger Tag key; HasExactLine). Custom Data only, the name is not read; a [FS_pad] line on the same connector wins over [FS_trigger]. Optional: the group does the same."
+        },
+        {
+          "type": "ShipConnector",
+          "tag": "[FS_pad]",
+          "tagIn": "customData",
+          "required": false,
+          "note": "Program.ConnectorIsPad(): the OTHER connector (the one the ship docked to) counts as a pad when it is in the 'Landing pad' group, its Custom Data holds the exact line [FS_pad] (LPad Tag key; HasExactLine), or it has Static=true. Custom Data only, the name is not read. Normally on the pad/station grid, which is another blueprint; here for a ship that is itself a pad. Optional."
+        },
+        {
+          "type": "LandingGear",
+          "tag": "[FS_trigger]",
+          "tagIn": "customData",
+          "required": false,
+          "note": "Program.GearDocking(): a locked landing gear counts as docked when it is in the 'Dock trigger' group, or its Custom Data holds the exact line [FS_trigger] (HasExactLine on gear.CustomData). Custom Data only, the name is not read. [FS_ignore] (in name or Custom Data) excludes a gear. Optional alternative to a connector."
+        },
+        {
+          "type": "Cockpit",
+          "required": false,
+          "note": "Cockpit / seat: CockpitSpriteIni and the FS menu need a seat to open; docking itself does not."
+        }
+      ],
+      "groups": [
+        {
+          "name": "-Dock Mode",
+          "required": false,
+          "note": "GridContext.ReloadControlledBlocks(ic.DockGroupTag): blocks in this group are switched by Dock Mode (thrusters etc. are found by type anyway). Optional, name is [Dock groups and tags] Dock=."
+        },
+        {
+          "name": "-Dock trigger",
+          "required": false,
+          "note": "Program.FillConnectorGroup/FillGearGroup(ic.DockTriggerGroup): connectors/gears in this group trigger Dock Mode. Optional: an exact [FS_trigger] line in the block's Custom Data does the same."
+        },
+        {
+          "name": "-Landing pad",
+          "required": false,
+          "note": "Program.FillConnectorGroup(ic.LandingPadGroup): connectors of a pad grid; the pad counts as dock when the OTHER connector is in it (ConnectorIsPad). Optional."
+        }
+      ],
+      "pbTags": [
+        {
+          "pbName": "PB [FS]",
+          "note": "Program runs on the PB; SETest finds it by the [FS] tag."
+        }
+      ],
+      "customData": [
+        {
+          "section": "Toggles",
+          "text": "Flight Systems=True\nAnalog Throtle=False\nLow Fuel Auto Land=False\nDock Mode=True\nControl Antennas=False\nRename Subgrids=False\nChange Screen Colors=False\nKeep LCD Transparency=True\nText Panels=False",
+          "note": "Dock Mode=True: ic.AllowDockMode gates ConnectorSafeToDock/GearDocking (Program ~l.300, GearDocking). Default is False, so docking does nothing until it is on. Only adds keys that are missing; a PB that already has Dock Mode=False keeps it (use --replace-customdata)."
+        },
+        {
+          "section": "Params",
+          "text": "Max Speed=Infinity\nCruise Speed=100\nCnav Alt=1000\nDist to GPS=500\nMin Fuel=20",
+          "required": false,
+          "note": "FS writes this section itself on first run (IniContext.ParseIni/WriteCustomData SetKept); listing it gives a test copy the code defaults. Keys already present are never changed."
+        },
+        {
+          "section": "Dock groups and tags",
+          "text": "Dock=-Dock Mode\nTrigger=-Dock trigger\nLPad=-Landing pad\nOverride Blocks=[FS_override]\nTrigger Tag=[FS_trigger]\nLPad Tag=[FS_pad]",
+          "required": false,
+          "note": "FS writes this section itself on first run (IniContext.ParseIni/WriteCustomData SetKept); listing it gives a test copy the code defaults. Keys already present are never changed. Names/tags only this script reads are player settings (MD files/Scripts/GROK_SE_BUILD.md sec. 5)."
+        }
+      ],
+      "sidecar": {
+        "tags": [
+          "fs-docking"
+        ]
+      }
+    },
+    "Full": {
+      "description": "Everything Flight Systems can use: Docking plus cockpit/LCD screens, ray camera, hydrogen/battery fuel logic, landing gear, antennas.",
+      "blocks": [
+        {
+          "type": "Remote",
+          "count": 1,
+          "note": "GridContext ctor: no IMyRemoteControl -> Controller==null -> ControllerErrorMessage() and the context stops. A cockpit alone is not enough (Controller is always an IMyRemoteControl)."
+        },
+        {
+          "type": "Remote",
+          "tag": "[FS_reference]",
+          "required": false,
+          "note": "GridContext ctor picks the RC whose name contains the 'RC' key of [Grid tags] (default [FS_reference]) as Controller; otherwise the first Remote Control found. Tag it when the grid has several RCs."
+        },
+        {
+          "type": "Thruster",
+          "count": 1,
+          "note": "GridContext ctor: AtmoThrusters+HydroThrusters+IonThrusters (own grid only, by subtype containing atmo/hydro/ion) == 0 -> ThrusterErrorMessage() and the context stops."
+        },
+        {
+          "type": "Gyro",
+          "count": 1,
+          "note": "GridContext ctor adds own-grid gyros without an error, but Cruise / CNav / Orbit / Land / GPS steer through them (PhysicsContext), so flight modes do nothing without one."
+        },
+        {
+          "type": "ShipConnector",
+          "count": 1,
+          "note": "Program.ConnectorSafeToDock(): dock detection loops gc.Connectors."
+        },
+        {
+          "type": "ShipConnector",
+          "tag": "[FS_home]",
+          "tagIn": "customData",
+          "required": false,
+          "note": "IniContext.HomeConnector(): exact line [FS_home] in the connector's Custom Data marks the home connector (name not read)."
+        },
+        {
+          "type": "ShipConnector",
+          "tag": "[FS_trigger]",
+          "tagIn": "customData",
+          "required": false,
+          "note": "Program.ConnectorIsTrigger(): the ship's own connected connector triggers Dock Mode when it is in the 'Dock trigger' group, or its Custom Data holds the exact line [FS_trigger] (Trigger Tag key; HasExactLine). Custom Data only, the name is not read; a [FS_pad] line on the same connector wins over [FS_trigger]. Optional: the group does the same."
+        },
+        {
+          "type": "ShipConnector",
+          "tag": "[FS_pad]",
+          "tagIn": "customData",
+          "required": false,
+          "note": "Program.ConnectorIsPad(): the OTHER connector (the one the ship docked to) counts as a pad when it is in the 'Landing pad' group, its Custom Data holds the exact line [FS_pad] (LPad Tag key; HasExactLine), or it has Static=true. Custom Data only, the name is not read. Normally on the pad/station grid, which is another blueprint; here for a ship that is itself a pad. Optional."
+        },
+        {
+          "type": "LandingGear",
+          "required": false,
+          "note": "GridContext ctor adds gears; Program.GearDocking() and the 'No landing gear' note (gearLockNote) use them; AutoLand locks them."
+        },
+        {
+          "type": "LandingGear",
+          "tag": "[FS_trigger]",
+          "tagIn": "customData",
+          "required": false,
+          "note": "Program.GearDocking(): a locked landing gear counts as docked when it is in the 'Dock trigger' group, or its Custom Data holds the exact line [FS_trigger] (HasExactLine on gear.CustomData). Custom Data only, the name is not read. [FS_ignore] (in name or Custom Data) excludes a gear. Optional alternative to a connector."
+        },
+        {
+          "type": "Cockpit",
+          "required": false,
+          "note": "GridContext ctor adds cockpits that CanControlShip; the FS menu (Program ~l.183 'FS menu: need another cockpit') and CockpitSpriteIni need a seat."
+        },
+        {
+          "type": "Cockpit",
+          "tag": "[FS_cockpit]",
+          "required": false,
+          "note": "GridContext.SyncTaggedCockpitIni()/BindTaggedCockpit(): a cockpit whose name contains the Cockpit tag (default [FS_cockpit]) is the one whose [Flight Systems] LCD1/LCD2/Menu keys are used."
+        },
+        {
+          "type": "LCD",
+          "tag": "[FS_lcd1]",
+          "required": false,
+          "note": "GridContext surface collection: a text surface provider whose name contains the 'LCD 1' tag (default [FS_lcd1]) gets Lcd1Display (LCDInfo/Lcd1Display.cs: state / step line)."
+        },
+        {
+          "type": "LCD",
+          "tag": "[FS_lcd2]",
+          "required": false,
+          "note": "Same, 'LCD 2' tag (default [FS_lcd2]) gets Lcd2Display."
+        },
+        {
+          "type": "LCD",
+          "tag": "[FS_menu]",
+          "required": false,
+          "note": "Same, 'Menu' tag (default [FS_menu]) gets the menu screens (MenuScreens.cs); blocks with this tag are also excluded from Dock Mode control (AddBlocks)."
+        },
+        {
+          "type": "Camera",
+          "tag": "[FS_ray]",
+          "required": false,
+          "note": "GridContext.PickRayCamera/FindDownCamera(ic.RayCameraTag): the camera whose name contains [FS_ray] (default) is used for the AutoLand ground ray (Program ~l.2053). Without it AutoLand uses no ray."
+        },
+        {
+          "type": "Battery",
+          "tag": "[FS_backup]",
+          "required": false,
+          "note": "GridContext.ReloadBatteries(): the battery whose name contains the 'Backup batt' tag (default [FS_backup]) becomes BackupBattery and is removed from Batteries; ReloadBatteries also renames one battery with the tag when none carries it."
+        },
+        {
+          "type": "Tank",
+          "subtype": "Hydrogen",
+          "required": false,
+          "note": "GridContext.ReloadH2Tanks(): hydrogen tanks feed Low Fuel Auto Land / Min Fuel and the fuel HUD (own construct, not [FS_ignore])."
+        },
+        {
+          "type": "RadioAntenna",
+          "required": false,
+          "note": "IniContext.ControlAntennas (Toggles 'Control Antennas', default False): when on, GridContext collects radio antennas and sets HudText to the grid name."
+        }
+      ],
+      "groups": [
+        {
+          "name": "-Dock Mode",
+          "required": false,
+          "note": "GridContext.ReloadControlledBlocks(ic.DockGroupTag)."
+        },
+        {
+          "name": "-Dock trigger",
+          "required": false,
+          "note": "Program.FillConnectorGroup/FillGearGroup(ic.DockTriggerGroup)."
+        },
+        {
+          "name": "-Landing pad",
+          "required": false,
+          "note": "Program.FillConnectorGroup(ic.LandingPadGroup)."
+        }
+      ],
+      "pbTags": [
+        {
+          "pbName": "PB [FS]",
+          "note": "Program runs on the PB; SETest finds it by the [FS] tag."
+        }
+      ],
+      "customData": [
+        {
+          "section": "Toggles",
+          "text": "Flight Systems=True\nAnalog Throtle=False\nLow Fuel Auto Land=False\nDock Mode=True\nControl Antennas=False\nRename Subgrids=False\nChange Screen Colors=False\nKeep LCD Transparency=True\nText Panels=False",
+          "note": "Dock Mode=True: ic.AllowDockMode gates docking (see Docking). Other keys are the Default* consts."
+        },
+        {
+          "section": "Grid tags",
+          "text": "RC=[FS_reference]\nCockpit=[FS_cockpit]\nIgnore=[FS_ignore]\nLCD 1=[FS_lcd1]\nLCD 2=[FS_lcd2]\nMenu=[FS_menu]\nRay Cam=[FS_ray]\nBackup batt=[FS_backup]",
+          "required": false,
+          "note": "FS writes this section itself on first run (IniContext.ParseIni/WriteCustomData SetKept); listing it gives a test copy the code defaults. Keys already present are never changed."
+        },
+        {
+          "section": "Dock groups and tags",
+          "text": "Dock=-Dock Mode\nTrigger=-Dock trigger\nLPad=-Landing pad\nOverride Blocks=[FS_override]\nTrigger Tag=[FS_trigger]\nLPad Tag=[FS_pad]",
+          "required": false,
+          "note": "FS writes this section itself on first run (IniContext.ParseIni/WriteCustomData SetKept); listing it gives a test copy the code defaults. Keys already present are never changed."
+        },
+        {
+          "section": "Params",
+          "text": "Max Speed=Infinity\nCruise Speed=100\nCnav Alt=1000\nDist to GPS=500\nMin Fuel=20",
+          "required": false,
+          "note": "FS writes this section itself on first run (IniContext.ParseIni/WriteCustomData SetKept); listing it gives a test copy the code defaults. Keys already present are never changed."
+        }
+      ],
+      "sidecar": {
+        "tags": [
+          "fs-full"
+        ]
+      },
+      "notes": "Not written by the recipe (the script keeps them): [Command] (runtime state restore: State/Step/AutoLand/Number/X/Y/Z), [Screen Colors] (seeded by IniContext when missing), [GPS Library] (player waypoints), [Flight Systems] on cockpits (LCD1/LCD2/Menu slots) and [Connector] Static on connectors."
+    },
+    "DockShip": {
+      "description": "Dock GPS tests (MD files\\Tests\\FS\\DockGps.md): large-grid ship with a forward connector, a cockpit and the FS PB. Push with --clear-customdata before each test.",
+      "blocks": [
+        {
+          "type": "ShipConnector",
+          "name": "Ship Connector",
+          "note": "IniContext.HomeConnector/Program.ConnectorSafeToDock: the dock GPS point is saved when this connector connects to a static grid's connector."
+        },
+        {
+          "type": "Cockpit",
+          "note": "Test needs a seat to read the FS menu / HUD."
+        },
+        {
+          "type": "PB",
+          "tag": "[FS]",
+          "note": "The FS script runs on this PB."
+        }
+      ],
+      "pbTags": [
+        {
+          "pbName": "PB [FS]",
+          "note": "SETest tags the PB; the script needs it to run."
+        }
+      ],
+      "absentSections": [
+        {
+          "section": "GPS Library",
+          "note": "[GPS Library] is the dock GPS output (GpsStore); every test starts without it: setest push FS --clear-customdata removes it."
+        }
+      ],
+      "sidecar": {
+        "family": "TEST-FS-DockShip",
+        "tags": [
+          "dock-gps",
+          "test"
+        ]
+      }
+    },
+    "DockStation": {
+      "description": "Dock GPS tests: large-grid station saved as a station, two connectors at least 10 m apart. No FS PB needed.",
+      "blocks": [
+        {
+          "type": "ShipConnector",
+          "name": "Pad A Connector",
+          "note": "The ship docks to this one; its Custom Data gets [Connector] Static=true from the FS script running on the ship side (StaticConnectorStamp.WriteStatic)."
+        },
+        {
+          "type": "ShipConnector",
+          "name": "Pad B Connector",
+          "note": "Second connector for 'nearest/safest' pad tests; at least 10 m from Pad A."
+        },
+        {
+          "type": "ShipConnector",
+          "tag": "[FS_pad]",
+          "tagIn": "customData",
+          "required": false,
+          "note": "Program.ConnectorIsPad(): the OTHER connector (the one the ship docked to) counts as a pad when it is in the 'Landing pad' group, its Custom Data holds the exact line [FS_pad] (LPad Tag key; HasExactLine), or it has Static=true. Custom Data only, the name is not read. Normally on the pad/station grid, which is another blueprint; here for a ship that is itself a pad. Optional."
+        }
+      ],
+      "grids": [
+        {
+          "name": "Test Station",
+          "static": true,
+          "note": "StaticConnectorStamp / GridIsStatic(): the station side must be a static grid for the dock to count as a station."
+        }
+      ],
+      "sidecar": {
+        "family": "TEST-FS-DockStation",
+        "tags": [
+          "dock-gps",
+          "test"
+        ]
+      }
+    },
+    "DockTarget": {
+      "description": "Dock GPS tests: large-grid ship (not a station) with one connector and no PB; used to dock to a non-static grid.",
+      "blocks": [
+        {
+          "type": "ShipConnector",
+          "name": "Target Connector",
+          "note": "A non-static target connector: Program.ConnectorSafeToDock must not save it as a GPS point."
+        }
+      ],
+      "sidecar": {
+        "family": "TEST-FS-DockTarget",
+        "tags": [
+          "dock-gps",
+          "test"
+        ]
+      }
+    }
+  }
+}

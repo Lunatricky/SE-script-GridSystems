@@ -10,6 +10,18 @@ A two-script autonomous mining system for small-grid miners docked to a mothersh
 - **`AMSM` (Automated Mining Systems Mother)** — Runs on the mothership. Performs camera LIDAR scans of asteroids, reports the exact surface distance, tracks each worker's original docking connector, dispatches mining jobs, sends live docking beacons with mothership OBB dimensions, and displays Flight Systems-style worker collision warnings (orange caution at `< 4x` stopping distance, red danger at `< 2x` stopping distance, optional tagged `[AMS]` sound block; never overrides pilot controls).
 - **`AMSW` (Automated Mining Systems Worker)** — Runs on small-grid miners with zero Custom Data setup required. Undocks along the connector axis to `25 m + minerRadius` outside the mothership OBB (capped to `3.5 m/s` while inside the OBB), flies straight to the LIDAR standoff (only hopping a hull face if the line clips the OBB), bores along the mothership-to-LIDAR line until non-stone ore is detected, ejects stone while mining, steps across concentric parallel shafts until the vein is exhausted, backs out cleanly, lifts the near-asteroid speed cap to open-space speed once `> 150 m` clear of the asteroid and outside the OBB, dodges perpendicularly if a faster mothership closes on its corridor, dynamically scales shadowing standoff from live braking acceleration if the mothership moves or turns too fast, and powers down like Flight Systems when docked.
 
+### Flight Systems
+
+Copied from Lunatricky/FlightSystems (branch size-cleanup-dock-gps, commit f146108) and laid out like AMSM/AMSW: Domain, Enums, Features, UseCases, and Program.cs for wiring. Namespaces are IngameScript, matching the mining scripts. Behavior is unchanged. The original repository is left as it was.
+
+Folders:
+- Domain: grid, ini, GPS, physics, and helpers.
+- Enums: states and label maps.
+- Features: LCD and menu drawing, plus the flight, dock, climb, landing, reload, and menu-hold logic that used to live in Program.cs.
+- UseCases: commands, subgrid rename, and connector stamps.
+
+No Flight Systems class was moved into Shared. Shared still holds only the AMS classes (AmsProtocol, RepeatIgcSender, FlightMath), which Flight Systems does not use.
+
 ## Quick Start
 
 1. Build `GridSystems.sln` in `Release | x64` — MDK2 deploys minified scripts directly to Space Engineers' local IngameScripts folder (`%APPDATA%\SpaceEngineers\IngameScripts\local\AMSM` and `AMSW`).
