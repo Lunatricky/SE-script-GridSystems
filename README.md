@@ -22,6 +22,10 @@ Folders:
 
 No Flight Systems class was moved into Shared. Shared still holds only the AMS classes (AmsProtocol, RepeatIgcSender, FlightMath), which Flight Systems does not use.
 
+### Combat Systems
+
+Copied from Lunatricky/CombatSystems (master, commit 4b231d6). The old MDK1 project file was replaced with an MDK2 SDK project like AMSM/AMSW. Program.cs now keeps the fields, constructor, and Main. Nested target state is in Domain/TargetingState.cs. Reload and targeting are in Features. The unused field SMOOTHING (0.3) was removed because aiming uses a local constant of 0.5, and that field produced warning CS0414. No Combat Systems class was moved into Shared.
+
 ## Quick Start
 
 1. Build `GridSystems.sln` in `Release | x64` — MDK2 deploys minified scripts directly to Space Engineers' local IngameScripts folder (`%APPDATA%\SpaceEngineers\IngameScripts\local\AMSM` and `AMSW`).

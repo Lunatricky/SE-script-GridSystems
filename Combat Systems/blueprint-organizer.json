@@ -1,0 +1,14 @@
+{
+    "code":  "CS",
+    "name":  "Combat Systems",
+    "pbTag":  "[CS]",
+    "deploy":  "Combat Systems",
+    "customData":  [
+
+                   ],
+    "ownsWholePbCustomData":  false,
+    "blockTags":  [
+                      "AIM REFERENCE"
+                  ],
+    "notes":  "Does not read or write Custom Data (checked Program.cs). Finds its reference turret by the name AIM REFERENCE."
+}
