@@ -321,6 +321,10 @@ namespace IngameScript
                             haveHover = true;
                         int shareI;
                         if (p.Length >= 48 && AmsProtocol.TryParseInt(p[47], out shareI)) share = shareI;
+                        double rs, cs;
+                        if (p.Length >= 50 && AmsProtocol.TryParseDouble(p[48], out rs) && AmsProtocol.TryParseDouble(p[49], out cs)) { _vein.RowShiftX = rs; _vein.ColShiftY = cs; }
+                        int slowI;
+                        _slowNearMiner = p.Length >= 51 && AmsProtocol.TryParseInt(p[50], out slowI) && slowI != 0;
                     }
                 }
                 _shareConnectors = share != 0;
@@ -348,6 +352,8 @@ namespace IngameScript
                 if (!AmsProtocol.TryParseDouble(p[7], out oreEnd)) return;
                 if (!AmsProtocol.TryParseDouble(p[8], out safe)) return;
                 if (!AmsProtocol.TryParseDouble(p[9], out maxD)) return;
+                int slowI;
+                _slowNearMiner = p.Length >= 11 && AmsProtocol.TryParseInt(p[10], out slowI) && slowI != 0;
                 if (!_blocks.SensorOk()) { Echo("Need Sensor: shaft refused"); _displayDirty = true; return; }
                 bool reportedOld = false;
                 if (_state == MinerState.BackingOut && _vein.HasShaft && !_resultSentForShaft)
@@ -636,7 +642,8 @@ namespace IngameScript
             string payload = AmsProtocol.EncodeReg(
                 seq, Me.EntityId, Me.CubeGrid.EntityId, dockId, (int)_state, batt, h2, drill, Me.CubeGrid.CustomName,
                 _blocks.AutoSpacingX, _blocks.AutoSpacingY, _blocks.IsHexDrillHead ? 1 : 0, _cfg.HoverClearance, _blocks.MinerRadius,
-                _motherPbId, docked, _blocks.HullW, _blocks.HullH);
+                _motherPbId, docked, _blocks.HullW, _blocks.HullH,
+                _blocks.HullLeft, _blocks.HullRight, _blocks.HullDown, _blocks.HullUp, _blocks.RowShiftX, _blocks.ColShiftY);
             _tx.EnqueueBroadcast("REG", _cfg.ChannelTag, payload, _cfg.TxTicks);
             _lastRegTick = _tick;
         }

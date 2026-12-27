@@ -10,6 +10,8 @@ namespace IngameScript
         const double ShaftFwdTolRad = 2.5 * Math.PI / 180.0;
         const double ShaftRollTolRad = 3.0 * Math.PI / 180.0;
         const double ShaftLatTol = 0.35;
+        // Set by the mother when this shaft is close to another active miner's hull: pass slowly.
+        bool _slowNearMiner;
         const double ShaftFwdClearRad = 1.5 * Math.PI / 180.0;
         const double ShaftRollClearRad = 2.0 * Math.PI / 180.0;
         const double ShaftLatClear = 0.20;
@@ -1162,6 +1164,7 @@ namespace IngameScript
         // Parallel lidar-line shaft flight with low thrust cap, alignment-first recovery, and last-resort wiggle.
         void TickShaftMotion(Vector3D drillPos, double depth, double desiredAxialSpeed, int axialSign, bool isForwardDig)
         {
+            if (_slowNearMiner && desiredAxialSpeed > 1.0) desiredAxialSpeed = 1.0;
             double capPct = _cfg.ShaftThrustCapPct / 100.0;
             double capAccel = _cfg.ShaftMaxAccel;
             MatrixD ctrlMat = _blocks.Controller.WorldMatrix;

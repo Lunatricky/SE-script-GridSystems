@@ -387,27 +387,30 @@ namespace IngameScript
         // boundPb and docked are trailing. Older receivers keep the earlier indexes and treat a missing tail as 0.
         // hullW/hullH (full hull size on the worker's Right/Up) are trailing after docked. Older receivers ignore them;
         // newer receivers treat a missing tail as unknown and fall back to the reported spacing or radius.
-        public static string EncodeReg(int seq, long workerPbId, long workerGridId, long dockConnId, int stateCode, int battPct, int h2Pct, int drillPct, string name, double spacingX, double spacingY, int hex, double hoverClear, double radius, long boundPb, int docked, double hullW, double hullH)
+        public static string EncodeReg(int seq, long workerPbId, long workerGridId, long dockConnId, int stateCode, int battPct, int h2Pct, int drillPct, string name, double spacingX, double spacingY, int hex, double hoverClear, double radius, long boundPb, int docked, double hullW, double hullH, double hullLeft, double hullRight, double hullDown, double hullUp, double rowShift, double colShift)
         {
             return MsgReg + "|" + seq + "|" + workerPbId + "|" + workerGridId + "|" + dockConnId + "|" + stateCode + "|" + battPct + "|" + h2Pct + "|" + drillPct + "|" + SanitizeName(name)
                 + "|" + FmtD(spacingX) + "|" + FmtD(spacingY) + "|" + hex + "|" + FmtD(hoverClear) + "|" + FmtD(radius)
                 + "|" + boundPb + "|" + docked
-                + "|" + FmtD(hullW) + "|" + FmtD(hullH);
+                + "|" + FmtD(hullW) + "|" + FmtD(hullH)
+                + "|" + FmtD(hullLeft) + "|" + FmtD(hullRight) + "|" + FmtD(hullDown) + "|" + FmtD(hullUp)
+                + "|" + FmtD(rowShift) + "|" + FmtD(colShift);
         }
 
         // Appended to EncodeJob. Indices start at 31 (after scan-up).
-        public static string EncodeJobTail(double spX, double spY, int hex, int hasShaft, int shaftIdx, int q, int r, double oreStart, double oreEnd, double safe, double hovR, double hovU, double hovB, double lx, double ly, double lz, int share)
+        public static string EncodeJobTail(double spX, double spY, int hex, int hasShaft, int shaftIdx, int q, int r, double oreStart, double oreEnd, double safe, double hovR, double hovU, double hovB, double lx, double ly, double lz, int share, double rowShift, double colShift, int slow)
         {
             return "|" + FmtD(spX) + "|" + FmtD(spY) + "|" + hex + "|" + hasShaft + "|" + shaftIdx + "|" + q + "|" + r
                 + "|" + FmtD(oreStart) + "|" + FmtD(oreEnd) + "|" + FmtD(safe)
                 + "|" + FmtD(hovR) + "|" + FmtD(hovU) + "|" + FmtD(hovB)
-                + "|" + FmtD(lx) + "|" + FmtD(ly) + "|" + FmtD(lz) + "|" + share;
+                + "|" + FmtD(lx) + "|" + FmtD(ly) + "|" + FmtD(lz) + "|" + share
+                + "|" + FmtD(rowShift) + "|" + FmtD(colShift) + "|" + slow;
         }
 
-        public static string EncodeShaft(int seq, int jobId, int shaftIdx, int q, int r, double oreStart, double oreEnd, double safe, double maxDepth)
+        public static string EncodeShaft(int seq, int jobId, int shaftIdx, int q, int r, double oreStart, double oreEnd, double safe, double maxDepth, int slow)
         {
             return MsgShaft + "|" + seq + "|" + jobId + "|" + shaftIdx + "|" + q + "|" + r + "|"
-                + FmtD(oreStart) + "|" + FmtD(oreEnd) + "|" + FmtD(safe) + "|" + FmtD(maxDepth);
+                + FmtD(oreStart) + "|" + FmtD(oreEnd) + "|" + FmtD(safe) + "|" + FmtD(maxDepth) + "|" + slow;
         }
 
         public static string EncodeResult(int seq, int jobId, int shaftIdx, int q, int r, int expand, double oreStart, double oreEnd, double safe, long boundPb)

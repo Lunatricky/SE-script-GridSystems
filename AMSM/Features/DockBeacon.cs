@@ -100,6 +100,15 @@ namespace IngameScript
                     if (AmsProtocol.TryParseDouble(p[17], out hw) && hw > 0.5 && hw < 160.0) w.HullW = hw;
                     if (AmsProtocol.TryParseDouble(p[18], out hh) && hh > 0.5 && hh < 160.0) w.HullH = hh;
                 }
+                if (p.Length >= 25)
+                {
+                    double hl, hr, hd, hu, rs, cs;
+                    if (AmsProtocol.TryParseDouble(p[19], out hl) && AmsProtocol.TryParseDouble(p[20], out hr)
+                        && AmsProtocol.TryParseDouble(p[21], out hd) && AmsProtocol.TryParseDouble(p[22], out hu))
+                    { w.HullLeft = hl; w.HullRight = hr; w.HullDown = hd; w.HullUp = hu; }
+                    if (AmsProtocol.TryParseDouble(p[23], out rs)) w.RowShiftX = rs;
+                    if (AmsProtocol.TryParseDouble(p[24], out cs)) w.ColShiftY = cs;
+                }
                 _registry.Dedupe(w, _tick);
 
                 IMyShipConnector c = _blocks.FindConstructConnector(gridId);

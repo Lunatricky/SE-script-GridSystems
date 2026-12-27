@@ -193,6 +193,14 @@ namespace IngameScript
                 Vector3D up = _lidar.ScanUp.Lsq() > 0.01 ? _lidar.ScanUp : ControllerUp();
                 ClearJobOres();
                 _plan.Begin(_jobCounter, _lidar.HitPos, _lidar.DigDir, up, sx, sy, hex, _cfg.StandoffDist, _cfg.MaxDepth);
+                _plan.RowShiftX = 0.0; _plan.ColShiftY = 0.0;
+                for (int i = 0; i < _registry.Workers.Cnt(); i++)
+                {
+                    WorkerEntry sw = _registry.Workers[i];
+                    if (!sw.HasHead || !Seen(sw)) continue;
+                    if (sw.RowShiftX > _plan.RowShiftX) _plan.RowShiftX = sw.RowShiftX;
+                    if (sw.ColShiftY > _plan.ColShiftY) _plan.ColShiftY = sw.ColShiftY;
+                }
             }
 
             MarkHeads();
@@ -230,11 +238,15 @@ namespace IngameScript
 
         // Active-miner separation. The shaft grid is sized on the drill head, so two miners whose hulls are
         // wider than their drills must not dig shafts that are too close at the same time.
-        const double MinerSeparationGap = 1.5;
+        // Small margin added to both hulls; if the hull clearance on the separating axis is below SlowGap, pass slowly.
+        const double MinerSeparationGap = 0.5;
+        const double SlowGap = 1.5;
         readonly List<double> _blkX = new List<double>(16);
         readonly List<double> _blkY = new List<double>(16);
-        readonly List<double> _blkW = new List<double>(16);
-        readonly List<double> _blkH = new List<double>(16);
+        readonly List<double> _blkL = new List<double>(16);
+        readonly List<double> _blkR = new List<double>(16);
+        readonly List<double> _blkD = new List<double>(16);
+        readonly List<double> _blkU = new List<double>(16);
         readonly List<long> _blkOwner = new List<long>(16);
         bool[] _shaftAllowed = new bool[0];
 
@@ -270,19 +282,29 @@ namespace IngameScript
             return true;
         }
 
-        void AddBlocker(long owner, int q, int r, double hw, double hh)
+        // Hull reach from the drill center: side 0 left, 1 right, 2 down, 3 up. Falls back to half the hull size.
+        double HullExt(WorkerEntry w, int side)
+        {
+            double e = w == null ? 0.0 : side == 0 ? w.HullLeft : side == 1 ? w.HullRight : side == 2 ? w.HullDown : w.HullUp;
+            if (e > 0.05) return e;
+            return 0.5 * (side < 2 ? WorkerHullW(w) : WorkerHullH(w));
+        }
+
+        void AddBlocker(WorkerEntry o, int q, int r)
         {
             double x, y;
             _plan.CellOffset(q, r, out x, out y);
             for (int i = 0; i < _blkOwner.Cnt(); i++)
             {
-                if (_blkOwner[i] == owner && Mx.Abs(_blkX[i] - x) < 0.01 && Mx.Abs(_blkY[i] - y) < 0.01) return;
+                if (_blkOwner[i] == o.WorkerPbId && Mx.Abs(_blkX[i] - x) < 0.01 && Mx.Abs(_blkY[i] - y) < 0.01) return;
             }
             _blkX.Add(x);
             _blkY.Add(y);
-            _blkW.Add(hw);
-            _blkH.Add(hh);
-            _blkOwner.Add(owner);
+            _blkL.Add(HullExt(o, 0));
+            _blkR.Add(HullExt(o, 1));
+            _blkD.Add(HullExt(o, 2));
+            _blkU.Add(HullExt(o, 3));
+            _blkOwner.Add(o.WorkerPbId);
         }
 
         // Collects shafts held by every worker except 'self'.
@@ -290,37 +312,46 @@ namespace IngameScript
         {
             _blkX.Clear();
             _blkY.Clear();
-            _blkW.Clear();
-            _blkH.Clear();
+            _blkL.Clear();
+            _blkR.Clear();
+            _blkD.Clear();
+            _blkU.Clear();
             _blkOwner.Clear();
             for (int i = 0; i < _registry.Workers.Cnt(); i++)
             {
                 WorkerEntry o = _registry.Workers[i];
                 if (o == self) continue;
                 if (!AmsProtocol.IsShaftState(o.StateCode)) o.HasPrevHold = false;
-                double hw = WorkerHullW(o);
-                double hh = WorkerHullH(o);
                 int oq, orr;
                 if (OwnsShaftForWork(o, out oq, out orr))
-                    AddBlocker(o.WorkerPbId, oq, orr, hw, hh);
+                    AddBlocker(o, oq, orr);
                 // Still inside or backing out of the last shaft it was given, even if its result already released it.
                 if (AmsProtocol.IsShaftState(o.StateCode))
                 {
-                    if (o.HoldQ != -999) AddBlocker(o.WorkerPbId, o.HoldQ, o.HoldR, hw, hh);
-                    if (o.HasPrevHold) AddBlocker(o.WorkerPbId, o.PrevHoldQ, o.PrevHoldR, hw, hh);
+                    if (o.HoldQ != -999) AddBlocker(o, o.HoldQ, o.HoldR);
+                    if (o.HasPrevHold) AddBlocker(o, o.PrevHoldQ, o.PrevHoldR);
                 }
             }
         }
 
-        bool ConflictsWithBlockers(int q, int r, double selfW, double selfH)
+        // Two miners may work shafts together when the shaft distance fits both hulls plus the margin on the
+        // width axis or on the height axis (hull reach measured from each drill center). Otherwise they conflict.
+        // slow = allowed, but the hull clearance on the separating axis is small.
+        bool ConflictsWithBlockers(WorkerEntry w, int q, int r, out bool slow)
         {
+            slow = false;
             double cx, cy;
             _plan.CellOffset(q, r, out cx, out cy);
+            double sL = HullExt(w, 0), sR = HullExt(w, 1), sD = HullExt(w, 2), sU = HullExt(w, 3);
             for (int i = 0; i < _blkX.Cnt(); i++)
             {
-                double safeW = 0.5 * (selfW + _blkW[i]) + MinerSeparationGap;
-                double safeH = 0.5 * (selfH + _blkH[i]) + MinerSeparationGap;
-                if (Mx.Abs(cx - _blkX[i]) < safeW && Mx.Abs(cy - _blkY[i]) < safeH) return true;
+                double dx = cx - _blkX[i];
+                double dy = cy - _blkY[i];
+                double clearX = Mx.Abs(dx) - (dx >= 0 ? sL + _blkR[i] : sR + _blkL[i]);
+                double clearY = Mx.Abs(dy) - (dy >= 0 ? sD + _blkU[i] : sU + _blkD[i]);
+                double best = clearX > clearY ? clearX : clearY;
+                if (best < MinerSeparationGap) return true;
+                if (best < SlowGap) slow = true;
             }
             return false;
         }
@@ -332,14 +363,13 @@ namespace IngameScript
             CollectBlockers(w);
             int n = _plan.FrontierCount;
             if (_shaftAllowed.Length < n) _shaftAllowed = new bool[n + 16];
-            double selfW = WorkerHullW(w);
-            double selfH = WorkerHullH(w);
             bool any = false;
+            bool slow;
             for (int i = 0; i < n; i++)
             {
                 int q, r;
                 _plan.GetFrontierCell(i, out q, out r);
-                bool ok = _blkX.Cnt() == 0 || !ConflictsWithBlockers(q, r, selfW, selfH);
+                bool ok = _blkX.Cnt() == 0 || !ConflictsWithBlockers(w, q, r, out slow);
                 _shaftAllowed[i] = ok;
                 if (ok) any = true;
             }
@@ -349,7 +379,9 @@ namespace IngameScript
         bool TryAssignSeparated(WorkerEntry w, out int q, out int r, out int idx)
         {
             BuildAllowedShafts(w);
-            return _plan.TryAssign(w.WorkerPbId, _shaftAllowed, out q, out r, out idx);
+            bool ok = _plan.TryAssign(w.WorkerPbId, _shaftAllowed, out q, out r, out idx);
+            if (ok) { CollectBlockers(w); bool slow; ConflictsWithBlockers(w, q, r, out slow); w.SlowNear = slow; }
+            return ok;
         }
 
         // Opens more rings around (0,0) until the ready workers can each get a shaft that keeps them
@@ -369,8 +401,10 @@ namespace IngameScript
         {
             _blkX.Clear();
             _blkY.Clear();
-            _blkW.Clear();
-            _blkH.Clear();
+            _blkL.Clear();
+            _blkR.Clear();
+            _blkD.Clear();
+            _blkU.Clear();
             _blkOwner.Clear();
             // Shafts already owned by workers block their neighbours.
             for (int i = 0; i < _registry.Workers.Cnt(); i++)
@@ -378,7 +412,7 @@ namespace IngameScript
                 WorkerEntry o = _registry.Workers[i];
                 int oq, orr;
                 if (OwnsShaftForWork(o, out oq, out orr))
-                    AddBlocker(o.WorkerPbId, oq, orr, WorkerHullW(o), WorkerHullH(o));
+                    AddBlocker(o, oq, orr);
             }
             int placed = 0;
             for (int i = 0; i < _registry.Workers.Cnt(); i++)
@@ -388,9 +422,8 @@ namespace IngameScript
                 int oq, orr, idx;
                 if (_plan.TryGetOwner(w.WorkerPbId, out oq, out orr, out idx)) continue;
                 if (!ReadyForLaunch(w)) continue;
-                double selfW = WorkerHullW(w);
-                double selfH = WorkerHullH(w);
                 int n = _plan.FrontierCount;
+                bool slow;
                 if (_shaftAllowed.Length < n) _shaftAllowed = new bool[n + 16];
                 for (int k = 0; k < n; k++)
                 {
@@ -401,13 +434,13 @@ namespace IngameScript
                     _plan.CellOffset(q, r, out x, out y);
                     for (int b = 0; b < _blkX.Cnt() && !taken; b++)
                         if (Mx.Abs(_blkX[b] - x) < 0.01 && Mx.Abs(_blkY[b] - y) < 0.01) taken = true;
-                    _shaftAllowed[k] = !taken && !ConflictsWithBlockers(q, r, selfW, selfH);
+                    _shaftAllowed[k] = !taken && !ConflictsWithBlockers(w, q, r, out slow);
                 }
                 int best;
                 if (!_plan.TryPickFrontier(_shaftAllowed, out best)) return false;
                 int bq, br;
                 _plan.GetFrontierCell(best, out bq, out br);
-                AddBlocker(w.WorkerPbId, bq, br, selfW, selfH);
+                AddBlocker(w, bq, br);
                 placed++;
             }
             return true;
@@ -614,7 +647,8 @@ namespace IngameScript
                 + AmsProtocol.EncodeJobTail(
                     _plan.SpacingX, _plan.SpacingY, _plan.Hex ? 1 : 0, hasShaft ? 1 : 0, hasShaft ? idx : 0,
                     q, r, _plan.MinOreStart, _plan.MaxOreEnd, _plan.SafeStandoff,
-                    w.HovR, w.HovU, w.HovB, w.Lane.X, w.Lane.Y, w.Lane.Z, share);
+                    w.HovR, w.HovU, w.HovB, w.Lane.X, w.Lane.Y, w.Lane.Z, share,
+                    _plan.RowShiftX, _plan.ColShiftY, w.SlowNear ? 1 : 0);
             _tx.EnqueueUnicast("JOB_" + w.WorkerPbId, w.WorkerPbId, _cfg.ChannelTag, payload, _cfg.TxTicks);
             w.LastHoverTick = _tick;
             w.SentJob = _plan.JobId;
@@ -623,7 +657,7 @@ namespace IngameScript
         void SendShaft(WorkerEntry w, int q, int r, int idx)
         {
             int seq = _tx.NextSeq();
-            string payload = AmsProtocol.EncodeShaft(seq, _plan.JobId, idx, q, r, _plan.MinOreStart, _plan.MaxOreEnd, _plan.SafeStandoff, _plan.MaxDepth);
+            string payload = AmsProtocol.EncodeShaft(seq, _plan.JobId, idx, q, r, _plan.MinOreStart, _plan.MaxOreEnd, _plan.SafeStandoff, _plan.MaxDepth, w.SlowNear ? 1 : 0);
             _tx.EnqueueUnicast("SHF_" + w.WorkerPbId, w.WorkerPbId, _cfg.ChannelTag, payload, _cfg.TxTicks);
             SendHover(w, false);
         }

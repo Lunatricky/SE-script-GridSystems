@@ -15,6 +15,7 @@ namespace IngameScript
         public double SpacingX = 3.2;
         public double SpacingY = 3.2;
         public bool HexPacking = true;
+        public double RowShiftX, ColShiftY;
         public double StandoffDist = 16.0;
         public double SafeStandoff = 16.0;
         public double MaxDepth = 10.0;
@@ -151,7 +152,8 @@ namespace IngameScript
               .Append(_hasShaft ? 1 : 0).Append('|')
               .Append(AmsProtocol.FmtD(MinOreStartDepth)).Append('|')
               .Append(AmsProtocol.FmtD(MaxOreEndDepth)).Append('|')
-              .Append(AmsProtocol.FmtD(SafeStandoff)).Append('\n');
+              .Append(AmsProtocol.FmtD(SafeStandoff)).Append('|')
+              .Append(AmsProtocol.FmtD(RowShiftX)).Append('|').Append(AmsProtocol.FmtD(ColShiftY)).Append('\n');
         }
 
         public bool DeserializeLine(string line)
@@ -196,6 +198,9 @@ namespace IngameScript
             SafeStandoff = StandoffDist;
             if (p.Length >= 19 && AmsProtocol.TryParseDouble(p[18], out safe) && safe > SafeStandoff && safe <= 150.0)
                 SafeStandoff = safe;
+            double rs, cs;
+            RowShiftX = p.Length >= 20 && AmsProtocol.TryParseDouble(p[19], out rs) ? rs : 0.0;
+            ColShiftY = p.Length >= 21 && AmsProtocol.TryParseDouble(p[20], out cs) ? cs : 0.0;
             ComputeAxes();
             return true;
         }
@@ -206,12 +211,16 @@ namespace IngameScript
             if (HexPacking)
             {
                 x = SpacingX * (CurrentQ + 0.5 * CurrentR);
+                if ((CurrentR & 1) != 0) x += RowShiftX;
                 y = SpacingY * (0.8660254 * CurrentR);
+                if ((CurrentQ & 1) != 0) y += ColShiftY;
             }
             else
             {
                 x = SpacingX * CurrentQ;
+                if ((CurrentR & 1) != 0) x += RowShiftX;
                 y = SpacingY * CurrentR;
+                if ((CurrentQ & 1) != 0) y += ColShiftY;
             }
             return OriginHit + RightAxis * x + UpAxis * y;
         }

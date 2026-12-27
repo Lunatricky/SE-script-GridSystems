@@ -60,6 +60,10 @@ namespace IngameScript
         // Full hull size projected onto the controller's Right/Up, reported to the mother for active-miner separation.
         public double HullW = 3.2;
         public double HullH = 3.2;
+        // How far the full hull (subgrids included) reaches from the drill center: left, right, down, up (controller axes).
+        public double HullLeft, HullRight, HullDown, HullUp;
+        // Offset of every other shaft row (sideways) / column (vertically) that covers strips the drill head leaves uncut.
+        public double RowShiftX, ColShiftY;
         public bool IsHexDrillHead;
         public readonly SensorSubBox[] ApproachBoxes = new SensorSubBox[3];
         public int ApproachBoxCount = 1;
@@ -422,10 +426,27 @@ namespace IngameScript
             HullH = hullH > 0.5 ? hullH : AutoSpacingY;
         }
 
+        // Largest gap between neighbouring drill rows (or columns). If that gap is wider than one cut, the head
+        // leaves a strip; every other shaft row (column) is shifted by half the gap so its cuts cover the strip.
+        double GapShift(bool sideways, double cutDiam)
+        {
+            int n = _drillLocalBuf.Count;
+            if (n < 2) return 0.0;
+            double[] v = new double[n];
+            for (int i = 0; i < n; i++) v[i] = sideways ? _drillLocalBuf[i].X : _drillLocalBuf[i].Y;
+            Array.Sort(v);
+            double best = 0.0;
+            for (int i = 1; i < n; i++)
+                if (v[i] - v[i - 1] > best) best = v[i] - v[i - 1];
+            return best > cutDiam + 0.1 ? best * 0.5 : 0.0;
+        }
+
         void ComputeDrillSpacing(WorkerSettings cfg)
         {
             ComputeDrillCenter();
             IsHexDrillHead = false;
+            RowShiftX = 0.0;
+            ColShiftY = 0.0;
             ApproachBoxCount = 1;
             ApproachBoxes[0] = MakeSubBox(-0.6, 0.6, -0.6, 0.6);
 
@@ -512,18 +533,19 @@ namespace IngameScript
             }
             else
             {
-                // Shaft grid follows the drill head span (1.0x, no overlap shrink), so little ore is left between shafts.
-                // Miner hull clearance between shafts dug at the same time is handled by the mother,
-                // which keeps active miners on shafts at least half their hulls plus 1.5 m apart.
-                double spX = spanR;
-                double spY = spanU;
+                // Shaft grid is the drill head span minus 1 m, so neighbouring drill cuts overlap and the voxel
+                // columns between shafts are cut away. Miner hull clearance is handled by the mother per hull.
+                double spX = spanR - 1.0;
+                double spY = spanU - 1.0;
                 // Hex rows are 0.8660254 * SpacingY apart vertically.
-                if (IsHexDrillHead) spY = spanU / 0.8660254;
+                if (IsHexDrillHead) spY = spY / 0.8660254;
                 AutoSpacingX = FlightMath.Clamp(spX, 2.2, 60.0);
                 AutoSpacingY = FlightMath.Clamp(spY, 2.2, 60.0);
                 AutoShaftSpacing = Math.Min(AutoSpacingX, AutoSpacingY);
             }
             ComputeHullSize();
+            RowShiftX = GapShift(true, cutDiam);
+            ColShiftY = GapShift(false, cutDiam);
 
             // Build inset approach sensor box(es) strictly inside the physical drill head silhouette (0.30m/0.40m inside outer drill faces)
             double insetRad = isLarge ? 0.85 : 0.45;
@@ -648,6 +670,10 @@ namespace IngameScript
                 _hullMax = Vector3D.Max(_hullMax, p);
             }
             HullRearExtent = Math.Max(0.5, _hullMax.Z + DrillCenterLocal.Z);
+            HullLeft = Math.Max(0.1, DrillCenterLocal.X - _hullMin.X);
+            HullRight = Math.Max(0.1, _hullMax.X - DrillCenterLocal.X);
+            HullDown = Math.Max(0.1, DrillCenterLocal.Y - _hullMin.Y);
+            HullUp = Math.Max(0.1, _hullMax.Y - DrillCenterLocal.Y);
             SensorNoseOffset = 2.0;
             SensorDrillTipOffset = 2.0;
 

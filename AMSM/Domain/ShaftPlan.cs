@@ -33,6 +33,8 @@ namespace IngameScript
         public double SpacingX = 3.2;
         public double SpacingY = 3.2;
         public bool Hex = true;
+        // Every other row is shifted sideways by RowShiftX, every other column vertically by ColShiftY.
+        public double RowShiftX, ColShiftY;
         public double Standoff = 16.0;
         public double SafeStandoff = 16.0;
         public double MaxDepth = 10.0;
@@ -54,12 +56,16 @@ namespace IngameScript
             if (Hex)
             {
                 x = SpacingX * (q + 0.5 * r);
+                if ((r & 1) != 0) x += RowShiftX;
                 y = SpacingY * 0.8660254 * r;
+                if ((q & 1) != 0) y += ColShiftY;
             }
             else
             {
                 x = SpacingX * q;
+                if ((r & 1) != 0) x += RowShiftX;
                 y = SpacingY * r;
+                if ((q & 1) != 0) y += ColShiftY;
             }
             Vector3D dig = Mx.Nrm(DigDir);
             Vector3D up = UpHint;
@@ -160,12 +166,16 @@ namespace IngameScript
             if (Hex)
             {
                 x = SpacingX * (q + 0.5 * r);
+                if ((r & 1) != 0) x += RowShiftX;
                 y = SpacingY * 0.8660254 * r;
+                if ((q & 1) != 0) y += ColShiftY;
             }
             else
             {
                 x = SpacingX * q;
+                if ((r & 1) != 0) x += RowShiftX;
                 y = SpacingY * r;
+                if ((q & 1) != 0) y += ColShiftY;
             }
         }
 
@@ -404,6 +414,7 @@ namespace IngameScript
               .Ap(AmsProtocol.FmtD(MinOreStart)).Ap('|').Ap(AmsProtocol.FmtD(MaxOreEnd)).Ap('|')
               .Ap(NextIndex).Ap('|')
               .Ap(AmsProtocol.FmtD(UpHint.X)).Ap('|').Ap(AmsProtocol.FmtD(UpHint.Y)).Ap('|').Ap(AmsProtocol.FmtD(UpHint.Z))
+              .Ap('|').Ap(AmsProtocol.FmtD(RowShiftX)).Ap('|').Ap(AmsProtocol.FmtD(ColShiftY))
               .Ap('\n');
             sb.Ap("F|");
             AppendQr(sb, _frontier);
@@ -501,6 +512,9 @@ namespace IngameScript
                 && AmsProtocol.TryParseDouble(p[19], out uy)
                 && AmsProtocol.TryParseDouble(p[20], out uz))
                 UpHint = new Vector3D(ux, uy, uz);
+            double rs, cs;
+            RowShiftX = p.Length >= 23 && AmsProtocol.TryParseDouble(p[21], out rs) ? rs : 0.0;
+            ColShiftY = p.Length >= 23 && AmsProtocol.TryParseDouble(p[22], out cs) ? cs : 0.0;
             _frontier.Clear();
             _assigned.Clear();
             _visited.Clear();
