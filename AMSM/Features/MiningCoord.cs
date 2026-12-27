@@ -718,12 +718,49 @@ namespace IngameScript
             if (latLen * 0.45 > keep) keep = latLen * 0.45;
             if (latLen > 1.0) lateral *= keep / latLen;
             else lateral = right * side * keep;
+            // Return lanes sit on the dock connector's approach side, so a returning worker does not
+            // cross to the far side of the mother. Slot 0 is on that side; later slots fan out sideways
+            // within about 60 degrees of it, and slots past that step further out on the same side.
+            Vector3D dockLat;
+            if (TryDockLaneDir(w, center, fwd, out dockLat))
+            {
+                Vector3D fanAxis = Vector3D.Cross(fwd, dockLat);
+                int step = (slot + 1) / 2;
+                double sgn = slot == 0 ? 0.0 : ((slot & 1) == 1 ? 1.0 : -1.0);
+                double laneOut = keep;
+                if (step > 2) laneOut += keep * 0.6 * (step - 2);
+                lateral = dockLat * laneOut + fanAxis * (sgn * (step > 2 ? 2 : step) * keep * 0.85);
+            }
             Vector3D hit = _plan.HasFrame ? _plan.Origin : (_lidar.HasTarget ? _lidar.HitPos : spot + fwd * 80.0);
             double stand = _plan.HasFrame && _plan.Standoff > 6.0 ? _plan.Standoff : _cfg.StandoffDist;
             w.Lane = hit - fwd * stand + lateral;
             w.HasSpot = true;
         }
 
+        // Direction, on the shaft plane, toward the outward approach of this worker's dock connector
+        // (its assigned mother connector, else the job docks averaged). False when that direction is
+        // along the dig axis or unknown, so the lane keeps its hover-side offset.
+        bool TryDockLaneDir(WorkerEntry w, Vector3D center, Vector3D fwd, out Vector3D dockLat)
+        {
+            dockLat = Vector3D.Zero;
+            Vector3D sum = Vector3D.Zero;
+            IMyShipConnector own = _blocks.FindConnectorById(w.MotherConnId);
+            if (own != null && !own.Closed && (_blocks.IsRegularDock(own) || _blocks.IsEmergency(own)))
+                sum = own.GetPosition() - center + ConnectorApproach(own, w) * 40.0;
+            else
+            {
+                for (int i = 0; i < _blocks.Connectors.Count; i++)
+                {
+                    IMyShipConnector c = _blocks.Connectors[i];
+                    if (c == null || c.Closed || !c.IsWorking || c.ThrowOut) continue;
+                    sum += c.GetPosition() - center + ConnectorApproach(c, null) * 40.0;
+                }
+            }
+            sum -= fwd * Vector3D.Dot(sum, fwd);
+            if (sum.LengthSquared() < 4.0) return false;
+            dockLat = Vector3D.Normalize(sum);
+            return true;
+        }
         void NudgeOffConnectors(ref Vector3D dir)
         {
             for (int i = 0; i < _blocks.AllConnectors.Count; i++)
