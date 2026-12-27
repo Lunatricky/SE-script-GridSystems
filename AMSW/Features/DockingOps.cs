@@ -55,6 +55,10 @@ namespace IngameScript
         const double MotherDetourReach = 3.0;     // distance at which the kept detour waypoint counts as reached
         const double MotherTierMargin = 2.5;      // tight tier is kept until pos and goal are this far outside the outer box
 
+        // Return lane latch: once this return has come within 22 m of the lane point, the lane stays done,
+        // so a detour that carries the worker back out past 22 m cannot send it to the lane again.
+        bool _laneReached;
+
         bool CaptureWorkerDockFrame()
         {
             IMyShipConnector wc = _blocks.DockConnector;
@@ -223,9 +227,11 @@ namespace IngameScript
         }
 
         // Shared by hover hold and return transit: near the asteroid, head out to this worker's own lane point first.
+        // The lane is latched as done once the worker is within 22 m of it (reset when a new return starts).
         Vector3D ApplyReturnLane(Vector3D pos, Vector3D finalGoal, out bool toLane)
         {
-            toLane = _hasLane && _hasAsteroidPos
+            if (_hasLane && Vector3D.Distance(pos, _lanePos) <= 22.0) _laneReached = true;
+            toLane = _hasLane && !_laneReached && _hasAsteroidPos
                 && Vector3D.Distance(pos, _asteroidPos) < _cfg.AsteroidClearDist
                 && Vector3D.Distance(pos, _lanePos) > 22.0;
             return toLane ? _lanePos : finalGoal;
@@ -599,7 +605,7 @@ namespace IngameScript
                 return;
             }
 
-            _dockNote = isDetour ? "Routing around mother" : (_transitSpeedNote == "OPEN" ? "Open-space recall" : "To high approach");
+            _dockNote = toLane ? "Lane back" : (isDetour ? "Routing around mother" : (_transitSpeedNote == "OPEN" ? "Open-space recall" : "To high approach"));
 
             bool finalAlign = !toLane && !isDetour && goalDist <= 25.0;
             // Near the asteroid, finish turning in place before speeding up so the forward sensor looks along the flight path.
