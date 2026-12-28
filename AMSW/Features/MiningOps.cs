@@ -848,8 +848,9 @@ namespace IngameScript
 
             // Travel box points along the undock axis, away from the mother: voxels, other grids and players ahead.
             // Own grid and the bound mother grid are ignored by EntityId.
-            ArmTravelSensor(_undockAxis, 50.0);
-            string undockBlock = FindTravelObstacle(_undockAxis);
+            double undockCap = Mx.Dist(pos, target) + _blocks.MinerRadius;
+            ArmTravelSensor(_undockAxis, Mx.Min(50.0, undockCap));
+            string undockBlock = FindTravelObstacle(_undockAxis, undockCap);
             if (undockBlock != null)
             {
                 if (undockBlock == "voxel") _lastClusterRockTick = _tick;

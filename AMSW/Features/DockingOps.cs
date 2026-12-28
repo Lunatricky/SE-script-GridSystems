@@ -558,7 +558,7 @@ namespace IngameScript
             bool cleared = _hasBeacon && (_tick - _bcnTick) < 180 && _bcnReady != 0;
             if (cleared) SetReturnTransit(true);
             else TickHoldHover();
-            if (_blocks.Controller != null && TickDockPathHold(false, EstimateMotherConnPos() - _blocks.Controller.Pos())) return;
+            if (_blocks.Controller != null && TickDockPathHold(false, EstimateMotherConnPos() - _blocks.Controller.Pos(), Mx.Dist(EstimateMotherConnPos(), _blocks.Controller.Pos()) + _blocks.MinerRadius)) return;
         }
 
         void TickTransitToMother()
@@ -607,7 +607,7 @@ namespace IngameScript
                 return;
             }
 
-            if (TickDockPathHold(true, travelDir)) return;
+            if (TickDockPathHold(true, travelDir, Mx.DMax)) return;
 
             _dockNote = toLane ? "Lane back" : (isDetour ? "Routing around mother" : (_transitSpeedNote == "OPEN" ? "Open-space recall" : "To high approach"));
 
@@ -693,7 +693,7 @@ namespace IngameScript
 
             // Approach, shadowing and hover: voxels, grids and players ahead along the direction of travel
             Vector3D approachTravel = navTarget - ctrlPos;
-            if (TickDockPathHold(true, approachTravel.Lsq() > 0.25 ? approachTravel : estConn - ctrlPos))
+            if (TickDockPathHold(true, approachTravel.Lsq() > 0.25 ? approachTravel : estConn - ctrlPos, Mx.Dist(estConn, ctrlPos) + _blocks.MinerRadius))
             {
                 _dockStableTicks = 0;
                 return;
@@ -797,7 +797,7 @@ namespace IngameScript
             Vector3D connPos = _blocks.DockConnector.Pos();
 
             // Final descent: voxels, grids and players between the worker and the mother
-            if (TickDockPathHold(true, estConn - connPos))
+            if (TickDockPathHold(true, estConn - connPos, Mx.Dist(estConn, connPos) + _blocks.MinerRadius))
             {
                 _dockStableTicks = 0;
                 // Back to the approach phase (not shadowing), which keeps holding while the obstacle is there
@@ -857,7 +857,7 @@ namespace IngameScript
         // Nearest voxel, other grid or player ahead along travelDir, within the side margin around the hull.
         // The worker's own grid and the bound mother grid are ignored by EntityId.
         // Returns "voxel", "grid" or "player", or null when the way ahead is clear.
-        string FindTravelObstacle(Vector3D travelDir)
+        string FindTravelObstacle(Vector3D travelDir, double maxAlong)
         {
             IMySensorBlock sn = _blocks.AvoidSensor;
             if (sn == null || sn.Cls() || !sn.IsWorking || !sn.IsActive) return null;
@@ -888,7 +888,7 @@ namespace IngameScript
                 if (kind == "player" && Mx.Dist(pt, pos) <= _blocks.MinerRadius) continue;
                 Vector3D rel = pt - pos;
                 double along = Mx.Dot(rel, travelDir);
-                if (along < 0.5) continue;
+                if (along < 0.5 || along > maxAlong) continue;
                 double lat = (rel - travelDir * along).Len();
                 double allow = kind == "voxel" ? _blocks.MinerRadius + 1.5 : corridor;
                 if (lat > allow) continue;
@@ -903,12 +903,12 @@ namespace IngameScript
 
         // Holds station relative to the mother while something is ahead along the docking travel direction.
         // holdFlight = false only reports (caller already holds). Returns true when blocked and flight was taken over.
-        bool TickDockPathHold(bool holdFlight, Vector3D travelDir)
+        bool TickDockPathHold(bool holdFlight, Vector3D travelDir, double maxAlong)
         {
             if (_blocks.Controller == null) return false;
-            ArmTravelSensor(travelDir, 50.0);
+            ArmTravelSensor(travelDir, Mx.Min(50.0, maxAlong));
             if (!_hasBeacon || (_tick - _bcnTick) >= 180) return false;
-            string kind = FindTravelObstacle(travelDir);
+            string kind = FindTravelObstacle(travelDir, maxAlong);
             if (kind == null)
             {
                 if (_dockNote.StartsWith("Path blocked (", StringComparison.Ordinal)) { _dockNote = ""; _displayDirty = true; }
@@ -929,7 +929,7 @@ namespace IngameScript
         // Outbound transit: a player ahead along travel stops the worker until the player is gone.
         bool TickPlayerAhead(Vector3D travelDir)
         {
-            if (FindTravelObstacle(travelDir) != "player") return false;
+            if (FindTravelObstacle(travelDir, Mx.DMax) != "player") return false;
             _flight.FlyVelocity(_blocks, Mx.Zero, _blocks.Controller.Wm(), travelDir, _blocks.Controller.Wm().Up, false, 2.5);
             if (_dockNote != "Path blocked (player)") { _dockNote = "Path blocked (player)"; _displayDirty = true; }
             return true;
