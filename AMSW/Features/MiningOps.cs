@@ -28,6 +28,14 @@ namespace IngameScript
         double _undockTargetDist;
         int _undockWarmupTicks;
         bool _didPostUndockReload;
+        // Undock path carried in the mother's frame: start offset and axes relative to the dock point,
+        // plus the mother's linear/angular velocity and bounds centre, so the path moves and turns with the mother.
+        bool _undockTrack;
+        bool _undockWasConn;
+        Vector3D _uoStart, _uoAxis, _uoFwd, _uoUp, _uoMUp;
+        Vector3D _uoVel, _uoAng, _uoCenter, _uoAnchor;
+        bool _uoHasCenter;
+        int _uoTick, _uoBcnTick;
 
         bool _hasJobMotherBounds;
         Vector3D _jobMotherCenter;
@@ -640,7 +648,184 @@ namespace IngameScript
             _undockTargetDist = Mx.Max(_cfg.UndockDist,
                 ComputeHoverDist(_undockStartPos, _undockAxis, _jobMotherCenter, _hasJobObb, _jobObbF, _jobObbU, _jobObbH));
 
+            BeginUndockTrack();
             SetState(MinerState.Undocking);
+        }
+
+        static bool UndockDockConnected(IMyShipConnector c)
+        {
+            return c != null && !c.Cls() && c.IsConn() && c.OtherConnector != null;
+        }
+
+        // Mother up perpendicular to the undock axis: from the docked mother connector when known, else the worker's own up.
+        Vector3D UndockMotherUp()
+        {
+            Vector3D up = _undockUp;
+            IMyShipConnector wc = _blocks.DockConnector;
+            if (_hasWorkerDockFrame && UndockDockConnected(wc))
+            {
+                IMyShipConnector mc = wc.OtherConnector;
+                up = AmsProtocol.GetCardinalAxis(mc.Wm(), AmsProtocol.SnapToPerpCardinalAxis(mc.Wm(), GetWorkerDockAlignMatrix().Up, AmsProtocol.SnapToCardinalAxis(mc.Wm(), _undockAxis)));
+            }
+            up = up - _undockAxis * Mx.Dot(up, _undockAxis);
+            if (up.Lsq() < 1e-4) up = _undockFwd - _undockAxis * Mx.Dot(_undockFwd, _undockAxis);
+            if (up.Lsq() < 1e-4) up = Mx.Crs(_undockAxis, Vector3D.Right);
+            if (up.Lsq() < 1e-4) up = Mx.Crs(_undockAxis, Vector3D.Up);
+            return Mx.Nrm(up);
+        }
+
+        void BeginUndockTrack()
+        {
+            _undockTrack = true;
+            _uoBcnTick = _tick;
+            _uoTick = _tick;
+            _uoVel = Mx.Zero;
+            _uoAng = Mx.Zero;
+            _uoHasCenter = false;
+            _uoCenter = Mx.Zero;
+            IMyShipController ctrl = _blocks.Controller;
+            if (ctrl != null && !ctrl.Cls())
+            {
+                MyShipVelocities v = ctrl.GetShipVelocities();
+                _uoVel = v.LinearVelocity;
+                _uoAng = v.AngularVelocity;
+            }
+            if (_hasJobMotherBounds) { _uoCenter = _jobMotherCenter; _uoHasCenter = true; }
+            _undockWasConn = UndockDockConnected(_blocks.DockConnector);
+            _uoMUp = UndockMotherUp();
+            if (_undockWasConn) SampleDockedUndockFrame();
+            else
+            {
+                _uoAnchor = _blocks.DockConnector != null && !_blocks.DockConnector.Cls() ? _blocks.DockConnector.Pos() : _undockStartPos;
+                StoreUndockLocal();
+            }
+        }
+
+        // Still docked: the worker moves with the mother, so read the frame straight from the dock.
+        void SampleDockedUndockFrame()
+        {
+            IMyShipConnector wc = _blocks.DockConnector;
+            IMyShipController ctrl = _blocks.Controller;
+            _undockStartPos = ctrl != null ? ctrl.Pos() : Me.Pos();
+            _undockAxis = -GetWorkerDockOutwardDir();
+            if (ctrl != null)
+            {
+                _undockFwd = ctrl.Wm().Forward;
+                _undockUp = ctrl.Wm().Up;
+                MyShipVelocities v = ctrl.GetShipVelocities();
+                _uoVel = v.LinearVelocity;
+                _uoAng = v.AngularVelocity;
+            }
+            _uoMUp = UndockMotherUp();
+            _uoAnchor = wc.Pos();
+            if (_hasBeacon && _bcnHasMotherBounds && _bcnTick > _uoBcnTick) { _uoCenter = EstimateMotherCenter(); _uoHasCenter = true; }
+            else if (_hasJobMotherBounds)
+            {
+                // Job bounds may predate mother movement: keep the centre's offset from the dock point as sampled while docked.
+                _uoCenter = _undockStartPos + (_jobMotherCenter - _undockStartPos);
+                _uoHasCenter = true;
+            }
+            _uoTick = _tick;
+        }
+
+        void StoreUndockLocal()
+        {
+            Vector3D anchor = _uoAnchor;
+            MatrixD basis = MatrixD.CreateWorld(Vector3D.Zero, _undockAxis, _uoMUp);
+            MatrixD inv = MatrixD.Transpose(basis);
+            _uoStart = Vector3D.TransformNormal(_undockStartPos - anchor, inv);
+            _uoAxis = Vector3D.TransformNormal(_undockAxis, inv);
+            _uoFwd = Vector3D.TransformNormal(_undockFwd, inv);
+            _uoUp = Vector3D.TransformNormal(_undockUp, inv);
+
+            _uoTick = _tick;
+        }
+
+        static Vector3D RotateByAngVel(Vector3D v, Vector3D angVel, double dt)
+        {
+            double w = angVel.Len();
+            if (w < 1e-6 || dt <= 0.0) return v;
+            return Vector3D.TransformNormal(v, MatrixD.CreateFromAxisAngle(angVel / w, w * dt));
+        }
+
+        // Released: carry the dock point and axes with the mother's velocity and turn, corrected by each new beacon.
+        void UpdateUndockFrame()
+        {
+            if (!_undockTrack) return;
+            if (UndockDockConnected(_blocks.DockConnector))
+            {
+                _undockWasConn = true;
+                SampleDockedUndockFrame();
+                return;
+            }
+            if (_undockWasConn)
+            {
+                _undockWasConn = false;
+                if (_uoMUp.Lsq() < 0.5) _uoMUp = UndockMotherUp();
+                StoreUndockLocal();
+            }
+
+            double dt = (_tick - _uoTick) / 60.0;
+            if (dt > 0.0)
+            {
+                Vector3D anchorVel = _uoVel;
+                if (_uoHasCenter) anchorVel += Mx.Crs(_uoAng, _uoAnchor - _uoCenter);
+                _uoAnchor += anchorVel * dt;
+                if (_uoHasCenter) _uoCenter += _uoVel * dt;
+                _undockAxis = Mx.Nrm(RotateByAngVel(_undockAxis, _uoAng, dt));
+                _uoMUp = RotateByAngVel(_uoMUp, _uoAng, dt);
+                _uoMUp = Mx.Nrm(_uoMUp - _undockAxis * Mx.Dot(_uoMUp, _undockAxis));
+                _uoTick = _tick;
+                RebuildUndockWorld();
+            }
+
+            if (_hasBeacon && _bcnTick > _uoBcnTick && (_tick - _bcnTick) < 180)
+            {
+                _uoBcnTick = _bcnTick;
+                double age = FlightMath.Clamp((_tick - _bcnTick) / 60.0, 0.0, 2.5);
+                _uoAnchor = EstimateMotherConnPos();
+                if (_bcnHasMotherBounds)
+                {
+                    Vector3D c = EstimateMotherCenter();
+                    _uoAnchor = c + RotateByAngVel(_bcnPos - _bcnMotherCenter, _uoAng, age);
+                    _uoCenter = c;
+                    _uoHasCenter = true;
+                }
+                _uoVel = _bcnVel;
+                if (_bcnAngSpeed < 1e-3) _uoAng = Mx.Zero;
+                else if (_uoAng.Len() > 1e-4) _uoAng = Mx.Nrm(_uoAng) * _bcnAngSpeed;
+                if (_bcnFwd.Lsq() > 0.5 && _bcnUp.Lsq() > 0.5)
+                {
+                    Vector3D nf = Mx.Nrm(_bcnFwd);
+                    Vector3D nu = _bcnUp - nf * Mx.Dot(_bcnUp, nf);
+                    if (nu.Lsq() > 1e-4)
+                    {
+                        nu = Mx.Nrm(nu);
+                        // Local offsets are stored in the mother's dock frame, so only the frame itself changes.
+                        _undockAxis = nf;
+                        _uoMUp = nu;
+                    }
+                }
+                RebuildUndockWorld();
+            }
+        }
+
+        void RebuildUndockWorld()
+        {
+            MatrixD basis = MatrixD.CreateWorld(Vector3D.Zero, _undockAxis, _uoMUp);
+            _undockStartPos = _uoAnchor + Vector3D.TransformNormal(_uoStart, basis);
+            _undockAxis = Mx.Nrm(Vector3D.TransformNormal(_uoAxis, basis));
+            _undockFwd = Mx.Nrm(Vector3D.TransformNormal(_uoFwd, basis));
+            _undockUp = Mx.Nrm(Vector3D.TransformNormal(_uoUp, basis));
+        }
+
+        // Velocity of a point fixed to the mother at world position p.
+        Vector3D UndockMotherVelAt(Vector3D p)
+        {
+            if (!_undockTrack) return Mx.Zero;
+            Vector3D v = _uoVel;
+            if (_uoHasCenter) v += Mx.Crs(_uoAng, p - _uoCenter);
+            return v;
         }
 
         void TickUndocking()
@@ -650,10 +835,12 @@ namespace IngameScript
                 _undockWarmupTicks--;
                 if (_undockWarmupTicks == 0 && _blocks.DockConnector != null && _blocks.DockConnector.IsConn())
                     _blocks.DockConnector.Disconnect();
+                UpdateUndockFrame();
                 return;
             }
 
             if (_blocks.Controller == null) { TriggerRtb(RtbReason.Damaged, false); return; }
+            UpdateUndockFrame();
 
             Vector3D target = _undockStartPos + _undockAxis * _undockTargetDist;
             Vector3D pos = _blocks.Controller.Pos();
@@ -673,20 +860,22 @@ namespace IngameScript
                         _blocks.Scan(GridTerminalSystem, Me, _cfg);
                     }
                     if (_dockNote == "Path blocked (voxel)") _dockNote = "";
+                    _undockTrack = false;
                     if (_hoverHold || !_vein.HasShaft) EnterHoverHold();
                     else SetState(MinerState.TransitToStandoff);
                     return;
                 }
-                _flight.FlyPointTo(_blocks, pos, pos, Mx.Zero, 1.0,
+                _flight.FlyPointTo(_blocks, pos, pos, UndockMotherVelAt(pos), 1.0,
                     _blocks.Controller.Wm(), _undockFwd, _undockUp, true, 1.0, 2.0);
                 if (_dockNote != "Path blocked (voxel)") { _dockNote = "Path blocked (voxel)"; _displayDirty = true; }
                 return;
             }
             if (_dockNote == "Path blocked (voxel)") { _dockNote = ""; _displayDirty = true; }
             double undockSpeed = backedOut > 6.0 ? 6.5 : _cfg.InsideObbMaxSpeed;
-            if (IsInsideMotherObb(pos, _jobMotherCenter, _hasJobObb, _jobObbF, _jobObbU, _jobObbH))
+            Vector3D obbCenter = _uoHasCenter && _undockTrack ? _uoCenter : _jobMotherCenter;
+            if (IsInsideMotherObb(pos, obbCenter, _hasJobObb, _jobObbF, _jobObbU, _jobObbH))
                 undockSpeed = Mx.Min(undockSpeed, _cfg.InsideObbMaxSpeed);
-            _flight.FlyPointTo(_blocks, pos, target, Mx.Zero, undockSpeed,
+            _flight.FlyPointTo(_blocks, pos, target, UndockMotherVelAt(target), undockSpeed,
                 _blocks.Controller.Wm(), _undockFwd, _undockUp, true, 1.0, 2.0);
 
             if (Mx.Dist(pos, target) < 2.0)
@@ -696,6 +885,7 @@ namespace IngameScript
                     _didPostUndockReload = true;
                     _blocks.Scan(GridTerminalSystem, Me, _cfg);
                 }
+                _undockTrack = false;
                 if (_hoverHold || !_vein.HasShaft) EnterHoverHold();
                 else SetState(MinerState.TransitToStandoff);
             }

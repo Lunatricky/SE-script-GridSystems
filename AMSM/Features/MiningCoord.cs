@@ -826,7 +826,8 @@ namespace IngameScript
                     || (c != null && !_blocks.IsRegularDock(c) && !_blocks.IsEmergency(c))
                     || (c.IsConn()
                         && (c.OtherConnector == null || c.OtherConnector.CubeGrid.EntityId != w.WorkerGridId));
-                if (stolen) w.DockCleared = false;
+                // Another worker moved into the approach path after clearance: hold the incoming worker back again.
+                if (stolen || ApproachPathBlocked(c, w)) w.DockCleared = false;
             }
 
             int passes = _blocks.Connectors.Cnt();
@@ -855,22 +856,67 @@ namespace IngameScript
         IMyShipConnector PickFreeConnector(WorkerEntry w)
         {
             IMyShipConnector prefer = _blocks.FindConnectorById(w.MotherConnId);
-            if (_blocks.IsRegularDock(prefer) && ConnectorFree(prefer) && !ApproachBusy(prefer))
+            if (_blocks.IsRegularDock(prefer) && ConnectorReady(prefer, w))
                 return prefer;
             for (int i = 0; i < _blocks.Connectors.Cnt(); i++)
             {
                 IMyShipConnector c = _blocks.Connectors[i];
-                if (ConnectorFree(c) && !ApproachBusy(c)) return c;
+                if (ConnectorReady(c, w)) return c;
             }
             if (!_emergency) return null;
-            if (_blocks.IsEmergency(prefer) && ConnectorFree(prefer) && !ApproachBusy(prefer))
+            if (_blocks.IsEmergency(prefer) && ConnectorReady(prefer, w))
                 return prefer;
             for (int i = 0; i < _blocks.Emergency.Cnt(); i++)
             {
                 IMyShipConnector c = _blocks.Emergency[i];
-                if (ConnectorFree(c) && !ApproachBusy(c)) return c;
+                if (ConnectorReady(c, w)) return c;
             }
             return null;
+        }
+
+        bool ConnectorReady(IMyShipConnector c, WorkerEntry w)
+        {
+            return ConnectorFree(c) && !ApproachBusy(c) && !ApproachPathBlocked(c, w);
+        }
+
+        static double WorkerRadius(WorkerEntry w)
+        {
+            double r = w.ReportedRadius > 0.5 ? w.ReportedRadius : w.MinerRadius;
+            return r > 0.5 ? r : 5.0;
+        }
+
+        // True when another worker, from its latest STAT position/velocity, is inside this connector's approach
+        // corridor: from just behind the connector face out to the undock/hover distance, within both hulls' radii.
+        // Docked workers sit on their own connector and are skipped.
+        // Telemetry older than 4 s is ignored so a silent worker cannot block a dock forever.
+        bool ApproachPathBlocked(IMyShipConnector c, WorkerEntry incoming)
+        {
+            if (c == null || c.Cls()) return false;
+            Vector3D dir = ConnectorApproach(c, null);
+            if (dir.Lsq() < 0.5) return false;
+            Vector3D connPos = c.Pos();
+            double inR = WorkerRadius(incoming);
+            Vector3D mc, mh;
+            double mr;
+            _blocks.ComputeMotherBounds(Me.CubeGrid, out mc, out mh, out mr);
+            double clearDist = AmsProtocol.ComputeClearApproachDist(Me.CubeGrid, mc, mh, connPos, dir, _cfg.MotherClearanceMargin);
+            double hc = incoming.HoverClearance >= 5.0 ? incoming.HoverClearance : 25.0;
+            double length = clearDist + inR + hc + 5.0;
+            for (int i = 0; i < _registry.Workers.Cnt(); i++)
+            {
+                WorkerEntry o = _registry.Workers[i];
+                if (o == incoming || o.WorkerGridId == incoming.WorkerGridId) continue;
+                if (!o.HasTelemetry || (_tick - o.TelemetryTick) > 240) continue;
+                if (o.StateCode == AmsProtocol.StDocked) continue;
+                double age = Mx.Min(Mx.Max((_tick - o.TelemetryTick) / 60.0, 0.0), 2.5);
+                Vector3D rel = o.Pos + o.Vel * age - connPos;
+                double oR = WorkerRadius(o);
+                double along = Mx.Dot(rel, dir);
+                if (along < -(oR + 2.0) || along > length + oR) continue;
+                double lat = (rel - dir * along).Length();
+                if (lat < inR + oR + 3.0) return true;
+            }
+            return false;
         }
 
         bool ConnectorFree(IMyShipConnector c)
