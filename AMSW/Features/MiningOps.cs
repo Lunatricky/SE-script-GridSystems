@@ -848,6 +848,7 @@ namespace IngameScript
 
             // Hull-clearance box (all 6 sides, voxels only, so the mother's hull/hangar never triggers it)
             ArmHullClearanceSensor();
+            if (TickUndockPlayerHold(pos)) return;
             if (_tick >= _sensorSettleUntil && SensorDetectsAsteroid(_blocks.AvoidSensor, _rockBuf))
             {
                 _lastClusterRockTick = _tick;
@@ -1019,6 +1020,8 @@ namespace IngameScript
             _lastApproachTargetSpeed = rockActive ? 0.0 : regSpd;
             if (_blocks.SensorOk())
                 _blocks.SetSensorBox(FlightMath.Clamp(_blocks.SensorNoseOffset + look, 10.0, 50.0), _cfg.SensorMargin);
+
+            if (TickPlayerAhead(travelDir)) return;
 
             // Far from target asteroid: keep full obstacle avoidance for stray grids/asteroids
             if (isDetour || distToEntry > 65.0)

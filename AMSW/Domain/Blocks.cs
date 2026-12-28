@@ -804,6 +804,24 @@ namespace IngameScript
             if (Mx.Abs(AvoidSensor.BottomExtend - wantBottom) > 0.25f) AvoidSensor.BottomExtend = wantBottom;
         }
 
+        // Sensor box reaching up to 50 m on all 6 sides, so obstacles between the worker and the mother are seen
+        // whatever way the sensor faces (dock connector may be on the back or a side).
+        public void SetSensorSurroundBox()
+        {
+            if (AvoidSensor == null || AvoidSensor.Cls()) return;
+            if (Mx.Abs(AvoidSensor.FrontExtend - 50f) > 0.25f) AvoidSensor.FrontExtend = 50f;
+            if (Mx.Abs(AvoidSensor.BackExtend - 50f) > 0.25f) AvoidSensor.BackExtend = 50f;
+            if (Mx.Abs(AvoidSensor.RightExtend - 50f) > 0.25f) AvoidSensor.RightExtend = 50f;
+            if (Mx.Abs(AvoidSensor.LeftExtend - 50f) > 0.25f) AvoidSensor.LeftExtend = 50f;
+            if (Mx.Abs(AvoidSensor.TopExtend - 50f) > 0.25f) AvoidSensor.TopExtend = 50f;
+            if (Mx.Abs(AvoidSensor.BottomExtend - 50f) > 0.25f) AvoidSensor.BottomExtend = 50f;
+        }
+
+        public void SetSensorDetectPlayers(bool on)
+        {
+            if (AvoidSensor == null || AvoidSensor.Cls()) return;
+            if (AvoidSensor.DetectPlayers != on) AvoidSensor.DetectPlayers = on;
+        }
         // Sizes the sensor box tightly around the full ship hull + uniform margin on all 6 sides (shaft exit clearance check)
         public void SetSensorHullClearanceBox(double margin)
         {

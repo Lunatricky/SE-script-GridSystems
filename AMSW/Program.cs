@@ -324,6 +324,7 @@ namespace IngameScript
                 _tick++;
                 _tx.Tick(IGC);
                 StepStateMachine();
+                UpdateSensorPlayerDetection();
                 TickDockedResume();
                 TickHeartbeats();
             }
