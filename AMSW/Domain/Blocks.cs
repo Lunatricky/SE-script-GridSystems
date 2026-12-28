@@ -75,6 +75,8 @@ namespace IngameScript
         Vector3D _hullMin, _hullMax;
         // Distance from the drill center back to the rearmost point of the full construct along the controller Backward.
         public double HullRearExtent = 4.0;
+        // Full construct length along the controller forward/drill axis (front of the drills to the rearmost point).
+        public double HullLength = 0.0;
         public readonly double[] AxisForce = new double[6];
 
         public bool HasStoneEjector
@@ -426,41 +428,6 @@ namespace IngameScript
             HullH = hullH > 0.5 ? hullH : AutoSpacingY;
         }
 
-        // Largest gap between neighbouring drill rows (or columns). If that gap is wider than one cut, the head
-        // leaves a strip. Every other shaft row (column) is shifted sideways (vertically) by the smallest amount
-        // that lets a drill cut reach across that strip where neighbouring rows (columns) overlap, plus 0.1 m,
-        // and never by more than half the gap (the centred shift). neighbourDist is the distance between
-        // neighbouring shaft rows (columns) on the other axis.
-        double GapShift(bool sideways, double cutDiam, double neighbourDist)
-        {
-            int n = _drillLocalBuf.Cnt();
-            if (n < 2) return 0.0;
-            double[] v = new double[n];
-            double oMin = Mx.DMax, oMax = Mx.DMin;
-            for (int i = 0; i < n; i++)
-            {
-                v[i] = sideways ? _drillLocalBuf[i].X : _drillLocalBuf[i].Y;
-                double o = sideways ? _drillLocalBuf[i].Y : _drillLocalBuf[i].X;
-                if (o < oMin) oMin = o;
-                if (o > oMax) oMax = o;
-            }
-            Array.Sort(v);
-            double best = 0.0;
-            for (int i = 1; i < n; i++)
-                if (v[i] - v[i - 1] > best) best = v[i] - v[i - 1];
-            if (best <= cutDiam + 0.1) return 0.0;
-            double half = best * 0.5;
-            // Distance between the facing drill centres of two neighbouring rows (columns).
-            double sep = neighbourDist - (oMax - oMin);
-            if (sep < 0.0) sep = 0.0;
-            double rad = cutDiam * 0.5;
-            double h = sep * 0.5;
-            // Half-width of a drill cut halfway between those facing drills, where the cuts are narrowest.
-            double w = h < rad ? Math.Sqrt(rad * rad - h * h) : 0.0;
-            double shift = best - 2.0 * w + 0.1;
-            if (shift > half) shift = half;
-            return shift;
-        }
         void ComputeDrillSpacing(WorkerSettings cfg)
         {
             ComputeDrillCenter();
@@ -545,6 +512,7 @@ namespace IngameScript
                 IsHexDrillHead = (missingCorners >= 2);
             }
 
+            ComputeHullSize();
             if (cfg.ShaftSpacingOverride > 0.5)
             {
                 AutoShaftSpacing = cfg.ShaftSpacingOverride;
@@ -553,19 +521,18 @@ namespace IngameScript
             }
             else
             {
-                // Shaft grid is the drill head span minus 1 m, so neighbouring drill cuts overlap and the voxel
-                // columns between shafts are cut away. Miner hull clearance is handled by the mother per hull.
-                double spX = spanR - 1.0;
-                double spY = spanU - 1.0;
+                // Full-hull spacing: the larger of drill head span and full hull, plus a 0.5 m gap between hulls.
+                double spX = Mx.Max(spanR, HullW) + 0.5;
+                double spY = Mx.Max(spanU, HullH) + 0.5;
                 // Hex rows are 0.8660254 * SpacingY apart vertically.
                 if (IsHexDrillHead) spY = spY / 0.8660254;
                 AutoSpacingX = FlightMath.Clamp(spX, 2.2, 60.0);
                 AutoSpacingY = FlightMath.Clamp(spY, 2.2, 60.0);
                 AutoShaftSpacing = Mx.Min(AutoSpacingX, AutoSpacingY);
             }
-            ComputeHullSize();
-            RowShiftX = GapShift(true, cutDiam, IsHexDrillHead ? AutoSpacingY * 0.8660254 : AutoSpacingY);
-            ColShiftY = GapShift(false, cutDiam, AutoSpacingX);
+            // Brick pattern: every other rect row shifts sideways by half the sideways spacing.
+            // Hex rows are already offset by 0.5 * SpacingX, so no extra shift there.
+            if (!IsHexDrillHead) RowShiftX = AutoSpacingX * 0.5;
 
             // Build inset approach sensor box(es) strictly inside the physical drill head silhouette (0.30m/0.40m inside outer drill faces)
             double insetRad = isLarge ? 0.85 : 0.45;
@@ -690,6 +657,7 @@ namespace IngameScript
                 _hullMax = Vector3D.Max(_hullMax, p);
             }
             HullRearExtent = Mx.Max(0.5, _hullMax.Z + DrillCenterLocal.Z);
+            HullLength = Mx.Max(0.0, _hullMax.Z - _hullMin.Z);
             HullLeft = Mx.Max(0.1, DrillCenterLocal.X - _hullMin.X);
             HullRight = Mx.Max(0.1, _hullMax.X - DrillCenterLocal.X);
             HullDown = Mx.Max(0.1, DrillCenterLocal.Y - _hullMin.Y);

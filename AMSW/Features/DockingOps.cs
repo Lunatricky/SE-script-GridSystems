@@ -156,9 +156,11 @@ namespace IngameScript
                 h = _jobObbH;
                 hasObb = _hasJobObb;
             }
-            bool toLane;
-            Vector3D goal = ApplyReturnLane(_blocks.Controller.Pos(), pos, out toLane);
-            if (!toLane && _hasHover)
+            // Waiting for a shaft, waiting for a dock, or holding hover: go straight to this worker's own hover slot.
+            // The lane is only used by return transit, so waiting workers never share a lane or fallback point.
+            bool toLane = false;
+            Vector3D goal = pos;
+            if (_hasHover)
             {
                 Vector3D gf = f.Lsq() > 0.25 ? f : Vector3D.Forward;
                 Vector3D gu = u.Lsq() > 0.25 ? u : Vector3D.Up;
@@ -168,9 +170,10 @@ namespace IngameScript
             Vector3D nav = RouteAroundMother(pos, goal, center, hasObb, f, u, h, out isDetour);
             double spd = ComputeTransitSpeed(pos, center, hasObb, f, u, h);
             Vector3D vel = fresh ? _bcnVel : Mx.Zero;
-            Vector3D fwdAim = _vein.HasPlan ? _vein.DigDir : (f.Lsq() > 0.25 ? f : _blocks.Controller.Wm().Forward);
-            Vector3D upAim = _vein.MotherUp.Lsq() > 0.01 ? _vein.MotherUp : (u.Lsq() > 0.25 ? u : _blocks.Controller.Wm().Up);
-            _flight.FlyPointTo(_blocks, pos, nav, vel, spd, _blocks.Controller.Wm(), fwdAim, upAim, false, 0.9, 1.8);
+            // Nose along the direction of travel while flying to the hover slot; hold current facing once there.
+            Vector3D toNav = nav - pos;
+            Vector3D fwdAim = toNav.Lsq() > 4.0 ? toNav / toNav.Len() : _blocks.Controller.Wm().Forward;
+            _flight.FlyPointTo(_blocks, pos, nav, vel, spd, _blocks.Controller.Wm(), fwdAim, _blocks.Controller.Wm().Up, false, 0.9, 1.8);
             string note = toLane ? "Lane back" : (_awaitShaft ? "Waiting for shaft" : "Holding hover");
             if (_dockNote != note) { _dockNote = note; _displayDirty = true; }
         }
@@ -291,8 +294,8 @@ namespace IngameScript
 
         // Speed selector:
         // 1) Inside mothership OBB (+ skin margin): capped to InsideObbMaxSpeed (default 3.5 m/s).
-        // 2) Outside OBB & > AsteroidClearDist from asteroid & sensor clear: open-space max recall/cruise speed.
-        // 3) Near asteroid or sensor active: conservative sensor-cone braking speed.
+        // 2) Deep space (> 2 km from the asteroid GPS and from the mother): 100 m/s.
+        // 3) Otherwise: conservative sensor-cone braking speed.
         double ComputeTransitSpeed(Vector3D pos, Vector3D center, bool hasObb, Vector3D f, Vector3D u, Vector3D h)
         {
             if (IsInsideMotherObb(pos, center, hasObb, f, u, h))
@@ -309,20 +312,14 @@ namespace IngameScript
                 _flight.LastTransitSpeedCap = nearSpeed;
                 return nearSpeed;
             }
-            if (IsClearOfAsteroid(pos))
+            // Deep space: more than 2 km from both the asteroid GPS and the mother: full 100 m/s.
+            // Avoidance and the player watch still brake at once when something is detected ahead.
+            bool motherKnown = hasObb || _hasJobMotherBounds || _hasHoverFrame || (_hasBeacon && _bcnHasMotherBounds);
+            if (_hasAsteroidPos && motherKnown && Mx.Dist(pos, _asteroidPos) > 2000.0 && Mx.Dist(pos, center) > 2000.0)
             {
-                bool sensorHot = _blocks.AvoidSensor != null
-                    && !_blocks.AvoidSensor.Cls()
-                    && _blocks.AvoidSensor.IsWorking
-                    && !_blocks.AvoidSensor.LastDetectedEntity.IsEmpty();
-                // Player watch: stay within the speed that can stop inside the 50 m sensor range.
-                if (!sensorHot && !SensorWatchesPlayers())
-                {
-                    double openSpd = Mx.Max(nearSpeed, _cfg.OpenSpaceSpeed);
-                    _transitSpeedNote = "OPEN";
-                    _flight.LastTransitSpeedCap = openSpd;
-                    return openSpd;
-                }
+                _transitSpeedNote = "DEEP";
+                _flight.LastTransitSpeedCap = 100.0;
+                return 100.0;
             }
 
             _transitSpeedNote = "";
@@ -582,7 +579,6 @@ namespace IngameScript
             Vector3D estCenter = EstimateMotherCenter();
             Vector3D highApproach = ComputeHighApproachPoint(estConn, estCenter);
             // Route from the controller: the dock connector swings several metres when the worker turns in place.
-            Vector3D connPos = _blocks.DockConnector.Pos();
             Vector3D pos = _blocks.Controller.Pos();
             double safeSpeed = ComputeTransitSpeed(pos, estCenter, _bcnHasObb, _bcnObbF, _bcnObbU, _bcnObbH);
 
@@ -611,17 +607,14 @@ namespace IngameScript
 
             _dockNote = toLane ? "Lane back" : (isDetour ? "Routing around mother" : (_transitSpeedNote == "OPEN" ? "Open-space recall" : "To high approach"));
 
-            bool finalAlign = !toLane && !isDetour && goalDist <= 25.0;
+            // Return transit always flies nose-forward along the travel direction; the docking orientation
+            // is only taken in DockApproach / FinalDocking.
             // Near the asteroid, finish turning in place before speeding up so the forward sensor looks along the flight path.
-            if (!finalAlign && !IsClearOfAsteroid(pos) && travelDir.Lsq() > 0.5
+            if (!IsClearOfAsteroid(pos) && travelDir.Lsq() > 0.5
                 && Mx.Dot(_blocks.Controller.Wm().Forward, travelDir) < 0.94)
                 safeSpeed = Mx.Min(safeSpeed, 1.0);
-            Vector3D desFwd = finalAlign ? -_bcnFwd : travelDir;
-            MatrixD alignRef = finalAlign ? GetWorkerDockAlignMatrix() : _blocks.Controller.Wm();
-
-            // Close to the high approach on the straight final leg, fly the dock connector to it (dock alignment reference).
-            _flight.FlyPointTo(_blocks, finalAlign ? connPos : pos, navTarget, _bcnVel, safeSpeed,
-                alignRef, desFwd, _bcnUp, finalAlign, 0.85, 1.8);
+            _flight.FlyPointTo(_blocks, pos, navTarget, _bcnVel, safeSpeed,
+                _blocks.Controller.Wm(), travelDir, _bcnUp, false, 0.85, 1.8);
 
             if (!toLane && !isDetour && goalDist < 6.0)
             {

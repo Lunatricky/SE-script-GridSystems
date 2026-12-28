@@ -46,8 +46,7 @@ namespace IngameScript
         // Hull reach from the drill center (left, right, down, up) and the row/column shifts this head needs. 0 = not reported.
         public double HullLeft, HullRight, HullDown, HullUp;
         public double RowShiftX, ColShiftY;
-        // Shaft assigned close to another active miner: the worker passes slowly.
-        public bool SlowNear;
+
         // Shaft this worker was last given, kept after its result so it still blocks neighbours while backing out.
         public int HoldQ = -999;
         public int HoldR = -999;

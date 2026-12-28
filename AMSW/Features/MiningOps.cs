@@ -10,8 +10,7 @@ namespace IngameScript
         const double ShaftFwdTolRad = 2.5 * Math.PI / 180.0;
         const double ShaftRollTolRad = 3.0 * Math.PI / 180.0;
         const double ShaftLatTol = 0.35;
-        // Set by the mother when this shaft is close to another active miner's hull: pass slowly.
-        bool _slowNearMiner;
+
         const double ShaftFwdClearRad = 1.5 * Math.PI / 180.0;
         const double ShaftRollClearRad = 2.0 * Math.PI / 180.0;
         const double ShaftLatClear = 0.20;
@@ -306,6 +305,14 @@ namespace IngameScript
         double HullOutDepth()
         {
             return -(_blocks.HullRearExtent + 1.0);
+        }
+
+        // Drill-center depth at which backout ends and transit may start: 3 hull lengths outside the entry plane.
+        // Until the hull length is measured, fall back to 3 x (rear extent + 2 m).
+        double BackoutExitDepth()
+        {
+            double len = _blocks.HullLength > 0.5 ? _blocks.HullLength : _blocks.HullRearExtent + 2.0;
+            return -3.0 * len;
         }
 
         double DrillDepthNow()
@@ -1359,7 +1366,6 @@ namespace IngameScript
         // Parallel lidar-line shaft flight with low thrust cap, alignment-first recovery, and last-resort wiggle.
         void TickShaftMotion(Vector3D drillPos, double depth, double desiredAxialSpeed, int axialSign, bool isForwardDig)
         {
-            if (_slowNearMiner && desiredAxialSpeed > 1.0) desiredAxialSpeed = 1.0;
             double capPct = _cfg.ShaftThrustCapPct / 100.0;
             double capAccel = _cfg.ShaftMaxAccel;
             MatrixD ctrlMat = _blocks.Controller.Wm();
@@ -1740,8 +1746,9 @@ namespace IngameScript
             _currentDepth = depth;
 
             // Straight reverse along -DigDir until the hull sensor is clear plus max(1.5 m, MinerRadius)
-            // AND depth <= -SafeStandoff (out of concave bowls and past spikes other workers reported).
-            double maxBackoutDepth = Mx.Min(-150.0, Mx.Min(-_vein.SafeStandoff - 10.0, _backoutStartDepth - 150.0));
+            // AND depth <= BackoutExitDepth() (3 hull lengths outside the entry plane).
+            double exitDepth = BackoutExitDepth();
+            double maxBackoutDepth = Mx.Min(-150.0, Mx.Min(exitDepth - 10.0, _backoutStartDepth - 150.0));
             bool sensorDone = true;
             bool motherGuardOk = false;
             if (depth > maxBackoutDepth)
@@ -1781,7 +1788,7 @@ namespace IngameScript
                 {
                     SetShaftNote("Mother behind");
                 }
-                else if (!sensorDone || depth > -_vein.SafeStandoff)
+                else if (!sensorDone || depth > exitDepth)
                 {
                     if (!sensorDone && depth > _backoutMarginDepth)
                     {
