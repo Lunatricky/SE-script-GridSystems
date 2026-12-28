@@ -795,18 +795,22 @@ namespace IngameScript
             {
                 _uoBcnTick = _bcnTick;
                 double age = FlightMath.Clamp((_tick - _bcnTick) / 60.0, 0.0, 2.5);
-                _uoAnchor = EstimateMotherConnPos();
+                Vector3D anc = EstimateMotherConnPos();
                 if (_bcnHasMotherBounds)
                 {
                     Vector3D c = EstimateMotherCenter();
-                    _uoAnchor = c + RotateByAngVel(_bcnPos - _bcnMotherCenter, _uoAng, age);
+                    anc = c + RotateByAngVel(_bcnPos - _bcnMotherCenter, _uoAng, age);
                     _uoCenter = c;
                     _uoHasCenter = true;
                 }
+                // Only a beacon for the dock just left may move the path. The mother may already offer another connector
+                // (e.g. overflow docks off again); its frame would send the worker out along that connector's axis instead.
+                bool sameDock = Mx.Dist(anc, _uoAnchor) < 4.0 && Mx.Dot(_bcnFwd, _undockAxis) > 0.9;
+                if (sameDock) _uoAnchor = anc;
                 _uoVel = _bcnVel;
                 if (_bcnAngSpeed < 1e-3) _uoAng = Mx.Zero;
                 else if (_uoAng.Len() > 1e-4) _uoAng = Mx.Nrm(_uoAng) * _bcnAngSpeed;
-                if (_bcnFwd.Lsq() > 0.5 && _bcnUp.Lsq() > 0.5)
+                if (sameDock && _bcnFwd.Lsq() > 0.5 && _bcnUp.Lsq() > 0.5)
                 {
                     Vector3D nf = Mx.Nrm(_bcnFwd);
                     Vector3D nu = _bcnUp - nf * Mx.Dot(_bcnUp, nf);
