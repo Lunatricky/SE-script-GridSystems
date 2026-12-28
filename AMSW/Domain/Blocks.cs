@@ -111,26 +111,30 @@ namespace IngameScript
                 dest.Add(all[i]);
         }
 
-        static IMyShipController PickController(List<IMyShipController> list)
+        // Controllers facing the drill direction come first: spacing, hull size and shaft flight use the
+        // controller's Right/Up, so a rotated seat (e.g. a standing cockpit) would put the hull length into
+        // the shaft spacing. Within a pass: main cockpit, cockpit, remote, first.
+        static IMyShipController PickController(List<IMyShipController> list, List<IMyShipDrill> drills)
         {
-            IMyShipController mainCockpit = null;
-            IMyShipController cockpit = null;
-            IMyShipController remote = null;
-            IMyShipController first = null;
-
-            for (int i = 0; i < list.Cnt(); i++)
+            Vector3D df = Vector3D.Zero;
+            for (int i = 0; i < drills.Cnt() && df.Lsq() < 0.5; i++)
+                if (drills[i] != null && !drills[i].Cls()) df = drills[i].WorldMatrix.Forward;
+            for (int pass = df.Lsq() > 0.5 ? 0 : 1; pass < 2; pass++)
             {
-                IMyShipController sc = list[i];
-                if (first == null) first = sc;
-                if (sc.IsMainCockpit && mainCockpit == null) mainCockpit = sc;
-                if (cockpit == null && (sc is IMyCockpit)) cockpit = sc;
-                if (remote == null && (sc is IMyRemoteControl)) remote = sc;
+                IMyShipController mainCockpit = null, cockpit = null, remote = null, first = null;
+                for (int i = 0; i < list.Cnt(); i++)
+                {
+                    IMyShipController sc = list[i];
+                    if (pass == 0 && Mx.Dot(sc.WorldMatrix.Forward, df) < 0.9) continue;
+                    if (first == null) first = sc;
+                    if (sc.IsMainCockpit && mainCockpit == null) mainCockpit = sc;
+                    if (cockpit == null && (sc is IMyCockpit)) cockpit = sc;
+                    if (remote == null && (sc is IMyRemoteControl)) remote = sc;
+                }
+                IMyShipController pick = mainCockpit ?? cockpit ?? remote ?? first;
+                if (pick != null) return pick;
             }
-
-            if (mainCockpit != null) return mainCockpit;
-            if (cockpit != null) return cockpit;
-            if (remote != null) return remote;
-            return first;
+            return null;
         }
 
         static bool IsDockedManagedType(IMyFunctionalBlock fb, bool isAmsLcd)
@@ -269,9 +273,9 @@ namespace IngameScript
             }
 
             ApplyTagFilter(_allCtrls, _filtCtrls, cfg.ReferenceTag);
-            Controller = PickController(_filtCtrls);
-
             ApplyTagFilter(_allDrills, Drills, cfg.DrillTag);
+            Controller = PickController(_filtCtrls, Drills);
+
             ApplyTagFilter(_allCargo, Cargo, cfg.CargoTag);
 
             ClassifyConnectors(cfg);

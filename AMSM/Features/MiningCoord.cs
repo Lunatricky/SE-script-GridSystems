@@ -358,7 +358,8 @@ namespace IngameScript
                 double clearX = Mx.Abs(dx) - (dx >= 0 ? sL + _blkR[i] : sR + _blkL[i]);
                 double clearY = Mx.Abs(dy) - (dy >= 0 ? sD + _blkU[i] : sU + _blkD[i]);
                 double best = clearX > clearY ? clearX : clearY;
-                if (best < MinerSeparationGap) return true;
+                // Small tolerance so neighbours at exactly hull + gap pitch (the lattice spec) may mine together.
+                if (best < MinerSeparationGap - 0.05) return true;
             }
             return false;
         }
@@ -577,16 +578,18 @@ namespace IngameScript
             return true;
         }
 
+        // Job end defaults to recall: overflow docks on and every worker docks. Regular docks are granted first,
+        // then overflow; a worker with no free connector waits at its own hover slot until one frees up.
         void FinishJob()
         {
-            bool stay = !ShareConnectors();
+            _emergency = true;
             int jobId = _plan.JobId;
             for (int i = 0; i < _registry.Workers.Cnt(); i++)
             {
                 WorkerEntry w = _registry.Workers[i];
                 if (!Seen(w) || w.HoverCommanded) continue;
                 int seq = _tx.NextSeq();
-                string payload = AmsProtocol.EncodeEnd(seq, jobId, stay ? 1 : 0);
+                string payload = AmsProtocol.EncodeEnd(seq, jobId, 1);
                 _tx.EnqueueUnicast("END_" + w.WorkerPbId, w.WorkerPbId, _cfg.ChannelTag, payload, _cfg.TxTicks);
                 w.SentJob = 0;
                 w.SentQ = -999;
@@ -594,10 +597,7 @@ namespace IngameScript
             }
             _plan.Deactivate();
             _jobClosing = true;
-            if (_stopForQuota)
-                _lastAction = stay ? "Quota reached. Workers docking." : "Quota reached. Workers holding beside mother.";
-            else
-                _lastAction = stay ? "Job ended. Workers docking." : "Job ended. Workers holding beside mother.";
+            _lastAction = (_stopForQuota ? "Quota reached" : "Job ended") + ". Recall: workers docking, overflow docks on";
             _stopForQuota = false;
             _displayDirty = true;
             Save();
@@ -835,7 +835,7 @@ namespace IngameScript
             }
 
             int passes = _blocks.Connectors.Cnt();
-            if (_emergency && _blocks.Emergency.Cnt() > passes) passes = _blocks.Emergency.Cnt();
+            if (_emergency) passes += _blocks.Emergency.Cnt();
             if (passes < 1) passes = 1;
             for (int pass = 0; pass < passes; pass++)
             {

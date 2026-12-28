@@ -74,7 +74,7 @@ namespace IngameScript
                 _sb.Ap("Dig: ").Ap(digSpd.ToString("0.0")).Ap(" m/s ");
                 if (_clearingOverburden)
                     if (_pulseClearing) _sb.Ap("[CLEAR PULSE]");
-                    else _sb.Ap("[CLEAR < ").Ap((_vein.MinOreStartDepth - EffectiveClearMargin()).ToString("0.0")).Ap("m]");
+                    else _sb.Ap("[CLEAR < ").Ap(ClearStop().ToString("0.0")).Ap("m]");
                 else if (_vein.HasOreStartDepth && _vein.HasOreEndDepth)
                     _sb.Ap("[Ore ").Ap(_vein.MinOreStartDepth.ToString("0.0")).Ap("..").Ap(_vein.MaxOreEndDepth.ToString("0.0")).Ap("m]");
                 else if (_vein.HasOreStartDepth)
