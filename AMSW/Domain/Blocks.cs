@@ -804,19 +804,65 @@ namespace IngameScript
             if (Mx.Abs(AvoidSensor.BottomExtend - wantBottom) > 0.25f) AvoidSensor.BottomExtend = wantBottom;
         }
 
-        // Sensor box reaching up to 50 m on all 6 sides, so obstacles between the worker and the mother are seen
-        // whatever way the sensor faces (dock connector may be on the back or a side).
-        public void SetSensorSurroundBox()
+        Vector3D _tDir;
+        MatrixD _tRef;
+        double _tX, _tY, _tZ, _tMargin;
+        float _tReach;
+
+        // Travel box: long reach on the sensor face(s) pointing along travelDir, hull + margin on the sides,
+        // and a tight 1 m extent behind, so the worker looks where it is flying and not back toward where it came from.
+        public void SetSensorTravelBox(Vector3D travelDir, double reach, double margin)
         {
             if (AvoidSensor == null || AvoidSensor.Cls()) return;
-            if (Mx.Abs(AvoidSensor.FrontExtend - 50f) > 0.25f) AvoidSensor.FrontExtend = 50f;
-            if (Mx.Abs(AvoidSensor.BackExtend - 50f) > 0.25f) AvoidSensor.BackExtend = 50f;
-            if (Mx.Abs(AvoidSensor.RightExtend - 50f) > 0.25f) AvoidSensor.RightExtend = 50f;
-            if (Mx.Abs(AvoidSensor.LeftExtend - 50f) > 0.25f) AvoidSensor.LeftExtend = 50f;
-            if (Mx.Abs(AvoidSensor.TopExtend - 50f) > 0.25f) AvoidSensor.TopExtend = 50f;
-            if (Mx.Abs(AvoidSensor.BottomExtend - 50f) > 0.25f) AvoidSensor.BottomExtend = 50f;
+            MatrixD sm = AvoidSensor.Wm();
+            _tRef = Controller != null && !Controller.Cls() ? Controller.Wm() : sm;
+            if (travelDir.Lsq() < 0.01) _tDir = _tRef.Forward;
+            else _tDir = Mx.Nrm(travelDir);
+            Vector3D sRel = AvoidSensor.Pos() - _tRef.Translation;
+            _tX = Mx.Dot(sRel, _tRef.Right);
+            _tY = Mx.Dot(sRel, _tRef.Up);
+            _tZ = Mx.Dot(sRel, _tRef.Backward);
+            _tReach = (float)FlightMath.Clamp(reach, 1.0, 50.0);
+            _tMargin = margin;
+            float w = TravelFace(sm.Forward);
+            if (Mx.Abs(AvoidSensor.FrontExtend - w) > 0.25f) AvoidSensor.FrontExtend = w;
+            w = TravelFace(sm.Backward);
+            if (Mx.Abs(AvoidSensor.BackExtend - w) > 0.25f) AvoidSensor.BackExtend = w;
+            w = TravelFace(sm.Right);
+            if (Mx.Abs(AvoidSensor.RightExtend - w) > 0.25f) AvoidSensor.RightExtend = w;
+            w = TravelFace(sm.Left);
+            if (Mx.Abs(AvoidSensor.LeftExtend - w) > 0.25f) AvoidSensor.LeftExtend = w;
+            w = TravelFace(sm.Up);
+            if (Mx.Abs(AvoidSensor.TopExtend - w) > 0.25f) AvoidSensor.TopExtend = w;
+            w = TravelFace(sm.Down);
+            if (Mx.Abs(AvoidSensor.BottomExtend - w) > 0.25f) AvoidSensor.BottomExtend = w;
         }
 
+        float TravelFace(Vector3D face)
+        {
+            double a = Mx.Dot(face, _tDir);
+            double ext;
+            if (a >= 0.45) ext = _tReach;
+            else if (a <= -0.45) ext = 1.0;
+            else ext = HullExitAlong(face) + _tMargin;
+            return (float)FlightMath.Clamp(ext, 1.0, 50.0);
+        }
+
+        // Distance from the sensor to the hull boundary along a world direction (controller-frame hull box).
+        double HullExitAlong(Vector3D dir)
+        {
+            double dx = Mx.Dot(dir, _tRef.Right);
+            double dy = Mx.Dot(dir, _tRef.Up);
+            double dz = Mx.Dot(dir, _tRef.Backward);
+            double t = 50.0;
+            if (dx > 0.0001) t = Mx.Min(t, (_hullMax.X - _tX) / dx);
+            else if (dx < -0.0001) t = Mx.Min(t, (_hullMin.X - _tX) / dx);
+            if (dy > 0.0001) t = Mx.Min(t, (_hullMax.Y - _tY) / dy);
+            else if (dy < -0.0001) t = Mx.Min(t, (_hullMin.Y - _tY) / dy);
+            if (dz > 0.0001) t = Mx.Min(t, (_hullMax.Z - _tZ) / dz);
+            else if (dz < -0.0001) t = Mx.Min(t, (_hullMin.Z - _tZ) / dz);
+            return Mx.Max(0.0, t);
+        }
         public void SetSensorDetectPlayers(bool on)
         {
             if (AvoidSensor == null || AvoidSensor.Cls()) return;

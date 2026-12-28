@@ -558,7 +558,7 @@ namespace IngameScript
             bool cleared = _hasBeacon && (_tick - _bcnTick) < 180 && _bcnReady != 0;
             if (cleared) SetReturnTransit(true);
             else TickHoldHover();
-            if (TickDockPathHold(false)) return;
+            if (_blocks.Controller != null && TickDockPathHold(false, EstimateMotherConnPos() - _blocks.Controller.Pos())) return;
         }
 
         void TickTransitToMother()
@@ -607,8 +607,7 @@ namespace IngameScript
                 return;
             }
 
-            if (TickDockPathHold(true)) return;
-            if (TickPlayerAhead(travelDir)) return;
+            if (TickDockPathHold(true, travelDir)) return;
 
             _dockNote = toLane ? "Lane back" : (isDetour ? "Routing around mother" : (_transitSpeedNote == "OPEN" ? "Open-space recall" : "To high approach"));
 
@@ -672,12 +671,7 @@ namespace IngameScript
 
             if (isShadowing)
             {
-                // Chasing a moving mother: 50 m forward transit box, same as return transit
-                if (_sensorMode != 1)
-                {
-                    _blocks.SetSensorBox(50, _cfg.SensorMargin);
-                    SwitchSensorMode(1);
-                }
+                // Chasing a moving mother: travel box along the direction to the nav target
                 Vector3D toNav = navTarget - ctrlPos;
                 Vector3D travelDir = toNav.Lsq() > 0.25 ? Mx.Nrm(toNav) : _blocks.Controller.Wm().Forward;
                 double safeSpd = _flight.ComputeSafeTransitSpeed(_blocks, _cfg);
@@ -697,8 +691,9 @@ namespace IngameScript
                 }
             }
 
-            // Approach, shadowing and hover: voxels, grids and players between the worker and the mother
-            if (TickDockPathHold(true))
+            // Approach, shadowing and hover: voxels, grids and players ahead along the direction of travel
+            Vector3D approachTravel = navTarget - ctrlPos;
+            if (TickDockPathHold(true, approachTravel.Lsq() > 0.25 ? approachTravel : estConn - ctrlPos))
             {
                 _dockStableTicks = 0;
                 return;
@@ -802,7 +797,7 @@ namespace IngameScript
             Vector3D connPos = _blocks.DockConnector.Pos();
 
             // Final descent: voxels, grids and players between the worker and the mother
-            if (TickDockPathHold(true))
+            if (TickDockPathHold(true, estConn - connPos))
             {
                 _dockStableTicks = 0;
                 // Back to the approach phase (not shadowing), which keeps holding while the obstacle is there
@@ -833,11 +828,11 @@ namespace IngameScript
         }
 
 
-        // Surround sensor (mode 4): 50 m on all sides, so the corridor to the mother is covered whatever way the sensor faces.
-        void ArmDockPathSensor()
+        // Travel sensor (mode 4): long reach along travelDir, hull + margin on the sides, tight behind.
+        void ArmTravelSensor(Vector3D travelDir, double reach)
         {
             if (!_blocks.SensorOk()) return;
-            _blocks.SetSensorSurroundBox();
+            _blocks.SetSensorTravelBox(travelDir, reach, _cfg.SensorMargin);
             if (!_blocks.AvoidSensor.Enabled) _blocks.AvoidSensor.Enabled = true;
             SwitchSensorMode(4);
         }
@@ -859,19 +854,17 @@ namespace IngameScript
             return e.BoundingBox.Contains(from) == ContainmentType.Contains ? from : Vector3D.Clamp(from, e.BoundingBox.Min, e.BoundingBox.Max);
         }
 
-        // Looks for voxels, other grids and players between the worker and the mother's dock connector.
-        // The worker's own grid and the bound mother grid are ignored; other ships near the mother are not.
-        // Returns "voxel", "grid" or "player", or null when the corridor is clear.
-        string FindDockPathObstacle(Vector3D target)
+        // Nearest voxel, other grid or player ahead along travelDir, within the side margin around the hull.
+        // The worker's own grid and the bound mother grid are ignored by EntityId.
+        // Returns "voxel", "grid" or "player", or null when the way ahead is clear.
+        string FindTravelObstacle(Vector3D travelDir)
         {
             IMySensorBlock sn = _blocks.AvoidSensor;
             if (sn == null || sn.Cls() || !sn.IsWorking || !sn.IsActive) return null;
-            if (_tick < _sensorSettleUntil) return null;
+            if (_tick < _sensorSettleUntil || _blocks.Controller == null) return null;
+            if (travelDir.Lsq() < 0.01) travelDir = _blocks.Controller.Wm().Forward;
+            else travelDir = Mx.Nrm(travelDir);
             Vector3D pos = _blocks.Controller.Pos();
-            Vector3D seg = target - pos;
-            double len = seg.Len();
-            if (len < 1.0) return null;
-            Vector3D dir = seg / len;
             double corridor = _blocks.MinerRadius + 3.0;
             _rockBuf.Clear();
             sn.DetectedEntities(_rockBuf);
@@ -894,13 +887,11 @@ namespace IngameScript
                 Vector3D pt = DetectionPoint(e, pos);
                 if (kind == "player" && Mx.Dist(pt, pos) <= _blocks.MinerRadius) continue;
                 Vector3D rel = pt - pos;
-                double along = Mx.Dot(rel, dir);
-                if (along < 0.5 || along > len + 1.0) continue;
-                double lat = (rel - dir * along).Len();
-                double allow = corridor;
-                if (kind == "voxel") allow = _blocks.MinerRadius + 1.5;
+                double along = Mx.Dot(rel, travelDir);
+                if (along < 0.5) continue;
+                double lat = (rel - travelDir * along).Len();
+                double allow = kind == "voxel" ? _blocks.MinerRadius + 1.5 : corridor;
                 if (lat > allow) continue;
-                // Close to the connector the mother hull itself is not the target grid only if ids differ; already filtered.
                 if (along < bestAlong)
                 {
                     bestAlong = along;
@@ -910,15 +901,14 @@ namespace IngameScript
             return found;
         }
 
-        // Holds station relative to the mother while something is between the worker and the dock connector.
+        // Holds station relative to the mother while something is ahead along the docking travel direction.
         // holdFlight = false only reports (caller already holds). Returns true when blocked and flight was taken over.
-        bool TickDockPathHold(bool holdFlight)
+        bool TickDockPathHold(bool holdFlight, Vector3D travelDir)
         {
             if (_blocks.Controller == null) return false;
+            ArmTravelSensor(travelDir, 50.0);
             if (!_hasBeacon || (_tick - _bcnTick) >= 180) return false;
-            ArmDockPathSensor();
-            Vector3D target = EstimateMotherConnPos();
-            string kind = FindDockPathObstacle(target);
+            string kind = FindTravelObstacle(travelDir);
             if (kind == null)
             {
                 if (_dockNote.StartsWith("Path blocked (", StringComparison.Ordinal)) { _dockNote = ""; _displayDirty = true; }
@@ -936,31 +926,10 @@ namespace IngameScript
             return true;
         }
 
-        // Player ahead along travel during transit: stop and hold until the player is gone.
+        // Outbound transit: a player ahead along travel stops the worker until the player is gone.
         bool TickPlayerAhead(Vector3D travelDir)
         {
-            IMySensorBlock sn = _blocks.AvoidSensor;
-            if (sn == null || sn.Cls() || !sn.IsWorking || !sn.IsActive || !sn.DetectPlayers) return false;
-            if (_tick < _sensorSettleUntil || _blocks.Controller == null) return false;
-            if (travelDir.Lsq() < 0.01) travelDir = _blocks.Controller.Wm().Forward;
-            else travelDir = Mx.Nrm(travelDir);
-            Vector3D pos = _blocks.Controller.Pos();
-            _rockBuf.Clear();
-            sn.DetectedEntities(_rockBuf);
-            bool hit = false;
-            for (int i = 0; i < _rockBuf.Cnt(); i++)
-            {
-                MyDetectedEntityInfo e = _rockBuf[i];
-                if (e.IsEmpty() || !IsPlayerType(e.Type)) continue;
-                Vector3D pt = DetectionPoint(e, pos);
-                if (Mx.Dist(pt, pos) <= _blocks.MinerRadius) continue;
-                Vector3D rel = pt - pos;
-                double along = Mx.Dot(rel, travelDir);
-                if (along < 0.0) continue;
-                double lat = (rel - travelDir * along).Len();
-                if (lat <= _blocks.MinerRadius + 3.0) { hit = true; break; }
-            }
-            if (!hit) return false;
+            if (FindTravelObstacle(travelDir) != "player") return false;
             _flight.FlyVelocity(_blocks, Mx.Zero, _blocks.Controller.Wm(), travelDir, _blocks.Controller.Wm().Up, false, 2.5);
             if (_dockNote != "Path blocked (player)") { _dockNote = "Path blocked (player)"; _displayDirty = true; }
             return true;
@@ -969,34 +938,12 @@ namespace IngameScript
         // Players are watched while flying in transit (both directions), undocking and docking, never while working a shaft.
         void UpdateSensorPlayerDetection()
         {
-            bool watch = _state == MinerState.Undocking || _state == MinerState.TransitToStandoff
-                || _state == MinerState.Returning || _state == MinerState.DockApproach || _state == MinerState.FinalDocking;
-            _blocks.SetSensorDetectPlayers(watch);
+            _blocks.SetSensorDetectPlayers(SensorWatchesPlayers());
         }
         bool SensorWatchesPlayers()
         {
             return _state == MinerState.Undocking || _state == MinerState.TransitToStandoff
                 || _state == MinerState.Returning || _state == MinerState.DockApproach || _state == MinerState.FinalDocking;
-        }
-        // Undocking: a player close to the hull (hull-clearance sensor) holds the worker with the mother's velocity.
-        bool TickUndockPlayerHold(Vector3D pos)
-        {
-            IMySensorBlock sn = _blocks.AvoidSensor;
-            if (sn == null || sn.Cls() || !sn.IsWorking || !sn.IsActive || !sn.DetectPlayers) return false;
-            if (_tick < _sensorSettleUntil) return false;
-            _rockBuf.Clear();
-            sn.DetectedEntities(_rockBuf);
-            for (int i = 0; i < _rockBuf.Cnt(); i++)
-            {
-                MyDetectedEntityInfo e = _rockBuf[i];
-                if (e.IsEmpty() || !IsPlayerType(e.Type)) continue;
-                if (Mx.Dist(DetectionPoint(e, pos), pos) <= _blocks.MinerRadius) continue;
-                _flight.FlyPointTo(_blocks, pos, pos, UndockMotherVelAt(pos), 1.0,
-                    _blocks.Controller.Wm(), _undockFwd, _undockUp, true, 1.0, 2.0);
-                if (_dockNote != "Path blocked (player)") { _dockNote = "Path blocked (player)"; _displayDirty = true; }
-                return true;
-            }
-            return false;
         }
         void CompleteDocking()
         {

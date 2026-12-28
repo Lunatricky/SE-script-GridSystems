@@ -846,13 +846,14 @@ namespace IngameScript
             Vector3D pos = _blocks.Controller.Pos();
             double backedOut = Mx.Dot(pos - _undockStartPos, _undockAxis);
 
-            // Hull-clearance box (all 6 sides, voxels only, so the mother's hull/hangar never triggers it)
-            ArmHullClearanceSensor();
-            if (TickUndockPlayerHold(pos)) return;
-            if (_tick >= _sensorSettleUntil && SensorDetectsAsteroid(_blocks.AvoidSensor, _rockBuf))
+            // Travel box points along the undock axis, away from the mother: voxels, other grids and players ahead.
+            // Own grid and the bound mother grid are ignored by EntityId.
+            ArmTravelSensor(_undockAxis, 50.0);
+            string undockBlock = FindTravelObstacle(_undockAxis);
+            if (undockBlock != null)
             {
-                _lastClusterRockTick = _tick;
-                if (backedOut >= 4.0)
+                if (undockBlock == "voxel") _lastClusterRockTick = _tick;
+                if (undockBlock == "voxel" && backedOut >= 4.0)
                 {
                     // Clear of the connector: stop pushing along the undock axis and let transit avoidance steer around the rock
                     if (!_didPostUndockReload)
@@ -860,7 +861,7 @@ namespace IngameScript
                         _didPostUndockReload = true;
                         _blocks.Scan(GridTerminalSystem, Me, _cfg);
                     }
-                    if (_dockNote == "Path blocked (voxel)") _dockNote = "";
+                    if (_dockNote.StartsWith("Path blocked (", StringComparison.Ordinal)) _dockNote = "";
                     _undockTrack = false;
                     if (_hoverHold || !_vein.HasShaft) EnterHoverHold();
                     else SetState(MinerState.TransitToStandoff);
@@ -868,10 +869,11 @@ namespace IngameScript
                 }
                 _flight.FlyPointTo(_blocks, pos, pos, UndockMotherVelAt(pos), 1.0,
                     _blocks.Controller.Wm(), _undockFwd, _undockUp, true, 1.0, 2.0);
-                if (_dockNote != "Path blocked (voxel)") { _dockNote = "Path blocked (voxel)"; _displayDirty = true; }
+                string undockNote = "Path blocked (" + undockBlock + ")";
+                if (_dockNote != undockNote) { _dockNote = undockNote; _displayDirty = true; }
                 return;
             }
-            if (_dockNote == "Path blocked (voxel)") { _dockNote = ""; _displayDirty = true; }
+            if (_dockNote.StartsWith("Path blocked (", StringComparison.Ordinal)) { _dockNote = ""; _displayDirty = true; }
             double undockSpeed = backedOut > 6.0 ? 6.5 : _cfg.InsideObbMaxSpeed;
             Vector3D obbCenter = _uoHasCenter && _undockTrack ? _uoCenter : _jobMotherCenter;
             if (IsInsideMotherObb(pos, obbCenter, _hasJobObb, _jobObbF, _jobObbU, _jobObbH))
@@ -1007,7 +1009,6 @@ namespace IngameScript
             }
 
             // Dynamic-sensor closed-loop speed regulator (L always uses actual speed + fullBrakeA, never capped during emergency brake)
-            SwitchSensorMode(1);
             double curFwd = Mx.Max(0.0, Mx.Dot(_blocks.Controller.GetShipVelocities().LinearVelocity, travelDir));
             bool rockNow = _tick >= _sensorSettleUntil && SensorDetectsAsteroid(_blocks.AvoidSensor, _rockBuf);
             if (rockNow) _rockSeenTick = _tick;
@@ -1018,8 +1019,8 @@ namespace IngameScript
             double regSpd = StepDynamicSpeed(curFwd, 0.0, maxTransitSpd, fullBrakeA, 0.25, 4.0, 8.0, 50.0, rockActive, out look);
             _lastApproachLook = look;
             _lastApproachTargetSpeed = rockActive ? 0.0 : regSpd;
-            if (_blocks.SensorOk())
-                _blocks.SetSensorBox(FlightMath.Clamp(_blocks.SensorNoseOffset + look, 10.0, 50.0), _cfg.SensorMargin);
+            if (!_isLateralHop)
+                ArmTravelSensor(travelDir, FlightMath.Clamp(_blocks.SensorNoseOffset + look, 10.0, 50.0));
 
             if (TickPlayerAhead(travelDir)) return;
 
