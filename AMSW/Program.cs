@@ -86,6 +86,8 @@ namespace IngameScript
             {
                 _backoutClearTicks = 0;
                 _backoutMarginSet = false;
+                _backoutHullOk = false;
+                _regSpeed = -1.0;
                 _backoutStartDepth = _blocks.Controller != null ? Mx.Dot(_blocks.GetDrillCenterWorld() - _vein.CurrentEntryPos(), _vein.DigDir) : _currentDepth;
                 ArmHullClearanceSensor();
             }

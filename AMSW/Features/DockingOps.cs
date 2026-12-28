@@ -918,14 +918,14 @@ namespace IngameScript
             return true;
         }
 
-        // Players are watched while flying in transit (both directions), undocking and docking, never while working a shaft.
+        // Players are watched while flying in transit (both directions), undocking, docking and backing out, never while digging.
         void UpdateSensorPlayerDetection()
         {
             _blocks.SetSensorDetectPlayers(SensorWatchesPlayers());
         }
         bool SensorWatchesPlayers()
         {
-            return _state == MinerState.Undocking || _state == MinerState.TransitToStandoff
+            return _state == MinerState.Undocking || _state == MinerState.TransitToStandoff || _state == MinerState.BackingOut
                 || _state == MinerState.Returning || _state == MinerState.DockApproach || _state == MinerState.FinalDocking;
         }
         void CompleteDocking()

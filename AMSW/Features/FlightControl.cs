@@ -13,23 +13,23 @@ namespace IngameScript
         public double LastTransitSpeedCap;
 
         // Live reverse-thruster braking acceleration along the forward travel axis.
-        public double ForwardBrakeAccel(WorkerBlocks b)
+        public double ForwardBrakeAccel(WorkerBlocks b, int ax = 4)
         {
             if (b.Controller == null) return 2.0;
             MyShipMass m = b.Controller.CalculateShipMass();
             double mass = m.PhysicalMass > 1.0 ? m.PhysicalMass : (m.TotalMass > 1.0 ? m.TotalMass : 1000.0);
             FlightMath.SumThrustAxes(b.Thrusters, b.Controller.Wm(), b.AxisForce);
-            // AxisForce[4] = +Backward thrust opposing forward travel
-            double revForce = b.AxisForce[4];
+            // AxisForce[4] = +Backward thrust opposing forward travel; ax = 5: +Forward thrust opposing reverse travel (backout)
+            double revForce = b.AxisForce[ax];
             if (revForce <= 1.0) return 0.5;
             LastBrakeAccel = FlightMath.Clamp(revForce / mass, 0.5, 25.0);
             return LastBrakeAccel;
         }
 
         // Effective reverse braking acceleration under the shaft thrust/accel cap.
-        public double ShaftBrakeAccel(WorkerBlocks b, WorkerSettings cfg)
+        public double ShaftBrakeAccel(WorkerBlocks b, WorkerSettings cfg, int ax = 4)
         {
-            double raw = ForwardBrakeAccel(b);
+            double raw = ForwardBrakeAccel(b, ax);
             double capPct = FlightMath.Clamp(cfg.ShaftThrustCapPct / 100.0, 0.1, 1.0);
             double capped = raw * capPct;
             if (cfg.ShaftMaxAccel > 0.1 && capped > cfg.ShaftMaxAccel) capped = cfg.ShaftMaxAccel;

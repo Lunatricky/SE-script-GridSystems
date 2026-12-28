@@ -198,6 +198,7 @@ namespace IngameScript
         double _backoutStartDepth;
         double _backoutMarginDepth;
         bool _backoutMarginSet;
+        bool _backoutHullOk;
         double _backoutClearDepth;
         bool _isLateralHop;
         bool _hopBacking;
@@ -1391,7 +1392,7 @@ namespace IngameScript
         }
 
         // Parallel lidar-line shaft flight with low thrust cap, alignment-first recovery, and last-resort wiggle.
-        void TickShaftMotion(Vector3D drillPos, double depth, double desiredAxialSpeed, int axialSign, bool isForwardDig)
+        void TickShaftMotion(Vector3D drillPos, double depth, double desiredAxialSpeed, int axialSign = -1, bool isForwardDig = false)
         {
             double capPct = _cfg.ShaftThrustCapPct / 100.0;
             double capAccel = _cfg.ShaftMaxAccel;
@@ -1582,13 +1583,11 @@ namespace IngameScript
 
             double vMax = _cfg.RockApproachSpeed;
             double safeA = Mx.Max(0.4, _flight.ShaftBrakeAccel(_blocks, _cfg) * 0.85);
-            int boxCount = _blocks.ApproachBoxCount > 0 ? _blocks.ApproachBoxCount : 1;
-            double reactionSec = boxCount <= 1 ? 0.20 : (boxCount * ApproachCycleTicks / 60.0 + 0.14);
-            int holdTicks = boxCount > 1 ? (boxCount * ApproachCycleTicks + 6) : 8;
+            double reactionSec;
+            int holdTicks;
+            int boxIdx = ApproachBoxTiming(out reactionSec, out holdTicks);
 
-            double curFwd = 0.0;
-            if (_blocks.Controller != null && !_blocks.Controller.Cls())
-                curFwd = Mx.Max(0.0, Mx.Dot(_blocks.Controller.GetShipVelocities().LinearVelocity, _vein.DigDir));
+            double curFwd = AxialSpeed(1.0);
 
             if (_tick >= _sensorSettleUntil && SensorDetectsAsteroid(sn, _rockBuf))
                 _rockSeenTick = _tick;
@@ -1599,7 +1598,6 @@ namespace IngameScript
 
             double look;
             double regSpd = StepDynamicSpeed(curFwd, digSpeed, vMax, safeA, reactionSec, 0.5, 0.8, 28.0, rockAhead || activePickup, out look);
-            int boxIdx = boxCount > 1 ? ((_tick / ApproachCycleTicks) % boxCount) : 0;
             _blocks.SetSensorApproachBox(boxIdx, look);
             _lastApproachLook = look;
 
@@ -1615,6 +1613,68 @@ namespace IngameScript
             double target = atFace ? digSpeed : regSpd;
             _lastApproachTargetSpeed = target;
             return target;
+        }
+
+        // Approach box timing: current inset box (multi-box heads cycle every ApproachCycleTicks), sensor reaction time
+        // and how long a hit is held.
+        int ApproachBoxTiming(out double reactionSec, out int holdTicks)
+        {
+            int n = _blocks.ApproachBoxCount > 0 ? _blocks.ApproachBoxCount : 1;
+            reactionSec = n <= 1 ? 0.20 : (n * ApproachCycleTicks / 60.0 + 0.14);
+            holdTicks = n > 1 ? (n * ApproachCycleTicks + 6) : 8;
+            return (_tick / ApproachCycleTicks) % n;
+        }
+
+        // Speed along DigDir (sign 1) or -DigDir (sign -1), m/s, never negative.
+        double AxialSpeed(double sign)
+        {
+            return Mx.Max(0.0, sign * Mx.Dot(_blocks.Controller.GetShipVelocities().LinearVelocity, _vein.DigDir));
+        }
+
+        // Backout speed from the rear-looking sensor (mode 5): the inset drill-footprint box of StepForwardShaftControl, mirrored
+        // to reach behind the hull rear, so the shaft walls stay outside it; its look grows with speed (0.8-28 m).
+        // Braking uses the forward thrust (stopping a reverse) under the shaft caps. Clear: ride up to vMax, never faster than
+        // it can stop within 20 m. Voxel behind: brake to a 1.5 m/s crawl (stall recovery handles contact). Another grid or a
+        // player behind: brake to stop 1.5 m short of it. The bound mother is left to BackoutWouldHitMother: near its hull box
+        // (stopping distance + 3 m) and near BackoutExitDepth() the speed drops to BackoutSpeed.
+        double StepReverseShaftControl(double depth, double vMax)
+        {
+            double safeA = Mx.Max(0.4, _flight.ShaftBrakeAccel(_blocks, _cfg, 5) * 0.85);
+            double bk = _cfg.BackoutSpeed;
+            double cur = AxialSpeed(-1.0);
+            vMax = Mx.Min(Mx.Min(vMax, Math.Sqrt(safeA * 40.0)), Mx.Max(bk, Math.Sqrt(2.0 * safeA * Mx.Max(0.0, depth - BackoutExitDepth()))));
+            if (BackoutWouldHitMother(3.0 + cur * cur / (2.0 * safeA))) vMax = bk;
+            IMySensorBlock sn = _blocks.AvoidSensor;
+            if (!sn.Enabled) sn.Enabled = true;
+            SwitchSensorMode(5);
+            double reactionSec;
+            int holdTicks;
+            int boxIdx = ApproachBoxTiming(out reactionSec, out holdTicks);
+            Vector3D back = -_vein.DigDir;
+            Vector3D rear = _blocks.GetDrillCenterWorld() + back * _blocks.HullRearExtent;
+            double gap = Mx.DMax;
+            if (_tick >= _sensorSettleUntil && sn.IsWorking && sn.IsActive)
+            {
+                _rockBuf.Clear();
+                sn.DetectedEntities(_rockBuf);
+                for (int i = 0; i < _rockBuf.Cnt(); i++)
+                {
+                    MyDetectedEntityInfo e = _rockBuf[i];
+                    if (e.Type == MyDetectedEntityType.Asteroid || e.Type == MyDetectedEntityType.Planet) _rockSeenTick = _tick;
+                    else if (IsPlayerType(e.Type) || (IsGridType(e.Type) && e.EntityId != Me.CubeGrid.EntityId && e.EntityId != _motherGridId))
+                    {
+                        // Gap from the hull rear to the nearest point of its box; own subgrids sit at or ahead of the rear.
+                        double g = Mx.Dot(Vector3D.Clamp(rear, e.BoundingBox.Min, e.BoundingBox.Max) - rear, back);
+                        if (g > 0.5 && g < gap) gap = g;
+                    }
+                }
+            }
+            double look;
+            double v = StepDynamicSpeed(cur, Mx.Min(1.5, bk), vMax, safeA, reactionSec, 0.5, 0.8, 28.0, (_tick - _rockSeenTick) <= holdTicks, out look);
+            _blocks.SetSensorApproachBox(boxIdx, look, true);
+            if (gap < Mx.DMax) v = Mx.Min(v, Math.Sqrt(2.0 * safeA * Mx.Max(0.0, gap - 1.5)));
+            SetShaftNote(gap < Mx.DMax ? "Blocked behind" : "Backing out");
+            return v;
         }
 
         void TickEjectingStone()
@@ -1732,8 +1792,8 @@ namespace IngameScript
             }
         }
 
-        // True when the worker (controller) is in, or 3 m further back along -DigDir would enter, the mother's tight hull box.
-        bool BackoutWouldHitMother()
+        // True when the worker (controller) is in, or probe m (default 3) further back along -DigDir would enter, the mother's tight hull box.
+        bool BackoutWouldHitMother(double probe = 3.0)
         {
             bool fresh = _hasBeacon && (_tick - _bcnTick) < 180 && _bcnHasObb;
             if (!fresh && !_hasJobObb) return false;
@@ -1742,7 +1802,7 @@ namespace IngameScript
             Vector3D u = fresh ? _bcnObbU : _jobObbU;
             Vector3D ht = (fresh ? _bcnObbH : _jobObbH) + Mx.V3(_blocks.MinerRadius + 2.0);
             Vector3D cp = _blocks.Controller.Pos();
-            return FlightMath.IsInsideBox(cp, c, f, u, ht) || FlightMath.IsInsideBox(cp - _vein.DigDir * 3.0, c, f, u, ht);
+            return FlightMath.IsInsideBox(cp, c, f, u, ht) || FlightMath.IsInsideBox(cp - _vein.DigDir * probe, c, f, u, ht);
         }
 
         // Asteroid spike seen by transit avoidance near the mining area and protruding in front of the hit plane:
@@ -1771,22 +1831,28 @@ namespace IngameScript
             double depth = Mx.Dot(pos - entry, _vein.DigDir);
             _currentDepth = depth;
 
-            // Straight reverse along -DigDir until the hull sensor is clear plus max(1.5 m, MinerRadius)
-            // AND depth <= BackoutExitDepth() (3 hull lengths outside the entry plane).
+            // Straight reverse along -DigDir. While the hull is still inside the shaft, speed comes from the rear-looking sensor
+            // (StepReverseShaftControl). Once the hull is out: hull sensor clear plus max(1.5 m, MinerRadius) and 12 clear ticks
+            // (latched in _backoutHullOk), then sensor-driven reverse again until depth <= BackoutExitDepth() (3 hull lengths outside).
             double exitDepth = BackoutExitDepth();
             double maxBackoutDepth = Mx.Min(-150.0, Mx.Min(exitDepth - 10.0, _backoutStartDepth - 150.0));
             bool sensorDone = true;
             bool motherGuardOk = false;
             if (depth > maxBackoutDepth)
             {
-                if (_blocks.SensorOk())
+                if (_blocks.SensorOk() && !_backoutHullOk)
                 {
+                    if (depth > HullOutDepth())
+                    {
+                        TickShaftMotion(pos, depth, StepReverseShaftControl(depth, _cfg.RockApproachSpeed));
+                        return;
+                    }
                     sensorDone = false;
                     ArmHullClearanceSensor();
                     if (_tick < _sensorSettleUntil)
                     {
                         SetShaftNote("Checking exit");
-                        TickShaftMotion(pos, depth, 0.0, -1, false);
+                        TickShaftMotion(pos, depth, Mx.Min(_cfg.BackoutSpeed, AxialSpeed(-1.0)));
                         return;
                     }
                     if (SensorDetectsAsteroid(_blocks.AvoidSensor, _rockBuf))
@@ -1794,7 +1860,7 @@ namespace IngameScript
                         _backoutClearTicks = 0;
                         _backoutMarginSet = false;
                         SetShaftNote("Clearing rock");
-                        TickShaftMotion(pos, depth, _cfg.BackoutSpeed, -1, false);
+                        TickShaftMotion(pos, depth, _cfg.BackoutSpeed);
                         return;
                     }
                     if (!_backoutMarginSet)
@@ -1805,7 +1871,7 @@ namespace IngameScript
                     }
                     _backoutClearTicks++;
                     motherGuardOk = _backoutClearDepth - depth >= 1.5;
-                    sensorDone = depth <= _backoutMarginDepth && _backoutClearTicks >= 12;
+                    sensorDone = _backoutHullOk = depth <= _backoutMarginDepth && _backoutClearTicks >= 12;
                 }
                 else motherGuardOk = true;
 
@@ -1819,18 +1885,14 @@ namespace IngameScript
                     if (!sensorDone && depth > _backoutMarginDepth)
                     {
                         SetShaftNote("Exit margin");
-                        TickShaftMotion(pos, depth, Mx.Min(_cfg.BackoutSpeed, 2.0), -1, false);
+                        TickShaftMotion(pos, depth, Mx.Min(_cfg.BackoutSpeed, 2.0));
                     }
                     else if (!sensorDone)
                     {
                         SetShaftNote("Checking exit");
-                        TickShaftMotion(pos, depth, 0.0, -1, false);
+                        TickShaftMotion(pos, depth, 0.0);
                     }
-                    else
-                    {
-                        SetShaftNote("Backing to standoff");
-                        TickShaftMotion(pos, depth, _cfg.BackoutSpeed, -1, false);
-                    }
+                    else TickShaftMotion(pos, depth, _blocks.SensorOk() ? StepReverseShaftControl(depth, _cfg.RockApproachSpeed * 2.0) : _cfg.BackoutSpeed);
                     return;
                 }
             }
@@ -1842,12 +1904,12 @@ namespace IngameScript
                 if (BackoutWouldHitMother())
                 {
                     SetShaftNote("Mother behind, hull still in shaft");
-                    TickShaftMotion(pos, depth, 0.0, -1, false);
+                    TickShaftMotion(pos, depth, 0.0);
                 }
                 else
                 {
                     SetShaftNote("Backing out hull");
-                    TickShaftMotion(pos, depth, _cfg.BackoutSpeed, -1, false);
+                    TickShaftMotion(pos, depth, _cfg.BackoutSpeed);
                 }
                 return;
             }

@@ -482,8 +482,6 @@ namespace IngameScript
             }
 
             bool isLarge = Controller.CubeGrid.GridSizeEnum == VRage.Game.MyCubeSize.Large;
-            double drillDiam = isLarge ? 4.5 : 2.6;
-            double drillRad = drillDiam * 0.5;
             double drillStep = isLarge ? 2.5 : 1.5;
 
             // Effective voxel cut diameter is wider than the drill block, so spacing uses the real cut width.
@@ -868,8 +866,9 @@ namespace IngameScript
             if (Mx.Abs(AvoidSensor.BottomExtend - wantBottom) > 0.15f) AvoidSensor.BottomExtend = wantBottom;
         }
 
-        // Sizes the approach sensor to inset sub-box [boxIndex] (strictly inside the drill footprint) with forward lookahead
-        public void SetSensorApproachBox(int boxIndex, double lookahead)
+        // Sizes the approach sensor to inset sub-box [boxIndex] (strictly inside the drill footprint) with forward lookahead;
+        // rear = true mirrors it to reach lookahead past the hull rear instead (backout).
+        public void SetSensorApproachBox(int boxIndex, double lookahead, bool rear = false)
         {
             if (AvoidSensor == null || AvoidSensor.Cls()) return;
             if (boxIndex < 0 || boxIndex >= ApproachBoxCount) boxIndex = 0;
@@ -881,8 +880,8 @@ namespace IngameScript
             double sX = Mx.Dot(sRel, refMat.Right);
             double sY = Mx.Dot(sRel, refMat.Up);
 
-            float extFwd = (float)FlightMath.Clamp(SensorDrillTipOffset + lookahead, 0.5, 50.0);
-            float extBack = 0.1f;
+            float extFwd = rear ? 0.1f : (float)FlightMath.Clamp(SensorDrillTipOffset + lookahead, 0.5, 50.0);
+            float extBack = rear ? (float)FlightMath.Clamp(_sB + lookahead, 0.5, 50.0) : 0.1f;
             float extRight = (float)FlightMath.Clamp(box.MaxX - sX, 0.1, 50.0);
             float extLeft = (float)FlightMath.Clamp(sX - box.MinX, 0.1, 50.0);
             float extUp = (float)FlightMath.Clamp(box.MaxY - sY, 0.1, 50.0);
