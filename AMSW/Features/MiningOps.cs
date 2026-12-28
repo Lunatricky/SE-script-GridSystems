@@ -90,7 +90,7 @@ namespace IngameScript
 
         // Overburden clearing pulses (SE MyShipDrill harvests every 90 ticks = 1.5s). Clearing mode destroys
         // voxel without collecting, so ore is only seen in the normal-drill checks between pulses.
-        const int PulseCheckTicks = 150; // 2.5s at rock face (>= 1 full harvest cycle + margin)
+        const int PulseCheckTicks = 150; // 2.5s per-drill check window (>= 1 full harvest cycle + margin)
         const int PulseClearTicks = 120; // max 2.0s per pulse; also ends after 0.25 x clear margin of progress
         bool _pulseClearing;
         double _pulseStartDepth;
@@ -99,16 +99,71 @@ namespace IngameScript
         // Depth where this shaft first reached rock (dry cutoff is measured from it, not the job plane).
         bool _hasRockDepth;
         double _rockDepth;
-        int _pulseCheckTicks;
         int _pulseClearTicks;
-        bool _pulseCheckSawStone;
 
         void ResetClearingPulse()
         {
             _pulseClearing = false;
-            _pulseCheckTicks = 0;
             _pulseClearTicks = 0;
-            _pulseCheckSawStone = false;
+            RestartDrillWindow();
+        }
+
+        // Per-drill intake over one check window. Only increases between ticks count, so stone that conveyors,
+        // sorters or ejectors pull out of a drill never reads as intake (or hides a later harvest's increase).
+        readonly double[] _dPrevO = new double[16], _dPrevS = new double[16], _dWinO = new double[16], _dWinS = new double[16];
+        int _dTicks, _dStoneN, _dN;
+        bool _dWinDig, _dAllStone, _dRich;
+        string _exitWhy = "";
+
+        void RestartDrillWindow()
+        {
+            _dTicks = 0;
+            _dWinDig = true;
+            for (int i = 0; i < 16; i++) { _dWinO[i] = 0; _dWinS[i] = 0; }
+        }
+
+        // True at the end of each window. _dAllStone: drills were at the face the whole window, every working drill
+        // pulled in stone and none got ore. _dRich: some drill got >= 5 kg ore at <= MaxStonePct stone (angled vein edge).
+        bool TickDrillWindow()
+        {
+            int n = _inv.DCnt;
+            for (int i = 0; i < n; i++)
+            {
+                double o = _inv.DOre[i], s = _inv.DStone[i];
+                if (o > _dPrevO[i]) _dWinO[i] += o - _dPrevO[i];
+                if (s > _dPrevS[i]) _dWinS[i] += s - _dPrevS[i];
+                _dPrevO[i] = o;
+                _dPrevS[i] = s;
+            }
+            if (!_digActive) _dWinDig = false;
+            if (++_dTicks < PulseCheckTicks) return false;
+            int ok = 0, st = 0;
+            bool ore = false;
+            _dRich = false;
+            for (int i = 0; i < n; i++)
+            {
+                if (!_inv.DOk[i]) continue;
+                ok++;
+                double o = _dWinO[i], s = _dWinS[i];
+                if (o > 0.5)
+                {
+                    ore = true;
+                    if (o >= 5.0 && s * 100.0 <= _cfg.MaxStonePct * (o + s)) _dRich = true;
+                }
+                else if (s > 0.5) st++;
+            }
+            if (_dN != ok || _dStoneN != st) _displayDirty = true;
+            _dN = ok;
+            _dStoneN = st;
+            _dAllStone = _dWinDig && ok > 0 && st == ok && !ore;
+            RestartDrillWindow();
+            return true;
+        }
+
+        void NoteExit(string why)
+        {
+            _exitWhy = why + " @" + _currentDepth.ToString("0.0") + "m";
+            _displayDirty = true;
         }
 
         void ResetIntakeTracking()
@@ -118,6 +173,10 @@ namespace IngameScript
             _lastNonStoneOre = initOre;
             _lastShipStone = initShipStone;
             _lastEjectStone = initEjectStone;
+            for (int i = 0; i < _inv.DCnt; i++) { _dPrevO[i] = _inv.DOre[i]; _dPrevS[i] = _inv.DStone[i]; }
+            _dN = 0;
+            _dStoneN = 0;
+            _dAllStone = false;
             for (int i = 0; i < IntakeBuckets; i++) { _winOre[i] = 0.0; _winStone[i] = 0.0; }
             _winIdx = 0;
             _winBucketTicks = 0;
@@ -265,6 +324,7 @@ namespace IngameScript
             if (_shaftFoundOre) _vein.NoteOreDepth(_lastOreDepth);
             ResetShaftRecovery(d);
             SetShaftNote("Skipping shaft");
+            NoteExit("skip");
             Save();
             SetState(MinerState.BackingOut);
             SendStatus();
@@ -540,6 +600,7 @@ namespace IngameScript
             // Never hop or fly to another shaft while any part of the hull is still inside the shaft: back straight out first.
             if (!docked && HullInsideShaft())
             {
+                NoteExit("new shaft");
                 _isLateralHop = false;
                 _shaftQueued = true;
                 ResetShaftRecovery(_currentDepth);
@@ -1197,6 +1258,7 @@ namespace IngameScript
             _lastNonStoneOre = oreNow;
             _lastShipStone = shipStoneNow;
             _lastEjectStone = ejectStoneNow;
+            bool dEnd = TickDrillWindow();
 
             _winBucketTicks++;
             if (_winBucketTicks >= IntakeBucketTicks)
@@ -1227,7 +1289,8 @@ namespace IngameScript
                 _lastPickupTick = _tick;
 
             bool richOreHit = (gotOre && ((hasRatioSample && !highStone) || (!hasRatioSample && oreDelta >= MinRatioSampleKg)))
-                || (!_shaftFoundOre && hasRatioSample && !highStone && winOre >= MinRatioSampleKg);
+                || (!_shaftFoundOre && hasRatioSample && !highStone && winOre >= MinRatioSampleKg)
+                || (dEnd && _dRich);
 
             if (richOreHit)
             {
@@ -1249,9 +1312,9 @@ namespace IngameScript
                     SendStatus();
                 }
             }
-            else if (gotOre && !_shaftFoundOre && highStone && !_sawFringeOre)
+            else if (gotOre && !_shaftFoundOre && !_sawFringeOre)
             {
-                // Outer-edge fringe ore (> MaxStonePct stone): do not expand VeinPlanner neighbors
+                // Any ore that is not rich (fringe, or too small a sample): track as fringe, do not expand VeinPlanner neighbors
                 _sawFringeOre = true;
                 _fringeStartDepth = _currentDepth;
                 _fringeHighStoneTicks = 0;
@@ -1304,10 +1367,12 @@ namespace IngameScript
                 // instead backs out once it is past the known vein start by a clean margin without rich ore.
                 bool dryPastVeinStart = _vein.HasOreStartDepth
                     && _digActive
+                    && !_anyOre
                     && _currentDepth >= Mx.Max(_vein.MinOreStartDepth, _rockDepth) + Mx.Max(_cfg.StoneOnlyDist, EffectiveClearMargin());
                 if (fringeSkip || dryPastVeinStart || _currentDepth >= searchDepth)
                 {
                     // No rich ore found in this shaft (dry or > MaxStonePct fringe)
+                    NoteExit(fringeSkip ? "fringe" : dryPastVeinStart ? "dry" : "max depth");
                     _flight.SetDrills(_blocks, false);
                     ResetShaftRecovery(_currentDepth);
                     SetState(MinerState.BackingOut);
@@ -1323,6 +1388,7 @@ namespace IngameScript
                 double sanityCap = Mx.Max(150.0, searchDepth + 100.0);
                 if (stoneOnlyExit || sinceOre >= _cfg.DepleteDist || _currentDepth >= sanityCap)
                 {
+                    NoteExit(stoneOnlyExit ? "stone" : sinceOre >= _cfg.DepleteDist ? "no ore" : "cap");
                     _vein.NoteOreDepth(_lastOreDepth);
                     Save();
                     _flight.SetDrills(_blocks, false);
@@ -1349,38 +1415,32 @@ namespace IngameScript
                 }
             }
 
-            // Stone-only clearing pulses (vein start unknown, or past ClearStop): short TerrainClearingMode pulses
-            // alternating with normal-drill ore checks; any ore intake ends clearing for this shaft.
-            if (!_shaftFoundOre && !_anyOre && (!_vein.HasOreStartDepth || _currentDepth >= ClearStop()))
+            // Clearing (TerrainClearingMode destroys voxel without collecting it) only starts after a full normal-drill
+            // window in which every drill pulled in stone and none got ore: on an angled face one drill can be on stone
+            // while another is on ore. Above ClearStop a run lasts up to one clear margin; past it (or vein start unknown)
+            // 2 s or 0.25 x margin. Any ore intake ends clearing for this shaft.
+            if (!_shaftFoundOre && !_anyOre)
             {
                 if (_pulseClearing)
                 {
                     _pulseClearTicks++;
-                    if (_pulseClearTicks >= PulseClearTicks || _currentDepth - _pulseStartDepth >= 0.25 * EffectiveClearMargin())
+                    double prog = _currentDepth - _pulseStartDepth;
+                    if (_vein.HasOreStartDepth && _currentDepth < ClearStop() ? prog >= EffectiveClearMargin()
+                        : (_pulseClearTicks >= PulseClearTicks || prog >= 0.25 * EffectiveClearMargin()))
                     {
-                        _pulseClearing = false;
-                        _pulseClearTicks = 0;
-                        _pulseCheckTicks = 0;
-                        _pulseCheckSawStone = false;
+                        ResetClearingPulse();
                         _displayDirty = true;
                     }
                 }
-                else if (_digActive)
+                else if (dEnd && _dAllStone)
                 {
-                    if (stoneGained || ejectorActive) _pulseCheckSawStone = true;
-                    _pulseCheckTicks++;
-                    if (_pulseCheckTicks >= PulseCheckTicks && _pulseCheckSawStone)
-                    {
-                        _pulseClearing = true;
-                        _pulseStartDepth = _currentDepth;
-                        _pulseClearTicks = 0;
-                        _pulseCheckTicks = 0;
-                        _pulseCheckSawStone = false;
-                        _displayDirty = true;
-                    }
+                    _pulseClearing = true;
+                    _pulseStartDepth = _currentDepth;
+                    _pulseClearTicks = 0;
+                    _displayDirty = true;
                 }
             }
-            else if (_pulseClearing || _pulseCheckTicks > 0)
+            else if (_pulseClearing)
             {
                 ResetClearingPulse();
                 _displayDirty = true;
@@ -1564,7 +1624,7 @@ namespace IngameScript
         // in open tunnels/pockets and brakes smoothly down to ClearSpeed / MineSpeed at rock contact.
         double StepForwardShaftControl()
         {
-            bool canClear = !_shaftFoundOre && !_anyOre && ((_vein.HasOreStartDepth && _currentDepth < ClearStop()) || _pulseClearing);
+            bool canClear = !_shaftFoundOre && !_anyOre && _pulseClearing;
             double digSpeed = canClear ? _cfg.ClearSpeed : _cfg.MineSpeed;
 
             if (!_blocks.SensorOk())

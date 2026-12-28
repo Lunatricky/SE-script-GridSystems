@@ -174,6 +174,10 @@ namespace IngameScript
         }
 
         static readonly List<IMyCubeGrid> _constructGrids = new List<IMyCubeGrid>(8);
+        // Optional trimmed cell box (grid-local metres) used for one grid instead of its Min/Max (worker hull without ladders).
+        public static IMyCubeGrid TrimGrid { get; set; }
+        public static Vector3D TrimMin { get; set; }
+        public static Vector3D TrimMax { get; set; }
         static readonly List<IMyMechanicalConnectionBlock> _mechBuf = new List<IMyMechanicalConnectionBlock>(16);
 
         static bool ContainsGrid(List<IMyCubeGrid> grids, IMyCubeGrid g)
@@ -242,6 +246,7 @@ namespace IngameScript
                 double gs = grid.GridSize;
                 Vector3D gmin = new Vector3D(grid.Min.X - 0.5, grid.Min.Y - 0.5, grid.Min.Z - 0.5) * gs;
                 Vector3D gmax = new Vector3D(grid.Max.X + 0.5, grid.Max.Y + 0.5, grid.Max.Z + 0.5) * gs;
+                if (grid == TrimGrid) { gmin = TrimMin; gmax = TrimMax; }
                 MatrixD toRef = grid.WorldMatrix * inv;
                 for (int c = 0; c < 8; c++)
                 {

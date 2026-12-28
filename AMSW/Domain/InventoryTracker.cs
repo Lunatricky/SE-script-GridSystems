@@ -81,6 +81,11 @@ namespace IngameScript
             max += (double)inv.MaxVolume;
         }
 
+        // Per-drill ore/stone amounts from the last GetOreAndStoneAmounts call (first 16 drills).
+        public readonly double[] DOre = new double[16], DStone = new double[16];
+        public readonly bool[] DOk = new bool[16];
+        public int DCnt;
+
         // Sums non-stone Ore, ship Stone (drills+cargo+dock), and ejector Stone separately
         // so mined stone deltas are captured even when ejectors actively throw out stone.
         public void GetOreAndStoneAmounts(WorkerBlocks blocks, out double nonStoneOre, out double shipStone, out double ejectorStone)
@@ -88,8 +93,16 @@ namespace IngameScript
             nonStoneOre = 0;
             shipStone = 0;
             ejectorStone = 0;
+            DCnt = 0;
             for (int i = 0; i < blocks.Drills.Cnt(); i++)
-                AddOreAndStone(blocks.Drills[i], ref nonStoneOre, ref shipStone, true);
+            {
+                IMyShipDrill d = blocks.Drills[i];
+                double o = 0, s = 0;
+                AddOreAndStone(d, ref o, ref s, true);
+                nonStoneOre += o;
+                shipStone += s;
+                if (DCnt < 16) { DOre[DCnt] = o; DStone[DCnt] = s; DOk[DCnt] = d != null && !d.Cls() && d.IsFunctional; DCnt++; }
+            }
             for (int i = 0; i < blocks.Cargo.Cnt(); i++)
                 AddOreAndStone(blocks.Cargo[i], ref nonStoneOre, ref shipStone, true);
             if (blocks.DockConnector != null)

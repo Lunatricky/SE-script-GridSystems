@@ -28,6 +28,8 @@ namespace IngameScript
                 _sb.Ap("Avoid: ").Ap(_avoid.StatusNote).Ap("\n");
             if (_shaftNote.Length > 0 && (_state >= MinerState.Digging && _state <= MinerState.BackingOut))
                 _sb.Ap("Shaft: ").Ap(_shaftNote).Ap("\n");
+            if (_exitWhy.Length > 0 && _state >= MinerState.TransitToStandoff && _state <= MinerState.BackingOut)
+                _sb.Ap("Last exit: ").Ap(_exitWhy).Ap("\n");
             if (_dockNote.Length > 0 && (_state == MinerState.Undocking || (_state >= MinerState.Returning && _state <= MinerState.FinalDocking)))
                 _sb.Ap("Dock: ").Ap(_dockNote).Ap("\n");
 
@@ -73,7 +75,7 @@ namespace IngameScript
                 double digSpd = _clearingOverburden ? _cfg.ClearSpeed : _cfg.MineSpeed;
                 _sb.Ap("Dig: ").Ap(digSpd.ToString("0.0")).Ap(" m/s ");
                 if (_clearingOverburden)
-                    if (_pulseClearing) _sb.Ap("[CLEAR PULSE]");
+                    if (!_vein.HasOreStartDepth || _currentDepth >= ClearStop()) _sb.Ap("[CLEAR PULSE]");
                     else _sb.Ap("[CLEAR < ").Ap(ClearStop().ToString("0.0")).Ap("m]");
                 else if (_vein.HasOreStartDepth && _vein.HasOreEndDepth)
                     _sb.Ap("[Ore ").Ap(_vein.MinOreStartDepth.ToString("0.0")).Ap("..").Ap(_vein.MaxOreEndDepth.ToString("0.0")).Ap("m]");
@@ -83,6 +85,8 @@ namespace IngameScript
                     _sb.Ap("[MINE Ore:?]");
                 if (_liveStonePct >= 0.0 && !_clearingOverburden)
                     _sb.Ap(" St:").Ap(((int)System.Math.Round(_liveStonePct)).ToString()).Ap("%");
+                if (!_clearingOverburden && !_shaftFoundOre && !_anyOre && _dN > 0)
+                    _sb.Ap(" Dr:").Ap(_dStoneN).Ap("/").Ap(_dN);
                 _sb.Ap("\n");
             }
             else

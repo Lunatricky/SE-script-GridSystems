@@ -279,6 +279,7 @@ namespace IngameScript
             ApplyTagFilter(_allCargo, Cargo, cfg.CargoTag);
 
             ClassifyConnectors(cfg);
+            TrimHull(_rootGrid);
             ComputeDrillSpacing(cfg);
             ComputeBoundsAndSensor(me, cfg);
             if (Controller != null)
@@ -409,7 +410,63 @@ namespace IngameScript
             return b;
         }
 
-        // Full hull size projected onto the controller's Right/Up (side ladders, panels and other attachments count).
+        public IMyGridProgramRuntimeInfo Rt;
+        long _trimId;
+        bool _tCut;
+        Vector3I _trimKMin, _trimKMax;
+        readonly int[] _tLo = new int[3], _tHi = new int[3];
+
+        // Hull box without outer cell layers that hold only ladders: a small-grid ladder's 3x5x5 cell box reaches ~2 m out
+        // from the hull with no collision there, which widened the shaft lattice. The drill axis is not trimmed.
+        void TrimHull(IMyCubeGrid g)
+        {
+            if (g == null) { AmsProtocol.TrimGrid = null; return; }
+            if (AmsProtocol.TrimGrid == g && _trimId == g.EntityId && _trimKMin == g.Min && _trimKMax == g.Max) return;
+            AmsProtocol.TrimGrid = null;
+            _tCut = false;
+            _tLo[0] = g.Min.X; _tLo[1] = g.Min.Y; _tLo[2] = g.Min.Z;
+            _tHi[0] = g.Max.X; _tHi[1] = g.Max.Y; _tHi[2] = g.Max.Z;
+            int skip = 2;
+            if (Controller != null)
+            {
+                Vector3D f = Vector3D.TransformNormal(Controller.Wm().Forward, MatrixD.Transpose(g.Wm()));
+                double ax = Mx.Abs(f.X), ay = Mx.Abs(f.Y), az = Mx.Abs(f.Z);
+                skip = ax > ay ? (ax > az ? 0 : 2) : (ay > az ? 1 : 2);
+            }
+            for (int a = 0; a < 3; a++)
+            {
+                if (a == skip) continue;
+                for (int k = 0; k < 6 && _tLo[a] < _tHi[a] && LadderOnly(g, a, _tLo[a]); k++) _tLo[a]++;
+                for (int k = 0; k < 6 && _tLo[a] < _tHi[a] && LadderOnly(g, a, _tHi[a]); k++) _tHi[a]--;
+            }
+            double gs = g.GridSize;
+            AmsProtocol.TrimMin = new Vector3D(_tLo[0] - 0.5, _tLo[1] - 0.5, _tLo[2] - 0.5) * gs;
+            AmsProtocol.TrimMax = new Vector3D(_tHi[0] + 0.5, _tHi[1] + 0.5, _tHi[2] + 0.5) * gs;
+            AmsProtocol.TrimGrid = g;
+            _trimId = _tCut ? 0 : g.EntityId;
+            _trimKMin = g.Min;
+            _trimKMax = g.Max;
+        }
+
+        // True when the cell layer at coordinate c on axis a holds no block other than ladders.
+        bool LadderOnly(IMyCubeGrid g, int a, int c)
+        {
+            int b = a == 0 ? 1 : 0, d = a == 2 ? 1 : 2;
+            for (int i = _tLo[b]; i <= _tHi[b]; i++)
+            {
+                if (Rt != null && Rt.CurrentInstructionCount > Rt.MaxInstructionCount / 2) { _tCut = true; return false; }
+                for (int j = _tLo[d]; j <= _tHi[d]; j++)
+                {
+                    Vector3I p = a == 0 ? new Vector3I(c, i, j) : a == 1 ? new Vector3I(i, c, j) : new Vector3I(i, j, c);
+                    if (!g.CubeExists(p)) continue;
+                    IMySlimBlock s = g.GetCubeBlock(p);
+                    if (s == null || !s.BlockDefinition.SubtypeName.Contains("Ladder")) return false;
+                }
+            }
+            return true;
+        }
+
+        // Full hull size projected onto the controller's Right/Up (ladder-only layers trimmed, see TrimHull).
         void ComputeHullSize()
         {
             double hullW = 0.0, hullH = 0.0;
@@ -523,9 +580,11 @@ namespace IngameScript
             }
             else
             {
-                // Full-hull spacing: the larger of drill head span and full hull, plus a 0.5 m gap between hulls.
-                double spX = Mx.Max(spanR, HullW) + 0.5;
-                double spY = Mx.Max(spanU, HullH) + 0.5;
+                // Full-hull spacing: the larger of drill head span and full hull, plus half a block between hulls
+                // (0.25 m small grid, 1.25 m large grid).
+                double gap = Controller.CubeGrid.GridSize * 0.5;
+                double spX = Mx.Max(spanR, HullW) + gap;
+                double spY = Mx.Max(spanU, HullH) + gap;
                 // Hex rows are 0.8660254 * SpacingY apart vertically.
                 if (IsHexDrillHead) spY = spY / 0.8660254;
                 AutoSpacingX = FlightMath.Clamp(spX, 2.2, 60.0);

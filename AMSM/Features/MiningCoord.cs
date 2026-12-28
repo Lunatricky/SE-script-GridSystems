@@ -250,7 +250,8 @@ namespace IngameScript
         // Active-miner separation. The shaft grid is sized on the drill head, so two miners whose hulls are
         // wider than their drills must not dig shafts that are too close at the same time.
         // Margin added to both hulls.
-        const double MinerSeparationGap = 0.5;
+        // Half a small-grid block; the worker lattice pitch itself adds half its own block (0.25 m small, 1.25 m large).
+        const double MinerSeparationGap = 0.25;
         readonly List<double> _blkX = new List<double>(16);
         readonly List<double> _blkY = new List<double>(16);
         readonly List<double> _blkL = new List<double>(16);

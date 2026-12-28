@@ -32,6 +32,7 @@ namespace IngameScript
             _cfg.SyncCustomData(Me);
             _tx.DefaultTicks = _cfg.TxTicks;
             LoadStorage();
+            _blocks.Rt = Runtime;
             _blocks.Scan(GridTerminalSystem, Me, _cfg);
 
             _bcastListener = IGC.RegisterBroadcastListener(_cfg.ChannelTag);
