@@ -23,6 +23,7 @@
   <ItemGroup>
     <Compile Include="Program.cs" />
     <Compile Include="Domain\TargetingState.cs" />
+    <Compile Include="Domain\WeaponProfile.cs" />
     <Compile Include="Features\Reload.cs" />
     <Compile Include="Features\Targeting.cs" />
   </ItemGroup>

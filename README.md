@@ -24,7 +24,9 @@ No Flight Systems class was moved into Shared. Shared still holds only the AMS c
 
 ### Combat Systems
 
-Copied from Lunatricky/CombatSystems (master, commit 4b231d6). The old MDK1 project file was replaced with an MDK2 SDK project like AMSM/AMSW. Program.cs now keeps the fields, constructor, and Main. Nested target state is in Domain/TargetingState.cs. Reload and targeting are in Features. The unused field SMOOTHING (0.3) was removed because aiming uses a local constant of 0.5, and that field produced warning CS0414. No Combat Systems class was moved into Shared.
+Copied from Lunatricky/CombatSystems (master, commit 4b231d6). The old MDK1 project file was replaced with an MDK2 SDK project like AMSM/AMSW. Program.cs now keeps the fields, constructor, and Main. Nested target state is in Domain/TargetingState.cs. Reload and targeting are in Features. No Combat Systems class was moved into Shared.
+
+Aiming keeps the `AIM REFERENCE` turret under vanilla control. Other turrets on the same grid are given a scripted intercept through `SetTarget`. The intercept uses each turret's weapon speed, shooter velocity, filtered target acceleration, the detected hit position when the reference turret provides one, and natural gravity for projectile weapons. Rocket turrets use rocket or missile speed and skip gravity compensation. When the reference lock is lost, controlled turrets are returned to vanilla targeting.
 
 ### Missiles, Gimbal Cockpit, Railgun GAU
 
