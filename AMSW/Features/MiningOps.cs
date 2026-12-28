@@ -311,8 +311,13 @@ namespace IngameScript
         // Until the hull length is measured, fall back to 3 x (rear extent + 2 m).
         double BackoutExitDepth()
         {
-            double len = _blocks.HullLength > 0.5 ? _blocks.HullLength : _blocks.HullRearExtent + 2.0;
-            return -3.0 * len;
+            return -3.0 * HullLen();
+        }
+
+        // Measured hull length; until measured, rear extent + 2 m. Also sets the 10-length nose-forward leg threshold.
+        double HullLen()
+        {
+            return _blocks.HullLength > 0.5 ? _blocks.HullLength : _blocks.HullRearExtent + 2.0;
         }
 
         double DrillDepthNow()

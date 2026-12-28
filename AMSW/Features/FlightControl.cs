@@ -97,7 +97,7 @@ namespace IngameScript
             Vector3D desVel = FlightMath.ComputeApproachVelocity(refPos, targetPos, targetVel, maxSpeed, brakeAccel, posGain);
 
             FlightMath.ApplyVelocityControl(b.Thrusters, b.Controller.Wm(), mass, curVel, desVel, grav, b.AxisForce, velGain, maxThrustPct, maxLinearAccel);
-            LastAlignErrRad = FlightMath.ApplyGyroAlignment(b.Gyros, alignRefMatrix, desiredFwd, desiredUp, matchRoll, 2.2, 18.0, out LastFwdErrRad, out LastRollErrRad);
+            LastAlignErrRad = FlightMath.ApplyGyroAlignment(b.Gyros, alignRefMatrix, desiredFwd, desiredUp, matchRoll, 2.2, 18.0, b.Controller.GetShipVelocities().AngularVelocity, out LastFwdErrRad, out LastRollErrRad);
         }
 
         public void FlyVelocity(
@@ -122,7 +122,7 @@ namespace IngameScript
             Vector3D grav = b.Controller.GetNaturalGravity();
 
             FlightMath.ApplyVelocityControl(b.Thrusters, b.Controller.Wm(), mass, curVel, desiredWorldVel, grav, b.AxisForce, velGain, maxThrustPct, maxLinearAccel);
-            LastAlignErrRad = FlightMath.ApplyGyroAlignment(b.Gyros, alignRefMatrix, desiredFwd, desiredUp, matchRoll, 2.2, 15.0, out LastFwdErrRad, out LastRollErrRad);
+            LastAlignErrRad = FlightMath.ApplyGyroAlignment(b.Gyros, alignRefMatrix, desiredFwd, desiredUp, matchRoll, 2.2, 15.0, b.Controller.GetShipVelocities().AngularVelocity, out LastFwdErrRad, out LastRollErrRad);
         }
 
         // Clears all linear thruster overrides while holding shaft orientation via gyros (used when wedged in shaft).
@@ -136,7 +136,7 @@ namespace IngameScript
             SetDrills(b, false);
             FlightMath.ClearThrustOverrides(b.Thrusters);
             if (!b.Controller.DampenersOverride) b.Controller.DampenersOverride = true;
-            LastAlignErrRad = FlightMath.ApplyGyroAlignment(b.Gyros, alignRefMatrix, desiredFwd, desiredUp, true, 2.0, 12.0, out LastFwdErrRad, out LastRollErrRad);
+            LastAlignErrRad = FlightMath.ApplyGyroAlignment(b.Gyros, alignRefMatrix, desiredFwd, desiredUp, true, 2.0, 12.0, b.Controller.GetShipVelocities().AngularVelocity, out LastFwdErrRad, out LastRollErrRad);
         }
 
         public void SetDrills(WorkerBlocks b, bool on, bool terrainClearing = false)

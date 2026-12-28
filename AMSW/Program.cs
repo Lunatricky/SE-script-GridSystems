@@ -67,7 +67,6 @@ namespace IngameScript
             // Digging entered from the shaft mouth starts in the alignment gate; entered from inside the shaft it digs.
             if (next == MinerState.Digging && prev == MinerState.EjectingStone) _aligned = true;
             if (next == MinerState.Returning) _returnTransit = false;
-            if (next == MinerState.Returning) _laneReached = false;
             if (next == MinerState.DockApproach) _shadowPhase = false;
             ApplyStateEntry(next);
         }
@@ -80,6 +79,7 @@ namespace IngameScript
             bool diggingShaft = next == MinerState.Digging && _aligned;
             _avoid.Reset();
             ResetMotherDetour();
+            _noseFwd = false;
             if (!diggingShaft) { _clearingOverburden = false; _digActive = false; _flight.SetDrills(_blocks, false); }
             if (next != MinerState.TransitToStandoff) { _isLateralHop = false; _hopBacking = false; _hopClearTicks = 0; }
             if (next == MinerState.BackingOut)

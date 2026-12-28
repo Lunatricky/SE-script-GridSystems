@@ -310,10 +310,10 @@ namespace IngameScript
             {
                 AddRow(1, 10, "Scan", "");
                 AddRow(1, 11, "Mine", "");
-                AddRow(1, 12, "Recall", "");
+                AddRow(1, 12, "Dock", "");
                 AddRow(1, 13, "Stop", "");
                 AddRow(1, 14, "Hover", "");
-                AddRow(1, 15, "Emergency", "");
+                AddRow(1, 15, "Recall", "");
                 AddRow(1, 16, "Reload blocks", "");
                 AddRow(1, 17, "Reset job/workers", "");
                 AddRow(2, 0, "Depth", _cfg.MaxDepth.ToString("0") + "m");
@@ -468,10 +468,10 @@ namespace IngameScript
             {
                 if (row.Id == 10) HandleCommand("scan");
                 else if (row.Id == 11) HandleCommand("mine");
-                else if (row.Id == 12) HandleCommand("recall");
+                else if (row.Id == 12) HandleCommand("dock");
                 else if (row.Id == 13) HandleCommand("stop");
                 else if (row.Id == 14) HandleCommand("hover");
-                else if (row.Id == 15) HandleCommand("emergency");
+                else if (row.Id == 15) HandleCommand("recall");
                 else if (row.Id == 16) ReloadBlocks();
                 else if (row.Id == 17) ResetJobWorkers();
                 else if (row.Id == 18) BroadcastCatalogGps(-1);
@@ -588,7 +588,7 @@ namespace IngameScript
             else if (id == 22)
             {
                 if (_emergency) ClearEmergency();
-                else HandleCommand("emergency");
+                else HandleCommand("recall");
             }
             else if (id == 23)
             {

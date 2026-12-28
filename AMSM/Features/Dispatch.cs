@@ -27,7 +27,7 @@ namespace IngameScript
             _displayDirty = true;
         }
 
-        // mine, hover and recall end emergency mode (replaces the old 'emergency off' argument).
+        // mine, hover and dock end emergency mode (overflow docks).
         void ClearEmergencyForNewOrder()
         {
             if (_emergency) _emergency = false;
@@ -47,7 +47,7 @@ namespace IngameScript
             {
                 if (JobBlocksNewTarget())
                 {
-                    _lastAction = "Job running. recall or stop first.";
+                    _lastAction = "Job running. dock or stop first.";
                     _displayDirty = true;
                     return;
                 }
@@ -81,7 +81,7 @@ namespace IngameScript
                 return;
             }
 
-            if (cmd == "recall")
+            if (cmd == "dock")
             {
                 ClearEmergencyForNewOrder();
                 int seq = _tx.NextSeq();
@@ -89,7 +89,7 @@ namespace IngameScript
                 _tx.EnqueueBroadcast("RCL", _cfg.ChannelTag, payload, _cfg.TxTicks);
                 CancelJob();
                 Save();
-                _lastAction = "Recall sent to all workers";
+                _lastAction = "Dock sent to all workers";
                 _displayDirty = true;
                 return;
             }
@@ -115,9 +115,9 @@ namespace IngameScript
                 return;
             }
 
-            if (cmd == "emergency")
+            if (cmd == "recall")
             {
-                // Idempotent: always turns emergency mode on, so repeated calls (e.g. Combat Systems) are safe.
+                // Old 'emergency'. Idempotent: always turns emergency (overflow docks) mode on, so repeated calls are safe.
                 TryEmergency();
                 _displayDirty = true;
                 return;

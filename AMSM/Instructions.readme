@@ -3,11 +3,10 @@ Commands (plain PB arguments):
   scan [range]   - LIDAR scan asteroid; shows surface distance
   depth <meters> - Set max bore depth into asteroid
   mine [depth]   - Dispatch stored LIDAR target to a ready docked worker
-  recall         - Recall all active workers to their original connectors
+  dock           - Send all active workers back to their original connectors
   stop           - Halt all active workers in place
   hover [name]   - Send loose, stopped, hangar, and shared-dock workers to their hover spots
-  emergency      - Bring workers home and allow overflow emergency connectors
-  emergency off  - Stop granting emergency connectors
+  recall         - Bring workers home and allow overflow emergency connectors
   status         - Refresh status display
   reload         - Rescan mothership blocks
   reset          - Clear stored target and stale worker entries

@@ -188,21 +188,12 @@ namespace IngameScript
             }
         }
 
-        // Aligns ship so refForward points toward desiredForward and refUp toward desiredUp.
-        // Returns angular error magnitude in radians.
-        public static double ApplyGyroAlignment(
-            List<IMyGyro> gyros,
-            MatrixD refMatrix,
-            Vector3D desiredForward,
-            Vector3D desiredUp,
-            bool matchRoll,
-            double gain,
-            double maxRpm)
-        {
-            double fwdErr, rollErr;
-            return ApplyGyroAlignment(gyros, refMatrix, desiredForward, desiredUp, matchRoll, gain, maxRpm, out fwdErr, out rollErr);
-        }
+        // Gyro damping: GyroLead (s) of measured angular velocity is subtracted from the error (anticipates gyro lag),
+        // and the commanded rate is capped at sqrt(2 * GyroBrake * angle) so turns ease into the target.
+        const double GyroLead = 0.3, GyroBrake = 1.5;
 
+        // Aligns ship so refForward points toward desiredForward and refUp toward desiredUp.
+        // Returns angular error magnitude in radians. angVel = ship world angular velocity (rad/s).
         public static double ApplyGyroAlignment(
             List<IMyGyro> gyros,
             MatrixD refMatrix,
@@ -211,6 +202,7 @@ namespace IngameScript
             bool matchRoll,
             double gain,
             double maxRpm,
+            Vector3D angVel,
             out double fwdErrRad,
             out double rollErrRad)
         {
@@ -247,8 +239,8 @@ namespace IngameScript
             }
             rollErrRad = Math.Abs(rollErr);
 
-            Vector3D desiredAngVel = worldRot * gain;
-            double maxRad = maxRpm * (Math.PI / 30.0);
+            Vector3D desiredAngVel = (worldRot - angVel * GyroLead) * gain;
+            double maxRad = Math.Min(maxRpm * (Math.PI / 30.0), Math.Sqrt(2.0 * GyroBrake * (angFwd + rollErrRad)) + 0.02);
             double mag = desiredAngVel.Length();
             if (mag > maxRad && mag > 1e-6)
                 desiredAngVel *= (maxRad / mag);

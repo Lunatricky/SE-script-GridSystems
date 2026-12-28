@@ -120,7 +120,7 @@ namespace IngameScript
                 _hasHoverFrame = true;
             }
             if (hold == 0 || HoverBusy()) return;
-            // A local stop, recall, dock, or reset just ran. Ignore a hover already in flight.
+            // A local stop, dock or reset just ran. Ignore a hover already in flight.
             if (_tick - _rejectHoverTick < 20) return;
 
             bool connected = _blocks.DockConnector != null

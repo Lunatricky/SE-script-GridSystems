@@ -55,9 +55,8 @@ namespace IngameScript
         const double MotherDetourReach = 3.0;     // distance at which the kept detour waypoint counts as reached
         const double MotherTierMargin = 2.5;      // tight tier is kept until pos and goal are this far outside the outer box
 
-        // Return lane latch: once this return has come within 22 m of the lane point, the lane stays done,
-        // so a detour that carries the worker back out past 22 m cannot send it to the lane again.
-        bool _laneReached;
+        // Nose-forward latch for the current leg (see NoseFwdLeg); cleared on every state/phase entry.
+        bool _noseFwd;
 
         bool CaptureWorkerDockFrame()
         {
@@ -157,8 +156,6 @@ namespace IngameScript
                 hasObb = _hasJobObb;
             }
             // Waiting for a shaft, waiting for a dock, or holding hover: go straight to this worker's own hover slot.
-            // The lane is only used by return transit, so waiting workers never share a lane or fallback point.
-            bool toLane = false;
             Vector3D goal = pos;
             if (_hasHover)
             {
@@ -170,12 +167,20 @@ namespace IngameScript
             Vector3D nav = RouteAroundMother(pos, goal, center, hasObb, f, u, h, out isDetour);
             double spd = ComputeTransitSpeed(pos, center, hasObb, f, u, h);
             Vector3D vel = fresh ? _bcnVel : Mx.Zero;
-            // Nose along the direction of travel while flying to the hover slot; hold current facing once there.
+            // Nose along the travel direction only on a long leg (NoseFwdLeg); otherwise and once there hold current facing.
             Vector3D toNav = nav - pos;
-            Vector3D fwdAim = toNav.Lsq() > 4.0 ? toNav / toNav.Len() : _blocks.Controller.Wm().Forward;
+            Vector3D fwdAim = NoseFwdLeg(Mx.Dist(pos, goal)) && toNav.Lsq() > 4.0 ? toNav / toNav.Len() : _blocks.Controller.Wm().Forward;
             _flight.FlyPointTo(_blocks, pos, nav, vel, spd, _blocks.Controller.Wm(), fwdAim, _blocks.Controller.Wm().Up, false, 0.9, 1.8);
-            string note = toLane ? "Lane back" : (_awaitShaft ? "Waiting for shaft" : "Holding hover");
+            string note = _awaitShaft ? "Waiting for shaft" : "Holding hover";
             if (_dockNote != note) { _dockNote = note; _displayDirty = true; }
+        }
+
+        // Turn nose-forward only when the leg is longer than 10 hull lengths; latched until within 3 m of the goal
+        // or the next state/phase entry, so it never flips at the threshold. The turn runs while translating.
+        bool NoseFwdLeg(double dist)
+        {
+            _noseFwd = dist > 10.0 * HullLen() || (_noseFwd && dist > 3.0);
+            return _noseFwd;
         }
 
         void OnDockBeaconReceived(
@@ -227,17 +232,6 @@ namespace IngameScript
         {
             double dt = FlightMath.Clamp((_tick - _bcnTick) / 60.0, 0.0, 2.5);
             return _bcnMotherCenter + _bcnVel * dt;
-        }
-
-        // Shared by hover hold and return transit: near the asteroid, head out to this worker's own lane point first.
-        // The lane is latched as done once the worker is within 22 m of it (reset when a new return starts).
-        Vector3D ApplyReturnLane(Vector3D pos, Vector3D finalGoal, out bool toLane)
-        {
-            if (_hasLane && Mx.Dist(pos, _lanePos) <= 22.0) _laneReached = true;
-            toLane = _hasLane && !_laneReached && _hasAsteroidPos
-                && Mx.Dist(pos, _asteroidPos) < _cfg.AsteroidClearDist
-                && Mx.Dist(pos, _lanePos) > 22.0;
-            return toLane ? _lanePos : finalGoal;
         }
 
         double HullInflate()
@@ -582,10 +576,10 @@ namespace IngameScript
             Vector3D pos = _blocks.Controller.Pos();
             double safeSpeed = ComputeTransitSpeed(pos, estCenter, _bcnHasObb, _bcnObbF, _bcnObbU, _bcnObbH);
 
-            bool toLane;
-            Vector3D goal = ApplyReturnLane(pos, highApproach, out toLane);
+            // Straight from wherever backout ended to the dock approach point (no lane/above-site waypoint);
+            // only the mother OBB detour and avoidance may bend the line.
             bool isDetour = false;
-            Vector3D navTarget = RouteAroundMother(pos, goal, estCenter, _bcnHasObb, _bcnObbF, _bcnObbU, _bcnObbH, out isDetour);
+            Vector3D navTarget = RouteAroundMother(pos, highApproach, estCenter, _bcnHasObb, _bcnObbF, _bcnObbU, _bcnObbH, out isDetour);
 
             Vector3D toNav = navTarget - pos;
             double navDist = toNav.Len();
@@ -605,18 +599,14 @@ namespace IngameScript
 
             if (TickDockPathHold(true, travelDir, Mx.DMax)) return;
 
-            _dockNote = toLane ? "Lane back" : (isDetour ? "Routing around mother" : (_transitSpeedNote == "OPEN" ? "Open-space recall" : "To high approach"));
+            _dockNote = isDetour ? "Routing around mother" : "To high approach";
 
-            // Return transit always flies nose-forward along the travel direction; the docking orientation
-            // is only taken in DockApproach / FinalDocking.
-            // Near the asteroid, finish turning in place before speeding up so the forward sensor looks along the flight path.
-            if (!IsClearOfAsteroid(pos) && travelDir.Lsq() > 0.5
-                && Mx.Dot(_blocks.Controller.Wm().Forward, travelDir) < 0.94)
-                safeSpeed = Mx.Min(safeSpeed, 1.0);
+            // Nose-forward only on a leg longer than 10 hull lengths (NoseFwdLeg), turning while it keeps moving;
+            // otherwise hold the current facing. The docking orientation is only taken in DockApproach / FinalDocking.
             _flight.FlyPointTo(_blocks, pos, navTarget, _bcnVel, safeSpeed,
-                _blocks.Controller.Wm(), travelDir, _bcnUp, false, 0.85, 1.8);
+                _blocks.Controller.Wm(), NoseFwdLeg(goalDist) ? travelDir : _blocks.Controller.Wm().Forward, _bcnUp, false, 0.85, 1.8);
 
-            if (!toLane && !isDetour && goalDist < 6.0)
+            if (!isDetour && goalDist < 6.0)
             {
                 _dockStableTicks = 0;
                 SetDockApproach(false);

@@ -44,7 +44,7 @@ namespace IngameScript
             string arg = (rawArg ?? "").Trim().ToLowerInvariant();
             if (arg.Length == 0) return;
 
-            if (arg == "stop" || arg == "recall" || arg == "dock" || arg == "reset")
+            if (arg == "stop" || arg == "dock" || arg == "reset")
                 CancelResume();
 
             if (arg == "stop")
@@ -65,15 +65,9 @@ namespace IngameScript
                 return;
             }
 
-            if (arg == "recall")
-            {
-                DoRecall(ShouldBackoutOnRecall());
-                return;
-            }
-
             if (arg == "dock")
             {
-                TriggerRtb(RtbReason.Recalled, ShouldBackoutOnRecall());
+                DoRecall(ShouldBackoutOnRecall());
                 return;
             }
 

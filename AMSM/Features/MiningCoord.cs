@@ -176,12 +176,12 @@ namespace IngameScript
             }
             if (_jobClosing)
             {
-                _lastAction = "Job finishing. recall or stop first.";
+                _lastAction = "Job finishing. dock or stop first.";
                 return;
             }
             if (_plan.Active && !_plan.SameTarget(_lidar.HitPos, _lidar.DigDir))
             {
-                _lastAction = "Job running. recall or stop first.";
+                _lastAction = "Job running. dock or stop first.";
                 return;
             }
             if (setDepth)
@@ -1010,7 +1010,7 @@ namespace IngameScript
             }
         }
 
-        // Same return as recall, plus overflow docks. Mine's handling of an in-progress recall is unchanged.
+        // 'recall': same return as 'dock', plus overflow docks. Mine's handling of an in-progress return is unchanged.
         void TryEmergency()
         {
             _emergency = true;
@@ -1019,7 +1019,7 @@ namespace IngameScript
             string payload = AmsProtocol.EncodeCmd(AmsProtocol.MsgRecall, seq, 0);
             _tx.EnqueueBroadcast("RCL", _cfg.ChannelTag, payload, _cfg.TxTicks);
             Save();
-            _lastAction = "Emergency: workers returning, overflow docks on";
+            _lastAction = "Recall: workers returning, overflow docks on";
         }
 
         void ClearEmergency()
