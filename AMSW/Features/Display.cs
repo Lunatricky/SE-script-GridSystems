@@ -18,6 +18,7 @@ namespace IngameScript
                 _sb.Ap("WARN: Bad custom data (using last good)\n");
 
             _sb.Ap("State: ").Ap(MinerLabels.StateLabel(_state)).Ap(_state == MinerState.Digging && !_aligned ? " (align)" : (!_digActive && _state == MinerState.Digging ? (_rockAheadSlowing ? " (braking)" : " (approach)") : (_clearingOverburden ? " (clearing)" : (_isLateralHop && _state == MinerState.TransitToStandoff ? " (hop)" : (_state == MinerState.Digging && _shaftFoundOre ? " (ore)" : ""))))).Ap("\n");
+            AppendStuck(_sb);
             if (_rtb != RtbReason.None)
                 _sb.Ap("RTB: ").Ap(MinerLabels.RtbLabel(_rtb)).Ap("\n");
             else if (_lastRtb != RtbReason.None && (_state == MinerState.Docked || _state == MinerState.Idle))

@@ -26,6 +26,7 @@ namespace IngameScript
         public IMyShipConnector DockConnector;
         public IMySensorBlock AvoidSensor;
         public IMyBatteryBlock BackupBattery;
+        public IMyRadioAntenna Antenna;
         public long SavedDockConnId;
         public double MinerRadius = 4.0;
         public double SensorNoseOffset = 2.0;
@@ -186,6 +187,7 @@ namespace IngameScript
             DockConnector = null;
             AvoidSensor = null;
             BackupBattery = null;
+            Antenna = null;
 
             gts.GetBlocksOfType<IMyTerminalBlock>(_scanBuf);
 
@@ -209,6 +211,7 @@ namespace IngameScript
                     bool ignored = HasTag(fb.CustomName, cfg.IgnoreTag) || HasTag(fb.CustomData, cfg.IgnoreTag);
                     if (!ignored)
                     {
+                        if (Antenna == null) Antenna = fb as IMyRadioAntenna;
                         IMyShipToolBase tool = fb as IMyShipToolBase;
                         if (tool != null)
                             DockedToolBlocks.Add(tool);

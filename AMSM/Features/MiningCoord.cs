@@ -471,7 +471,7 @@ namespace IngameScript
 
         bool ReadyForLaunch(WorkerEntry w)
         {
-            if (!w.HasHead || w.HeadExcluded || !Seen(w)) return false;
+            if (!w.HasHead || w.HeadExcluded || !Seen(w) || AmsProtocol.IsHelp(w.StateCode, w.RtbCode)) return false;
             if (w.HoverCommanded && !w.WantsDock)
             {
                 int hs = w.StateCode;
@@ -544,7 +544,7 @@ namespace IngameScript
             for (int i = 0; i < _registry.Workers.Cnt(); i++)
             {
                 WorkerEntry w = _registry.Workers[i];
-                if (!Seen(w) || !w.HasHead || w.HeadExcluded || w.HoverCommanded) continue;
+                if (!Seen(w) || !w.HasHead || w.HeadExcluded || w.HoverCommanded || AmsProtocol.IsHelp(w.StateCode, w.RtbCode)) continue;
                 int q, r, idx;
                 bool has = _plan.TryGetOwner(w.WorkerPbId, out q, out r, out idx);
                 if (!has)

@@ -536,6 +536,13 @@ namespace IngameScript
         public const int StDockApproach = 8;
         public const int StFinalDock = 9;
         public const int StStopped = 10;
+        public const int RtbHelp = 7;
+
+        // Worker stopped itself after 10 s stuck and is calling for player help.
+        public static bool IsHelp(int s, int rtb)
+        {
+            return s == StStopped && rtb == RtbHelp;
+        }
 
         // Airborne: undocking through final docking (not idle, docked or stopped).
         public static bool IsAirborneState(int s)
@@ -597,6 +604,7 @@ namespace IngameScript
                 case 4: return "Block Damaged";
                 case 5: return "Recalled";
                 case 6: return "Stuck";
+                case 7: return "HELP Stuck";
                 default: return "RTB";
             }
         }

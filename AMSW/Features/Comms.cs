@@ -222,6 +222,7 @@ namespace IngameScript
                 return;
             }
             if (!AcceptOrder(kind, msg.Source)) return;
+            if (!StuckTakesOrder(kind, p)) return;
 
             if (kind == AmsProtocol.MsgJob && p.Length >= 13)
             {

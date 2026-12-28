@@ -65,6 +65,7 @@ namespace IngameScript
                 _sb.Ap("WARN: MOTHER CARGO FULL\n");
             if (MotherTooClose())
                 _sb.Ap("WARN: MOTHER TOO CLOSE (move mother away from mining area)\n");
+            AppendHelp(_sb);
 
             if (_lidar.HasTarget)
                 _sb.Ap("Surface Dist: ").Ap(_lidar.SurfaceDistance.ToString("0.0")).Ap(" m (").Ap(_lidar.HitLabel).Ap(")\n");
@@ -251,8 +252,39 @@ namespace IngameScript
             {
                 if (any) _sb2.Ap(" | ");
                 _sb2.Ap("MOTHER TOO CLOSE");
+                any = true;
+            }
+            for (int i = 0; i < _registry.Workers.Cnt(); i++)
+            {
+                WorkerEntry w = _registry.Workers[i];
+                if (!AmsProtocol.IsHelp(w.StateCode, w.RtbCode)) continue;
+                if (any) _sb2.Ap(" | ");
+                _sb2.Ap("HELP ").Ap(w.Name).Ap(" STUCK");
+                any = true;
             }
             return _sb2.ToString();
+        }
+
+        bool AnyHelp()
+        {
+            for (int i = 0; i < _registry.Workers.Cnt(); i++)
+                if (AmsProtocol.IsHelp(_registry.Workers[i].StateCode, _registry.Workers[i].RtbCode)) return true;
+            return false;
+        }
+
+        // Stuck workers calling for help, with a GPS to their last reported position.
+        void AppendHelp(StringBuilder sb)
+        {
+            for (int i = 0; i < _registry.Workers.Cnt(); i++)
+            {
+                WorkerEntry w = _registry.Workers[i];
+                if (!AmsProtocol.IsHelp(w.StateCode, w.RtbCode)) continue;
+                sb.Ap("HELP: ").Ap(w.Name).Ap(" STUCK");
+                if (w.HasTelemetry)
+                    sb.Ap(" GPS:").Ap(w.Name.Replace(':', ' ')).Ap(" STUCK:").Ap(AmsProtocol.FmtD(Math.Round(w.Pos.X, 1))).Ap(':')
+                      .Ap(AmsProtocol.FmtD(Math.Round(w.Pos.Y, 1))).Ap(':').Ap(AmsProtocol.FmtD(Math.Round(w.Pos.Z, 1))).Ap(':');
+                sb.Ap("\n  (dock / recall / stop / skip clears)\n");
+            }
         }
 
         string WorkerStateLine(WorkerEntry w)
@@ -373,7 +405,7 @@ namespace IngameScript
             Vector2 area;
             Viewport(surf, out view, out area);
             float pad = Mx.Max(4f, Mx.Min(area.X, area.Y) * 0.02f);
-            bool alert = _warnLevel > 0 || _cfg.BadCustomData || _alert != MotherAlert.None || _blocks.Connectors.Cnt() == 0 || _motherCargoFull || MotherTooClose();
+            bool alert = _warnLevel > 0 || _cfg.BadCustomData || _alert != MotherAlert.None || _blocks.Connectors.Cnt() == 0 || _motherCargoFull || MotherTooClose() || AnyHelp();
             int cards = 2;
             if (_jobPct >= 0) cards++;
             if (alert) cards++;

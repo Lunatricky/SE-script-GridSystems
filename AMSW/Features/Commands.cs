@@ -43,6 +43,7 @@ namespace IngameScript
         {
             string arg = (rawArg ?? "").Trim().ToLowerInvariant();
             if (arg.Length == 0) return;
+            ClearStuckAlarm();
 
             if (arg == "stop" || arg == "dock" || arg == "reset")
                 CancelResume();

@@ -37,6 +37,7 @@
     <Compile Include="Features\DockingOps.cs" />
     <Compile Include="Features\Comms.cs" />
     <Compile Include="Features\Commands.cs" />
+    <Compile Include="Features\StuckAlarm.cs" />
     <Compile Include="Features\Display.cs" />
   </ItemGroup>
   <ItemGroup>

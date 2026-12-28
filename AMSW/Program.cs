@@ -34,6 +34,7 @@ namespace IngameScript
             LoadStorage();
             _blocks.Rt = Runtime;
             _blocks.Scan(GridTerminalSystem, Me, _cfg);
+            RestoreAntenna();
 
             _bcastListener = IGC.RegisterBroadcastListener(_cfg.ChannelTag);
             _bcastListener.SetMessageCallback(_cfg.ChannelTag);
@@ -64,6 +65,7 @@ namespace IngameScript
         {
             if (_state == next) return;
             MinerState prev = _state;
+            if (next != MinerState.Stopped) ClearStuckAlarm();
             _state = next;
             // Digging entered from the shaft mouth starts in the alignment gate; entered from inside the shaft it digs.
             if (next == MinerState.Digging && prev == MinerState.EjectingStone) _aligned = true;
@@ -223,6 +225,10 @@ namespace IngameScript
                             savedMotherUp = Mx.V3(mux, muy, muz);
                     }
                 }
+                else if (line.StartsWith("H|"))
+                {
+                    LoadStuck(line);
+                }
                 else if (line.StartsWith("V|"))
                 {
                     _vein.Clear();
@@ -308,6 +314,7 @@ namespace IngameScript
                   .Ap(AmsProtocol.FmtD(_sresEnd)).Ap('|')
                   .Ap(AmsProtocol.FmtD(_sresSafe)).Ap('\n');
             }
+            SaveStuck(sb);
             Storage = sb.ToString();
         }
 
@@ -327,6 +334,7 @@ namespace IngameScript
                 _tick++;
                 _tx.Tick(IGC);
                 StepStateMachine();
+                TickStuck();
                 UpdateSensorPlayerDetection();
                 TickDockedResume();
                 TickHeartbeats();
@@ -334,6 +342,7 @@ namespace IngameScript
             else if (isU10)
             {
                 _tick += 10;
+                TickStuck();
                 TickDockedResume();
                 TickHeartbeats();
             }

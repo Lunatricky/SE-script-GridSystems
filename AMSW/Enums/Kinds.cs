@@ -23,7 +23,8 @@ namespace IngameScript
         LowFuel = 3,
         Damaged = 4,
         Recalled = 5,
-        Stuck = 6
+        Stuck = 6,
+        Help = 7
     }
 
     static class MinerLabels
