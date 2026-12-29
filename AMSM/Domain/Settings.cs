@@ -165,6 +165,9 @@ namespace IngameScript
             // Reads a double key and keeps the current value unless the read value is inside [lo, hi].
             double IniR(string sec, string key, double cur, double lo, double hi) { var v = _ini.Get(sec, key).ToDouble(cur); return v >= lo && v <= hi ? v : cur; }
 
+            // Tag keys: keep the current tag unless the key is present.
+            string IniT(string sec, string key, string cur) { return _ini.ContainsKey(sec, key) ? IniS(_ini, sec, key) : cur; }
+
             void ReadCommsSection(string sec)
             {
                 var tag = _ini.Get(sec, "ChannelTag").ToString(ChannelTag).Trim();
@@ -195,15 +198,15 @@ namespace IngameScript
 
             void ReadTagsSection(string sec)
             {
-                if (_ini.ContainsKey(sec, "Reference")) ReferenceTag = IniS(_ini, sec, "Reference");
-                if (_ini.ContainsKey(sec, "Camera")) CameraTag = IniS(_ini, sec, "Camera");
-                if (_ini.ContainsKey(sec, "Connector")) ConnectorTag = IniS(_ini, sec, "Connector");
+                ReferenceTag = IniT(sec, "Reference", ReferenceTag);
+                CameraTag = IniT(sec, "Camera", CameraTag);
+                ConnectorTag = IniT(sec, "Connector", ConnectorTag);
                 // A blank Connector tag never means "every connector": fall back to the default job tag.
                 if (ConnectorTag.Length == 0) ConnectorTag = "[AMS Dock]";
-                if (_ini.ContainsKey(sec, "Lcd")) LcdTag = IniS(_ini, sec, "Lcd");
-                if (_ini.ContainsKey(sec, "Sound")) SoundTag = IniS(_ini, sec, "Sound");
-                if (_ini.ContainsKey(sec, "Quota")) QuotaTag = IniS(_ini, sec, "Quota");
-                if (_ini.ContainsKey(sec, "Emergency")) EmergencyTag = IniS(_ini, sec, "Emergency");
+                LcdTag = IniT(sec, "Lcd", LcdTag);
+                SoundTag = IniT(sec, "Sound", SoundTag);
+                QuotaTag = IniT(sec, "Quota", QuotaTag);
+                EmergencyTag = IniT(sec, "Emergency", EmergencyTag);
             }
 
             void ReadDisplaySection()
@@ -233,19 +236,20 @@ namespace IngameScript
 
             void WriteOwned(bool hasSnap, bool migrateLegacy)
             {
-                SetKept(SecComms, "ChannelTag", ChannelTag, hasSnap, migrateLegacy ? LegacySec : null);
-                SetKept(SecComms, "TxTicks", TxTicks.ToString(), hasSnap, migrateLegacy ? LegacySec : null);
-                SetKept(SecComms, "BeaconIntervalTicks", BeaconIntervalTicks.ToString(), hasSnap, migrateLegacy ? LegacySec : null);
+                var leg = migrateLegacy ? LegacySec : null;
+                SetKept(SecComms, "ChannelTag", ChannelTag, hasSnap, leg);
+                SetKept(SecComms, "TxTicks", TxTicks.ToString(), hasSnap, leg);
+                SetKept(SecComms, "BeaconIntervalTicks", BeaconIntervalTicks.ToString(), hasSnap, leg);
 
-                SetKept(SecScan, "ScanRange", FmtD(ScanRange), hasSnap, migrateLegacy ? LegacySec : null);
-                SetKept(SecScan, "MaxChargeDist", FmtD(MaxChargeDist), hasSnap, migrateLegacy ? LegacySec : null);
-                SetKept(SecScan, "MaxDepth", FmtD(MaxDepth), hasSnap, migrateLegacy ? LegacySec : null);
-                SetKept(SecScan, "StandoffDist", FmtD(StandoffDist), hasSnap, migrateLegacy ? LegacySec : null);
+                SetKept(SecScan, "ScanRange", FmtD(ScanRange), hasSnap, leg);
+                SetKept(SecScan, "MaxChargeDist", FmtD(MaxChargeDist), hasSnap, leg);
+                SetKept(SecScan, "MaxDepth", FmtD(MaxDepth), hasSnap, leg);
+                SetKept(SecScan, "StandoffDist", FmtD(StandoffDist), hasSnap, leg);
                 SetKept(SecScan, "GapHorizontal", FmtD(GapHorizontal), hasSnap, null);
                 _ini.SetComment(SecScan, "GapHorizontal", "m added to shaft pitch on next mine: sideways in a row / between rows (+/-)");
                 SetKept(SecScan, "GapVertical", FmtD(GapVertical), hasSnap, null);
 
-                SetKept(SecDock, "MotherClearanceMargin", FmtD(MotherClearanceMargin), hasSnap, migrateLegacy ? LegacySec : null);
+                SetKept(SecDock, "MotherClearanceMargin", FmtD(MotherClearanceMargin), hasSnap, leg);
                 SetKept(SecDock, "HoverDistance", FmtD(HoverDistance), hasSnap, null);
                 SetKept(SecDock, "AutoUnload", AutoUnload ? "true" : "false", hasSnap, null);
 

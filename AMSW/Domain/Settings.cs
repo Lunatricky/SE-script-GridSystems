@@ -220,6 +220,14 @@ namespace IngameScript
             double IniR(string sec, string key, double cur, double lo, double hi) { var v = IniD(_ini, sec, key, cur); return v >= lo && v <= hi ? v : cur; }
             double IniRz(string sec, string key, double cur, double lo, double hi) { var v = IniD(_ini, sec, key, cur); return v == 0.0 || (v >= lo && v <= hi) ? v : cur; }
 
+            // Tag keys: keep the current tag unless the key is present.
+            string IniT(string sec, string key, string cur) { return _ini.ContainsKey(sec, key) ? IniS(_ini, sec, key, "") : cur; }
+
+            // WriteOwned stores its hasSnap / legacy-section arguments here so number keys can use the short SetKeptD.
+            bool _hasSnap;
+            string _leg;
+            void SetKeptD(string sec, string key, double v) { SetKept(sec, key, FmtD(v), _hasSnap, _leg); }
+
             void ReadCommsSection(string sec)
             {
                 var tag = IniS(_ini, sec, "ChannelTag", ChannelTag);
@@ -283,59 +291,60 @@ namespace IngameScript
 
             void ReadTagsSection(string sec)
             {
-                if (_ini.ContainsKey(sec, "Reference")) ReferenceTag = IniS(_ini, sec, "Reference", "");
-                if (_ini.ContainsKey(sec, "Sensor")) SensorTag = IniS(_ini, sec, "Sensor", "");
-                if (_ini.ContainsKey(sec, "DockConnector")) DockConnectorTag = IniS(_ini, sec, "DockConnector", "");
-                if (_ini.ContainsKey(sec, "Ejector")) EjectorTag = IniS(_ini, sec, "Ejector", "");
-                if (_ini.ContainsKey(sec, "Drill")) DrillTag = IniS(_ini, sec, "Drill", "");
-                if (_ini.ContainsKey(sec, "Cargo")) CargoTag = IniS(_ini, sec, "Cargo", "");
-                if (_ini.ContainsKey(sec, "Lcd")) LcdTag = IniS(_ini, sec, "Lcd", "");
-                if (_ini.ContainsKey(sec, "Ignore")) IgnoreTag = IniS(_ini, sec, "Ignore", "");
+                ReferenceTag = IniT(sec, "Reference", ReferenceTag);
+                SensorTag = IniT(sec, "Sensor", SensorTag);
+                DockConnectorTag = IniT(sec, "DockConnector", DockConnectorTag);
+                EjectorTag = IniT(sec, "Ejector", EjectorTag);
+                DrillTag = IniT(sec, "Drill", DrillTag);
+                CargoTag = IniT(sec, "Cargo", CargoTag);
+                LcdTag = IniT(sec, "Lcd", LcdTag);
+                IgnoreTag = IniT(sec, "Ignore", IgnoreTag);
             }
 
             void WriteOwned(bool hasSnap, bool migrateLegacy)
             {
-                var leg = migrateLegacy ? LegacySec : null;
+                _hasSnap = hasSnap;
+                _leg = migrateLegacy ? LegacySec : null;
 
-                SetKept(SecComms, "ChannelTag", ChannelTag, hasSnap, leg);
-                SetKept(SecComms, "TxTicks", TxTicks.ToString(), hasSnap, leg);
+                SetKept(SecComms, "ChannelTag", ChannelTag, hasSnap, _leg);
+                SetKept(SecComms, "TxTicks", TxTicks.ToString(), hasSnap, _leg);
 
-                SetKept(SecTransit, "CruiseSpeed", FmtD(CruiseSpeed), hasSnap, leg);
-                SetKept(SecTransit, "OpenSpaceSpeed", FmtD(OpenSpaceSpeed), hasSnap, leg);
-                SetKept(SecTransit, "AsteroidClearDist", FmtD(AsteroidClearDist), hasSnap, leg);
+                SetKeptD(SecTransit, "CruiseSpeed", CruiseSpeed);
+                SetKeptD(SecTransit, "OpenSpaceSpeed", OpenSpaceSpeed);
+                SetKeptD(SecTransit, "AsteroidClearDist", AsteroidClearDist);
                 _ini.SetComment(SecTransit, "AsteroidClearDist", "Distance from asteroid hit beyond which transit may use OpenSpaceSpeed");
-                SetKept(SecTransit, "InsideObbMaxSpeed", FmtD(InsideObbMaxSpeed), hasSnap, leg);
-                SetKept(SecTransit, "SensorMargin", FmtD(SensorMargin), hasSnap, leg);
-                SetKept(SecTransit, "HullMargin", FmtD(MotherSafetyMargin), hasSnap, leg);
+                SetKeptD(SecTransit, "InsideObbMaxSpeed", InsideObbMaxSpeed);
+                SetKeptD(SecTransit, "SensorMargin", SensorMargin);
+                SetKeptD(SecTransit, "HullMargin", MotherSafetyMargin);
 
-                SetKept(SecMining, "MineSpeed", FmtD(MineSpeed), hasSnap, leg);
-                SetKept(SecMining, "RockApproachSpeed", FmtD(RockApproachSpeed), hasSnap, leg);
-                SetKept(SecMining, "ClearSpeed", FmtD(ClearSpeed), hasSnap, leg);
-                SetKept(SecMining, "ClearMargin", FmtD(ClearMargin), hasSnap, leg);
+                SetKeptD(SecMining, "MineSpeed", MineSpeed);
+                SetKeptD(SecMining, "RockApproachSpeed", RockApproachSpeed);
+                SetKeptD(SecMining, "ClearSpeed", ClearSpeed);
+                SetKeptD(SecMining, "ClearMargin", ClearMargin);
                 _ini.SetComment(SecMining, "ClearMargin", "0 = auto (4m small / 7m large)");
-                SetKept(SecMining, "BackoutSpeed", FmtD(BackoutSpeed), hasSnap, leg);
-                SetKept(SecMining, "ShaftThrustCapPct", FmtD(ShaftThrustCapPct), hasSnap, leg);
-                SetKept(SecMining, "ShaftMaxAccel", FmtD(ShaftMaxAccel), hasSnap, leg);
-                SetKept(SecMining, "DepleteDist", FmtD(DepleteDist), hasSnap, leg);
-                SetKept(SecMining, "StoneOnlyDist", FmtD(StoneOnlyDist), hasSnap, leg);
-                SetKept(SecMining, "MaxStonePct", FmtD(MaxStonePct), hasSnap, leg);
-                SetKept(SecMining, "StuckSec", FmtD(StuckSec), hasSnap, leg);
-                SetKept(SecMining, "HullWidth", FmtD(HullWidthOverride), hasSnap, leg);
+                SetKeptD(SecMining, "BackoutSpeed", BackoutSpeed);
+                SetKeptD(SecMining, "ShaftThrustCapPct", ShaftThrustCapPct);
+                SetKeptD(SecMining, "ShaftMaxAccel", ShaftMaxAccel);
+                SetKeptD(SecMining, "DepleteDist", DepleteDist);
+                SetKeptD(SecMining, "StoneOnlyDist", StoneOnlyDist);
+                SetKeptD(SecMining, "MaxStonePct", MaxStonePct);
+                SetKeptD(SecMining, "StuckSec", StuckSec);
+                SetKeptD(SecMining, "HullWidth", HullWidthOverride);
                 _ini.SetComment(SecMining, "HullWidth", "0 = measured (ladders ignored). Hull width/height in m for shaft spacing");
-                SetKept(SecMining, "HullHeight", FmtD(HullHeightOverride), hasSnap, leg);
-                SetKept(SecMining, "ShaftSpacing", FmtD(ShaftSpacingOverride), hasSnap, leg);
+                SetKeptD(SecMining, "HullHeight", HullHeightOverride);
+                SetKeptD(SecMining, "ShaftSpacing", ShaftSpacingOverride);
                 _ini.SetComment(SecMining, "ShaftSpacing", "0 = auto. Fixed pitch in m for both axes");
 
-                SetKept(SecSafety, "DrillFullPct", FmtD(DrillFullPct), hasSnap, leg);
-                SetKept(SecSafety, "LowBattPct", FmtD(LowBattPct), hasSnap, leg);
-                SetKept(SecSafety, "LowH2Pct", FmtD(LowH2Pct), hasSnap, leg);
-                SetKept(SecSafety, "ResumeCargoPct", FmtD(ResumeCargoPct), hasSnap, leg);
-                SetKept(SecSafety, "ResumeBattPct", FmtD(ResumeBattPct), hasSnap, leg);
-                SetKept(SecSafety, "ResumeH2Pct", FmtD(ResumeH2Pct), hasSnap, leg);
+                SetKeptD(SecSafety, "DrillFullPct", DrillFullPct);
+                SetKeptD(SecSafety, "LowBattPct", LowBattPct);
+                SetKeptD(SecSafety, "LowH2Pct", LowH2Pct);
+                SetKeptD(SecSafety, "ResumeCargoPct", ResumeCargoPct);
+                SetKeptD(SecSafety, "ResumeBattPct", ResumeBattPct);
+                SetKeptD(SecSafety, "ResumeH2Pct", ResumeH2Pct);
 
-                SetKept(SecDock, "HoverClearance", FmtD(HoverClearance), hasSnap, leg);
-                SetKept(SecDock, "ShadowMinClearance", FmtD(ShadowMinClearance), hasSnap, leg);
-                SetKept(SecDock, "ShadowMaxClearance", FmtD(ShadowMaxClearance), hasSnap, leg);
+                SetKeptD(SecDock, "HoverClearance", HoverClearance);
+                SetKeptD(SecDock, "ShadowMinClearance", ShadowMinClearance);
+                SetKeptD(SecDock, "ShadowMaxClearance", ShadowMaxClearance);
 
                 var legTag = migrateLegacy ? LegacyTagSec : null;
                 SetKept(SecTags, "Reference", ReferenceTag, hasSnap, legTag);
