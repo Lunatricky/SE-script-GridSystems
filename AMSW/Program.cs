@@ -320,6 +320,7 @@ namespace IngameScript
 
         public void Main(string argument, UpdateType updateSource)
         {
+            if (_blocks.ContinueTrim(Me, _cfg)) { SendRegistration(); _displayDirty = true; }
             if ((updateSource & (UpdateType.Terminal | UpdateType.Trigger | UpdateType.Script)) != 0 && !Mx.IsE(argument))
                 HandleCommand(argument);
 

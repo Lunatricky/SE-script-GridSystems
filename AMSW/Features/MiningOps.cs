@@ -90,7 +90,9 @@ namespace IngameScript
 
         // Overburden clearing pulses (SE MyShipDrill harvests every 90 ticks = 1.5s). Clearing mode destroys
         // voxel without collecting, so ore is only seen in the normal-drill checks between pulses.
-        const int PulseCheckTicks = 150; // 2.5s per-drill check window (>= 1 full harvest cycle + margin)
+        // Per-drill check window: ends as soon as every working drill has harvested once (drills harvest every 90 ticks, so
+        // usually <= 1.5 s), at the latest after 2.5 s (a drill in open air never harvests).
+        const int PulseCheckTicks = 150;
         const int PulseClearTicks = 120; // max 2.0s per pulse; also ends after 0.25 x clear margin of progress
         bool _pulseClearing;
         double _pulseStartDepth;
@@ -114,6 +116,12 @@ namespace IngameScript
         int _dTicks, _dStoneN, _dN;
         bool _dWinDig, _dAllStone, _dRich;
         string _exitWhy = "";
+        // Latest harvest per drill (gains seen within DrillHarvestMergeTicks of each other count as one harvest).
+        readonly double[] _dLastO = new double[16], _dLastS = new double[16];
+        readonly int[] _dLastT = new int[16];
+        const int DrillHarvestMergeTicks = 5;
+        // A drill that harvested within this many ticks is cutting rock (one 90-tick harvest cycle + margin).
+        const int DrillEngagedTicks = 120;
 
         void RestartDrillWindow()
         {
@@ -130,13 +138,23 @@ namespace IngameScript
             for (int i = 0; i < n; i++)
             {
                 double o = _inv.DOre[i], s = _inv.DStone[i];
-                if (o > _dPrevO[i]) _dWinO[i] += o - _dPrevO[i];
-                if (s > _dPrevS[i]) _dWinS[i] += s - _dPrevS[i];
+                double gO = o > _dPrevO[i] ? o - _dPrevO[i] : 0.0, gS = s > _dPrevS[i] ? s - _dPrevS[i] : 0.0;
                 _dPrevO[i] = o;
                 _dPrevS[i] = s;
+                if (gO + gS <= 0.0) continue;
+                _dWinO[i] += gO;
+                _dWinS[i] += gS;
+                if (_tick - _dLastT[i] > DrillHarvestMergeTicks) { _dLastO[i] = 0; _dLastS[i] = 0; }
+                _dLastO[i] += gO;
+                _dLastS[i] += gS;
+                _dLastT[i] = _tick;
             }
             if (!_digActive) _dWinDig = false;
-            if (++_dTicks < PulseCheckTicks) return false;
+            ++_dTicks;
+            bool all = _dTicks >= DrillHarvestMergeTicks + 1;
+            for (int i = 0; i < n && all; i++)
+                if (_inv.DOk[i] && _dWinO[i] + _dWinS[i] <= 0.5) all = false;
+            if (_dTicks < PulseCheckTicks && !all) return false;
             int ok = 0, st = 0;
             bool ore = false;
             _dRich = false;
@@ -160,6 +178,21 @@ namespace IngameScript
             return true;
         }
 
+        // Post-ore stone exit: every drill that harvested recently got >= MaxStonePct stone in its latest harvest.
+        // Drills with no harvest in DrillEngagedTicks (not at rock) are ignored; at least one must be engaged.
+        bool AllDrillsStone()
+        {
+            int eng = 0;
+            for (int i = 0; i < _inv.DCnt; i++)
+            {
+                if (!_inv.DOk[i] || _tick - _dLastT[i] > DrillEngagedTicks) continue;
+                double o = _dLastO[i], s = _dLastS[i];
+                if (o + s <= 0.5 || s * 100.0 < _cfg.MaxStonePct * (o + s)) return false;
+                eng++;
+            }
+            return eng > 0;
+        }
+
         void NoteExit(string why)
         {
             _exitWhy = why + " @" + _currentDepth.ToString("0.0") + "m";
@@ -173,7 +206,7 @@ namespace IngameScript
             _lastNonStoneOre = initOre;
             _lastShipStone = initShipStone;
             _lastEjectStone = initEjectStone;
-            for (int i = 0; i < _inv.DCnt; i++) { _dPrevO[i] = _inv.DOre[i]; _dPrevS[i] = _inv.DStone[i]; }
+            for (int i = 0; i < _inv.DCnt; i++) { _dPrevO[i] = _inv.DOre[i]; _dPrevS[i] = _inv.DStone[i]; _dLastT[i] = -9999; }
             _dN = 0;
             _dStoneN = 0;
             _dAllStone = false;
@@ -1382,9 +1415,8 @@ namespace IngameScript
             else
             {
                 double sinceOre = _currentDepth - _lastOreDepth;
-                bool stoneOnlyExit = _digActive
-                    && sinceOre >= _cfg.StoneOnlyDist
-                    && _stoneOnlyTicks >= StoneOnlyExitTicks;
+                // Ends the shaft as soon as every drill at the rock reads >= MaxStonePct stone in its latest harvest.
+                bool stoneOnlyExit = _digActive && AllDrillsStone();
                 double sanityCap = Mx.Max(150.0, searchDepth + 100.0);
                 if (stoneOnlyExit || sinceOre >= _cfg.DepleteDist || _currentDepth >= sanityCap)
                 {

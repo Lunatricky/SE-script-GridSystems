@@ -416,6 +416,9 @@ namespace IngameScript
         public IMyGridProgramRuntimeInfo Rt;
         long _trimId;
         bool _tCut;
+        // True while the ladder trim of the hull box is unfinished (see TrimHull / ContinueTrim).
+        public bool TrimPending;
+        int _tSide, _tK, _tSkip = 2;
         Vector3I _trimKMin, _trimKMax;
         readonly int[] _tLo = new int[3], _tHi = new int[3];
 
@@ -423,32 +426,66 @@ namespace IngameScript
         // from the hull with no collision there, which widened the shaft lattice. The drill axis is not trimmed.
         void TrimHull(IMyCubeGrid g)
         {
-            if (g == null) { AmsProtocol.TrimGrid = null; return; }
-            if (AmsProtocol.TrimGrid == g && _trimId == g.EntityId && _trimKMin == g.Min && _trimKMax == g.Max) return;
-            AmsProtocol.TrimGrid = null;
-            _tCut = false;
-            _tLo[0] = g.Min.X; _tLo[1] = g.Min.Y; _tLo[2] = g.Min.Z;
-            _tHi[0] = g.Max.X; _tHi[1] = g.Max.Y; _tHi[2] = g.Max.Z;
-            int skip = 2;
-            if (Controller != null)
+            if (g == null) { AmsProtocol.TrimGrid = null; TrimPending = false; return; }
+            bool same = _trimId == g.EntityId && _trimKMin == g.Min && _trimKMax == g.Max;
+            if (same && !TrimPending) return;
+            if (!same)
             {
-                Vector3D f = Vector3D.TransformNormal(Controller.Wm().Forward, MatrixD.Transpose(g.Wm()));
-                double ax = Mx.Abs(f.X), ay = Mx.Abs(f.Y), az = Mx.Abs(f.Z);
-                skip = ax > ay ? (ax > az ? 0 : 2) : (ay > az ? 1 : 2);
+                // New grid or changed bounds: start over. Until the trim finishes the untrimmed box is used.
+                AmsProtocol.TrimGrid = null;
+                _trimId = g.EntityId;
+                _trimKMin = g.Min;
+                _trimKMax = g.Max;
+                _tLo[0] = g.Min.X; _tLo[1] = g.Min.Y; _tLo[2] = g.Min.Z;
+                _tHi[0] = g.Max.X; _tHi[1] = g.Max.Y; _tHi[2] = g.Max.Z;
+                _tSide = 0;
+                _tK = 0;
+                _tSkip = 2;
+                if (Controller != null)
+                {
+                    Vector3D f = Vector3D.TransformNormal(Controller.Wm().Forward, MatrixD.Transpose(g.Wm()));
+                    double ax = Mx.Abs(f.X), ay = Mx.Abs(f.Y), az = Mx.Abs(f.Z);
+                    _tSkip = ax > ay ? (ax > az ? 0 : 2) : (ay > az ? 1 : 2);
+                }
+                TrimPending = true;
             }
-            for (int a = 0; a < 3; a++)
+            // Resumable: a ladder-only layer scan can cost more than one run's instruction budget, so progress
+            // (side, layers removed) is kept and the next run continues where this one stopped.
+            _tCut = false;
+            while (_tSide < 6)
             {
-                if (a == skip) continue;
-                for (int k = 0; k < 6 && _tLo[a] < _tHi[a] && LadderOnly(g, a, _tLo[a]); k++) _tLo[a]++;
-                for (int k = 0; k < 6 && _tLo[a] < _tHi[a] && LadderOnly(g, a, _tHi[a]); k++) _tHi[a]--;
+                int a = _tSide >> 1;
+                bool hi = (_tSide & 1) != 0;
+                if (a != _tSkip && _tK < 6 && _tLo[a] < _tHi[a])
+                {
+                    if (LadderOnly(g, a, hi ? _tHi[a] : _tLo[a]))
+                    {
+                        if (hi) _tHi[a]--; else _tLo[a]++;
+                        _tK++;
+                        continue;
+                    }
+                    if (_tCut) return;
+                }
+                _tSide++;
+                _tK = 0;
             }
             double gs = g.GridSize;
             AmsProtocol.TrimMin = new Vector3D(_tLo[0] - 0.5, _tLo[1] - 0.5, _tLo[2] - 0.5) * gs;
             AmsProtocol.TrimMax = new Vector3D(_tHi[0] + 0.5, _tHi[1] + 0.5, _tHi[2] + 0.5) * gs;
             AmsProtocol.TrimGrid = g;
-            _trimId = _tCut ? 0 : g.EntityId;
-            _trimKMin = g.Min;
-            _trimKMax = g.Max;
+            TrimPending = false;
+        }
+
+        // Continues an unfinished hull trim (call at the start of a run for a fresh instruction budget).
+        // Returns true once when the trim completes and hull size, spacing and hull reach were recomputed.
+        public bool ContinueTrim(IMyProgrammableBlock me, WorkerSettings cfg)
+        {
+            if (!TrimPending || me == null) return false;
+            TrimHull(_rootGrid);
+            if (TrimPending) return false;
+            ComputeDrillSpacing(cfg);
+            ComputeBoundsAndSensor(me, cfg);
+            return true;
         }
 
         // True when the cell layer at coordinate c on axis a holds no block other than ladders.
@@ -544,8 +581,8 @@ namespace IngameScript
             bool isLarge = Controller.CubeGrid.GridSizeEnum == VRage.Game.MyCubeSize.Large;
             double drillStep = isLarge ? 2.5 : 1.5;
 
-            // Effective voxel cut diameter is wider than the drill block, so spacing uses the real cut width.
-            double cutDiam = isLarge ? 5.4 : 3.3;
+            // Voxel cut diameter = 2 x the game's drill CutOutRadius (SmallBlockDrill 1.3 m, LargeBlockDrill 1.9 m).
+            double cutDiam = isLarge ? 3.8 : 2.6;
             double spanR = (maxR - minR) + cutDiam;
             double spanU = (maxU - minU) + cutDiam;
 
