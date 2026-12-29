@@ -87,7 +87,7 @@ namespace IngameScript
                 double maxLinearAccel = 0.0)
             {
                 if (b.Controller == null || b.Controller.Cls()) return;
-                if (!b.Controller.DampenersOverride) b.Controller.DampenersOverride = true;
+                b.Controller.DampOn();
 
                 var mass = ShipMass(b);
                 var brakeAccel = SafeBrakeAccel(b);
@@ -114,7 +114,7 @@ namespace IngameScript
                 double maxLinearAccel = 0.0)
             {
                 if (b.Controller == null || b.Controller.Cls()) return;
-                if (!b.Controller.DampenersOverride) b.Controller.DampenersOverride = true;
+                b.Controller.DampOn();
 
                 var mass = ShipMass(b);
                 SumThrustAxes(b.Thrusters, b.Controller.Wm(), b.AxisForce);
@@ -136,7 +136,7 @@ namespace IngameScript
                 if (b.Controller == null || b.Controller.Cls()) return;
                 SetDrills(b, false);
                 ClearThrustOverrides(b.Thrusters);
-                if (!b.Controller.DampenersOverride) b.Controller.DampenersOverride = true;
+                b.Controller.DampOn();
                 LastAlignErrRad = ApplyGyroAlignment(b.Gyros, alignRefMatrix, desiredFwd, desiredUp, true, 2.0, 12.0, b.Controller.GetShipVelocities().AngularVelocity, out LastFwdErrRad, out LastRollErrRad);
             }
 

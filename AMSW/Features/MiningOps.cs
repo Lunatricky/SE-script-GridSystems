@@ -227,7 +227,7 @@ namespace IngameScript
         {
             if (_cfg.ClearMargin > 0.1) return _cfg.ClearMargin;
             var isLarge = _blocks.Controller != null && !_blocks.Controller.Cls()
-                && _blocks.Controller.CubeGrid.GridSizeEnum == VRage.Game.MyCubeSize.Large;
+                && _blocks.Controller.IsLg();
             return isLarge ? 7.0 : 4.0;
         }
 
@@ -311,7 +311,7 @@ namespace IngameScript
         void ArmHullClearanceSensor()
         {
             if (!_blocks.SensorOk()) return;
-            var hullMargin = (_blocks.Controller != null && !_blocks.Controller.Cls() && _blocks.Controller.CubeGrid.GridSizeEnum == VRage.Game.MyCubeSize.Large) ? 6.0 : 4.0;
+            var hullMargin = (_blocks.Controller != null && !_blocks.Controller.Cls() && _blocks.Controller.IsLg()) ? 6.0 : 4.0;
             _blocks.SetSensorHullClearanceBox(hullMargin);
             if (!_blocks.AvoidSensor.Enabled) _blocks.AvoidSensor.Enabled = true;
             SwitchSensorMode(3);
@@ -381,7 +381,7 @@ namespace IngameScript
             for (var i = 0; i < buf.Cnt(); i++)
             {
                 var t = buf[i].Type;
-                if (t == MyDetectedEntityType.Asteroid || t == MyDetectedEntityType.Planet)
+                if (IsVox(t))
                     return true;
             }
             return false;
@@ -1754,7 +1754,7 @@ namespace IngameScript
                 for (var i = 0; i < _rockBuf.Cnt(); i++)
                 {
                     var e = _rockBuf[i];
-                    if (e.Type == MyDetectedEntityType.Asteroid || e.Type == MyDetectedEntityType.Planet) _rockSeenTick = _tick;
+                    if (IsVox(e.Type)) _rockSeenTick = _tick;
                     else if (IsPlayerType(e.Type) || (IsGridType(e.Type) && e.EntityId != Me.Gid() && e.EntityId != _motherGridId))
                     {
                         // Gap from the hull rear to the nearest point of its box; own subgrids sit at or ahead of the rear.
@@ -1796,7 +1796,7 @@ namespace IngameScript
                 {
                     var e = _rockBuf[i];
                     if (e.IsEmpty()) continue;
-                    var voxel = e.Type == MyDetectedEntityType.Asteroid || e.Type == MyDetectedEntityType.Planet;
+                    var voxel = IsVox(e.Type);
                     var other = IsPlayerType(e.Type) || (IsGridType(e.Type) && e.EntityId != Me.Gid() && e.EntityId != _motherGridId);
                     if (!voxel && !other) continue;
                     var rel = DetectionPoint(e, rear) - rear;

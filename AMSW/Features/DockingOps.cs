@@ -735,7 +735,7 @@ namespace IngameScript
             for (var i = 0; i < _rockBuf.Cnt(); i++)
             {
                 var e = _rockBuf[i];
-                if (e.Type != MyDetectedEntityType.Asteroid && e.Type != MyDetectedEntityType.Planet) continue;
+                if (!IsVox(e.Type)) continue;
                 if (!e.HitPosition.HasValue) continue;
                 var d = connPos - e.HitPosition.Value;
                 if (d.Lsq() > 0.25) { away = Nrm(d); break; }
@@ -859,7 +859,7 @@ namespace IngameScript
                 var e = _rockBuf[i];
                 if (e.IsEmpty()) continue;
                 string kind;
-                if (e.Type == MyDetectedEntityType.Asteroid || e.Type == MyDetectedEntityType.Planet) kind = TxVoxel;
+                if (IsVox(e.Type)) kind = TxVoxel;
                 else if (IsPlayerType(e.Type)) kind = "player";
                 else if (IsGridType(e.Type)) kind = "grid";
                 else continue;

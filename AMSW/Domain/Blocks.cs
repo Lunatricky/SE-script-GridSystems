@@ -806,7 +806,7 @@ namespace IngameScript
                     return;
                 }
 
-                var isLarge = Controller.CubeGrid.GridSizeEnum == VRage.Game.MyCubeSize.Large;
+                var isLarge = Controller.IsLg();
                 var drillStep = isLarge ? 2.5 : 1.5;
 
                 // Voxel cut diameter = 2 x the game's drill CutOutRadius (SmallBlockDrill 1.3 m, LargeBlockDrill 1.9 m).
@@ -958,6 +958,25 @@ namespace IngameScript
                 return extDown;
             }
 
+            // Maps the ship-frame extents onto the sensor's faces, then writes each face whose change is over tol
+            // (all six wanted values first, then Front, Back, Right, Left, Top, Bottom - same order as before).
+            void ApplySensorBox(MatrixD sm, MatrixD refMat, float extFwd, float extBack, float extLeft, float extRight, float extUp, float extDown, float tol)
+            {
+                var wantFront = MapFaceExtent(sm.Forward, refMat, extFwd, extBack, extLeft, extRight, extUp, extDown);
+                var wantBack = MapFaceExtent(sm.Backward, refMat, extFwd, extBack, extLeft, extRight, extUp, extDown);
+                var wantLeft = MapFaceExtent(sm.Left, refMat, extFwd, extBack, extLeft, extRight, extUp, extDown);
+                var wantRight = MapFaceExtent(sm.Right, refMat, extFwd, extBack, extLeft, extRight, extUp, extDown);
+                var wantTop = MapFaceExtent(sm.Up, refMat, extFwd, extBack, extLeft, extRight, extUp, extDown);
+                var wantBottom = MapFaceExtent(sm.Down, refMat, extFwd, extBack, extLeft, extRight, extUp, extDown);
+
+                if (Abs(AvoidSensor.FrontExtend - wantFront) > tol) AvoidSensor.FrontExtend = wantFront;
+                if (Abs(AvoidSensor.BackExtend - wantBack) > tol) AvoidSensor.BackExtend = wantBack;
+                if (Abs(AvoidSensor.RightExtend - wantRight) > tol) AvoidSensor.RightExtend = wantRight;
+                if (Abs(AvoidSensor.LeftExtend - wantLeft) > tol) AvoidSensor.LeftExtend = wantLeft;
+                if (Abs(AvoidSensor.TopExtend - wantTop) > tol) AvoidSensor.TopExtend = wantTop;
+                if (Abs(AvoidSensor.BottomExtend - wantBottom) > tol) AvoidSensor.BottomExtend = wantBottom;
+            }
+
             public float GetSensorForwardExtend()
             {
                 if (AvoidSensor == null || AvoidSensor.Cls()) return 50.0f;
@@ -1063,7 +1082,7 @@ namespace IngameScript
 
                 SensorNoseOffset = distFwd;
                 var drillTipFwd = DMin;
-                var drillHalfLen = (me.CubeGrid.GridSizeEnum == VRage.Game.MyCubeSize.Large) ? 2.5 : 1.5;
+                var drillHalfLen = (me.IsLg()) ? 2.5 : 1.5;
                 for (var i = 0; i < Drills.Cnt(); i++)
                 {
                     var d = Drills[i];
@@ -1099,19 +1118,7 @@ namespace IngameScript
                 var extDown = (float)Clamp(_sD + margin, 1.0, 50.0);
 
                 // Map ship-frame extents onto the sensor block's local faces (supports any sensor orientation)
-                var wantFront = MapFaceExtent(sm.Forward, refMat, extFwd, extBack, extLeft, extRight, extUp, extDown);
-                var wantBack = MapFaceExtent(sm.Backward, refMat, extFwd, extBack, extLeft, extRight, extUp, extDown);
-                var wantLeft = MapFaceExtent(sm.Left, refMat, extFwd, extBack, extLeft, extRight, extUp, extDown);
-                var wantRight = MapFaceExtent(sm.Right, refMat, extFwd, extBack, extLeft, extRight, extUp, extDown);
-                var wantTop = MapFaceExtent(sm.Up, refMat, extFwd, extBack, extLeft, extRight, extUp, extDown);
-                var wantBottom = MapFaceExtent(sm.Down, refMat, extFwd, extBack, extLeft, extRight, extUp, extDown);
-
-                if (Abs(AvoidSensor.FrontExtend - wantFront) > 0.25f) AvoidSensor.FrontExtend = wantFront;
-                if (Abs(AvoidSensor.BackExtend - wantBack) > 0.25f) AvoidSensor.BackExtend = wantBack;
-                if (Abs(AvoidSensor.RightExtend - wantRight) > 0.25f) AvoidSensor.RightExtend = wantRight;
-                if (Abs(AvoidSensor.LeftExtend - wantLeft) > 0.25f) AvoidSensor.LeftExtend = wantLeft;
-                if (Abs(AvoidSensor.TopExtend - wantTop) > 0.25f) AvoidSensor.TopExtend = wantTop;
-                if (Abs(AvoidSensor.BottomExtend - wantBottom) > 0.25f) AvoidSensor.BottomExtend = wantBottom;
+                ApplySensorBox(sm, refMat, extFwd, extBack, extLeft, extRight, extUp, extDown, 0.25f);
             }
 
             Vector3D _tDir;
@@ -1191,19 +1198,7 @@ namespace IngameScript
                 var extUp = (float)Clamp(_sU + margin, 1.0, 50.0);
                 var extDown = (float)Clamp(_sD + margin, 1.0, 50.0);
 
-                var wantFront = MapFaceExtent(sm.Forward, refMat, extFwd, extBack, extLeft, extRight, extUp, extDown);
-                var wantBack = MapFaceExtent(sm.Backward, refMat, extFwd, extBack, extLeft, extRight, extUp, extDown);
-                var wantLeft = MapFaceExtent(sm.Left, refMat, extFwd, extBack, extLeft, extRight, extUp, extDown);
-                var wantRight = MapFaceExtent(sm.Right, refMat, extFwd, extBack, extLeft, extRight, extUp, extDown);
-                var wantTop = MapFaceExtent(sm.Up, refMat, extFwd, extBack, extLeft, extRight, extUp, extDown);
-                var wantBottom = MapFaceExtent(sm.Down, refMat, extFwd, extBack, extLeft, extRight, extUp, extDown);
-
-                if (Abs(AvoidSensor.FrontExtend - wantFront) > 0.15f) AvoidSensor.FrontExtend = wantFront;
-                if (Abs(AvoidSensor.BackExtend - wantBack) > 0.15f) AvoidSensor.BackExtend = wantBack;
-                if (Abs(AvoidSensor.RightExtend - wantRight) > 0.15f) AvoidSensor.RightExtend = wantRight;
-                if (Abs(AvoidSensor.LeftExtend - wantLeft) > 0.15f) AvoidSensor.LeftExtend = wantLeft;
-                if (Abs(AvoidSensor.TopExtend - wantTop) > 0.15f) AvoidSensor.TopExtend = wantTop;
-                if (Abs(AvoidSensor.BottomExtend - wantBottom) > 0.15f) AvoidSensor.BottomExtend = wantBottom;
+                ApplySensorBox(sm, refMat, extFwd, extBack, extLeft, extRight, extUp, extDown, 0.15f);
             }
 
             // Sizes the approach sensor to inset sub-box [boxIndex] (strictly inside the drill footprint) with forward lookahead;
@@ -1227,19 +1222,7 @@ namespace IngameScript
                 var extUp = (float)Clamp(box.MaxY - sY, 0.1, 50.0);
                 var extDown = (float)Clamp(sY - box.MinY, 0.1, 50.0);
 
-                var wantFront = MapFaceExtent(sm.Forward, refMat, extFwd, extBack, extLeft, extRight, extUp, extDown);
-                var wantBack = MapFaceExtent(sm.Backward, refMat, extFwd, extBack, extLeft, extRight, extUp, extDown);
-                var wantLeft = MapFaceExtent(sm.Left, refMat, extFwd, extBack, extLeft, extRight, extUp, extDown);
-                var wantRight = MapFaceExtent(sm.Right, refMat, extFwd, extBack, extLeft, extRight, extUp, extDown);
-                var wantTop = MapFaceExtent(sm.Up, refMat, extFwd, extBack, extLeft, extRight, extUp, extDown);
-                var wantBottom = MapFaceExtent(sm.Down, refMat, extFwd, extBack, extLeft, extRight, extUp, extDown);
-
-                if (Abs(AvoidSensor.FrontExtend - wantFront) > 0.1f) AvoidSensor.FrontExtend = wantFront;
-                if (Abs(AvoidSensor.BackExtend - wantBack) > 0.1f) AvoidSensor.BackExtend = wantBack;
-                if (Abs(AvoidSensor.RightExtend - wantRight) > 0.1f) AvoidSensor.RightExtend = wantRight;
-                if (Abs(AvoidSensor.LeftExtend - wantLeft) > 0.1f) AvoidSensor.LeftExtend = wantLeft;
-                if (Abs(AvoidSensor.TopExtend - wantTop) > 0.1f) AvoidSensor.TopExtend = wantTop;
-                if (Abs(AvoidSensor.BottomExtend - wantBottom) > 0.1f) AvoidSensor.BottomExtend = wantBottom;
+                ApplySensorBox(sm, refMat, extFwd, extBack, extLeft, extRight, extUp, extDown, 0.1f);
             }
 
             readonly double[] _dmgAxis = new double[6];

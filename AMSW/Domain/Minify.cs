@@ -31,6 +31,8 @@ namespace IngameScript
         public static bool Fn(this IMyCubeBlock b) { return b.IsFunctional; }
         public static string F1(this double v) { return v.ToString("0.0"); }
         public static string F0(this double v) { return v.ToString("0"); }
+        public static bool IsLg(this IMyCubeBlock b) { return b.CubeGrid.GridSizeEnum == VRage.Game.MyCubeSize.Large; }
+        public static void DampOn(this IMyShipController c) { if (!c.DampenersOverride) c.DampenersOverride = true; }
     }
 
     // Plain static wrappers live on Program, so Program and its nested classes call them without a class prefix.
@@ -63,6 +65,7 @@ namespace IngameScript
         public static Vector3D Tf(Vector3D v, MatrixD m) { return Vector3D.Transform(v, m); }
         public static readonly Vector3D VUp = Vector3D.Up;
         IMyCubeGrid MeGrid => Me.CubeGrid;
+        static bool IsVox(MyDetectedEntityType t) { return t == MyDetectedEntityType.Asteroid || t == MyDetectedEntityType.Planet; }
         // Repeated string literals (MDK cannot shorten strings; a const name is 1-2 characters).
         const string TxNeedSensor = "Need Sensor";
         const string TxPathBlocked = "Path blocked (";
