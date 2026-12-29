@@ -50,7 +50,7 @@ namespace IngameScript
                 var aBrake = ForwardBrakeAccel(b);
                 double fwdExtend = b.GetSensorForwardExtend();
                 var usableRange = Max(10.0, fwdExtend - b.SensorNoseOffset - 4.0);
-                var vSafe = Math.Sqrt(2.0 * aBrake * 0.65 * usableRange);
+                var vSafe = Sqrt(2.0 * aBrake * 0.65 * usableRange);
                 var minCap = Min(8.0, cfg.CruiseSpeed);
                 LastTransitSpeedCap = Clamp(vSafe, minCap, cfg.CruiseSpeed);
                 return LastTransitSpeedCap;
@@ -94,7 +94,7 @@ namespace IngameScript
                 if (maxThrustPct < 0.99) brakeAccel *= Clamp(maxThrustPct, 0.1, 1.0);
                 if (maxLinearAccel > 0.1 && brakeAccel > maxLinearAccel) brakeAccel = maxLinearAccel;
 
-                var curVel = b.Controller.GetShipVelocities().LinearVelocity;
+                var curVel = b.Controller.Lv();
                 var grav = b.Controller.GetNaturalGravity();
                 var desVel = ComputeApproachVelocity(refPos, targetPos, targetVel, maxSpeed, brakeAccel, posGain);
 
@@ -120,7 +120,7 @@ namespace IngameScript
                 var mass = m.PhysicalMass > 1.0 ? m.PhysicalMass : (m.TotalMass > 1.0 ? m.TotalMass : 1000.0);
                 SumThrustAxes(b.Thrusters, b.Controller.Wm(), b.AxisForce);
 
-                var curVel = b.Controller.GetShipVelocities().LinearVelocity;
+                var curVel = b.Controller.Lv();
                 var grav = b.Controller.GetNaturalGravity();
 
                 ApplyVelocityControl(b.Thrusters, b.Controller.Wm(), mass, curVel, desiredWorldVel, grav, b.AxisForce, velGain, maxThrustPct, maxLinearAccel);
@@ -209,7 +209,7 @@ namespace IngameScript
                 for (var i = 0; i < b.AllGasTanks.Cnt(); i++)
                 {
                     var tank = b.AllGasTanks[i];
-                    if (tank != null && !tank.Cls() && tank.IsFunctional && !tank.Stockpile)
+                    if (tank != null && !tank.Cls() && tank.Fn() && !tank.Stockpile)
                         tank.Stockpile = true;
                 }
             }
@@ -233,7 +233,7 @@ namespace IngameScript
                 for (var i = 0; i < b.AllGasTanks.Cnt(); i++)
                 {
                     var tank = b.AllGasTanks[i];
-                    if (tank != null && !tank.Cls() && tank.IsFunctional && tank.Stockpile)
+                    if (tank != null && !tank.Cls() && tank.Fn() && tank.Stockpile)
                         tank.Stockpile = false;
                 }
 

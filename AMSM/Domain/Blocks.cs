@@ -320,7 +320,7 @@ namespace IngameScript
                 {
                     var c = list[i];
                     if (c == null || c.Cls() || c.NotConn()) continue;
-                    if (c.OtherConnector != null && c.OtherConnector.CubeGrid.EntityId == otherGridId)
+                    if (c.OtherConnector != null && c.OtherConnector.Gid() == otherGridId)
                         return c;
                 }
                 return null;

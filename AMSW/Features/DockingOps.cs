@@ -160,7 +160,7 @@ namespace IngameScript
             if (_hasHover)
             {
                 var gf = f.Lsq() > 0.25 ? f : Vector3D.Forward;
-                var gu = u.Lsq() > 0.25 ? u : Vector3D.Up;
+                var gu = u.Lsq() > 0.25 ? u : VUp;
                 goal = FromGridLocal(center, gf, gu, _hovR, _hovU, _hovB);
             }
             bool isDetour;
@@ -207,7 +207,7 @@ namespace IngameScript
 
             _bcnPos = pos;
             _bcnFwd = fwd.Lsq() > 0.01 ? Nrm(fwd) : Vector3D.Forward;
-            _bcnUp = up.Lsq() > 0.01 ? Nrm(up) : Vector3D.Up;
+            _bcnUp = up.Lsq() > 0.01 ? Nrm(up) : VUp;
             _bcnVel = vel;
             _bcnAngSpeed = angSpeed;
             _bcnReady = ready;
@@ -332,7 +332,7 @@ namespace IngameScript
             }
 
             var wPos = _blocks.Controller.Pos();
-            var wVel = _blocks.Controller.GetShipVelocities().LinearVelocity;
+            var wVel = _blocks.Controller.Lv();
             var mCenter = EstimateMotherCenter();
             var mVel = _bcnVel;
 
@@ -382,7 +382,7 @@ namespace IngameScript
                 return false;
             }
 
-            var vDir = relVel / Math.Sqrt(relSpdSq);
+            var vDir = relVel / Sqrt(relSpdSq);
             var dodgeDir = PickPerpDodgeDir(relPos, vDir);
             if (_motherDodgeActive && Dot(dodgeDir, _motherDodgeDir) < -0.25)
                 dodgeDir = _motherDodgeDir; // keep consistent side while actively clearing
@@ -417,13 +417,13 @@ namespace IngameScript
                     var h = (k == 0) ? _bcnObbH.X : (k == 1 ? _bcnObbH.Y : _bcnObbH.Z);
                     var p = ax - vDir * Dot(ax, vDir);
                     if (p.Lsq() < 0.04) continue;
-                    var sc = h / Math.Sqrt(p.Lsq());
+                    var sc = h / Sqrt(p.Lsq());
                     if (sc < bestScore) { bestScore = sc; bestAxis = Nrm(p); }
                 }
                 return bestAxis;
             }
 
-            var fb = Crs(vDir, Vector3D.Up);
+            var fb = Crs(vDir, VUp);
             if (fb.Lsq() < 0.04) fb = Crs(vDir, Vector3D.Right);
             return Nrm(fb);
         }
@@ -588,7 +588,7 @@ namespace IngameScript
             var travelDir = navDist > 0.5 ? (toNav / navDist) : -_bcnFwd;
 
             if (_avoid.TickAvoid(_blocks, _flight, _blocks.Controller.Pos(), travelDir, safeSpeed,
-                Me.CubeGrid.EntityId, _motherGridId,
+                Me.Gid(), _motherGridId,
                 estCenter, _bcnHasMotherBounds ? _bcnMotherRadius : 0.0,
                 Zero, false))
             {
@@ -660,7 +660,7 @@ namespace IngameScript
                 var travelDir = toNav.Lsq() > 0.25 ? Nrm(toNav) : _blocks.Controller.Wm().Forward;
                 var safeSpd = _flight.ComputeSafeTransitSpeed(_blocks, _cfg);
                 if (_avoid.TickAvoid(_blocks, _flight, _blocks.Controller.Pos(), travelDir, safeSpd,
-                    Me.CubeGrid.EntityId, _motherGridId,
+                    Me.Gid(), _motherGridId,
                     estCenter, _bcnHasMotherBounds ? _bcnMotherRadius : 0.0,
                     Zero, false))
                 {
@@ -709,7 +709,7 @@ namespace IngameScript
             }
 
             var distErr = Dist(connPos, goalPoint);
-            var relVel = (_blocks.Controller.GetShipVelocities().LinearVelocity - _bcnVel).Len();
+            var relVel = (_blocks.Controller.Lv() - _bcnVel).Len();
 
             if (distErr < 2.2 && _flight.LastAlignErrRad < 0.08 && relVel < 1.2)
             {
@@ -865,7 +865,7 @@ namespace IngameScript
                 else continue;
                 if (kind == "grid")
                 {
-                    if (e.EntityId == Me.CubeGrid.EntityId) continue;
+                    if (e.EntityId == Me.Gid()) continue;
                     if (_motherGridId != 0 && e.EntityId == _motherGridId) continue;
                 }
                 var pt = DetectionPoint(e, pos);

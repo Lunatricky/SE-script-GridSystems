@@ -36,21 +36,21 @@ namespace IngameScript
         public static bool TryParseDouble(string s, out double v)
         {
             v = 0;
-            if (string.IsNullOrEmpty(s)) return false;
+            if (IsE(s)) return false;
             return double.TryParse(s, out v);
         }
 
         public static bool TryParseLong(string s, out long v)
         {
             v = 0;
-            if (string.IsNullOrEmpty(s)) return false;
+            if (IsE(s)) return false;
             return long.TryParse(s, out v);
         }
 
         public static bool TryParseInt(string s, out int v)
         {
             v = 0;
-            if (string.IsNullOrEmpty(s)) return false;
+            if (IsE(s)) return false;
             return int.TryParse(s, out v);
         }
 
@@ -92,27 +92,27 @@ namespace IngameScript
 
         public static bool TryVec(string[] p, int i, out Vector3D v)
         {
-            v = Vector3D.Zero;
+            v = Zero;
             double x, y, z;
             if (p == null || p.Length < i + 3) return false;
             if (!TryParseDouble(p[i], out x)) return false;
             if (!TryParseDouble(p[i + 1], out y)) return false;
             if (!TryParseDouble(p[i + 2], out z)) return false;
-            v = new Vector3D(x, y, z);
+            v = V3(x, y, z);
             return true;
         }
 
         // Shared so a grid-local hover offset round-trips through the OBB forward/up pair.
         public static void GridAxes(Vector3D gridF, Vector3D gridU, out Vector3D right, out Vector3D up, out Vector3D back)
         {
-            var f = gridF.LengthSquared() > 0.25 ? Vector3D.Normalize(gridF) : Vector3D.Forward;
-            var u0 = gridU.LengthSquared() > 0.25 ? Vector3D.Normalize(gridU) : Vector3D.Up;
-            var r = Vector3D.Cross(f, u0);
-            if (r.LengthSquared() < 1e-6) r = Vector3D.Cross(f, Vector3D.Up);
+            var f = gridF.Lsq() > 0.25 ? Nrm(gridF) : Vector3D.Forward;
+            var u0 = gridU.Lsq() > 0.25 ? Nrm(gridU) : VUp;
+            var r = Crs(f, u0);
+            if (r.Lsq() < 1e-6) r = Crs(f, VUp);
             r.Normalize();
-            var u = Vector3D.Cross(r, f);
-            if (Vector3D.Dot(u, u0) < 0) u = -u;
-            if (u.LengthSquared() < 1e-6) u = u0;
+            var u = Crs(r, f);
+            if (Dot(u, u0) < 0) u = -u;
+            if (u.Lsq() < 1e-6) u = u0;
             else u.Normalize();
             right = r;
             up = u;
@@ -130,34 +130,34 @@ namespace IngameScript
         {
             Vector3D right, up, back;
             GridAxes(gridF, gridU, out right, out up, out back);
-            x = Vector3D.Dot(worldDelta, right);
-            y = Vector3D.Dot(worldDelta, up);
-            z = Vector3D.Dot(worldDelta, back);
+            x = Dot(worldDelta, right);
+            y = Dot(worldDelta, up);
+            z = Dot(worldDelta, back);
         }
 
         // Dig-aligned when digDir is set; otherwise the mother's controller axes.
         public static void BuildPlanFrame(Vector3D digDir, Vector3D upHint, Vector3D fallbackFwd, Vector3D fallbackUp, out Vector3D fwd, out Vector3D up, out Vector3D right)
         {
             var f = digDir;
-            if (f.LengthSquared() < 0.25) f = fallbackFwd;
-            if (f.LengthSquared() < 0.25) f = Vector3D.Forward;
+            if (f.Lsq() < 0.25) f = fallbackFwd;
+            if (f.Lsq() < 0.25) f = Vector3D.Forward;
             f.Normalize();
-            var hint = upHint.LengthSquared() > 0.01 ? upHint : fallbackUp;
-            if (hint.LengthSquared() < 0.01) hint = Vector3D.Up;
-            var proj = hint - f * Vector3D.Dot(hint, f);
-            if (proj.LengthSquared() < 1e-4)
+            var hint = upHint.Lsq() > 0.01 ? upHint : fallbackUp;
+            if (hint.Lsq() < 0.01) hint = VUp;
+            var proj = hint - f * Dot(hint, f);
+            if (proj.Lsq() < 1e-4)
             {
-                var alt = Math.Abs(Vector3D.Dot(f, Vector3D.Up)) < 0.9 ? Vector3D.Up : Vector3D.Right;
-                proj = alt - f * Vector3D.Dot(alt, f);
+                var alt = Abs(Dot(f, VUp)) < 0.9 ? VUp : Vector3D.Right;
+                proj = alt - f * Dot(alt, f);
             }
-            up = Vector3D.Normalize(proj);
-            right = Vector3D.Normalize(Vector3D.Cross(f, up));
+            up = Nrm(proj);
+            right = Nrm(Crs(f, up));
             fwd = f;
         }
 
         public static string SanitizeName(string s)
         {
-            if (string.IsNullOrEmpty(s)) return "Miner";
+            if (IsE(s)) return "Miner";
             var r = s.Replace('|', ' ').Replace('\n', ' ').Replace('\r', ' ').Trim();
             return r.Length > 24 ? r.Substring(0, 24) : (r.Length == 0 ? "Miner" : r);
         }
@@ -168,12 +168,12 @@ namespace IngameScript
             var min = grid.Min;
             var max = grid.Max;
             double gs = grid.GridSize;
-            var localMin = new Vector3D(min.X - 0.5, min.Y - 0.5, min.Z - 0.5) * gs;
-            var localMax = new Vector3D(max.X + 0.5, max.Y + 0.5, max.Z + 0.5) * gs;
+            var localMin = V3(min.X - 0.5, min.Y - 0.5, min.Z - 0.5) * gs;
+            var localMax = V3(max.X + 0.5, max.Y + 0.5, max.Z + 0.5) * gs;
             var localCenter = (localMin + localMax) * 0.5;
             halfExtents = (localMax - localMin) * 0.5;
-            worldCenter = Vector3D.Transform(localCenter, grid.WorldMatrix);
-            radius = halfExtents.Length();
+            worldCenter = Tf(localCenter, grid.WorldMatrix);
+            radius = halfExtents.Len();
         }
 
         static readonly List<IMyCubeGrid> _constructGrids = new List<IMyCubeGrid>(8);
@@ -240,21 +240,21 @@ namespace IngameScript
             CollectConstructGrids(gts, root, _constructGrids);
             var rm = refGrid.WorldMatrix;
             var inv = MatrixD.Invert(rm);
-            var mn = new Vector3D(double.MaxValue);
-            var mx = new Vector3D(double.MinValue);
+            var mn = V3(double.MaxValue);
+            var mx = V3(double.MinValue);
             for (var g = 0; g < _constructGrids.Count; g++)
             {
                 var grid = _constructGrids[g];
                 if (grid == null || grid.Closed) continue;
                 double gs = grid.GridSize;
-                var gmin = new Vector3D(grid.Min.X - 0.5, grid.Min.Y - 0.5, grid.Min.Z - 0.5) * gs;
-                var gmax = new Vector3D(grid.Max.X + 0.5, grid.Max.Y + 0.5, grid.Max.Z + 0.5) * gs;
+                var gmin = V3(grid.Min.X - 0.5, grid.Min.Y - 0.5, grid.Min.Z - 0.5) * gs;
+                var gmax = V3(grid.Max.X + 0.5, grid.Max.Y + 0.5, grid.Max.Z + 0.5) * gs;
                 if (grid == TrimGrid) { gmin = TrimMin; gmax = TrimMax; }
                 var toRef = grid.WorldMatrix * inv;
                 for (var c = 0; c < 8; c++)
                 {
-                    var corner = new Vector3D((c & 1) == 0 ? gmin.X : gmax.X, (c & 2) == 0 ? gmin.Y : gmax.Y, (c & 4) == 0 ? gmin.Z : gmax.Z);
-                    var p = Vector3D.Transform(corner, toRef);
+                    var corner = V3((c & 1) == 0 ? gmin.X : gmax.X, (c & 2) == 0 ? gmin.Y : gmax.Y, (c & 4) == 0 ? gmin.Z : gmax.Z);
+                    var p = Tf(corner, toRef);
                     mn = Vector3D.Min(mn, p);
                     mx = Vector3D.Max(mx, p);
                 }
@@ -263,7 +263,7 @@ namespace IngameScript
             if (mn.X > mx.X)
             {
                 ComputeGridBounds(refGrid, out worldCenter, out halfExtents, out radius);
-                var lc = Vector3D.Transform(worldCenter, inv);
+                var lc = Tf(worldCenter, inv);
                 localMin = lc - halfExtents;
                 localMax = lc + halfExtents;
                 return;
@@ -272,21 +272,21 @@ namespace IngameScript
             localMax = mx;
             var centerLocal = (mn + mx) * 0.5;
             halfExtents = (mx - mn) * 0.5;
-            worldCenter = Vector3D.Transform(centerLocal, rm);
-            radius = halfExtents.Length();
+            worldCenter = Tf(centerLocal, rm);
+            radius = halfExtents.Len();
         }
 
         // Snaps a world direction to the nearest cardinal local axis of wm:
         // 0=Forward, 1=Backward, 2=Up, 3=Down, 4=Right, 5=Left
         public static int SnapToCardinalAxis(MatrixD wm, Vector3D worldDir)
         {
-            if (worldDir.LengthSquared() < 1e-6) return 0;
-            var d = Vector3D.Normalize(worldDir);
+            if (worldDir.Lsq() < 1e-6) return 0;
+            var d = Nrm(worldDir);
             var best = -2.0;
             var bestAxis = 0;
             for (var i = 0; i < 6; i++)
             {
-                var dot = Vector3D.Dot(GetCardinalAxis(wm, i), d);
+                var dot = Dot(GetCardinalAxis(wm, i), d);
                 if (dot > best) { best = dot; bestAxis = i; }
             }
             return bestAxis;
@@ -327,14 +327,14 @@ namespace IngameScript
         public static int SnapToPerpCardinalAxis(MatrixD wm, Vector3D worldDir, int excludeAxis)
         {
             var opp = OppositeCardinalAxis(excludeAxis);
-            if (worldDir.LengthSquared() < 1e-6) return GetPerpCardinalAxisIndex(excludeAxis);
-            var d = Vector3D.Normalize(worldDir);
+            if (worldDir.Lsq() < 1e-6) return GetPerpCardinalAxisIndex(excludeAxis);
+            var d = Nrm(worldDir);
             var best = -2.0;
             var bestAxis = GetPerpCardinalAxisIndex(excludeAxis);
             for (var i = 0; i < 6; i++)
             {
                 if (i == excludeAxis || i == opp) continue;
-                var dot = Vector3D.Dot(GetCardinalAxis(wm, i), d);
+                var dot = Dot(GetCardinalAxis(wm, i), d);
                 if (dot > best) { best = dot; bestAxis = i; }
             }
             return bestAxis;
@@ -355,7 +355,7 @@ namespace IngameScript
             if (conn != null)
             {
                 var sub = conn.BlockDefinition.SubtypeName;
-                if (!string.IsNullOrEmpty(sub))
+                if (!IsE(sub))
                 {
                     var lo = sub.ToLowerInvariant();
                     if (lo.Contains("platform") || lo.Contains("pad") || lo.Contains("deck") || lo.Contains("flat"))
@@ -382,13 +382,13 @@ namespace IngameScript
 
         static double ClearApproachFromBox(IMyCubeGrid grid, Vector3D center, Vector3D half, Vector3D connPos, Vector3D approachFwd, double safetyMargin)
         {
-            var fwd = approachFwd.LengthSquared() > 0.01 ? Vector3D.Normalize(approachFwd) : Vector3D.Up;
+            var fwd = approachFwd.Lsq() > 0.01 ? Nrm(approachFwd) : VUp;
             var wm = grid.WorldMatrix;
-            var projHalf = Math.Abs(Vector3D.Dot(wm.Right, fwd)) * half.X
-                + Math.Abs(Vector3D.Dot(wm.Up, fwd)) * half.Y
-                + Math.Abs(Vector3D.Dot(wm.Backward, fwd)) * half.Z;
-            var centerAlong = Vector3D.Dot(center - connPos, fwd);
-            var boxExtentPastConn = Math.Max(0.0, centerAlong + projHalf);
+            var projHalf = Abs(Dot(wm.Right, fwd)) * half.X
+                + Abs(Dot(wm.Up, fwd)) * half.Y
+                + Abs(Dot(wm.Backward, fwd)) * half.Z;
+            var centerAlong = Dot(center - connPos, fwd);
+            var boxExtentPastConn = Max(0.0, centerAlong + projHalf);
             return boxExtentPastConn + safetyMargin;
         }
 
@@ -522,15 +522,15 @@ namespace IngameScript
 
         public static bool TryParseObb(string[] p, int i, out Vector3D f, out Vector3D u, out Vector3D h)
         {
-            f = Vector3D.Forward; u = Vector3D.Up; h = Vector3D.Zero;
+            f = Vector3D.Forward; u = VUp; h = Zero;
             if (p.Length < i + 9) return false;
             var v = new double[9];
             for (var k = 0; k < 9; k++)
                 if (!TryParseDouble(p[i + k], out v[k])) return false;
-            f = new Vector3D(v[0], v[1], v[2]);
-            u = new Vector3D(v[3], v[4], v[5]);
-            h = new Vector3D(v[6], v[7], v[8]);
-            if (f.LengthSquared() < 0.25 || u.LengthSquared() < 0.25 || h.X <= 0.1) return false;
+            f = V3(v[0], v[1], v[2]);
+            u = V3(v[3], v[4], v[5]);
+            h = V3(v[6], v[7], v[8]);
+            if (f.Lsq() < 0.25 || u.Lsq() < 0.25 || h.X <= 0.1) return false;
             f.Normalize(); u.Normalize();
             return true;
         }

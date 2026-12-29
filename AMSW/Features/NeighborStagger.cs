@@ -70,18 +70,18 @@ namespace IngameScript
                 if (room < -0.3)
                 {
                     sign = -1;
-                    v = Min(_cfg.BackoutSpeed, Math.Sqrt(2.0 * a * -room));
+                    v = Min(_cfg.BackoutSpeed, Sqrt(2.0 * a * -room));
                     NbHold("Neighbor: yielding");
                     return;
                 }
-                var cap = Math.Sqrt(2.0 * a * Max(0.0, room - 0.1));
+                var cap = Sqrt(2.0 * a * Max(0.0, room - 0.1));
                 if (cap < v) { v = cap < 0.05 ? 0.0 : cap; if (v == 0.0) NbHold("Neighbor: hold"); }
             }
             else
             {
                 if (_limMin <= DMin) return;
                 var a = Max(0.4, _flight.ShaftBrakeAccel(_blocks, _cfg, 5) * 0.85);
-                var cap = Math.Sqrt(2.0 * a * Max(0.0, depth - _limMin - 0.1));
+                var cap = Sqrt(2.0 * a * Max(0.0, depth - _limMin - 0.1));
                 if (cap < v) { v = cap < 0.05 ? 0.0 : cap; if (v == 0.0) NbHold("Neighbor: hold backout"); }
             }
         }

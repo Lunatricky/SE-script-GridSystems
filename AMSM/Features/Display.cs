@@ -198,15 +198,15 @@ namespace IngameScript
             if (!_plan.Active || !_plan.HasFrame) return false;
             Vector3D c, half;
             double rad, wr = 5.0;
-            _blocks.ComputeMotherBounds(Me.CubeGrid, out c, out half, out rad);
+            _blocks.ComputeMotherBounds(MeGrid, out c, out half, out rad);
             for (var i = 0; i < _registry.Workers.Cnt(); i++)
             {
                 var w = _registry.Workers[i];
                 var r = w.ReportedRadius > 0.5 ? w.ReportedRadius : w.MinerRadius;
                 if (r > wr) wr = r;
             }
-            var h = half + new Vector3D(wr + 2.0);
-            var wm = Me.CubeGrid.Wm();
+            var h = half + V3(wr + 2.0);
+            var wm = MeGrid.Wm();
             for (var k = 0; k < 3; k++)
             {
                 var d = (k == 0 ? _plan.Origin : _plan.Origin - _plan.DigDir * (k == 1 ? _plan.SafeStandoff : wr + 4.0)) - c;

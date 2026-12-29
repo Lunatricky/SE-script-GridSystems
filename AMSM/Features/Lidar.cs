@@ -81,7 +81,7 @@ namespace IngameScript
                 DigDir = delta / dist;
                 var ctrl = blocks.Controller;
                 var up = (ctrl != null && !ctrl.Cls()) ? ctrl.Wm().Up : cam.Wm().Up;
-                ScanUp = up.Lsq() > 0.01 ? Nrm(up) : Vector3D.Up;
+                ScanUp = up.Lsq() > 0.01 ? Nrm(up) : VUp;
                 HitLabel = DetectedTypeLabel(h.Type);
                 LastScanStatus = "Hit " + HitLabel + " @ " + dist.ToString("0.0") + "m";
                 return true;
@@ -90,7 +90,7 @@ namespace IngameScript
             public void Clear()
             {
                 HasTarget = false;
-                ScanUp = Vector3D.Zero;
+                ScanUp = Zero;
                 SurfaceDistance = 0;
                 HitLabel = "";
                 LastScanStatus = "Target cleared";
@@ -126,17 +126,17 @@ namespace IngameScript
                 if (!TryParseDouble(p[6], out dz)) return;
                 if (!TryParseDouble(p[7], out sd)) return;
 
-                HitPos = new Vector3D(hx, hy, hz);
-                DigDir = new Vector3D(dx, dy, dz);
+                HitPos = V3(hx, hy, hz);
+                DigDir = V3(dx, dy, dz);
                 if (DigDir.Lsq() < 0.01) return;
                 DigDir.Normalize();
                 SurfaceDistance = sd;
                 HitLabel = p[8];
-                ScanUp = Vector3D.Zero;
+                ScanUp = Zero;
                 double ux, uy, uz;
                 if (p.Length >= 12 && TryParseDouble(p[9], out ux) && TryParseDouble(p[10], out uy) && TryParseDouble(p[11], out uz))
                 {
-                    var su = new Vector3D(ux, uy, uz);
+                    var su = V3(ux, uy, uz);
                     if (su.Lsq() > 0.01) ScanUp = Nrm(su);
                 }
                 HasTarget = true;

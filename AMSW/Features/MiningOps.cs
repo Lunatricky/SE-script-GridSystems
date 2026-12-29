@@ -730,11 +730,11 @@ namespace IngameScript
             }
             if (!_hasDockRef || _blocks.Controller == null) return;
             var delta = MatrixD.Invert(_dockRefMat) * _blocks.Controller.Wm();
-            _jobMotherCenter = Vector3D.Transform(_jobMotherCenter, delta);
+            _jobMotherCenter = Tf(_jobMotherCenter, delta);
             if (_hasJobObb)
             {
-                _jobObbF = Vector3D.TransformNormal(_jobObbF, delta);
-                _jobObbU = Vector3D.TransformNormal(_jobObbU, delta);
+                _jobObbF = Tn(_jobObbF, delta);
+                _jobObbU = Tn(_jobObbU, delta);
             }
             _dockRefMat = _blocks.Controller.Wm();
         }
@@ -750,7 +750,7 @@ namespace IngameScript
 
             CaptureWorkerDockFrame();
             _undockFwd = _blocks.Controller != null ? _blocks.Controller.Wm().Forward : Vector3D.Forward;
-            _undockUp = _blocks.Controller != null ? _blocks.Controller.Wm().Up : Vector3D.Up;
+            _undockUp = _blocks.Controller != null ? _blocks.Controller.Wm().Up : VUp;
             if (_blocks.DockConnector != null && !_blocks.DockConnector.Cls())
             {
                 _undockStartPos = _blocks.Controller != null ? _blocks.Controller.Pos() : Me.Pos();
@@ -789,7 +789,7 @@ namespace IngameScript
             up = up - _undockAxis * Dot(up, _undockAxis);
             if (up.Lsq() < 1e-4) up = _undockFwd - _undockAxis * Dot(_undockFwd, _undockAxis);
             if (up.Lsq() < 1e-4) up = Crs(_undockAxis, Vector3D.Right);
-            if (up.Lsq() < 1e-4) up = Crs(_undockAxis, Vector3D.Up);
+            if (up.Lsq() < 1e-4) up = Crs(_undockAxis, VUp);
             return Nrm(up);
         }
 
@@ -850,12 +850,12 @@ namespace IngameScript
         void StoreUndockLocal()
         {
             var anchor = _uoAnchor;
-            var basis = MatrixD.CreateWorld(Vector3D.Zero, _undockAxis, _uoMUp);
+            var basis = MatrixD.CreateWorld(Zero, _undockAxis, _uoMUp);
             var inv = MatrixD.Transpose(basis);
-            _uoStart = Vector3D.TransformNormal(_undockStartPos - anchor, inv);
-            _uoAxis = Vector3D.TransformNormal(_undockAxis, inv);
-            _uoFwd = Vector3D.TransformNormal(_undockFwd, inv);
-            _uoUp = Vector3D.TransformNormal(_undockUp, inv);
+            _uoStart = Tn(_undockStartPos - anchor, inv);
+            _uoAxis = Tn(_undockAxis, inv);
+            _uoFwd = Tn(_undockFwd, inv);
+            _uoUp = Tn(_undockUp, inv);
 
             _uoTick = _tick;
         }
@@ -864,7 +864,7 @@ namespace IngameScript
         {
             var w = angVel.Len();
             if (w < 1e-6 || dt <= 0.0) return v;
-            return Vector3D.TransformNormal(v, MatrixD.CreateFromAxisAngle(angVel / w, w * dt));
+            return Tn(v, MatrixD.CreateFromAxisAngle(angVel / w, w * dt));
         }
 
         // Released: carry the dock point and axes with the mother's velocity and turn, corrected by each new beacon.
@@ -935,11 +935,11 @@ namespace IngameScript
 
         void RebuildUndockWorld()
         {
-            var basis = MatrixD.CreateWorld(Vector3D.Zero, _undockAxis, _uoMUp);
-            _undockStartPos = _uoAnchor + Vector3D.TransformNormal(_uoStart, basis);
-            _undockAxis = Nrm(Vector3D.TransformNormal(_uoAxis, basis));
-            _undockFwd = Nrm(Vector3D.TransformNormal(_uoFwd, basis));
-            _undockUp = Nrm(Vector3D.TransformNormal(_uoUp, basis));
+            var basis = MatrixD.CreateWorld(Zero, _undockAxis, _uoMUp);
+            _undockStartPos = _uoAnchor + Tn(_uoStart, basis);
+            _undockAxis = Nrm(Tn(_uoAxis, basis));
+            _undockFwd = Nrm(Tn(_uoFwd, basis));
+            _undockUp = Nrm(Tn(_uoUp, basis));
         }
 
         // Velocity of a point fixed to the mother at world position p.
@@ -1078,7 +1078,7 @@ namespace IngameScript
             SetShaftNote("Hop: to shaft #" + _vein.ShaftIndex);
             _flight.FlyPointTo(_blocks, pos, target, Zero, 4.0, ctrlMat, _vein.DigDir, _vein.UpAxis, true, 1.2, 2.2, capPct, capAccel);
             var latDist = (linePoint - drillPos).Len();
-            var speed = _blocks.Controller.GetShipVelocities().LinearVelocity.Len();
+            var speed = _blocks.Controller.Lv().Len();
             if (latDist < 0.45 && _flight.LastFwdErrRad < ShaftFwdClearRad && _flight.LastRollErrRad < ShaftRollClearRad && speed < 0.5 && !EntryHeld())
             {
                 _isLateralHop = false;
@@ -1126,14 +1126,14 @@ namespace IngameScript
             var distToEntry = Dist(_blocks.GetDrillCenterWorld(), _vein.CurrentEntryPos());
             if (!isDetour && distToEntry < 180.0)
             {
-                var sensorSafeV = Math.Sqrt(2.0 * fullBrakeA * 30.0);
+                var sensorSafeV = Sqrt(2.0 * fullBrakeA * 30.0);
                 maxTransitSpd = Min(maxTransitSpd, Min(_cfg.CruiseSpeed, sensorSafeV));
                 if (distToEntry < 80.0)
                     maxTransitSpd = Min(maxTransitSpd, Min(12.0, sensorSafeV));
             }
 
             // Dynamic-sensor closed-loop speed regulator (L always uses actual speed + fullBrakeA, never capped during emergency brake)
-            var curFwd = Max(0.0, Dot(_blocks.Controller.GetShipVelocities().LinearVelocity, travelDir));
+            var curFwd = Max(0.0, Dot(_blocks.Controller.Lv(), travelDir));
             var rockNow = _tick >= _sensorSettleUntil && SensorDetectsAsteroid(_blocks.AvoidSensor, _rockBuf);
             if (rockNow) _rockSeenTick = _tick;
             var rockActive = (_tick - _rockSeenTick) <= 8;
@@ -1152,7 +1152,7 @@ namespace IngameScript
             if (isDetour || distToEntry > 65.0)
             {
                 if (_avoid.TickAvoid(_blocks, _flight, pos, travelDir, maxTransitSpd,
-                    Me.CubeGrid.EntityId, _motherGridId,
+                    Me.Gid(), _motherGridId,
                     _jobMotherCenter, _hasJobMotherBounds ? _jobMotherRadius : 0.0,
                     _vein.CurrentEntryPos(), false))
                 {
@@ -1164,7 +1164,7 @@ namespace IngameScript
 
             var fwd = (isDetour || goalDist > 20.0) ? travelDir : _vein.DigDir;
             var matchRoll = !isDetour && goalDist <= 20.0;
-            var speed = _blocks.Controller.GetShipVelocities().LinearVelocity.Len();
+            var speed = _blocks.Controller.Lv().Len();
 
             if (!isDetour && rockActive)
             {
@@ -1191,7 +1191,7 @@ namespace IngameScript
                 }
                 // Off-axis / blocked by asteroid while routing to shaft side: sidestep around instead of ramming
                 if (_avoid.TickAvoid(_blocks, _flight, pos, travelDir, Min(maxTransitSpd, 6.0),
-                    Me.CubeGrid.EntityId, _motherGridId,
+                    Me.Gid(), _motherGridId,
                     _jobMotherCenter, _hasJobMotherBounds ? _jobMotherRadius : 0.0,
                     entry, false))
                 {
@@ -1234,7 +1234,7 @@ namespace IngameScript
                 SwitchSensorMode(2);
             }
 
-            var speed = _blocks.Controller.GetShipVelocities().LinearVelocity.Len();
+            var speed = _blocks.Controller.Lv().Len();
             if (distToStandoff < 0.5
                 && _flight.LastFwdErrRad < ShaftFwdClearRad
                 && _flight.LastRollErrRad < ShaftRollClearRad
@@ -1722,7 +1722,7 @@ namespace IngameScript
         // Speed along DigDir (sign 1) or -DigDir (sign -1), m/s, never negative.
         double AxialSpeed(double sign)
         {
-            return Max(0.0, sign * Dot(_blocks.Controller.GetShipVelocities().LinearVelocity, _vein.DigDir));
+            return Max(0.0, sign * Dot(_blocks.Controller.Lv(), _vein.DigDir));
         }
 
         // Backout speed from the rear-looking sensor (mode 5): the inset drill-footprint box of StepForwardShaftControl, mirrored
@@ -1736,7 +1736,7 @@ namespace IngameScript
             var safeA = Max(0.4, _flight.ShaftBrakeAccel(_blocks, _cfg, 5) * 0.85);
             var bk = _cfg.BackoutSpeed;
             var cur = AxialSpeed(-1.0);
-            vMax = Min(Min(vMax, Math.Sqrt(safeA * 40.0)), Max(bk, Math.Sqrt(2.0 * safeA * Max(0.0, depth - BackoutExitDepth()))));
+            vMax = Min(Min(vMax, Sqrt(safeA * 40.0)), Max(bk, Sqrt(2.0 * safeA * Max(0.0, depth - BackoutExitDepth()))));
             if (BackoutWouldHitMother(3.0 + cur * cur / (2.0 * safeA))) vMax = bk;
             var sn = _blocks.AvoidSensor;
             if (!sn.Enabled) sn.Enabled = true;
@@ -1755,7 +1755,7 @@ namespace IngameScript
                 {
                     var e = _rockBuf[i];
                     if (e.Type == MyDetectedEntityType.Asteroid || e.Type == MyDetectedEntityType.Planet) _rockSeenTick = _tick;
-                    else if (IsPlayerType(e.Type) || (IsGridType(e.Type) && e.EntityId != Me.CubeGrid.EntityId && e.EntityId != _motherGridId))
+                    else if (IsPlayerType(e.Type) || (IsGridType(e.Type) && e.EntityId != Me.Gid() && e.EntityId != _motherGridId))
                     {
                         // Gap from the hull rear to the nearest point of its box; own subgrids sit at or ahead of the rear.
                         var g = Dot(Vector3D.Clamp(rear, e.BoundingBox.Min, e.BoundingBox.Max) - rear, back);
@@ -1766,7 +1766,7 @@ namespace IngameScript
             double look;
             var v = StepDynamicSpeed(cur, Min(1.5, bk), vMax, safeA, reactionSec, 0.5, 0.8, 28.0, (_tick - _rockSeenTick) <= holdTicks, out look);
             _blocks.SetSensorApproachBox(boxIdx, look, true);
-            if (gap < DMax) v = Min(v, Math.Sqrt(2.0 * safeA * Max(0.0, gap - 1.5)));
+            if (gap < DMax) v = Min(v, Sqrt(2.0 * safeA * Max(0.0, gap - 1.5)));
             SetShaftNote(gap < DMax ? "Blocked behind" : "Backing out");
             return v;
         }
@@ -1779,7 +1779,7 @@ namespace IngameScript
             var safeA = Max(0.4, _flight.ShaftBrakeAccel(_blocks, _cfg, 5) * 0.85);
             var bk = _cfg.BackoutSpeed;
             var cur = AxialSpeed(-1.0);
-            vMax = Min(Min(vMax, Math.Sqrt(safeA * 40.0)), Max(bk, Math.Sqrt(2.0 * safeA * Max(0.0, depth - BackoutExitDepth()))));
+            vMax = Min(Min(vMax, Sqrt(safeA * 40.0)), Max(bk, Sqrt(2.0 * safeA * Max(0.0, depth - BackoutExitDepth()))));
             if (BackoutWouldHitMother(3.0 + cur * cur / (2.0 * safeA))) vMax = bk;
             ArmTravelSensor(-_vein.DigDir, 50.0);
             var sn = _blocks.AvoidSensor;
@@ -1797,7 +1797,7 @@ namespace IngameScript
                     var e = _rockBuf[i];
                     if (e.IsEmpty()) continue;
                     var voxel = e.Type == MyDetectedEntityType.Asteroid || e.Type == MyDetectedEntityType.Planet;
-                    var other = IsPlayerType(e.Type) || (IsGridType(e.Type) && e.EntityId != Me.CubeGrid.EntityId && e.EntityId != _motherGridId);
+                    var other = IsPlayerType(e.Type) || (IsGridType(e.Type) && e.EntityId != Me.Gid() && e.EntityId != _motherGridId);
                     if (!voxel && !other) continue;
                     var rel = DetectionPoint(e, rear) - rear;
                     var along = Dot(rel, back);
@@ -1809,7 +1809,7 @@ namespace IngameScript
             }
             double look;
             var v = StepDynamicSpeed(cur, Min(1.5, bk), vMax, safeA, 0.25, 0.5, 0.8, 28.0, rock, out look);
-            if (gap < DMax) v = Min(v, Math.Sqrt(2.0 * safeA * Max(0.0, gap - 1.5)));
+            if (gap < DMax) v = Min(v, Sqrt(2.0 * safeA * Max(0.0, gap - 1.5)));
             SetShaftNote(gap < DMax ? "Blocked behind" : "Backing out");
             return v;
         }
@@ -1845,7 +1845,7 @@ namespace IngameScript
                 if (e.IsEmpty()) continue;
                 if (IsGridType(e.Type))
                 {
-                    if (e.EntityId == Me.CubeGrid.EntityId || (_motherGridId != 0 && e.EntityId == _motherGridId)) continue;
+                    if (e.EntityId == Me.Gid() || (_motherGridId != 0 && e.EntityId == _motherGridId)) continue;
                 }
                 else if (!IsPlayerType(e.Type)) continue;
                 if (Dist(DetectionPoint(e, pos), pos) <= lim) return true;

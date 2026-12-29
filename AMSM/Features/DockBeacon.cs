@@ -38,7 +38,7 @@ namespace IngameScript
         {
             if (workerPbId == 0 || conn == null || conn.Cls() || bound == Me.EntityId) return;
             var seq = _tx.NextSeq();
-            var payload = EncodeBind(seq, Me.EntityId, Me.CubeGrid.EntityId, conn.EntityId);
+            var payload = EncodeBind(seq, Me.EntityId, Me.Gid(), conn.EntityId);
             _tx.EnqueueUnicast("BND_" + workerPbId, workerPbId, _cfg.ChannelTag, payload, _cfg.TxTicks);
         }
 
@@ -216,8 +216,8 @@ namespace IngameScript
                         && TryParseDouble(p[15], out vz)
                         && TryParseDouble(p[16], out wrad))
                     {
-                        w.Pos = new Vector3D(px, py, pz);
-                        w.Vel = new Vector3D(vx, vy, vz);
+                        w.Pos = V3(px, py, pz);
+                        w.Vel = V3(vx, vy, vz);
                         w.MinerRadius = wrad > 0.5 ? wrad : 5.0;
                         w.HasTelemetry = true;
                         w.TelemetryTick = _tick;
@@ -328,8 +328,8 @@ namespace IngameScript
         {
             TickDockGrants();
             var motherSpd = (_blocks.Controller != null && !_blocks.Controller.Cls())
-                ? _blocks.Controller.GetShipVelocities().LinearVelocity.Length() : 0.0;
-            var motherPos = Me.CubeGrid.WorldVolume.Center;
+                ? _blocks.Controller.Lv().Length() : 0.0;
+            var motherPos = MeGrid.WorldVolume.Center;
             for (var i = 0; i < _registry.Workers.Cnt(); i++)
             {
                 var w = _registry.Workers[i];
@@ -418,7 +418,7 @@ namespace IngameScript
             // No usable dock: no beacon. The worker keeps requesting and holds its hover slot.
             if (conn == null) return;
 
-            var linVel = Vector3D.Zero;
+            var linVel = Zero;
             double angSpeed = 0;
             if (_blocks.Controller != null && !_blocks.Controller.Cls())
             {
@@ -432,8 +432,8 @@ namespace IngameScript
 
             Vector3D motherCenter, halfExt;
             double motherRadius;
-            _blocks.ComputeMotherBounds(Me.CubeGrid, out motherCenter, out halfExt, out motherRadius);
-            var clearDist = ComputeClearApproachDist(Me.CubeGrid, motherCenter, halfExt, dockPos, approachFwd, _cfg.MotherClearanceMargin);
+            _blocks.ComputeMotherBounds(MeGrid, out motherCenter, out halfExt, out motherRadius);
+            var clearDist = ComputeClearApproachDist(MeGrid, motherCenter, halfExt, dockPos, approachFwd, _cfg.MotherClearanceMargin);
 
             var ready = (w.DockCleared && conn.IsWorking && !conn.ThrowOut && conn.NotConn()) ? 1 : 0;
             var seq = _tx.NextSeq();
@@ -448,8 +448,8 @@ namespace IngameScript
                 motherCenter,
                 motherRadius,
                 clearDist,
-                Me.CubeGrid.EntityId,
-                Me.CubeGrid.Wm(),
+                Me.Gid(),
+                MeGrid.Wm(),
                 halfExt);
 
             _tx.EnqueueUnicast("BCN_" + w.WorkerPbId, w.WorkerPbId, _cfg.ChannelTag, payload, _cfg.TxTicks);

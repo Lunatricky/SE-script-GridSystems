@@ -83,7 +83,7 @@ namespace IngameScript
                         return Origin + rightAxis * x + upAxis * y;
                     }
                 }
-                var upRef = Abs(Dot(dig, Vector3D.Up)) < 0.9 ? Vector3D.Up : Vector3D.Right;
+                var upRef = Abs(Dot(dig, VUp)) < 0.9 ? VUp : Vector3D.Right;
                 var right = Nrm(Crs(dig, upRef));
                 var fallbackUp = Nrm(Crs(right, dig));
                 return Origin + right * x + fallbackUp * y;
@@ -98,9 +98,9 @@ namespace IngameScript
             {
                 Active = false;
                 JobId = 0;
-                Origin = Vector3D.Zero;
-                DigDir = Vector3D.Zero;
-                UpHint = Vector3D.Zero;
+                Origin = Zero;
+                DigDir = Zero;
+                UpHint = Zero;
                 _frontier.Clear();
                 _assigned.Clear();
                 _visited.Clear();
@@ -134,7 +134,7 @@ namespace IngameScript
                 JobId = jobId;
                 Origin = hit;
                 DigDir = Nrm(digDir);
-                UpHint = upHint.Lsq() > 1e-4 ? Nrm(upHint) : Vector3D.Zero;
+                UpHint = upHint.Lsq() > 1e-4 ? Nrm(upHint) : Zero;
                 SpacingX = spacingX > 1.5 ? spacingX : 3.2;
                 SpacingY = spacingY > 1.5 ? spacingY : 3.2;
                 Hex = hex;
@@ -495,11 +495,11 @@ namespace IngameScript
                 if (!TryParseDouble(p[15], out minOre)) return;
                 if (!TryParseDouble(p[16], out maxOre)) return;
                 if (!TryParseInt(p[17], out nextIdx)) return;
-                var dir = new Vector3D(dx, dy, dz);
+                var dir = V3(dx, dy, dz);
                 if (dir.Lsq() < 0.01) return;
                 Active = active != 0;
                 JobId = jobId;
-                Origin = new Vector3D(ox, oy, oz);
+                Origin = V3(ox, oy, oz);
                 DigDir = Nrm(dir);
                 SpacingX = sx > 1.5 ? sx : 3.2;
                 SpacingY = sy > 1.5 ? sy : 3.2;
@@ -510,13 +510,13 @@ namespace IngameScript
                 MinOreStart = minOre;
                 MaxOreEnd = maxOre;
                 NextIndex = nextIdx > 0 ? nextIdx : 1;
-                UpHint = Vector3D.Zero;
+                UpHint = Zero;
                 double ux, uy, uz;
                 if (p.Length >= 21
                     && TryParseDouble(p[18], out ux)
                     && TryParseDouble(p[19], out uy)
                     && TryParseDouble(p[20], out uz))
-                    UpHint = new Vector3D(ux, uy, uz);
+                    UpHint = V3(ux, uy, uz);
                 double rs, cs;
                 RowShiftX = p.Length >= 23 && TryParseDouble(p[21], out rs) ? rs : 0.0;
                 ColShiftY = p.Length >= 23 && TryParseDouble(p[22], out cs) ? cs : 0.0;

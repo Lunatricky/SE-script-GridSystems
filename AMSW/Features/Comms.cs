@@ -93,7 +93,7 @@ namespace IngameScript
             var other = DockedOther();
             if (other == null) return;
             var connOk = connId != 0 && connId == other.EntityId;
-            var gridOk = gridId != 0 && other.CubeGrid != null && gridId == other.CubeGrid.EntityId;
+            var gridOk = gridId != 0 && other.CubeGrid != null && gridId == other.Gid();
             if (!connOk && !gridOk) return;
             var bindPb = sender != 0 ? sender : pbId;
             if (bindPb == 0) return;
@@ -330,7 +330,7 @@ namespace IngameScript
                 _shareConnectors = share != 0;
                 NoteMotherRx();
                 BeginJob(hit, dir, standoff, maxDepth, motherUp, hasShaft, shaftIdx, sq, sr, spX, spY, hex, oreStart, oreEnd, safe);
-                if (haveHover) ApplyHover(hr, hu, hb, lx, ly, lz, share, 0, false, Zero, Vector3D.Forward, Vector3D.Up, Zero);
+                if (haveHover) ApplyHover(hr, hu, hb, lx, ly, lz, share, 0, false, Zero, Vector3D.Forward, VUp, Zero);
                 SendAck();
                 Save();
                 return;
@@ -435,7 +435,7 @@ namespace IngameScript
                 var hasFrame = false;
                 var center = Zero;
                 var fwd = Vector3D.Forward;
-                var up = Vector3D.Up;
+                var up = VUp;
                 var half = Zero;
                 double cx, cy, cz, fx, fy, fz, ux, uy, uz, hx, hy, hz;
                 if (p.Length >= 22
@@ -647,7 +647,7 @@ namespace IngameScript
             var seq = _tx.NextSeq();
             var docked = DockedOther() != null ? 1 : 0;
             var payload = EncodeReg(
-                seq, Me.EntityId, Me.CubeGrid.EntityId, dockId, (int)_state, batt, h2, drill, Me.CubeGrid.CustomName,
+                seq, Me.EntityId, Me.Gid(), dockId, (int)_state, batt, h2, drill, MeGrid.CustomName,
                 _blocks.AutoSpacingX, _blocks.AutoSpacingY, _blocks.IsHexDrillHead ? 1 : 0, _cfg.HoverClearance, _blocks.MinerRadius,
                 _motherPbId, docked, _blocks.HullW, _blocks.HullH,
                 _blocks.HullLeft, _blocks.HullRight, _blocks.HullDown, _blocks.HullUp, _blocks.RowShiftX, _blocks.ColShiftY);
@@ -664,7 +664,7 @@ namespace IngameScript
         {
             if (_motherPbId == 0) return;
             var seq = _tx.NextSeq();
-            var payload = EncodeAck(seq, _activeJobId, Me.CubeGrid.EntityId, (int)_state, _motherPbId, _shadowPhase ? 1 : 0);
+            var payload = EncodeAck(seq, _activeJobId, Me.Gid(), (int)_state, _motherPbId, _shadowPhase ? 1 : 0);
             _tx.EnqueueUnicast("ACK", _motherPbId, _cfg.ChannelTag, payload, _cfg.TxTicks);
         }
 
@@ -676,11 +676,11 @@ namespace IngameScript
             var drill = (int)(_inv.GetDrillFillRatio(_blocks) * 100.0);
             var seq = _tx.NextSeq();
             var wPos = _blocks.Controller != null && !_blocks.Controller.Cls() ? _blocks.Controller.Pos() : Me.Pos();
-            var wVel = _blocks.Controller != null && !_blocks.Controller.Cls() ? _blocks.Controller.GetShipVelocities().LinearVelocity : Zero;
+            var wVel = _blocks.Controller != null && !_blocks.Controller.Cls() ? _blocks.Controller.Lv() : Zero;
             var ores = _inv.NoteFoundOre(_blocks);
             var docked = DockedOther() != null ? 1 : 0;
             var payload = EncodeStat(
-                seq, Me.CubeGrid.EntityId, (int)_state, (int)_rtb, _vein.ShaftIndex, _currentDepth, drill, batt, h2,
+                seq, Me.Gid(), (int)_state, (int)_rtb, _vein.ShaftIndex, _currentDepth, drill, batt, h2,
                 wPos, wVel, _blocks.MinerRadius, _wantDock ? 1 : 0, ores, _motherPbId, docked, _shadowPhase ? 1 : 0,
                 _vein.HasPlan && _blocks.Controller != null ? DrillDepthNow() : -LimNone);
             _tx.EnqueueUnicast("STAT", _motherPbId, _cfg.ChannelTag, payload, _cfg.TxTicks);
@@ -690,7 +690,7 @@ namespace IngameScript
         void SendDockRequest()
         {
             var seq = _tx.NextSeq();
-            var payload = EncodeDockReq(seq, Me.CubeGrid.EntityId, (int)_rtb, _motherPbId, DockedOther() != null ? 1 : 0);
+            var payload = EncodeDockReq(seq, Me.Gid(), (int)_rtb, _motherPbId, DockedOther() != null ? 1 : 0);
             if (_motherPbId != 0)
                 _tx.EnqueueUnicast("DREQ", _motherPbId, _cfg.ChannelTag, payload, _cfg.TxTicks);
             else

@@ -250,7 +250,7 @@ namespace IngameScript
         {
             if (_blocks.Controller != null && !_blocks.Controller.Cls())
                 return _blocks.Controller.Wm().Up;
-            return Vector3D.Up;
+            return VUp;
         }
 
         // Opens neighbour shafts so each ready worker can start on its own shaft right away.
@@ -648,21 +648,21 @@ namespace IngameScript
 
             Vector3D motherCenter, halfExt;
             double motherRadius;
-            _blocks.ComputeMotherBounds(Me.CubeGrid, out motherCenter, out halfExt, out motherRadius);
+            _blocks.ComputeMotherBounds(MeGrid, out motherCenter, out halfExt, out motherRadius);
             var clearDist = _cfg.MotherClearanceMargin;
             if (conn != null)
             {
                 Vector3D dockPos, approachFwd, approachUp;
                 ResolveMotherDockPose(w, conn, out dockPos, out approachFwd, out approachUp);
-                clearDist = ComputeClearApproachDist(Me.CubeGrid, motherCenter, halfExt, dockPos, approachFwd, _cfg.MotherClearanceMargin);
+                clearDist = ComputeClearApproachDist(MeGrid, motherCenter, halfExt, dockPos, approachFwd, _cfg.MotherClearanceMargin);
             }
 
             var seq = _tx.NextSeq();
             var share = ShareConnectors() ? 1 : 0;
             var payload = EncodeJob(
                 seq, _plan.JobId, Me.EntityId, _plan.Origin, _plan.DigDir, _plan.MaxDepth, _plan.Standoff,
-                w.MotherConnId, motherCenter, motherRadius, clearDist, Me.CubeGrid.EntityId,
-                Me.CubeGrid.Wm(), halfExt, _plan.UpHint)
+                w.MotherConnId, motherCenter, motherRadius, clearDist, Me.Gid(),
+                MeGrid.Wm(), halfExt, _plan.UpHint)
                 + EncodeJobTail(
                     _plan.SpacingX, _plan.SpacingY, _plan.Hex ? 1 : 0, hasShaft ? 1 : 0, hasShaft ? idx : 0,
                     q, r, _plan.MinOreStart, _plan.MaxOreEnd, _plan.SafeStandoff,
@@ -707,8 +707,8 @@ namespace IngameScript
             ComputeWorkerSpot(w);
             Vector3D center, half;
             double rad;
-            _blocks.ComputeMotherBounds(Me.CubeGrid, out center, out half, out rad);
-            var wm = Me.CubeGrid.Wm();
+            _blocks.ComputeMotherBounds(MeGrid, out center, out half, out rad);
+            var wm = MeGrid.Wm();
             var seq = _tx.NextSeq();
             var share = ShareConnectors() ? 1 : 0;
             var payload = EncodeHover(
@@ -721,12 +721,12 @@ namespace IngameScript
         void ComputeWorkerSpot(WorkerEntry w)
         {
             EnsureSlot(w);
-            var dig = _plan.HasFrame ? _plan.DigDir : (_lidar.HasTarget ? _lidar.DigDir : Vector3D.Zero);
+            var dig = _plan.HasFrame ? _plan.DigDir : (_lidar.HasTarget ? _lidar.DigDir : Zero);
             var upHint = _plan.UpHint;
             if (upHint.Lsq() < 0.01 && _lidar.HasTarget && _lidar.ScanUp.Lsq() > 0.01)
                 upHint = _lidar.ScanUp;
             var fbF = Vector3D.Forward;
-            var fbU = Vector3D.Up;
+            var fbU = VUp;
             if (_blocks.Controller != null && !_blocks.Controller.Cls())
             {
                 fbF = _blocks.Controller.Wm().Forward;
@@ -746,8 +746,8 @@ namespace IngameScript
 
             Vector3D center, half;
             double rad;
-            _blocks.ComputeMotherBounds(Me.CubeGrid, out center, out half, out rad);
-            var wm = Me.CubeGrid.Wm();
+            _blocks.ComputeMotherBounds(MeGrid, out center, out half, out rad);
+            var wm = MeGrid.Wm();
             var support = Abs(Dot(wm.Right, dir)) * half.X
                 + Abs(Dot(wm.Up, dir)) * half.Y
                 + Abs(Dot(wm.Backward, dir)) * half.Z;
@@ -795,8 +795,8 @@ namespace IngameScript
         // along the dig axis or unknown, so the lane keeps its hover-side offset.
         bool TryDockLaneDir(WorkerEntry w, Vector3D center, Vector3D fwd, out Vector3D dockLat)
         {
-            dockLat = Vector3D.Zero;
-            var sum = Vector3D.Zero;
+            dockLat = Zero;
+            var sum = Zero;
             var own = _blocks.FindConnectorById(w.MotherConnId);
             if (own != null && !own.Cls() && (_blocks.IsRegularDock(own) || _blocks.IsEmergency(own)))
                 sum = own.Pos() - center + ConnectorApproach(own, w) * 40.0;
@@ -844,7 +844,7 @@ namespace IngameScript
                 var stolen = c == null || !c.IsWorking || c.ThrowOut
                     || (c != null && !_blocks.IsRegularDock(c) && !_blocks.IsEmergency(c))
                     || (c.IsConn()
-                        && (c.OtherConnector == null || c.OtherConnector.CubeGrid.EntityId != w.WorkerGridId));
+                        && (c.OtherConnector == null || c.OtherConnector.Gid() != w.WorkerGridId));
                 // Another worker moved into the approach path after clearance: hold the incoming worker back again.
                 if (stolen || ApproachPathBlocked(c, w)) w.DockCleared = false;
             }
@@ -917,8 +917,8 @@ namespace IngameScript
             var inR = WorkerRadius(incoming);
             Vector3D mc, mh;
             double mr;
-            _blocks.ComputeMotherBounds(Me.CubeGrid, out mc, out mh, out mr);
-            var clearDist = ComputeClearApproachDist(Me.CubeGrid, mc, mh, connPos, dir, _cfg.MotherClearanceMargin);
+            _blocks.ComputeMotherBounds(MeGrid, out mc, out mh, out mr);
+            var clearDist = ComputeClearApproachDist(MeGrid, mc, mh, connPos, dir, _cfg.MotherClearanceMargin);
             var hc = incoming.HoverClearance >= 5.0 ? incoming.HoverClearance : 25.0;
             var length = clearDist + inR + hc + 5.0;
             for (var i = 0; i < _registry.Workers.Cnt(); i++)

@@ -124,7 +124,7 @@ namespace IngameScript
             // the shaft spacing. Within a pass: main cockpit, cockpit, remote, first.
             static IMyShipController PickController(List<IMyShipController> list, List<IMyShipDrill> drills)
             {
-                var df = Vector3D.Zero;
+                var df = Zero;
                 for (var i = 0; i < drills.Cnt() && df.Lsq() < 0.5; i++)
                     if (drills[i] != null && !drills[i].Cls()) df = drills[i].WorldMatrix.Forward;
                 for (var pass = df.Lsq() > 0.5 ? 0 : 1; pass < 2; pass++)
@@ -386,7 +386,7 @@ namespace IngameScript
                 for (var i = 0; i < Drills.Cnt(); i++)
                 {
                     var d = Drills[i];
-                    if (d == null || d.Cls() || !d.IsFunctional) continue;
+                    if (d == null || d.Cls() || !d.Fn()) continue;
                     sum += d.Pos();
                     n++;
                 }
@@ -452,7 +452,7 @@ namespace IngameScript
                     _tSkip = 2;
                     if (Controller != null)
                     {
-                        var f = Vector3D.TransformNormal(Controller.Wm().Forward, MatrixD.Transpose(g.Wm()));
+                        var f = Tn(Controller.Wm().Forward, MatrixD.Transpose(g.Wm()));
                         double ax = Abs(f.X), ay = Abs(f.Y), az = Abs(f.Z);
                         _tSkip = ax > ay ? (ax > az ? 0 : 2) : (ay > az ? 1 : 2);
                     }
@@ -480,8 +480,8 @@ namespace IngameScript
                 }
                 if (!ScanProfile(g)) return;
                 double gs = g.GridSize;
-                TrimMin = new Vector3D(_tLo[0] - 0.5, _tLo[1] - 0.5, _tLo[2] - 0.5) * gs;
-                TrimMax = new Vector3D(_tHi[0] + 0.5, _tHi[1] + 0.5, _tHi[2] + 0.5) * gs;
+                TrimMin = V3(_tLo[0] - 0.5, _tLo[1] - 0.5, _tLo[2] - 0.5) * gs;
+                TrimMax = V3(_tHi[0] + 0.5, _tHi[1] + 0.5, _tHi[2] + 0.5) * gs;
                 TrimGrid = g;
                 TrimPending = false;
             }
@@ -571,7 +571,7 @@ namespace IngameScript
                     var s = _profGrids[i];
                     if (s == null || s == g || s.Closed) continue;
                     double ss = s.GridSize;
-                    AddProfBox(new Vector3D(s.Min.X - 0.5, s.Min.Y - 0.5, s.Min.Z - 0.5) * ss, new Vector3D(s.Max.X + 0.5, s.Max.Y + 0.5, s.Max.Z + 0.5) * ss, s.Wm());
+                    AddProfBox(V3(s.Min.X - 0.5, s.Min.Y - 0.5, s.Min.Z - 0.5) * ss, V3(s.Max.X + 0.5, s.Max.Y + 0.5, s.Max.Z + 0.5) * ss, s.Wm());
                 }
                 _profGrids.Clear();
                 return _prof.Cnt() > 0;
@@ -584,7 +584,7 @@ namespace IngameScript
                 double f0 = DMax, f1 = DMin, r0 = DMax, r1 = DMin, u0 = DMax, u1 = DMin;
                 for (var c = 0; c < 8; c++)
                 {
-                    var p = Vector3D.Transform(new Vector3D((c & 1) == 0 ? lo.X : hi.X, (c & 2) == 0 ? lo.Y : hi.Y, (c & 4) == 0 ? lo.Z : hi.Z), gm) - dc;
+                    var p = Tf(V3((c & 1) == 0 ? lo.X : hi.X, (c & 2) == 0 ? lo.Y : hi.Y, (c & 4) == 0 ? lo.Z : hi.Z), gm) - dc;
                     double f = Dot(p, m.Forward), r = Dot(p, m.Right), u = Dot(p, m.Up);
                     if (f < f0) f0 = f;
                     if (f > f1) f1 = f;
@@ -785,7 +785,7 @@ namespace IngameScript
                 for (var i = 0; i < Drills.Cnt(); i++)
                 {
                     var d = Drills[i];
-                    if (d == null || d.Cls() || !d.IsFunctional) continue;
+                    if (d == null || d.Cls() || !d.Fn()) continue;
                     var rel = d.Pos() - origin;
                     var r = Dot(rel, m.Right);
                     var u = Dot(rel, m.Up);
@@ -1020,7 +1020,7 @@ namespace IngameScript
                 for (var i = 0; i < _filtSensors.Cnt(); i++)
                 {
                     var s = _filtSensors[i];
-                    if (s == null || s.Cls() || !s.IsFunctional) continue;
+                    if (s == null || s.Cls() || !s.Fn()) continue;
                     var working = s.IsWorking;
                     var fwdPos = Dot(s.Pos() - gridCenter, refMat.Forward);
                     if (best == null || (working && !bestWorking) || (working == bestWorking && fwdPos > bestFwdPos))
@@ -1067,7 +1067,7 @@ namespace IngameScript
                 for (var i = 0; i < Drills.Cnt(); i++)
                 {
                     var d = Drills[i];
-                    if (d == null || d.Cls() || !d.IsFunctional) continue;
+                    if (d == null || d.Cls() || !d.Fn()) continue;
                     var tip = Dot(d.Pos() - sensorPos, refMat.Forward) + drillHalfLen;
                     if (tip > drillTipFwd) drillTipFwd = tip;
                 }
@@ -1082,7 +1082,7 @@ namespace IngameScript
             // Sensor is required for jobs; docked power-down may switch it off, so check functional, not working
             public bool SensorOk()
             {
-                return AvoidSensor != null && !AvoidSensor.Cls() && AvoidSensor.IsFunctional;
+                return AvoidSensor != null && !AvoidSensor.Cls() && AvoidSensor.Fn();
             }
 
             // Sizes the sensor box in the controller frame (fwd = forward reach from sensor), mapped onto any sensor orientation
@@ -1246,14 +1246,14 @@ namespace IngameScript
 
             public bool HasCriticalDamage()
             {
-                if (Controller == null || Controller.Cls() || !Controller.IsFunctional) return true;
-                if (DockConnector == null || DockConnector.Cls() || !DockConnector.IsFunctional) return true;
+                if (Controller == null || Controller.Cls() || !Controller.Fn()) return true;
+                if (DockConnector == null || DockConnector.Cls() || !DockConnector.Fn()) return true;
 
                 var workingDrills = 0;
                 for (var i = 0; i < Drills.Cnt(); i++)
                 {
                     var d = Drills[i];
-                    if (d == null || d.Cls() || !d.IsFunctional) return true;
+                    if (d == null || d.Cls() || !d.Fn()) return true;
                     workingDrills++;
                 }
                 if (workingDrills == 0) return true;
@@ -1261,7 +1261,7 @@ namespace IngameScript
 
                 var workingGyros = 0;
                 for (var i = 0; i < Gyros.Cnt(); i++)
-                    if (Gyros[i] != null && !Gyros[i].Cls() && Gyros[i].IsFunctional) workingGyros++;
+                    if (Gyros[i] != null && !Gyros[i].Cls() && Gyros[i].Fn()) workingGyros++;
                 if (workingGyros == 0) return true;
 
                 SumThrustAxes(Thrusters, Controller.Wm(), AxisForce);

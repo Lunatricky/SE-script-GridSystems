@@ -59,7 +59,7 @@ namespace IngameScript
             if (c == null || c.Cls() || c.NotConn()) return false;
             var other = c.OtherConnector;
             if (other == null || other.CubeGrid == null) return false;
-            var gridId = other.CubeGrid.EntityId;
+            var gridId = other.Gid();
             for (var i = 0; i < _registry.Workers.Cnt(); i++)
             {
                 var w = _registry.Workers[i];

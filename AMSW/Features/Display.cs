@@ -60,7 +60,7 @@ namespace IngameScript
             var sn = _blocks.AvoidSensor;
             if (sn == null || sn.Cls())
                 _sb.Ap("Sensor: NONE - Need Sensor\n");
-            else if (!sn.IsFunctional)
+            else if (!sn.Fn())
                 _sb.Ap("Sensor: DAMAGED - Need Sensor\n");
             else if (!sn.Enabled)
                 _sb.Ap(_state == MinerState.Docked ? "Sensor: OFF (docked)\n" : "Sensor: OFF\n");

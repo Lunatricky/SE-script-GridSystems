@@ -92,7 +92,7 @@ namespace IngameScript
                         return;
                     }
                 }
-                var upRef = Abs(Dot(DigDir, Vector3D.Up)) < 0.9 ? Vector3D.Up : Vector3D.Right;
+                var upRef = Abs(Dot(DigDir, VUp)) < 0.9 ? VUp : Vector3D.Right;
                 RightAxis = Nrm(Crs(DigDir, upRef));
                 UpAxis = Nrm(Crs(RightAxis, DigDir));
             }

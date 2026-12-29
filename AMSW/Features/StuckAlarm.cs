@@ -57,7 +57,7 @@ namespace IngameScript
         {
             _stuckAlarm = true;
             _stkTick = _tick;
-            _stuckGps = "GPS:" + Me.CubeGrid.CustomName.Replace(':', ' ') + " STUCK:" + FmtD(Math.Round(pos.X, 1)) + ":"
+            _stuckGps = "GPS:" + MeGrid.CustomName.Replace(':', ' ') + " STUCK:" + FmtD(Math.Round(pos.X, 1)) + ":"
                 + FmtD(Math.Round(pos.Y, 1)) + ":" + FmtD(Math.Round(pos.Z, 1)) + ":";
             _rtb = RtbReason.Help;
             _flight.StopAllMotion(_blocks);
@@ -84,7 +84,7 @@ namespace IngameScript
             if (!a.Enabled) a.Enabled = true;
             if (!a.EnableBroadcasting) a.EnableBroadcasting = true;
             _blinkOn = !_blinkOn;
-            a.HudText = _blinkOn ? "!! " + Me.CubeGrid.CustomName + " " + StuckNote + " !!" : _antHud;
+            a.HudText = _blinkOn ? "!! " + MeGrid.CustomName + " " + StuckNote + " !!" : _antHud;
         }
 
         // Any player command ends the alarm; restores the antenna and drops the HELP flag.

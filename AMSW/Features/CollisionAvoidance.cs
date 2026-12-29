@@ -137,7 +137,7 @@ namespace IngameScript
                         }
                     }
 
-                    var curSpd = b.Controller.GetShipVelocities().LinearVelocity.Len();
+                    var curSpd = b.Controller.Lv().Len();
                     double sideSpeed;
                     if (curSpd > safeCruiseSpeed + 1.0)
                     {
@@ -207,7 +207,7 @@ namespace IngameScript
                 }
                 var lat = cand - travelDir * Dot(cand, travelDir);
                 if (lat.Lsq() < 0.04)
-                    lat = Crs(travelDir, Vector3D.Up);
+                    lat = Crs(travelDir, VUp);
                 if (lat.Lsq() < 0.04)
                     lat = Crs(travelDir, Vector3D.Right);
                 return Nrm(lat);

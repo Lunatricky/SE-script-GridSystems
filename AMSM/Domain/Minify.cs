@@ -25,6 +25,9 @@ namespace IngameScript
         public static bool IsConn(this IMyShipConnector c) { return c.Status == MyShipConnectorStatus.Connected; }
         public static bool NotConn(this IMyShipConnector c) { return c.Status != MyShipConnectorStatus.Connected; }
         public static int Cnt<T>(this ICollection<T> c) { return c.Count; }
+        public static double Len(this Vector3D v) { return v.Length(); }
+        public static Vector3D Lv(this IMyShipController c) { return c.GetShipVelocities().LinearVelocity; }
+        public static long Gid(this IMyCubeBlock b) { return b.CubeGrid.EntityId; }
     }
 
     // Plain static wrappers live on Program, so Program and its nested classes call them without a class prefix.
@@ -49,5 +52,11 @@ namespace IngameScript
         public static Color Col(int r, int g, int b, int a) { return new Color(r, g, b, a); }
         public static Vector2 V2(float x, float y) { return new Vector2(x, y); }
         public static string IniS(MyIni ini, string sec, string key) { return ini.Get(sec, key).ToString("").Trim(); }
+        public static Vector3D V3(double x, double y, double z) { return new Vector3D(x, y, z); }
+        public static Vector3D V3(double v) { return new Vector3D(v); }
+        public static readonly Vector3D Zero = Vector3D.Zero;
+        public static Vector3D Tf(Vector3D v, MatrixD m) { return Vector3D.Transform(v, m); }
+        public static readonly Vector3D VUp = Vector3D.Up;
+        IMyCubeGrid MeGrid => Me.CubeGrid;
     }
 }

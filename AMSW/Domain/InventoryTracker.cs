@@ -29,7 +29,7 @@ namespace IngameScript
                 for (var i = 0; i < blocks.Drills.Cnt(); i++)
                 {
                     var d = blocks.Drills[i];
-                    if (d == null || d.Cls() || !d.IsFunctional) continue;
+                    if (d == null || d.Cls() || !d.Fn()) continue;
                     var inv = d.GetInventory(0);
                     if (inv == null) continue;
                     cur += (double)inv.CurrentVolume;
@@ -58,7 +58,7 @@ namespace IngameScript
 
             void AddNonStoneVol(IMyTerminalBlock b, ref double cur, ref double max)
             {
-                if (b == null || b.Cls() || !b.IsFunctional || b.InventoryCount == 0) return;
+                if (b == null || b.Cls() || !b.Fn() || b.InventoryCount == 0) return;
                 var inv = b.GetInventory(0);
                 if (inv == null) return;
                 var v = (double)inv.CurrentVolume;
@@ -76,7 +76,7 @@ namespace IngameScript
 
             static void AddVol(IMyTerminalBlock b, ref double cur, ref double max)
             {
-                if (b == null || b.Cls() || !b.IsFunctional || b.InventoryCount == 0) return;
+                if (b == null || b.Cls() || !b.Fn() || b.InventoryCount == 0) return;
                 var inv = b.GetInventory(0);
                 if (inv == null) return;
                 cur += (double)inv.CurrentVolume;
@@ -103,7 +103,7 @@ namespace IngameScript
                     AddOreAndStone(d, ref o, ref s, true);
                     nonStoneOre += o;
                     shipStone += s;
-                    if (DCnt < 16) { DOre[DCnt] = o; DStone[DCnt] = s; DOk[DCnt] = d != null && !d.Cls() && d.IsFunctional; DCnt++; }
+                    if (DCnt < 16) { DOre[DCnt] = o; DStone[DCnt] = s; DOk[DCnt] = d != null && !d.Cls() && d.Fn(); DCnt++; }
                 }
                 for (var i = 0; i < blocks.Cargo.Cnt(); i++)
                     AddOreAndStone(blocks.Cargo[i], ref nonStoneOre, ref shipStone, true);
@@ -171,7 +171,7 @@ namespace IngameScript
                 for (var i = 0; i < blocks.Batteries.Cnt(); i++)
                 {
                     var b = blocks.Batteries[i];
-                    if (b == null || b.Cls() || !b.IsFunctional) continue;
+                    if (b == null || b.Cls() || !b.Fn()) continue;
                     cur += b.CurrentStoredPower;
                     max += b.MaxStoredPower;
                 }
@@ -186,7 +186,7 @@ namespace IngameScript
                 for (var i = 0; i < blocks.H2Tanks.Cnt(); i++)
                 {
                     var t = blocks.H2Tanks[i];
-                    if (t == null || t.Cls() || !t.IsFunctional) continue;
+                    if (t == null || t.Cls() || !t.Fn()) continue;
                     sum += t.FilledRatio;
                     cnt++;
                 }

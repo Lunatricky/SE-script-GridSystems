@@ -27,11 +27,11 @@ namespace IngameScript
 
             if (_blocks.Controller != null && !_blocks.Controller.Cls())
             {
-                var mVel = _blocks.Controller.GetShipVelocities().LinearVelocity;
+                var mVel = _blocks.Controller.Lv();
                 Vector3D mCenter, mHalf;
                 double mRad;
-                _blocks.ComputeMotherBounds(Me.CubeGrid, out mCenter, out mHalf, out mRad);
-                var mWm = Me.CubeGrid.Wm();
+                _blocks.ComputeMotherBounds(MeGrid, out mCenter, out mHalf, out mRad);
+                var mWm = MeGrid.Wm();
                 var ctrlWm = _blocks.Controller.Wm();
 
                 var sm = _blocks.Controller.CalculateShipMass();
