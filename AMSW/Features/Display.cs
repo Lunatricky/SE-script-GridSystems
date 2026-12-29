@@ -50,8 +50,10 @@ namespace IngameScript
                .Ap(_blocks.AutoSpacingX.ToString("0.0")).Ap("x").Ap(_blocks.AutoSpacingY.ToString("0.0")).Ap("m")
                .Ap(" D:").Ap(_blocks.Drills.Cnt())
                .Ap(" SBox:").Ap(_blocks.ApproachBoxCount).Ap("\n");
-            _sb.Ap("Hull: ").Ap(_blocks.HullW.ToString("0.0")).Ap("x").Ap(_blocks.HullH.ToString("0.0")).Ap("m")
-               .Ap(_blocks.TrimPending ? " (measuring)\n" : "\n");
+            if (_blocks.TrimPending)
+                _sb.Ap("Hull: scanning ").Ap(_blocks.HullScanPct()).Ap("%\n");
+            else
+                _sb.Ap("Hull: ").Ap(_blocks.HullW.ToString("0.0")).Ap("x").Ap(_blocks.HullH.ToString("0.0")).Ap("m\n");
             if (_blocks.HasInShaft)
                 _sb.Ap("In shaft: ").Ap((_blocks.InL + _blocks.InR).ToString("0.0")).Ap("x").Ap((_blocks.InD + _blocks.InU).ToString("0.0")).Ap("m")
                    .Ap(_blocks.WideB > _blocks.WideF ? " Wide: " + _blocks.WideF.ToString("0.0") + "-" + _blocks.WideB.ToString("0.0") + "m back" : " Wide: none").Ap("\n");

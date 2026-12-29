@@ -421,14 +421,14 @@ namespace IngameScript
         public IMyGridProgramRuntimeInfo Rt;
         long _trimId;
         bool _tCut;
-        // True while the ladder trim of the hull box is unfinished (see TrimHull / ContinueTrim).
+        // True while the hull scan (add-on trim + cell profile) is unfinished (see TrimHull / ContinueTrim).
         public bool TrimPending;
         int _tSide, _tK, _tSkip = 2;
         Vector3I _trimKMin, _trimKMax;
         readonly int[] _tLo = new int[3], _tHi = new int[3];
 
-        // Hull box without outer cell layers that hold only ladders: a small-grid ladder's 3x5x5 cell box reaches ~2 m out
-        // from the hull with no collision there, which widened the shaft lattice. The drill axis is not trimmed.
+        // Hull box without outer cell layers that look like add-ons (ladders): a small-grid ladder's 5x5x3 cell box reaches
+        // ~2 m out from the hull, which widened the shaft lattice. The drill axis is not trimmed. See AddOnLayer.
         void TrimHull(IMyCubeGrid g)
         {
             if (g == null) { AmsProtocol.TrimGrid = null; TrimPending = false; return; }
@@ -456,7 +456,7 @@ namespace IngameScript
                 }
                 TrimPending = true;
             }
-            // Resumable: a ladder-only layer scan can cost more than one run's instruction budget, so progress
+            // Resumable: a layer scan can cost more than one run's instruction budget, so progress
             // (side, layers removed) is kept and the next run continues where this one stopped.
             _tCut = false;
             while (_tSide < 6)
@@ -465,7 +465,7 @@ namespace IngameScript
                 bool hi = (_tSide & 1) != 0;
                 if (a != _tSkip && _tK < 6 && _tLo[a] < _tHi[a])
                 {
-                    if (LadderOnly(g, a, hi ? _tHi[a] : _tLo[a]))
+                    if (AddOnLayer(g, a, hi ? _tHi[a] : _tLo[a]))
                     {
                         if (hi) _tHi[a]--; else _tLo[a]++;
                         _tK++;
@@ -502,8 +502,8 @@ namespace IngameScript
         readonly List<double> _prof = new List<double>(96);
         readonly List<IMyCubeGrid> _profGrids = new List<IMyCubeGrid>(8);
 
-        // Occupied cell range across the drill axis for every cell layer along it (ladders ignored), 4 ints per layer:
-        // min/max on the first and second cross axis. Resumable over runs like the trim.
+        // Occupied cell range across the drill axis for every cell layer along it (inside the trimmed box, so ladders that
+        // stick out are already gone), 4 ints per layer: min/max on the first and second cross axis. Resumable over runs.
         bool ScanProfile(IMyCubeGrid g)
         {
             int a = _tSkip, b = a == 0 ? 1 : 0, d = a == 2 ? 1 : 2;
@@ -524,8 +524,6 @@ namespace IngameScript
                         if (i >= mnB && i <= mxB && j >= mnD && j <= mxD) continue;
                         Vector3I p = a == 0 ? new Vector3I(_pK, i, j) : a == 1 ? new Vector3I(i, _pK, j) : new Vector3I(i, j, _pK);
                         if (!g.CubeExists(p)) continue;
-                        IMySlimBlock s = g.GetCubeBlock(p);
-                        if (IsLadder(s)) continue;
                         if (i < mnB) mnB = i;
                         if (i > mxB) mxB = i;
                         if (j < mnD) mnD = j;
@@ -674,19 +672,14 @@ namespace IngameScript
             return _prof[i + 3] + c > dx - eL && _prof[i + 2] - c < dx + eR && _prof[i + 5] + c > dy - eD && _prof[i + 4] - c < dy + eU;
         }
 
-        // Ladder cells (not terminal blocks, so only found by probing grid cells) are left out of the hull size.
-        // Checks the type id as well as the subtype: the subtype test alone did not match ladders in game.
-        static bool IsLadder(IMySlimBlock s)
-        {
-            if (s == null) return false;
-            var id = s.BlockDefinition;
-            return (id.SubtypeName ?? "").IxI("Ladder") >= 0 || (id.TypeIdString ?? "").IxI("Ladder") >= 0;
-        }
-
-        // True when the cell layer at coordinate c on axis a holds no block other than ladders.
-        bool LadderOnly(IMyCubeGrid g, int a, int c)
+        // True when the outer cell layer at coordinate c on axis a looks like an add-on sticking out of the hull (a ladder):
+        // no PB-visible block in it and at most an eighth of the layer filled. A script cannot read a ladder's type:
+        // IMyCubeGrid.GetCubeBlock only returns terminal blocks the PB may access (null for armor, windows and ladders),
+        // while CubeExists is true for every occupied cell. A full armor side wall fills far more than that.
+        bool AddOnLayer(IMyCubeGrid g, int a, int c)
         {
             int b = a == 0 ? 1 : 0, d = a == 2 ? 1 : 2;
+            int filled = 0, cap = (_tHi[b] - _tLo[b] + 1) * (_tHi[d] - _tLo[d] + 1) / 8;
             for (int i = _tLo[b]; i <= _tHi[b]; i++)
             {
                 if (Rt != null && Rt.CurrentInstructionCount > Rt.MaxInstructionCount / 2) { _tCut = true; return false; }
@@ -694,14 +687,23 @@ namespace IngameScript
                 {
                     Vector3I p = a == 0 ? new Vector3I(c, i, j) : a == 1 ? new Vector3I(i, c, j) : new Vector3I(i, j, c);
                     if (!g.CubeExists(p)) continue;
-                    IMySlimBlock s = g.GetCubeBlock(p);
-                    if (!IsLadder(s)) return false;
+                    if (++filled > cap || g.GetCubeBlock(p) != null) return false;
                 }
             }
             return true;
         }
 
-        // Full hull size projected onto the controller's Right/Up (ladder-only layers trimmed, see TrimHull).
+        // Hull scan progress for the LCD: add-on trim (6 sides) 0-30 %, cell profile 30-100 %.
+        public int HullScanPct()
+        {
+            if (!TrimPending) return 100;
+            if (_tSide < 6) return _tSide * 5;
+            int a = _tSkip, n = _tHi[a] - _tLo[a] + 1;
+            int k = _pK == int.MinValue ? 0 : _pK - _tLo[a];
+            return n > 0 ? 30 + Mx.Min(69, k * 70 / n) : 30;
+        }
+
+        // Full hull size projected onto the controller's Right/Up (add-on layers trimmed once the scan is done, see TrimHull).
         void ComputeHullSize()
         {
             double hullW = 0.0, hullH = 0.0;
@@ -724,8 +726,8 @@ namespace IngameScript
             HullH = hullH > 0.5 ? hullH : AutoSpacingY;
         }
 
-        // Hull reach from the drill center (left, right, down, up) from the per-layer cell profile: ladder cells are skipped
-        // one by one and subgrids add their cell box. Without a finished profile the construct box is used (set in
+        // Hull reach from the drill center (left, right, down, up) from the per-layer cell profile inside the trimmed box
+        // (ladders sticking out removed) and subgrids add their cell box. Without a finished profile the construct box is used (set in
         // ComputeBoundsAndSensor). HullWidth / HullHeight in Custom Data replace the measured size, centred on the drills.
         bool _hullFixW, _hullFixH;
         void ApplyProfileHull(WorkerSettings cfg)
