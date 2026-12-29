@@ -251,6 +251,9 @@ namespace IngameScript
         // wider than their drills must not dig shafts that are too close at the same time.
         // Margin between hulls: half a small-grid block; the worker pitch floor adds half its own block (0.25 m small, 1.25 m large).
         const double MinerSeparationGap = 0.25;
+        // Full hulls that touch or nearly touch (clearance down to -TouchTol) count as clear: the sideways pitch is the full
+        // hull width with no gap, so same-row neighbours may work side by side.
+        const double TouchTol = 0.1;
         readonly List<double> _blkX = new List<double>(16);
         readonly List<double> _blkY = new List<double>(16);
         readonly List<WorkerEntry> _blkW = new List<WorkerEntry>(16);
@@ -347,9 +350,9 @@ namespace IngameScript
                 double dx = cx - _blkX[i];
                 double dy = cy - _blkY[i];
                 // Small tolerance so neighbours at exactly the lattice pitch may mine together.
-                if (PairClear(w, _blkW[i], dx, dy, false) >= MinerSeparationGap - 0.05) continue;
+                if (PairClear(w, _blkW[i], dx, dy, false) >= -TouchTol) continue;
                 if (PairClear(w, _blkW[i], dx, dy, true) < MinerSeparationGap - 0.05) return true;
-                if (!_staggerPass || !EntryStaggerOk(w, _blkW[i])) return true;
+                if (!EntryStaggerOk(w, _blkW[i])) return true;
             }
             return false;
         }
@@ -362,20 +365,16 @@ namespace IngameScript
             int n = _plan.FrontierCount;
             if (_shaftAllowed.Length < n) _shaftAllowed = new bool[n + 16];
             bool any = false;
-            // Pass 1: shafts whose full hulls stay clear of every busy neighbour. Pass 2 (none free): depth-staggered neighbours.
-            for (int pass = 0; pass < 2 && !any; pass++)
+            // One pass: every shaft that is clear or depth-staggered is allowed, so the nearest open shaft to (0,0) wins,
+            // including one right beside a busy neighbour. No preference for non-neighbouring shafts.
+            for (int i = 0; i < n; i++)
             {
-                _staggerPass = pass == 1;
-                for (int i = 0; i < n; i++)
-                {
-                    int q, r;
-                    _plan.GetFrontierCell(i, out q, out r);
-                    bool ok = _blkX.Cnt() == 0 || !ConflictsWithBlockers(w, q, r);
-                    _shaftAllowed[i] = ok;
-                    if (ok) any = true;
-                }
+                int q, r;
+                _plan.GetFrontierCell(i, out q, out r);
+                bool ok = _blkX.Cnt() == 0 || !ConflictsWithBlockers(w, q, r);
+                _shaftAllowed[i] = ok;
+                if (ok) any = true;
             }
-            _staggerPass = false;
             return any || n == 0;
         }
 

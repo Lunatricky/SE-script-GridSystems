@@ -814,11 +814,11 @@ namespace IngameScript
             }
             else
             {
-                // Drill-cut spacing: neighbouring tunnels just meet. Floor: the part of the hull that enters the shaft plus
-                // half a block (0.25 m small grid, 1.25 m large grid), so in-shaft parts never touch; the wider rest of the
-                // hull is kept apart by the mother's depth stagger (WideF..WideB). Until the profile scan has finished:
-                // full hull plus half a block.
-                double spX = HasInShaft ? Mx.Max(spanR, InL + InR + gap) : Mx.Max(spanR, HullW) + gap;
+                // Sideways pitch: full hull width plus RowGap (0 = same-row neighbours one hull width apart, side by side).
+                // Vertical pitch stays drill-cut based: the in-shaft height plus half a block (0.25 m small, 1.25 m large).
+                // Until the profile scan has finished the vertical pitch is full hull height plus half a block.
+                const double RowGap = 0.0;
+                double spX = Mx.Max(spanR, HullW) + RowGap;
                 double spY = HasInShaft ? Mx.Max(spanU, InD + InU + gap) : Mx.Max(spanU, HullH) + gap;
                 // Hex rows are 0.8660254 * SpacingY apart vertically.
                 if (IsHexDrillHead) spY = spY / 0.8660254;

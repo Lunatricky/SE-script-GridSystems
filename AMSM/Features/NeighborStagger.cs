@@ -12,7 +12,6 @@ namespace IngameScript
         //  - while both are on their shafts, the shallower worker may not pass maxDepth = deeper depth - Stagger (2 m less
         //    while the deeper one backs out, so it is pushed out ahead of it) and the deeper one may not back out past
         //    minDepth = shallower depth + Stagger (TickNeighborLimits, sent as LIM).
-        bool _staggerPass;
 
         double Ext(WorkerEntry w, int side, bool inShaft)
         {
@@ -90,7 +89,7 @@ namespace IngameScript
                         double ax, ay, bx, by;
                         _plan.CellOffset(aq, ar, out ax, out ay);
                         _plan.CellOffset(bq, br, out bx, out by);
-                        if (PairClear(a, b, ax - bx, ay - by, false) >= MinerSeparationGap - 0.05) continue;
+                        if (PairClear(a, b, ax - bx, ay - by, false) >= -TouchTol) continue;
                         bool aDeep = a.PlaneDepth > b.PlaneDepth || (a.PlaneDepth == b.PlaneDepth && a.WorkerPbId > b.WorkerPbId);
                         WorkerEntry d = aDeep ? a : b, s = aDeep ? b : a;
                         double g = Stagger(s, d);
