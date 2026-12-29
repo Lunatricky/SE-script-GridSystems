@@ -216,6 +216,10 @@ namespace IngameScript
                 if (_ini.ContainsSection(SecTags)) ReadTagsSection(SecTags);
             }
 
+            // Reads a double key and keeps the current value unless the read value is inside [lo, hi] (IniRz also accepts 0 = auto).
+            double IniR(string sec, string key, double cur, double lo, double hi) { var v = IniD(_ini, sec, key, cur); return v >= lo && v <= hi ? v : cur; }
+            double IniRz(string sec, string key, double cur, double lo, double hi) { var v = IniD(_ini, sec, key, cur); return v == 0.0 || (v >= lo && v <= hi) ? v : cur; }
+
             void ReadCommsSection(string sec)
             {
                 var tag = IniS(_ini, sec, "ChannelTag", ChannelTag);
@@ -226,86 +230,53 @@ namespace IngameScript
 
             void ReadTransitSection(string sec)
             {
-                var cs = IniD(_ini, sec, "CruiseSpeed", CruiseSpeed);
-                if (cs >= 3 && cs <= 80) CruiseSpeed = cs;
-                var oss = IniD(_ini, sec, "OpenSpaceSpeed", OpenSpaceSpeed);
-                if (oss >= 10 && oss <= 100) OpenSpaceSpeed = oss;
-                var acd = IniD(_ini, sec, "AsteroidClearDist", AsteroidClearDist);
-                if (acd >= 30 && acd <= 600) AsteroidClearDist = acd;
-                var iom = IniD(_ini, sec, "InsideObbMaxSpeed", InsideObbMaxSpeed);
-                if (iom >= 1.0 && iom <= 10.0) InsideObbMaxSpeed = iom;
-                var sm = IniD(_ini, sec, "SensorMargin", SensorMargin);
-                if (sm >= 1 && sm <= 20) SensorMargin = sm;
-                var msm = IniD(_ini, sec, "HullMargin", MotherSafetyMargin);
-                if (msm >= 2 && msm <= 50) MotherSafetyMargin = msm;
+                CruiseSpeed = IniR(sec, "CruiseSpeed", CruiseSpeed, 3, 80);
+                OpenSpaceSpeed = IniR(sec, "OpenSpaceSpeed", OpenSpaceSpeed, 10, 100);
+                AsteroidClearDist = IniR(sec, "AsteroidClearDist", AsteroidClearDist, 30, 600);
+                InsideObbMaxSpeed = IniR(sec, "InsideObbMaxSpeed", InsideObbMaxSpeed, 1.0, 10.0);
+                SensorMargin = IniR(sec, "SensorMargin", SensorMargin, 1, 20);
+                MotherSafetyMargin = IniR(sec, "HullMargin", MotherSafetyMargin, 2, 50);
             }
 
             void ReadMiningSection(string sec)
             {
-                var ms = IniD(_ini, sec, "MineSpeed", MineSpeed);
-                if (ms >= 0.1 && ms <= 4) MineSpeed = ms;
-                var ra = IniD(_ini, sec, "RockApproachSpeed", RockApproachSpeed);
-                if (ra >= 0.5 && ra <= 15) RockApproachSpeed = ra;
-                var clr = IniD(_ini, sec, "ClearSpeed", ClearSpeed);
-                if (clr >= 0.3 && clr <= 3.0) ClearSpeed = clr;
-                var clm = IniD(_ini, sec, "ClearMargin", ClearMargin);
-                if (clm == 0.0 || (clm >= 2.0 && clm <= 20.0)) ClearMargin = clm;
-                var bks = IniD(_ini, sec, "BackoutSpeed", BackoutSpeed);
-                if (bks >= 0.5 && bks <= 12) BackoutSpeed = bks;
-                var stc = IniD(_ini, sec, "ShaftThrustCapPct", ShaftThrustCapPct);
-                if (stc >= 10 && stc <= 60) ShaftThrustCapPct = stc;
-                var sma = IniD(_ini, sec, "ShaftMaxAccel", ShaftMaxAccel);
-                if (sma >= 0.8 && sma <= 8.0) ShaftMaxAccel = sma;
-                var dd = IniD(_ini, sec, "DepleteDist", DepleteDist);
-                if (dd >= 1.5 && dd <= 30) DepleteDist = dd;
-                var sod = IniD(_ini, sec, "StoneOnlyDist", StoneOnlyDist);
-                if (sod >= 0.5 && sod <= 15) StoneOnlyDist = sod;
-                var msp = IniD(_ini, sec, "MaxStonePct", MaxStonePct);
-                if (msp >= 30 && msp <= 100) MaxStonePct = msp;
-                var sp = IniD(_ini, sec, "ShaftSpacing", ShaftSpacingOverride);
-                if (sp == 0.0 || (sp >= 1.5 && sp <= 20)) ShaftSpacingOverride = sp;
-                var hw = IniD(_ini, sec, "HullWidth", HullWidthOverride);
-                if (hw == 0.0 || (hw >= 1.0 && hw <= 60)) HullWidthOverride = hw;
-                var hh = IniD(_ini, sec, "HullHeight", HullHeightOverride);
-                if (hh == 0.0 || (hh >= 1.0 && hh <= 60)) HullHeightOverride = hh;
-                var ss = IniD(_ini, sec, "StuckSec", StuckSec);
-                if (ss >= 5 && ss <= 120) StuckSec = ss;
+                MineSpeed = IniR(sec, "MineSpeed", MineSpeed, 0.1, 4);
+                RockApproachSpeed = IniR(sec, "RockApproachSpeed", RockApproachSpeed, 0.5, 15);
+                ClearSpeed = IniR(sec, "ClearSpeed", ClearSpeed, 0.3, 3.0);
+                ClearMargin = IniRz(sec, "ClearMargin", ClearMargin, 2.0, 20.0);
+                BackoutSpeed = IniR(sec, "BackoutSpeed", BackoutSpeed, 0.5, 12);
+                ShaftThrustCapPct = IniR(sec, "ShaftThrustCapPct", ShaftThrustCapPct, 10, 60);
+                ShaftMaxAccel = IniR(sec, "ShaftMaxAccel", ShaftMaxAccel, 0.8, 8.0);
+                DepleteDist = IniR(sec, "DepleteDist", DepleteDist, 1.5, 30);
+                StoneOnlyDist = IniR(sec, "StoneOnlyDist", StoneOnlyDist, 0.5, 15);
+                MaxStonePct = IniR(sec, "MaxStonePct", MaxStonePct, 30, 100);
+                ShaftSpacingOverride = IniRz(sec, "ShaftSpacing", ShaftSpacingOverride, 1.5, 20);
+                HullWidthOverride = IniRz(sec, "HullWidth", HullWidthOverride, 1.0, 60);
+                HullHeightOverride = IniRz(sec, "HullHeight", HullHeightOverride, 1.0, 60);
+                StuckSec = IniR(sec, "StuckSec", StuckSec, 5, 120);
             }
 
             void ReadSafetySection(string sec)
             {
-                var df = IniD(_ini, sec, "DrillFullPct", DrillFullPct);
-                if (df >= 50 && df <= 99.5) DrillFullPct = df;
-                var lb = IniD(_ini, sec, "LowBattPct", LowBattPct);
-                if (lb >= 5 && lb <= 60) LowBattPct = lb;
-                var lh = IniD(_ini, sec, "LowH2Pct", LowH2Pct);
-                if (lh >= 5 && lh <= 60) LowH2Pct = lh;
-                var rc = IniD(_ini, sec, "ResumeCargoPct", ResumeCargoPct);
-                if (rc >= 0 && rc <= 50) ResumeCargoPct = rc;
-                var rb = IniD(_ini, sec, "ResumeBattPct", ResumeBattPct);
-                if (rb >= 10 && rb <= 100) ResumeBattPct = rb;
-                var rh = IniD(_ini, sec, "ResumeH2Pct", ResumeH2Pct);
-                if (rh >= 10 && rh <= 100) ResumeH2Pct = rh;
+                DrillFullPct = IniR(sec, "DrillFullPct", DrillFullPct, 50, 99.5);
+                LowBattPct = IniR(sec, "LowBattPct", LowBattPct, 5, 60);
+                LowH2Pct = IniR(sec, "LowH2Pct", LowH2Pct, 5, 60);
+                ResumeCargoPct = IniR(sec, "ResumeCargoPct", ResumeCargoPct, 0, 50);
+                ResumeBattPct = IniR(sec, "ResumeBattPct", ResumeBattPct, 10, 100);
+                ResumeH2Pct = IniR(sec, "ResumeH2Pct", ResumeH2Pct, 10, 100);
             }
 
             void ReadDockSection(string sec)
             {
                 var ad = IniD(_ini, sec, "HoverDist", _ini.Get(sec, "ApproachDist").ToDouble(ApproachDist));
                 if (ad >= 15 && ad <= 120) ApproachDist = ad;
-                var hc = IniD(_ini, sec, "HoverClearance", HoverClearance);
-                if (hc >= 5 && hc <= 150) HoverClearance = hc;
-                var smin = IniD(_ini, sec, "ShadowMinClearance", ShadowMinClearance);
-                if (smin >= 15 && smin <= 150) ShadowMinClearance = smin;
-                var smax = IniD(_ini, sec, "ShadowMaxClearance", ShadowMaxClearance);
-                if (smax >= ShadowMinClearance && smax <= 300) ShadowMaxClearance = smax;
-                var ud = IniD(_ini, sec, "UndockDist", UndockDist);
-                if (ud >= 5 && ud <= 40) UndockDist = ud;
-                var mds = IniD(_ini, sec, "MaxDockMotherSpeed", MaxDockMotherSpeed);
-                if (mds >= 0.5 && mds <= 40) MaxDockMotherSpeed = mds;
-                var mda = IniD(_ini, sec, "MaxDockMotherAngSpeed", MaxDockMotherAngSpeed);
-                if (mda >= 0.01 && mda <= 0.5) MaxDockMotherAngSpeed = mda;
-                var mdc = IniD(_ini, sec, "MaxDockMotherAccel", MaxDockMotherAccel);
-                if (mdc >= 0.2 && mdc <= 10) MaxDockMotherAccel = mdc;
+                HoverClearance = IniR(sec, "HoverClearance", HoverClearance, 5, 150);
+                ShadowMinClearance = IniR(sec, "ShadowMinClearance", ShadowMinClearance, 15, 150);
+                ShadowMaxClearance = IniR(sec, "ShadowMaxClearance", ShadowMaxClearance, ShadowMinClearance, 300);
+                UndockDist = IniR(sec, "UndockDist", UndockDist, 5, 40);
+                MaxDockMotherSpeed = IniR(sec, "MaxDockMotherSpeed", MaxDockMotherSpeed, 0.5, 40);
+                MaxDockMotherAngSpeed = IniR(sec, "MaxDockMotherAngSpeed", MaxDockMotherAngSpeed, 0.01, 0.5);
+                MaxDockMotherAccel = IniR(sec, "MaxDockMotherAccel", MaxDockMotherAccel, 0.2, 10);
                 var ds = _ini.Get(sec, "DockSettleTicks").ToInt32(DockSettleTicks);
                 if (ds >= 30 && ds <= 360) DockSettleTicks = ds;
             }

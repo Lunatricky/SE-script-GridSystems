@@ -162,6 +162,9 @@ namespace IngameScript
                 if (_ini.ContainsSection(SecCatalog)) ReadCatalogSection();
             }
 
+            // Reads a double key and keeps the current value unless the read value is inside [lo, hi].
+            double IniR(string sec, string key, double cur, double lo, double hi) { var v = _ini.Get(sec, key).ToDouble(cur); return v >= lo && v <= hi ? v : cur; }
+
             void ReadCommsSection(string sec)
             {
                 var tag = _ini.Get(sec, "ChannelTag").ToString(ChannelTag).Trim();
@@ -174,26 +177,18 @@ namespace IngameScript
 
             void ReadScanSection(string sec)
             {
-                var sr = _ini.Get(sec, "ScanRange").ToDouble(ScanRange);
-                if (sr >= 50 && sr <= 20000) ScanRange = sr;
-                var mcd = _ini.Get(sec, "MaxChargeDist").ToDouble(MaxChargeDist);
-                if (mcd >= 100 && mcd <= 50000) MaxChargeDist = mcd;
-                var md = _ini.Get(sec, "MaxDepth").ToDouble(MaxDepth);
-                if (md >= 5 && md <= 500) MaxDepth = md;
-                var sd = _ini.Get(sec, "StandoffDist").ToDouble(StandoffDist);
-                if (sd >= 6 && sd <= 80) StandoffDist = sd;
-                var gh = _ini.Get(sec, "GapHorizontal").ToDouble(GapHorizontal);
-                if (gh >= -10 && gh <= 20) GapHorizontal = gh;
-                var gv = _ini.Get(sec, "GapVertical").ToDouble(GapVertical);
-                if (gv >= -10 && gv <= 20) GapVertical = gv;
+                ScanRange = IniR(sec, "ScanRange", ScanRange, 50, 20000);
+                MaxChargeDist = IniR(sec, "MaxChargeDist", MaxChargeDist, 100, 50000);
+                MaxDepth = IniR(sec, "MaxDepth", MaxDepth, 5, 500);
+                StandoffDist = IniR(sec, "StandoffDist", StandoffDist, 6, 80);
+                GapHorizontal = IniR(sec, "GapHorizontal", GapHorizontal, -10, 20);
+                GapVertical = IniR(sec, "GapVertical", GapVertical, -10, 20);
             }
 
             void ReadDockSection(string sec)
             {
-                var mc = _ini.Get(sec, "MotherClearanceMargin").ToDouble(MotherClearanceMargin);
-                if (mc >= 5 && mc <= 60) MotherClearanceMargin = mc;
-                var hd = _ini.Get(sec, "HoverDistance").ToDouble(HoverDistance);
-                if (hd >= 30 && hd <= 1000) HoverDistance = hd;
+                MotherClearanceMargin = IniR(sec, "MotherClearanceMargin", MotherClearanceMargin, 5, 60);
+                HoverDistance = IniR(sec, "HoverDistance", HoverDistance, 30, 1000);
                 if (_ini.ContainsKey(sec, "AutoUnload"))
                     AutoUnload = _ini.Get(sec, "AutoUnload").ToBoolean(true);
             }
