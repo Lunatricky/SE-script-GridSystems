@@ -44,12 +44,12 @@ namespace IngameScript
 
         void Enqueue(string key, string tag, long targetId, string payload, int ticks)
         {
-            int n = ticks > 0 ? ticks : DefaultTicks;
-            for (int i = 0; i < _queue.Count; i++)
+            var n = ticks > 0 ? ticks : DefaultTicks;
+            for (var i = 0; i < _queue.Count; i++)
             {
                 if (_queue[i].Key == key && _queue[i].TargetId == targetId)
                 {
-                    TxEntry upd = _queue[i];
+                    var upd = _queue[i];
                     upd.Tag = tag;
                     upd.Payload = payload;
                     upd.Remaining = n;
@@ -73,9 +73,9 @@ namespace IngameScript
 
         public void Tick(IMyIntergridCommunicationSystem igc)
         {
-            for (int i = _queue.Count - 1; i >= 0; i--)
+            for (var i = _queue.Count - 1; i >= 0; i--)
             {
-                TxEntry item = _queue[i];
+                var item = _queue[i];
                 if (item.TargetId == 0)
                     igc.SendBroadcastMessage(item.Tag, item.Payload);
                 else
@@ -109,7 +109,7 @@ namespace IngameScript
 
         public bool IsDuplicate(long sender, string kind, int seq)
         {
-            for (int i = 0; i < _ring.Length; i++)
+            for (var i = 0; i < _ring.Length; i++)
             {
                 if (_ring[i].Sender == sender && _ring[i].Seq == seq && _ring[i].Kind == kind)
                     return true;

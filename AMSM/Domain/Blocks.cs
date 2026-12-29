@@ -22,7 +22,7 @@ namespace IngameScript
         // OBB in Me.CubeGrid axes, same convention as AmsProtocol.ComputeGridBounds.
         public void ComputeMotherBounds(IMyCubeGrid fallbackGrid, out Vector3D center, out Vector3D half, out double radius)
         {
-            IMyCubeGrid root = _rootGrid != null ? _rootGrid : fallbackGrid;
+            var root = _rootGrid != null ? _rootGrid : fallbackGrid;
             AmsProtocol.ComputeConstructBounds(_gts, root, root, out center, out half, out radius);
         }
 
@@ -54,14 +54,14 @@ namespace IngameScript
             dest.Clear();
             if (!Mx.IsE(tag))
             {
-                for (int i = 0; i < all.Cnt(); i++)
+                for (var i = 0; i < all.Cnt(); i++)
                 {
                     if (HasTag(all[i].CustomName, tag))
                         dest.Add(all[i]);
                 }
                 if (dest.Cnt() > 0) return;
             }
-            for (int i = 0; i < all.Cnt(); i++)
+            for (var i = 0; i < all.Cnt(); i++)
                 dest.Add(all[i]);
         }
 
@@ -72,9 +72,9 @@ namespace IngameScript
             IMyShipController remote = null;
             IMyShipController first = null;
 
-            for (int i = 0; i < list.Cnt(); i++)
+            for (var i = 0; i < list.Cnt(); i++)
             {
-                IMyShipController sc = list[i];
+                var sc = list[i];
                 if (first == null) first = sc;
                 if (sc.IsMainCockpit && mainCockpit == null) mainCockpit = sc;
                 if (cockpit == null && (sc is IMyCockpit)) cockpit = sc;
@@ -113,20 +113,20 @@ namespace IngameScript
 
             gts.GetBlocksOfType<IMyTerminalBlock>(_scanBuf);
 
-            for (int i = 0; i < _scanBuf.Cnt(); i++)
+            for (var i = 0; i < _scanBuf.Cnt(); i++)
             {
-                IMyTerminalBlock b = _scanBuf[i];
+                var b = _scanBuf[i];
                 if (b == null || b.Cls() || !b.IsSameConstructAs(me)) continue;
 
                 // Broadcast controllers on subgrids count too (ore catalog GPS).
-                IMyBroadcastController bc = b as IMyBroadcastController;
+                var bc = b as IMyBroadcastController;
                 if (bc != null) { Broadcasts.Add(bc); continue; }
 
                 // Allow LIDAR cameras on rotor/hinge/piston subgrids (IsSameConstructAs excludes docked grids)
-                IMyCameraBlock cam = b as IMyCameraBlock;
+                var cam = b as IMyCameraBlock;
                 if (cam != null) { _allCams.Add(cam); continue; }
 
-                IMyShipConnector conn = b as IMyShipConnector;
+                var conn = b as IMyShipConnector;
                 if (conn != null)
                 {
                     // Dock lists stay on this grid. Binding also sees rotor, hinge, and piston connectors.
@@ -136,7 +136,7 @@ namespace IngameScript
                 }
 
                 // Menu seat lookup and spare main seat: controllers on rotor/hinge/piston subgrids count too (as in Flight Systems).
-                IMyShipController sc = b as IMyShipController;
+                var sc = b as IMyShipController;
                 if (sc != null)
                 {
                     Controllers.Add(sc);
@@ -146,16 +146,16 @@ namespace IngameScript
 
                 if (b.CubeGrid != me.CubeGrid) continue;
 
-                IMyCargoContainer cargo = b as IMyCargoContainer;
+                var cargo = b as IMyCargoContainer;
                 if (cargo != null) { if (cargo.HasInventory) MotherCargo.Add(cargo); continue; }
 
-                IMyThrust thr = b as IMyThrust;
+                var thr = b as IMyThrust;
                 if (thr != null) { Thrusters.Add(thr); continue; }
 
-                IMySoundBlock snd = b as IMySoundBlock;
+                var snd = b as IMySoundBlock;
                 if (snd != null && HasTag(snd.CustomName, cfg.SoundTag)) { SoundBlocks.Add(snd); continue; }
 
-                IMyTextPanel lcd = b as IMyTextPanel;
+                var lcd = b as IMyTextPanel;
                 if (lcd != null)
                 {
                     if (HasTag(lcd.CustomName, cfg.QuotaTag))
@@ -168,19 +168,19 @@ namespace IngameScript
             ApplyTagFilter(_allCtrls, _filtCtrls, cfg.ReferenceTag);
             Controller = PickController(_filtCtrls);
 
-            for (int i = 0; i < _allConns.Cnt(); i++)
+            for (var i = 0; i < _allConns.Cnt(); i++)
                 AllConnectors.Add(_allConns[i]);
             // Explicit roles: job connectors are regular docks, emergency connectors are overflow docks.
             // Zero-setup fallback: while no connector is explicitly marked job, every unmarked
             // connector that is not an ejector (ThrowOut) counts as a job dock. As soon as one
             // connector is marked job, strict mode applies and unmarked connectors are off.
-            string jobTag = JobTag(cfg);
-            bool explicitJob = false;
-            for (int i = 0; i < _allConns.Cnt(); i++)
+            var jobTag = JobTag(cfg);
+            var explicitJob = false;
+            for (var i = 0; i < _allConns.Cnt(); i++)
             {
-                IMyShipConnector c = _allConns[i];
+                var c = _allConns[i];
                 if (c == null) continue;
-                int role = RoleOf(c, jobTag, cfg.EmergencyTag);
+                var role = RoleOf(c, jobTag, cfg.EmergencyTag);
                 if (role == 2) Emergency.Add(c);
                 else if (role == 1)
                 {
@@ -191,9 +191,9 @@ namespace IngameScript
             UsingFallbackJobDocks = !explicitJob;
             if (!explicitJob)
             {
-                for (int i = 0; i < _allConns.Cnt(); i++)
+                for (var i = 0; i < _allConns.Cnt(); i++)
                 {
-                    IMyShipConnector c = _allConns[i];
+                    var c = _allConns[i];
                     if (c == null || c.Cls() || c.ThrowOut) continue;
                     if (RoleOf(c, jobTag, cfg.EmergencyTag) == 0) Connectors.Add(c);
                 }
@@ -214,11 +214,11 @@ namespace IngameScript
             IMyCameraBlock activeCam = null;
             IMyCameraBlock forwardCam = null;
             IMyCameraBlock firstWorking = null;
-            double bestDot = -2.0;
+            var bestDot = -2.0;
 
-            for (int i = 0; i < cams.Cnt(); i++)
+            for (var i = 0; i < cams.Cnt(); i++)
             {
-                IMyCameraBlock c = cams[i];
+                var c = cams[i];
                 if (!c.IsWorking) continue;
                 if (firstWorking == null) firstWorking = c;
                 if (c.IsActive && activeCam == null) activeCam = c;
@@ -229,7 +229,7 @@ namespace IngameScript
                 }
                 if (Controller != null)
                 {
-                    double dot = Mx.Dot(c.Wm().Forward, Controller.Wm().Forward);
+                    var dot = Mx.Dot(c.Wm().Forward, Controller.Wm().Forward);
                     if (dot > bestDot)
                     {
                         bestDot = dot;
@@ -249,7 +249,7 @@ namespace IngameScript
         public static string JobTag(MotherSettings cfg)
         {
             if (cfg == null) return "[AMS Dock]";
-            string tag = cfg.ConnectorTag;
+            var tag = cfg.ConnectorTag;
             if (Mx.IsE(tag)) tag = "[AMS Dock]";
             // The job line must differ from the emergency line.
             if (Mx.EqI(tag, cfg.EmergencyTag))
@@ -262,7 +262,7 @@ namespace IngameScript
         public static int RoleOf(IMyShipConnector c, string jobTag, string emergencyTag)
         {
             if (c == null || c.Cls()) return 0;
-            string data = c.CustomData ?? "";
+            var data = c.CustomData ?? "";
             if (ConnectorStamp.HasExactLine(data, emergencyTag)) return 2;
             if (ConnectorStamp.HasExactLine(data, jobTag)) return 1;
             return 0;
@@ -296,16 +296,16 @@ namespace IngameScript
         static bool ContainsConn(List<IMyShipConnector> list, IMyShipConnector c)
         {
             if (c == null) return false;
-            for (int i = 0; i < list.Cnt(); i++)
+            for (var i = 0; i < list.Cnt(); i++)
                 if (list[i] == c) return true;
             return false;
         }
 
         static IMyShipConnector FindId(List<IMyShipConnector> list, long id)
         {
-            for (int i = 0; i < list.Cnt(); i++)
+            for (var i = 0; i < list.Cnt(); i++)
             {
-                IMyShipConnector c = list[i];
+                var c = list[i];
                 if (c != null && !c.Cls() && c.EntityId == id)
                     return c;
             }
@@ -314,9 +314,9 @@ namespace IngameScript
 
         static IMyShipConnector FindGrid(List<IMyShipConnector> list, long otherGridId)
         {
-            for (int i = 0; i < list.Cnt(); i++)
+            for (var i = 0; i < list.Cnt(); i++)
             {
-                IMyShipConnector c = list[i];
+                var c = list[i];
                 if (c == null || c.Cls() || c.NotConn()) continue;
                 if (c.OtherConnector != null && c.OtherConnector.CubeGrid.EntityId == otherGridId)
                     return c;
@@ -327,7 +327,7 @@ namespace IngameScript
         public IMyShipConnector FindConnectorById(long id)
         {
             if (id == 0) return null;
-            IMyShipConnector c = FindId(Connectors, id);
+            var c = FindId(Connectors, id);
             if (c != null) return c;
             c = FindId(Emergency, id);
             if (c != null) return c;
@@ -337,7 +337,7 @@ namespace IngameScript
         public IMyShipConnector FindConnectorForGrid(long otherGridId)
         {
             if (otherGridId == 0) return null;
-            IMyShipConnector c = FindGrid(Connectors, otherGridId);
+            var c = FindGrid(Connectors, otherGridId);
             if (c != null) return c;
             return FindGrid(Emergency, otherGridId);
         }
@@ -350,9 +350,9 @@ namespace IngameScript
 
         public IMyShipConnector FindFallbackFreeConnector()
         {
-            for (int i = 0; i < Connectors.Cnt(); i++)
+            for (var i = 0; i < Connectors.Cnt(); i++)
             {
-                IMyShipConnector c = Connectors[i];
+                var c = Connectors[i];
                 if (c != null && !c.Cls() && c.IsWorking && c.Status == MyShipConnectorStatus.Unconnected && !c.ThrowOut)
                     return c;
             }
@@ -366,12 +366,12 @@ namespace IngameScript
         public static bool HasExactLine(string data, string line)
         {
             if (Mx.IsE(data) || Mx.IsE(line)) return false;
-            int i = 0;
+            var i = 0;
             while (i <= data.Length)
             {
-                int nl = data.IndexOf('\n', i);
-                int end = nl < 0 ? data.Length : nl;
-                int contentEnd = end;
+                var nl = data.IndexOf('\n', i);
+                var end = nl < 0 ? data.Length : nl;
+                var contentEnd = end;
                 if (contentEnd > i && data[contentEnd - 1] == '\r') contentEnd--;
                 if (contentEnd - i == line.Length && LineEquals(data, i, line))
                     return true;
@@ -384,7 +384,7 @@ namespace IngameScript
         public static void AppendLine(IMyTerminalBlock block, string line)
         {
             if (block == null || block.Cls() || Mx.IsE(line)) return;
-            string data = block.CustomData ?? "";
+            var data = block.CustomData ?? "";
             if (HasExactLine(data, line)) return;
             if (data.Length == 0) block.CustomData = line;
             else if (data[data.Length - 1] == '\n') block.CustomData = data + line;
@@ -394,9 +394,9 @@ namespace IngameScript
         public static void RemoveLine(IMyTerminalBlock block, string line)
         {
             if (block == null || block.Cls() || Mx.IsE(line)) return;
-            string data = block.CustomData ?? "";
+            var data = block.CustomData ?? "";
             if (!HasExactLine(data, line)) return;
-            string stripped = data;
+            var stripped = data;
             while (HasExactLine(stripped, line))
                 stripped = RemoveExact(stripped, line);
             if (stripped != data) block.CustomData = stripped;
@@ -404,18 +404,18 @@ namespace IngameScript
 
         static string RemoveExact(string data, string line)
         {
-            int i = 0;
+            var i = 0;
             while (i <= data.Length)
             {
-                int nl = data.IndexOf('\n', i);
-                int end = nl < 0 ? data.Length : nl;
-                int contentEnd = end;
+                var nl = data.IndexOf('\n', i);
+                var end = nl < 0 ? data.Length : nl;
+                var contentEnd = end;
                 if (contentEnd > i && data[contentEnd - 1] == '\r') contentEnd--;
                 if (contentEnd - i == line.Length && LineEquals(data, i, line))
                 {
                     if (nl < 0)
                     {
-                        int cut = i;
+                        var cut = i;
                         if (cut > 0 && data[cut - 1] == '\n')
                         {
                             cut--;
@@ -433,7 +433,7 @@ namespace IngameScript
 
         static bool LineEquals(string data, int start, string line)
         {
-            for (int c = 0; c < line.Length; c++)
+            for (var c = 0; c < line.Length; c++)
             {
                 if (char.ToUpperInvariant(data[start + c]) != char.ToUpperInvariant(line[c]))
                     return false;

@@ -66,20 +66,20 @@ namespace IngameScript
             else
                 travelDir = Mx.Nrm(travelDir);
 
-            bool threatFound = false;
-            bool threatAsteroid = false;
+            var threatFound = false;
+            var threatAsteroid = false;
             LastThreatIsAsteroid = false;
-            Vector3D threatCenter = Mx.Zero;
-            double bestDistSq = Mx.DMax;
+            var threatCenter = Mx.Zero;
+            var bestDistSq = Mx.DMax;
 
             if (b.AvoidSensor.IsActive)
             {
                 _buf.Clear();
                 b.AvoidSensor.DetectedEntities(_buf);
 
-                for (int i = 0; i < _buf.Cnt(); i++)
+                for (var i = 0; i < _buf.Cnt(); i++)
                 {
-                    MyDetectedEntityInfo e = _buf[i];
+                    var e = _buf[i];
                     if (e.IsEmpty()) continue;
                     if (e.EntityId == ownGridId) continue;
                     if (ignoreMotherGridId != 0 && e.EntityId == ignoreMotherGridId) continue;
@@ -94,15 +94,15 @@ namespace IngameScript
                     // Ignore target asteroid when on final approach to standoff point
                     if (suppressTargetAsteroid && e.Type == MyDetectedEntityType.Asteroid)
                     {
-                        BoundingBoxD expanded = e.BoundingBox.Inflate(12.0);
-                        Vector3D sample = e.HitPosition.HasValue ? e.HitPosition.Value : e.Position;
+                        var expanded = e.BoundingBox.Inflate(12.0);
+                        var sample = e.HitPosition.HasValue ? e.HitPosition.Value : e.Position;
                         if (expanded.Contains(targetEntry) != ContainmentType.Disjoint
                             || Mx.Dist(sample, targetEntry) < 60.0)
                             continue;
                     }
 
-                    Vector3D c = e.HitPosition.HasValue ? e.HitPosition.Value : e.BoundingBox.Center;
-                    double dSq = Vector3D.DistanceSquared(pos, c);
+                    var c = e.HitPosition.HasValue ? e.HitPosition.Value : e.BoundingBox.Center;
+                    var dSq = Vector3D.DistanceSquared(pos, c);
                     if (!threatFound || dSq < bestDistSq)
                     {
                         threatFound = true;
@@ -135,7 +135,7 @@ namespace IngameScript
                     }
                 }
 
-                double curSpd = b.Controller.GetShipVelocities().LinearVelocity.Len();
+                var curSpd = b.Controller.GetShipVelocities().LinearVelocity.Len();
                 double sideSpeed;
                 if (curSpd > safeCruiseSpeed + 1.0)
                 {
@@ -148,7 +148,7 @@ namespace IngameScript
                     sideSpeed = FlightMath.Clamp(safeCruiseSpeed * 0.45, 3.5, 6.5);
                     _note = "Dodging obstacle";
                 }
-                Vector3D desVel = _sideDir * sideSpeed;
+                var desVel = _sideDir * sideSpeed;
                 flight.FlyVelocity(b, desVel, b.Controller.Wm(), travelDir, b.Controller.Wm().Up, false, 2.4);
                 return true;
             }
@@ -159,7 +159,7 @@ namespace IngameScript
                     _clearStartPos = pos;
                 _clearTicks++;
 
-                double clearedM = Mx.Dist(pos, _clearStartPos);
+                var clearedM = Mx.Dist(pos, _clearStartPos);
                 if (clearedM >= 8.5 || _clearTicks >= 90)
                 {
                     _active = false;
@@ -170,7 +170,7 @@ namespace IngameScript
                     return false;
                 }
 
-                Vector3D desVel = _sideDir * 4.5;
+                var desVel = _sideDir * 4.5;
                 flight.FlyVelocity(b, desVel, b.Controller.Wm(), travelDir, b.Controller.Wm().Up, false, 2.4);
                 _note = "Clearing +" + clearedM.ToString("0.0") + "m";
                 return true;
@@ -185,8 +185,8 @@ namespace IngameScript
         {
             if (Vector3D.DistanceSquared(pos, threatCenter) > 1.0)
             {
-                Vector3D away = pos - threatCenter;
-                Vector3D lat = away - travelDir * Mx.Dot(away, travelDir);
+                var away = pos - threatCenter;
+                var lat = away - travelDir * Mx.Dot(away, travelDir);
                 if (lat.Lsq() > 0.25)
                     return Mx.Nrm(lat);
             }
@@ -203,7 +203,7 @@ namespace IngameScript
                 case 2: cand = -ctrlMat.Up; break;
                 default: cand = -ctrlMat.Right; break;
             }
-            Vector3D lat = cand - travelDir * Mx.Dot(cand, travelDir);
+            var lat = cand - travelDir * Mx.Dot(cand, travelDir);
             if (lat.Lsq() < 0.04)
                 lat = Mx.Crs(travelDir, Vector3D.Up);
             if (lat.Lsq() < 0.04)

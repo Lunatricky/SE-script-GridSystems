@@ -75,7 +75,7 @@ namespace IngameScript
             Catalog = true;
             QuotaTag = "[AMS Quota]";
             EmergencyTag = "[AMS Emergency]";
-            for (int i = 0; i < AmsProtocol.OreCount; i++)
+            for (var i = 0; i < AmsProtocol.OreCount; i++)
                 Quota[i] = 0;
         }
 
@@ -85,11 +85,11 @@ namespace IngameScript
             ResetDefaults();
             BadCustomData = false;
 
-            string raw = me.CustomData ?? "";
-            string trimmed = raw.Trim();
-            string endContent = "";
-            bool hasSnap = false;
-            bool migrateLegacy = false;
+            var raw = me.CustomData ?? "";
+            var trimmed = raw.Trim();
+            var endContent = "";
+            var hasSnap = false;
+            var migrateLegacy = false;
 
             if (trimmed.Length > 0)
             {
@@ -120,9 +120,9 @@ namespace IngameScript
             if (hasSnap) WriteForeign(migrateLegacy);
             if (!Mx.IsE(endContent)) _ini.EndContent = endContent;
 
-            string body = _ini.ToString();
+            var body = _ini.ToString();
             if (body.Length == 0 || body[body.Length - 1] != '\n') body += "\n";
-            string written = "[" + HeaderPrefix + me.EntityId + " ]\n\n" + body;
+            var written = "[" + HeaderPrefix + me.EntityId + " ]\n\n" + body;
             if (raw != written) me.CustomData = written;
         }
 
@@ -162,35 +162,35 @@ namespace IngameScript
 
         void ReadCommsSection(string sec)
         {
-            string tag = _ini.Get(sec, "ChannelTag").ToString(ChannelTag).Trim();
+            var tag = _ini.Get(sec, "ChannelTag").ToString(ChannelTag).Trim();
             if (tag.Length > 0) ChannelTag = tag;
-            int tx = _ini.Get(sec, "TxTicks").ToInt32(TxTicks);
+            var tx = _ini.Get(sec, "TxTicks").ToInt32(TxTicks);
             if (tx >= 4 && tx <= 40) TxTicks = tx;
-            int bi = _ini.Get(sec, "BeaconIntervalTicks").ToInt32(BeaconIntervalTicks);
+            var bi = _ini.Get(sec, "BeaconIntervalTicks").ToInt32(BeaconIntervalTicks);
             if (bi >= 30 && bi <= 240) BeaconIntervalTicks = bi;
         }
 
         void ReadScanSection(string sec)
         {
-            double sr = _ini.Get(sec, "ScanRange").ToDouble(ScanRange);
+            var sr = _ini.Get(sec, "ScanRange").ToDouble(ScanRange);
             if (sr >= 50 && sr <= 20000) ScanRange = sr;
-            double mcd = _ini.Get(sec, "MaxChargeDist").ToDouble(MaxChargeDist);
+            var mcd = _ini.Get(sec, "MaxChargeDist").ToDouble(MaxChargeDist);
             if (mcd >= 100 && mcd <= 50000) MaxChargeDist = mcd;
-            double md = _ini.Get(sec, "MaxDepth").ToDouble(MaxDepth);
+            var md = _ini.Get(sec, "MaxDepth").ToDouble(MaxDepth);
             if (md >= 5 && md <= 500) MaxDepth = md;
-            double sd = _ini.Get(sec, "StandoffDist").ToDouble(StandoffDist);
+            var sd = _ini.Get(sec, "StandoffDist").ToDouble(StandoffDist);
             if (sd >= 6 && sd <= 80) StandoffDist = sd;
-            double gh = _ini.Get(sec, "GapHorizontal").ToDouble(GapHorizontal);
+            var gh = _ini.Get(sec, "GapHorizontal").ToDouble(GapHorizontal);
             if (gh >= -10 && gh <= 20) GapHorizontal = gh;
-            double gv = _ini.Get(sec, "GapVertical").ToDouble(GapVertical);
+            var gv = _ini.Get(sec, "GapVertical").ToDouble(GapVertical);
             if (gv >= -10 && gv <= 20) GapVertical = gv;
         }
 
         void ReadDockSection(string sec)
         {
-            double mc = _ini.Get(sec, "MotherClearanceMargin").ToDouble(MotherClearanceMargin);
+            var mc = _ini.Get(sec, "MotherClearanceMargin").ToDouble(MotherClearanceMargin);
             if (mc >= 5 && mc <= 60) MotherClearanceMargin = mc;
-            double hd = _ini.Get(sec, "HoverDistance").ToDouble(HoverDistance);
+            var hd = _ini.Get(sec, "HoverDistance").ToDouble(HoverDistance);
             if (hd >= 30 && hd <= 1000) HoverDistance = hd;
             if (_ini.ContainsKey(sec, "AutoUnload"))
                 AutoUnload = _ini.Get(sec, "AutoUnload").ToBoolean(true);
@@ -217,11 +217,11 @@ namespace IngameScript
 
         void ReadQuotaSection()
         {
-            for (int i = 0; i < AmsProtocol.OreCount; i++)
+            for (var i = 0; i < AmsProtocol.OreCount; i++)
             {
-                string name = AmsProtocol.OreName(i);
+                var name = AmsProtocol.OreName(i);
                 if (!_ini.ContainsKey(SecQuotas, name)) continue;
-                double q = _ini.Get(SecQuotas, name).ToDouble(0);
+                var q = _ini.Get(SecQuotas, name).ToDouble(0);
                 if (q < 0) q = 0;
                 if (q > 1000000000000.0) q = 1000000000000.0;
                 Quota[i] = q;
@@ -252,7 +252,7 @@ namespace IngameScript
             SetKept(SecDock, "HoverDistance", AmsProtocol.FmtD(HoverDistance), hasSnap, null);
             SetKept(SecDock, "AutoUnload", AutoUnload ? "true" : "false", hasSnap, null);
 
-            string legTag = migrateLegacy ? LegacyTagSec : null;
+            var legTag = migrateLegacy ? LegacyTagSec : null;
             SetKept(SecTags, "Reference", ReferenceTag, hasSnap, legTag);
             SetKept(SecTags, "Camera", CameraTag, hasSnap, legTag);
             SetKept(SecTags, "Connector", ConnectorTag, hasSnap, legTag);
@@ -263,7 +263,7 @@ namespace IngameScript
 
             SetKept(SecDisplay, "Text Panels", TextPanels ? "true" : "false", hasSnap, null);
             SetKept(SecCatalog, "Catalog", Catalog ? "true" : "false", hasSnap, null);
-            for (int i = 0; i < AmsProtocol.OreCount; i++)
+            for (var i = 0; i < AmsProtocol.OreCount; i++)
                 SetKept(SecQuotas, AmsProtocol.OreName(i), AmsProtocol.FmtD(Quota[i]), hasSnap, null);
         }
 
@@ -271,7 +271,7 @@ namespace IngameScript
         public bool Store(IMyProgrammableBlock me)
         {
             if (me == null || BadCustomData) return false;
-            string raw = me.CustomData ?? "";
+            var raw = me.CustomData ?? "";
             _ini.Clear();
             if (raw.Trim().Length > 0)
             {
@@ -281,7 +281,7 @@ namespace IngameScript
             _ini.Set(SecDisplay, "Text Panels", TextPanels);
             _ini.Set(SecCatalog, "Catalog", Catalog);
             _ini.Set(SecTags, "Quota", QuotaTag ?? "");
-            for (int i = 0; i < AmsProtocol.OreCount; i++)
+            for (var i = 0; i < AmsProtocol.OreCount; i++)
                 _ini.Set(SecQuotas, AmsProtocol.OreName(i), Quota[i]);
             _ini.Set(SecScan, "MaxDepth", MaxDepth);
             _ini.Set(SecScan, "StandoffDist", StandoffDist);
@@ -303,13 +303,13 @@ namespace IngameScript
             _snapVal.Clear();
             _secBuf.Clear();
             _ini.GetSections(_secBuf);
-            for (int s = 0; s < _secBuf.Cnt(); s++)
+            for (var s = 0; s < _secBuf.Cnt(); s++)
             {
                 _keyBuf.Clear();
                 _ini.GetKeys(_secBuf[s], _keyBuf);
-                for (int k = 0; k < _keyBuf.Cnt(); k++)
+                for (var k = 0; k < _keyBuf.Cnt(); k++)
                 {
-                    MyIniKey item = _keyBuf[k];
+                    var item = _keyBuf[k];
                     _snapSec.Add(item.Section);
                     _snapKey.Add(item.Name);
                     _snapVal.Add(_ini.Get(item.Section, item.Name).ToString(""));
@@ -319,7 +319,7 @@ namespace IngameScript
 
         int FindSnap(string section, string key)
         {
-            for (int i = 0; i < _snapKey.Cnt(); i++)
+            for (var i = 0; i < _snapKey.Cnt(); i++)
             {
                 if (Mx.EqI(_snapSec[i], section)
                     && Mx.EqI(_snapKey[i], key))
@@ -332,11 +332,11 @@ namespace IngameScript
         {
             if (hasSnap)
             {
-                int at = FindSnap(section, key);
+                var at = FindSnap(section, key);
                 if (at >= 0) { _ini.Set(section, key, _snapVal[at]); return; }
                 if (legacySection != null)
                 {
-                    int leg = FindSnap(legacySection, key);
+                    var leg = FindSnap(legacySection, key);
                     if (leg >= 0) { _ini.Set(section, key, _snapVal[leg]); return; }
                 }
             }
@@ -368,9 +368,9 @@ namespace IngameScript
 
         void WriteForeign(bool migrateLegacy)
         {
-            for (int i = 0; i < _snapKey.Cnt(); i++)
+            for (var i = 0; i < _snapKey.Cnt(); i++)
             {
-                string sec = _snapSec[i];
+                var sec = _snapSec[i];
                 if (IsOwnedSection(sec)) continue;
                 if (migrateLegacy
                     && Mx.EqI(sec, LegacyTagSec)

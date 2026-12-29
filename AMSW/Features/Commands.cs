@@ -18,9 +18,9 @@ namespace IngameScript
 
         void DoRecall(bool inside)
         {
-            bool queued = _shaftQueued;
+            var queued = _shaftQueued;
             ReleaseCoordHold();
-            bool docked = _state == MinerState.Docked
+            var docked = _state == MinerState.Docked
                 || (_blocks.DockConnector != null && _blocks.DockConnector.IsConn());
             if (docked)
             {
@@ -41,7 +41,7 @@ namespace IngameScript
 
         void HandleCommand(string rawArg)
         {
-            string arg = (rawArg ?? "").Trim().ToLowerInvariant();
+            var arg = (rawArg ?? "").Trim().ToLowerInvariant();
             if (arg.Length == 0) return;
             ClearStuckAlarm();
 
@@ -50,7 +50,7 @@ namespace IngameScript
 
             if (arg == "stop")
             {
-                bool queued = _shaftQueued;
+                var queued = _shaftQueued;
                 ReleaseCoordHold();
                 if (!queued && _vein.HasShaft && !_resultSentForShaft) CaptureShaftResult();
                 _flight.StopAllMotion(_blocks);
@@ -82,9 +82,9 @@ namespace IngameScript
 
             if (arg == "reset")
             {
-                bool queued = _shaftQueued;
+                var queued = _shaftQueued;
                 if (!queued && _vein.HasShaft && !_resultSentForShaft) CaptureShaftResult();
-                bool keepResult = _sresPending;
+                var keepResult = _sresPending;
                 _flight.StopAllMotion(_blocks);
                 ClearSavedJob();
                 if (keepResult) _sresPending = true;

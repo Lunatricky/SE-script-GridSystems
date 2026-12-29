@@ -65,8 +65,8 @@ namespace IngameScript
             if (sign > 0)
             {
                 if (_limMax >= Mx.DMax) return;
-                double a = Mx.Max(0.4, _flight.ShaftBrakeAccel(_blocks, _cfg) * 0.85);
-                double room = _limMax - depth;
+                var a = Mx.Max(0.4, _flight.ShaftBrakeAccel(_blocks, _cfg) * 0.85);
+                var room = _limMax - depth;
                 if (room < -0.3)
                 {
                     sign = -1;
@@ -74,14 +74,14 @@ namespace IngameScript
                     NbHold("Neighbor: yielding");
                     return;
                 }
-                double cap = Math.Sqrt(2.0 * a * Mx.Max(0.0, room - 0.1));
+                var cap = Math.Sqrt(2.0 * a * Mx.Max(0.0, room - 0.1));
                 if (cap < v) { v = cap < 0.05 ? 0.0 : cap; if (v == 0.0) NbHold("Neighbor: hold"); }
             }
             else
             {
                 if (_limMin <= Mx.DMin) return;
-                double a = Mx.Max(0.4, _flight.ShaftBrakeAccel(_blocks, _cfg, 5) * 0.85);
-                double cap = Math.Sqrt(2.0 * a * Mx.Max(0.0, depth - _limMin - 0.1));
+                var a = Mx.Max(0.4, _flight.ShaftBrakeAccel(_blocks, _cfg, 5) * 0.85);
+                var cap = Math.Sqrt(2.0 * a * Mx.Max(0.0, depth - _limMin - 0.1));
                 if (cap < v) { v = cap < 0.05 ? 0.0 : cap; if (v == 0.0) NbHold("Neighbor: hold backout"); }
             }
         }

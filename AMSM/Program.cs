@@ -24,11 +24,11 @@ namespace IngameScript
             _cfg.SyncCustomData(Me);
             _tx.DefaultTicks = _cfg.TxTicks;
             _alert = _blocks.Scan(GridTerminalSystem, Me, _cfg);
-            bool capturedAny = false;
-            for (int i = 0; i < _registry.Workers.Cnt(); i++)
+            var capturedAny = false;
+            for (var i = 0; i < _registry.Workers.Cnt(); i++)
             {
-                WorkerEntry w = _registry.Workers[i];
-                IMyShipConnector c = _blocks.FindConstructConnector(w.WorkerGridId);
+                var w = _registry.Workers[i];
+                var c = _blocks.FindConstructConnector(w.WorkerGridId);
                 if (c != null)
                 {
                     if (w.MotherConnId != c.EntityId) { w.MotherConnId = c.EntityId; capturedAny = true; }
@@ -59,10 +59,10 @@ namespace IngameScript
         void LoadStorage()
         {
             if (Mx.IsE(Storage)) return;
-            string[] lines = Storage.Split('\n');
-            for (int i = 0; i < lines.Length; i++)
+            var lines = Storage.Split('\n');
+            for (var i = 0; i < lines.Length; i++)
             {
-                string line = lines[i].Trim();
+                var line = lines[i].Trim();
                 if (line.Length == 0) continue;
                 if (line.StartsWith("D|"))
                 {
@@ -98,7 +98,7 @@ namespace IngameScript
 
         public void Save()
         {
-            StringBuilder sb = new StringBuilder(2048);
+            var sb = new StringBuilder(2048);
             sb.Ap("D|").Ap(AmsProtocol.FmtD(_cfg.MaxDepth)).Ap('\n');
             _lidar.Serialize(sb);
             _registry.Serialize(sb);
@@ -119,8 +119,8 @@ namespace IngameScript
             if ((updateSource & UpdateType.IGC) != 0)
                 ProcessIncomingIgc();
 
-            bool isU1 = (updateSource & UpdateType.Update1) != 0;
-            bool isU10 = (updateSource & UpdateType.Update10) != 0;
+            var isU1 = (updateSource & UpdateType.Update1) != 0;
+            var isU10 = (updateSource & UpdateType.Update10) != 0;
 
             if (isU1)
             {
@@ -144,7 +144,7 @@ namespace IngameScript
             }
             if (isU1 || isU10) _lidar.TickCharge(_blocks, _cfg);
 
-            UpdateFrequency want = (_tx.HasActive || _menuOpen || _hold.Busy) ? UpdateFrequency.Update1 : UpdateFrequency.Update10;
+            var want = (_tx.HasActive || _menuOpen || _hold.Busy) ? UpdateFrequency.Update1 : UpdateFrequency.Update10;
             if (Runtime.UpdateFrequency != want)
                 Runtime.UpdateFrequency = want;
 

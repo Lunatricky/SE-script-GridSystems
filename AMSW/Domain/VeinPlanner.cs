@@ -68,7 +68,7 @@ namespace IngameScript
         public bool MatchesTarget(Vector3D hit, Vector3D digDir)
         {
             if (!HasPlan || digDir.Lsq() < 0.01) return false;
-            Vector3D nd = Mx.Nrm(digDir);
+            var nd = Mx.Nrm(digDir);
             return Vector3D.DistanceSquared(OriginHit, hit) <= 4.0 && Mx.Dot(DigDir, nd) > 0.999;
         }
 
@@ -82,7 +82,7 @@ namespace IngameScript
         {
             if (MotherUp.Lsq() > 1e-4)
             {
-                Vector3D projUp = MotherUp - DigDir * Mx.Dot(MotherUp, DigDir);
+                var projUp = MotherUp - DigDir * Mx.Dot(MotherUp, DigDir);
                 if (projUp.Lsq() > 1e-4)
                 {
                     UpAxis = Mx.Nrm(projUp);
@@ -90,7 +90,7 @@ namespace IngameScript
                     return;
                 }
             }
-            Vector3D upRef = Mx.Abs(Mx.Dot(DigDir, Vector3D.Up)) < 0.9 ? Vector3D.Up : Vector3D.Right;
+            var upRef = Mx.Abs(Mx.Dot(DigDir, Vector3D.Up)) < 0.9 ? Vector3D.Up : Vector3D.Right;
             RightAxis = Mx.Nrm(Mx.Crs(DigDir, upRef));
             UpAxis = Mx.Nrm(Mx.Crs(RightAxis, DigDir));
         }
@@ -158,7 +158,7 @@ namespace IngameScript
 
         public bool DeserializeLine(string line)
         {
-            string[] p = line.Split('|');
+            var p = line.Split('|');
             if (p.Length < 18 || p[0] != "S") return false;
             double ox, oy, oz, dx, dy, dz, sx, sy, standoff, maxDepth, minOre, maxOre, safe;
             int hex, q, r, idx, hasShaft;
@@ -179,7 +179,7 @@ namespace IngameScript
             if (!AmsProtocol.TryParseInt(p[15], out hasShaft)) return false;
             if (!AmsProtocol.TryParseDouble(p[16], out minOre)) return false;
             if (!AmsProtocol.TryParseDouble(p[17], out maxOre)) return false;
-            Vector3D dir = Mx.V3(dx, dy, dz);
+            var dir = Mx.V3(dx, dy, dz);
             if (dir.Lsq() < 0.01) return false;
             OriginHit = Mx.V3(ox, oy, oz);
             DigDir = Mx.Nrm(dir);
@@ -227,7 +227,7 @@ namespace IngameScript
 
         public bool ExpandSafeStandoff(double requiredStandoff)
         {
-            double clamped = FlightMath.Clamp(requiredStandoff, StandoffDist, 150.0);
+            var clamped = FlightMath.Clamp(requiredStandoff, StandoffDist, 150.0);
             if (clamped > SafeStandoff + 0.25)
             {
                 SafeStandoff = clamped;
@@ -238,7 +238,7 @@ namespace IngameScript
 
         public Vector3D CurrentStandoffPos()
         {
-            double s = SafeStandoff > StandoffDist ? SafeStandoff : StandoffDist;
+            var s = SafeStandoff > StandoffDist ? SafeStandoff : StandoffDist;
             return CurrentEntryPos() - DigDir * s;
         }
     }

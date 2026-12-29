@@ -46,7 +46,7 @@ namespace IngameScript
                 if (CaptureWorkerDockFrame()) Save();
                 _flight.EnterDockedPowerMode(_blocks);
                 _state = MinerState.Docked;
-                bool reportedThis = _sresPending && _sresIdx == _vein.ShaftIndex && _sresQ == _vein.CurrentQ && _sresR == _vein.CurrentR;
+                var reportedThis = _sresPending && _sresIdx == _vein.ShaftIndex && _sresQ == _vein.CurrentQ && _sresR == _vein.CurrentR;
                 if (_vein.HasShaft && !reportedThis) _resumeJobPending = true;
             }
             else
@@ -64,7 +64,7 @@ namespace IngameScript
         void SetState(MinerState next)
         {
             if (_state == next) return;
-            MinerState prev = _state;
+            var prev = _state;
             if (next != MinerState.Stopped) ClearStuckAlarm();
             _state = next;
             // Digging entered from the shaft mouth starts in the alignment gate; entered from inside the shaft it digs.
@@ -79,7 +79,7 @@ namespace IngameScript
         // changes keep the exact resets the old separate states had.
         void ApplyStateEntry(MinerState next)
         {
-            bool diggingShaft = next == MinerState.Digging && _aligned;
+            var diggingShaft = next == MinerState.Digging && _aligned;
             _avoid.Reset();
             ResetMotherDetour();
             _noseFwd = false;
@@ -154,11 +154,11 @@ namespace IngameScript
         void LoadStorage()
         {
             if (Mx.IsE(Storage)) return;
-            string[] lines = Storage.Split('\n');
-            Vector3D savedMotherUp = Mx.Zero;
-            for (int i = 0; i < lines.Length; i++)
+            var lines = Storage.Split('\n');
+            var savedMotherUp = Mx.Zero;
+            for (var i = 0; i < lines.Length; i++)
             {
-                string line = lines[i].Trim();
+                var line = lines[i].Trim();
                 if (line.StartsWith("C|"))
                 {
                     long id;
@@ -179,7 +179,7 @@ namespace IngameScript
                 }
                 else if (line.StartsWith("F|"))
                 {
-                    string[] fp = line.Split('|');
+                    var fp = line.Split('|');
                     int hasF, wAxis, wUp;
                     if (fp.Length >= 4
                         && AmsProtocol.TryParseInt(fp[1], out hasF)
@@ -193,7 +193,7 @@ namespace IngameScript
                 }
                 else if (line.StartsWith("A|"))
                 {
-                    string[] ap = line.Split('|');
+                    var ap = line.Split('|');
                     int hasA;
                     double ax, ay, az;
                     if (ap.Length >= 5
@@ -208,7 +208,7 @@ namespace IngameScript
                 }
                 else if (line.StartsWith("J|"))
                 {
-                    string[] jp = line.Split('|');
+                    var jp = line.Split('|');
                     double sDepth, sOreDepth;
                     int sOre;
                     if (jp.Length >= 4
@@ -241,7 +241,7 @@ namespace IngameScript
                 }
                 else if (line.StartsWith("R|"))
                 {
-                    string[] rp = line.Split('|');
+                    var rp = line.Split('|');
                     int job, idx, q, r, exp;
                     double oreStart, oreEnd, safe;
                     if (rp.Length >= 9
@@ -281,7 +281,7 @@ namespace IngameScript
 
         public void Save()
         {
-            StringBuilder sb = new StringBuilder(256);
+            var sb = new StringBuilder(256);
             sb.Ap("C|").Ap(_blocks.SavedDockConnId).Ap('\n');
             sb.Ap("M|").Ap(_motherPbId).Ap('\n');
             sb.Ap("G|").Ap(_motherGridId).Ap('\n');
@@ -294,10 +294,10 @@ namespace IngameScript
                   .Ap(AmsProtocol.FmtD(_asteroidPos.Z)).Ap('\n');
             if (_vein.HasPlan)
             {
-                double savedDepth = Mx.Max(_currentDepth, _resumeShaftDepth);
+                var savedDepth = Mx.Max(_currentDepth, _resumeShaftDepth);
                 if (savedDepth < 0) savedDepth = 0;
-                bool savedOre = _shaftFoundOre || _resumeShaftHadOre;
-                double savedOreDepth = _lastOreDepth > 0 ? _lastOreDepth : (savedOre ? savedDepth : 0);
+                var savedOre = _shaftFoundOre || _resumeShaftHadOre;
+                var savedOreDepth = _lastOreDepth > 0 ? _lastOreDepth : (savedOre ? savedDepth : 0);
                 sb.Ap("J|").Ap(AmsProtocol.FmtD(savedDepth)).Ap('|')
                   .Ap(savedOre ? 1 : 0).Ap('|')
                   .Ap(AmsProtocol.FmtD(savedOreDepth)).Ap('|')
@@ -328,8 +328,8 @@ namespace IngameScript
             if ((updateSource & UpdateType.IGC) != 0)
                 ProcessIncomingIgc();
 
-            bool isU1 = (updateSource & UpdateType.Update1) != 0;
-            bool isU10 = (updateSource & UpdateType.Update10) != 0;
+            var isU1 = (updateSource & UpdateType.Update1) != 0;
+            var isU10 = (updateSource & UpdateType.Update10) != 0;
 
             if (isU1)
             {
@@ -349,8 +349,8 @@ namespace IngameScript
                 TickHeartbeats();
             }
 
-            bool needsFastTick = _tx.HasActive || (_state >= MinerState.Undocking && _state <= MinerState.FinalDocking);
-            UpdateFrequency want = needsFastTick ? UpdateFrequency.Update1 : UpdateFrequency.Update10;
+            var needsFastTick = _tx.HasActive || (_state >= MinerState.Undocking && _state <= MinerState.FinalDocking);
+            var want = needsFastTick ? UpdateFrequency.Update1 : UpdateFrequency.Update10;
             if (Runtime.UpdateFrequency != want)
                 Runtime.UpdateFrequency = want;
 

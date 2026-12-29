@@ -23,15 +23,15 @@ namespace IngameScript
 
         public void TickCharge(MotherBlocks blocks, MotherSettings cfg)
         {
-            IMyCameraBlock cam = blocks.LidarCamera;
+            var cam = blocks.LidarCamera;
             if (cam == null || cam.Cls()) return;
-            bool want = cam.AvailableScanRange < ChargeCap(cfg);
+            var want = cam.AvailableScanRange < ChargeCap(cfg);
             if (cam.EnableRaycast != want) cam.EnableRaycast = want;
         }
 
         public bool Scan(MotherBlocks blocks, MotherSettings cfg, double rangeOverride)
         {
-            IMyCameraBlock cam = blocks.LidarCamera;
+            var cam = blocks.LidarCamera;
             if (cam == null || cam.Cls() || !cam.IsWorking)
             {
                 LastScanStatus = "No working LIDAR camera";
@@ -41,31 +41,31 @@ namespace IngameScript
             if (!cam.EnableRaycast)
                 cam.EnableRaycast = true;
 
-            double range = rangeOverride > 10.0 ? rangeOverride : cfg.ScanRange;
+            var range = rangeOverride > 10.0 ? rangeOverride : cfg.ScanRange;
             if (cam.RaycastDistanceLimit >= 0 && range > cam.RaycastDistanceLimit)
                 range = cam.RaycastDistanceLimit;
 
             if (!cam.CanScan(range))
             {
-                double need = range - cam.AvailableScanRange;
+                var need = range - cam.AvailableScanRange;
                 double rate = cam.RaycastTimeMultiplier;
-                double sec = rate > 0 ? need / (rate * 1000.0) : 0;
+                var sec = rate > 0 ? need / (rate * 1000.0) : 0;
                 if (sec < 1.0 && need > 0) sec = 1.0;
                 LastScanStatus = "Charging " + range.ToString("0") + "m: " + sec.ToString("0") + "s (avail " + cam.AvailableScanRange.ToString("0") + "m)";
                 return false;
             }
 
-            MyDetectedEntityInfo h = cam.Raycast(range);
+            var h = cam.Raycast(range);
             if (h.IsEmpty() || !h.HitPosition.HasValue)
             {
                 LastScanStatus = "No hit within " + range.ToString("0") + "m";
                 return false;
             }
 
-            Vector3D camPos = cam.Pos();
-            Vector3D hit = h.HitPosition.Value;
-            Vector3D delta = hit - camPos;
-            double dist = delta.Length();
+            var camPos = cam.Pos();
+            var hit = h.HitPosition.Value;
+            var delta = hit - camPos;
+            var dist = delta.Length();
             if (dist < 2.0)
             {
                 LastScanStatus = "Hit too close (" + dist.ToString("0.0") + "m)";
@@ -77,8 +77,8 @@ namespace IngameScript
             HitPos = hit;
             SurfaceDistance = dist;
             DigDir = delta / dist;
-            IMyShipController ctrl = blocks.Controller;
-            Vector3D up = (ctrl != null && !ctrl.Cls()) ? ctrl.Wm().Up : cam.Wm().Up;
+            var ctrl = blocks.Controller;
+            var up = (ctrl != null && !ctrl.Cls()) ? ctrl.Wm().Up : cam.Wm().Up;
             ScanUp = up.Lsq() > 0.01 ? Mx.Nrm(up) : Vector3D.Up;
             HitLabel = DetectedTypeLabel(h.Type);
             LastScanStatus = "Hit " + HitLabel + " @ " + dist.ToString("0.0") + "m";
@@ -113,7 +113,7 @@ namespace IngameScript
 
         public void DeserializeLine(string line)
         {
-            string[] p = line.Split('|');
+            var p = line.Split('|');
             if (p.Length < 9 || p[0] != "T") return;
             double hx, hy, hz, dx, dy, dz, sd;
             if (!AmsProtocol.TryParseDouble(p[1], out hx)) return;
@@ -134,7 +134,7 @@ namespace IngameScript
             double ux, uy, uz;
             if (p.Length >= 12 && AmsProtocol.TryParseDouble(p[9], out ux) && AmsProtocol.TryParseDouble(p[10], out uy) && AmsProtocol.TryParseDouble(p[11], out uz))
             {
-                Vector3D su = new Vector3D(ux, uy, uz);
+                var su = new Vector3D(ux, uy, uz);
                 if (su.Lsq() > 0.01) ScanUp = Mx.Nrm(su);
             }
             HasTarget = true;

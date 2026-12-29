@@ -36,12 +36,12 @@ namespace IngameScript
 
         void HandleCommand(string rawArg)
         {
-            string arg = (rawArg ?? "").Trim();
+            var arg = (rawArg ?? "").Trim();
             if (arg.Length == 0) return;
 
-            string[] parts = arg.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+            var parts = arg.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
             if (parts.Length == 0) return;
-            string cmd = parts[0].ToLowerInvariant();
+            var cmd = parts[0].ToLowerInvariant();
 
             if (cmd == "scan")
             {
@@ -64,7 +64,7 @@ namespace IngameScript
             if (cmd == "mine")
             {
                 ClearEmergencyForNewOrder();
-                bool setDepth = false;
+                var setDepth = false;
                 double depth = 0;
                 if (parts.Length >= 2)
                 {
@@ -84,8 +84,8 @@ namespace IngameScript
             if (cmd == "dock")
             {
                 ClearEmergencyForNewOrder();
-                int seq = _tx.NextSeq();
-                string payload = AmsProtocol.EncodeCmd(AmsProtocol.MsgRecall, seq, 0);
+                var seq = _tx.NextSeq();
+                var payload = AmsProtocol.EncodeCmd(AmsProtocol.MsgRecall, seq, 0);
                 _tx.EnqueueBroadcast("RCL", _cfg.ChannelTag, payload, _cfg.TxTicks);
                 CancelJob();
                 Save();
@@ -96,8 +96,8 @@ namespace IngameScript
 
             if (cmd == "stop")
             {
-                int seq = _tx.NextSeq();
-                string payload = AmsProtocol.EncodeCmd(AmsProtocol.MsgStop, seq, 0);
+                var seq = _tx.NextSeq();
+                var payload = AmsProtocol.EncodeCmd(AmsProtocol.MsgStop, seq, 0);
                 _tx.EnqueueBroadcast("STP", _cfg.ChannelTag, payload, _cfg.TxTicks);
                 CancelJob();
                 Save();
@@ -109,7 +109,7 @@ namespace IngameScript
             if (cmd == "hover")
             {
                 ClearEmergencyForNewOrder();
-                string filter = parts.Length >= 2 ? arg.Substring(parts[0].Length).Trim() : "";
+                var filter = parts.Length >= 2 ? arg.Substring(parts[0].Length).Trim() : "";
                 CommandHover(filter);
                 _displayDirty = true;
                 return;
@@ -125,20 +125,20 @@ namespace IngameScript
 
             if (cmd == "skip")
             {
-                string filter = parts.Length >= 2 ? arg.Substring(parts[0].Length).Trim() : "";
-                int sent = 0;
-                string lastName = "";
+                var filter = parts.Length >= 2 ? arg.Substring(parts[0].Length).Trim() : "";
+                var sent = 0;
+                var lastName = "";
                 WorkerEntry nameMatch = null;
-                for (int i = 0; i < _registry.Workers.Cnt(); i++)
+                for (var i = 0; i < _registry.Workers.Cnt(); i++)
                 {
-                    WorkerEntry w = _registry.Workers[i];
+                    var w = _registry.Workers[i];
                     if (filter.Length > 0 && w.Name.IxI(filter) < 0)
                         continue;
                     if (filter.Length > 0 && nameMatch == null) nameMatch = w;
                     if (w.StateCode >= AmsProtocol.StTransit && w.StateCode <= AmsProtocol.StEjecting)
                     {
-                        int seq = _tx.NextSeq();
-                        string payload = AmsProtocol.EncodeCmd(AmsProtocol.MsgSkip, seq, w.WorkerPbId);
+                        var seq = _tx.NextSeq();
+                        var payload = AmsProtocol.EncodeCmd(AmsProtocol.MsgSkip, seq, w.WorkerPbId);
                         _tx.EnqueueUnicast("SKP_" + w.WorkerPbId, w.WorkerPbId, _cfg.ChannelTag, payload, _cfg.TxTicks);
                         sent++;
                         lastName = w.Name;

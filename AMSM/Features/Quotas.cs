@@ -71,14 +71,14 @@ namespace IngameScript
             _jobEta = "";
             _jobLimit = -1;
             _oreArmTick = _tick + 60;
-            for (int i = 0; i < AmsProtocol.OreCount; i++)
+            for (var i = 0; i < AmsProtocol.OreCount; i++)
                 _rate[i] = 0;
         }
 
         void PrimeQuotas()
         {
             SampleInventories();
-            for (int i = 0; i < AmsProtocol.OreCount; i++)
+            for (var i = 0; i < AmsProtocol.OreCount; i++)
                 _prevHave[i] = _have[i];
             _quotaPrevTick = _tick;
             _quotaHavePrev = true;
@@ -98,7 +98,7 @@ namespace IngameScript
 
         void SampleInventories()
         {
-            for (int i = 0; i < AmsProtocol.OreCount; i++)
+            for (var i = 0; i < AmsProtocol.OreCount; i++)
             {
                 _oreAmt[i] = 0;
                 _ingAmt[i] = 0;
@@ -106,24 +106,24 @@ namespace IngameScript
             if (GridTerminalSystem == null) return;
             _invBlocks.Clear();
             GridTerminalSystem.GetBlocksOfType<IMyTerminalBlock>(_invBlocks);
-            for (int b = 0; b < _invBlocks.Cnt(); b++)
+            for (var b = 0; b < _invBlocks.Cnt(); b++)
             {
-                IMyTerminalBlock block = _invBlocks[b];
+                var block = _invBlocks[b];
                 if (block == null || block.Cls() || block.InventoryCount <= 0 || !block.IsSameConstructAs(Me))
                     continue;
-                int n = block.InventoryCount;
-                for (int k = 0; k < n; k++)
+                var n = block.InventoryCount;
+                for (var k = 0; k < n; k++)
                 {
-                    IMyInventory inv = block.GetInventory(k);
+                    var inv = block.GetInventory(k);
                     if (inv == null) continue;
                     _invItems.Clear();
                     inv.GetItems(_invItems);
-                    for (int t = 0; t < _invItems.Cnt(); t++)
+                    for (var t = 0; t < _invItems.Cnt(); t++)
                     {
-                        MyItemType type = _invItems[t].Type;
-                        int idx = AmsProtocol.OreIndex(type.SubtypeId.ToString());
+                        var type = _invItems[t].Type;
+                        var idx = AmsProtocol.OreIndex(type.SubtypeId.ToString());
                         if (idx < 0) continue;
-                        double amt = (double)_invItems[t].Amount;
+                        var amt = (double)_invItems[t].Amount;
                         if (type.TypeId == "MyObjectBuilder_Ore")
                             _oreAmt[idx] += amt;
                         else if (type.TypeId == "MyObjectBuilder_Ingot")
@@ -131,7 +131,7 @@ namespace IngameScript
                     }
                 }
             }
-            for (int i = 0; i < AmsProtocol.OreCount; i++)
+            for (var i = 0; i < AmsProtocol.OreCount; i++)
                 _have[i] = _ingAmt[i] + _oreAmt[i] * YieldOf(i);
             _have[1] += _oreAmt[0] * 0.03;
             _have[2] += _oreAmt[0] * 0.0024;
@@ -142,23 +142,23 @@ namespace IngameScript
         {
             if (!_quotaHavePrev)
             {
-                for (int i = 0; i < AmsProtocol.OreCount; i++)
+                for (var i = 0; i < AmsProtocol.OreCount; i++)
                     _prevHave[i] = _have[i];
                 _quotaPrevTick = _tick;
                 _quotaHavePrev = true;
                 return;
             }
-            double dtMin = (_tick - _quotaPrevTick) / 3600.0;
+            var dtMin = (_tick - _quotaPrevTick) / 3600.0;
             _quotaPrevTick = _tick;
             if (dtMin < 0.03 || dtMin > 2.0)
             {
-                for (int i = 0; i < AmsProtocol.OreCount; i++)
+                for (var i = 0; i < AmsProtocol.OreCount; i++)
                     _prevHave[i] = _have[i];
                 return;
             }
-            for (int i = 0; i < AmsProtocol.OreCount; i++)
+            for (var i = 0; i < AmsProtocol.OreCount; i++)
             {
-                double inst = (_have[i] - _prevHave[i]) / dtMin;
+                var inst = (_have[i] - _prevHave[i]) / dtMin;
                 if (inst < 0) inst = 0;
                 _rate[i] = _rate[i] * 0.7 + inst * 0.3;
                 _prevHave[i] = _have[i];
@@ -173,23 +173,23 @@ namespace IngameScript
             if (_jobOreMask == 0) return;
             double minPct = 2;
             double maxEta = -1;
-            bool any = false;
-            bool unmet = false;
-            bool unknown = false;
-            int limit = -1;
-            for (int i = 0; i < AmsProtocol.OreCount; i++)
+            var any = false;
+            var unmet = false;
+            var unknown = false;
+            var limit = -1;
+            for (var i = 0; i < AmsProtocol.OreCount; i++)
             {
                 if ((_jobOreMask & (1 << i)) == 0) continue;
-                double quota = _cfg.Quota[i];
+                var quota = _cfg.Quota[i];
                 if (quota <= 0) continue;
                 any = true;
-                double pct = _have[i] / quota;
+                var pct = _have[i] / quota;
                 if (pct < minPct)
                 {
                     minPct = pct;
                     limit = i;
                 }
-                double need = quota - _have[i];
+                var need = quota - _have[i];
                 if (need > 0.5)
                 {
                     unmet = true;
@@ -197,7 +197,7 @@ namespace IngameScript
                         unknown = true;
                     else
                     {
-                        double mins = need / _rate[i];
+                        var mins = need / _rate[i];
                         if (mins > maxEta) maxEta = mins;
                     }
                 }
@@ -215,11 +215,11 @@ namespace IngameScript
         bool QuotaReached()
         {
             if (_jobOreMask == 0) return false;
-            bool any = false;
-            for (int i = 0; i < AmsProtocol.OreCount; i++)
+            var any = false;
+            for (var i = 0; i < AmsProtocol.OreCount; i++)
             {
                 if ((_jobOreMask & (1 << i)) == 0) continue;
-                double quota = _cfg.Quota[i];
+                var quota = _cfg.Quota[i];
                 if (quota <= 0) continue;
                 any = true;
                 if (_have[i] + 0.5 < quota) return false;
@@ -233,7 +233,7 @@ namespace IngameScript
             // Repeated status from the previous job is still in flight for a short stretch.
             if (_tick < _oreArmTick) return;
             if (!_plan.Active && !_jobClosing) return;
-            int neu = mask & ~_jobOreMask;
+            var neu = mask & ~_jobOreMask;
             // Catalog sees every non-stone report (not only new job bits), so a later job or an
             // already known ore at another asteroid still lands in its 5 km cluster.
             if (_cfg.Catalog && CatalogReport(mask & ~StoneBit, w))
@@ -265,23 +265,23 @@ namespace IngameScript
         {
             cleanMask &= ((1 << AmsProtocol.OreCount) - 1) & ~StoneBit;
             if (cleanMask == 0) return false;
-            Vector3D pos = VeinMarkPos(w);
-            bool changed = AddCatalog(cleanMask, pos.X, pos.Y, pos.Z, false);
+            var pos = VeinMarkPos(w);
+            var changed = AddCatalog(cleanMask, pos.X, pos.Y, pos.Z, false);
             SendPendingVeins();
             return changed;
         }
 
         int FindCluster(double x, double y, double z)
         {
-            int best = -1;
-            double bestD = CatalogClusterRadius * CatalogClusterRadius;
-            for (int i = 0; i < _veins.Cnt(); i++)
+            var best = -1;
+            var bestD = CatalogClusterRadius * CatalogClusterRadius;
+            for (var i = 0; i < _veins.Cnt(); i++)
             {
-                VeinMark v = _veins[i];
-                double dx = v.X - x;
-                double dy = v.Y - y;
-                double dz = v.Z - z;
-                double d = dx * dx + dy * dy + dz * dz;
+                var v = _veins[i];
+                var dx = v.X - x;
+                var dy = v.Y - y;
+                var dz = v.Z - z;
+                var d = dx * dx + dy * dy + dz * dz;
                 if (d <= bestD)
                 {
                     bestD = d;
@@ -295,16 +295,16 @@ namespace IngameScript
         // A merged cluster is re-broadcast only when it gains a brand-new non-stone ore bit.
         bool AddCatalog(int cleanMask, double x, double y, double z, bool sent)
         {
-            int at = FindCluster(x, y, z);
+            var at = FindCluster(x, y, z);
             if (at >= 0)
             {
-                VeinMark e = _veins[at];
+                var e = _veins[at];
                 if ((cleanMask & ~e.OreMask) == 0) return false;
                 e.OreMask |= cleanMask;
                 e.Sent = false;
                 return true;
             }
-            VeinMark mark = new VeinMark();
+            var mark = new VeinMark();
             mark.OreMask = cleanMask;
             mark.X = x;
             mark.Y = y;
@@ -319,9 +319,9 @@ namespace IngameScript
         // New saves: G|M|mask|x|y|z|sent. Old saves: G|ore|x|y|z|sent (one ore index per line).
         void LoadVeinLine(string line)
         {
-            string[] p = line.Split('|');
-            bool modern = p.Length > 1 && p[1] == "M";
-            int k = modern ? 3 : 2;
+            var p = line.Split('|');
+            var modern = p.Length > 1 && p[1] == "M";
+            var k = modern ? 3 : 2;
             int ore;
             double x;
             double y;
@@ -342,15 +342,15 @@ namespace IngameScript
             mask &= ((1 << AmsProtocol.OreCount) - 1) & ~StoneBit;
             if (mask == 0) return;
             // Old saves without the sent flag count as sent, so a reload never re-broadcasts them.
-            bool sent = p.Length < k + 4 || p[k + 3] != "0";
-            int at = FindCluster(x, y, z);
+            var sent = p.Length < k + 4 || p[k + 3] != "0";
+            var at = FindCluster(x, y, z);
             if (at < 0)
             {
                 AddCatalog(mask, x, y, z, sent);
                 return;
             }
-            VeinMark e = _veins[at];
-            int added = mask & ~e.OreMask;
+            var e = _veins[at];
+            var added = mask & ~e.OreMask;
             e.OreMask |= mask;
             // Never broadcast on load for ores that were already sent as their own old GPS.
             if (!sent && added != 0) e.Sent = false;
@@ -359,9 +359,9 @@ namespace IngameScript
         void AppendCatalogStorage(StringBuilder sb)
         {
             sb.Ap("O|").Ap(_jobOreMask).Ap('\n');
-            for (int i = 0; i < _veins.Cnt(); i++)
+            for (var i = 0; i < _veins.Cnt(); i++)
             {
-                VeinMark v = _veins[i];
+                var v = _veins[i];
                 sb.Ap("G|M|").Ap(v.OreMask).Ap('|')
                   .Ap(AmsProtocol.FmtD(v.X)).Ap('|')
                   .Ap(AmsProtocol.FmtD(v.Y)).Ap('|')
@@ -375,7 +375,7 @@ namespace IngameScript
         // First working Broadcast Controller with a chat component on the construct, or null.
         IMyChatBroadcastControllerComponent FindChatBroadcast()
         {
-            IMyChatBroadcastControllerComponent chat = PickChatBroadcast();
+            var chat = PickChatBroadcast();
             if (chat != null) return chat;
             // Nothing usable in the cached list (added later, or all damaged/off): rescan once and retry.
             _alert = _blocks.Scan(GridTerminalSystem, Me, _cfg);
@@ -386,9 +386,9 @@ namespace IngameScript
         IMyChatBroadcastControllerComponent PickChatBroadcast()
         {
             IMyChatBroadcastControllerComponent chat = null;
-            for (int b = 0; b < _blocks.Broadcasts.Cnt() && chat == null; b++)
+            for (var b = 0; b < _blocks.Broadcasts.Cnt() && chat == null; b++)
             {
-                IMyBroadcastController bc = _blocks.Broadcasts[b];
+                var bc = _blocks.Broadcasts[b];
                 if (bc == null || bc.Cls() || !bc.IsWorking) continue;
                 IMyChatBroadcastControllerComponent c;
                 if (bc.Components.TryGet<IMyChatBroadcastControllerComponent>(out c))
@@ -403,9 +403,9 @@ namespace IngameScript
         // BroadcastTarget is always restored right after, in the finally block.
         int SendCatalogGps(IMyChatBroadcastControllerComponent chat, int mode)
         {
-            BroadcastTarget prevTarget = chat.BroadcastTarget;
-            bool prevAntenna = chat.UseAntenna;
-            int sent = 0;
+            var prevTarget = chat.BroadcastTarget;
+            var prevAntenna = chat.UseAntenna;
+            var sent = 0;
             try
             {
                 chat.BroadcastTarget = BroadcastTarget.Faction;
@@ -413,7 +413,7 @@ namespace IngameScript
                 // antenna receivers, which can skip the seated player. Local grid delivery reaches
                 // everyone seated on the construct.
                 chat.UseAntenna = false;
-                for (int i = 0; i < _veins.Cnt(); i++)
+                for (var i = 0; i < _veins.Cnt(); i++)
                 {
                     if (mode == -2)
                     {
@@ -444,13 +444,13 @@ namespace IngameScript
                 return;
             }
             if (index >= _veins.Cnt()) return;
-            IMyChatBroadcastControllerComponent chat = FindChatBroadcast();
+            var chat = FindChatBroadcast();
             if (chat == null)
             {
                 _lastAction = "No Broadcast Controller";
                 return;
             }
-            int sent = SendCatalogGps(chat, index);
+            var sent = SendCatalogGps(chat, index);
             if (sent > 0) Save();
             if (index < 0) _lastAction = "Broadcast " + sent.ToString() + " GPS(s)";
             else _lastAction = "Broadcast " + VeinLabel(index);
@@ -458,11 +458,11 @@ namespace IngameScript
 
         void SendPendingVeins()
         {
-            IMyChatBroadcastControllerComponent chat = FindChatBroadcast();
+            var chat = FindChatBroadcast();
             if (chat == null) return;
             // Only touch the block when something is waiting to be sent.
-            bool pending = false;
-            for (int i = 0; i < _veins.Cnt(); i++)
+            var pending = false;
+            for (var i = 0; i < _veins.Cnt(); i++)
             {
                 if (!_veins[i].Sent) { pending = true; break; }
             }
@@ -492,10 +492,10 @@ namespace IngameScript
         string VeinLabel(int index)
         {
             // Own builder: callers append the label into _qsb.
-            StringBuilder sb = new StringBuilder(24);
+            var sb = new StringBuilder(24);
             sb.Ap("AMS");
-            int mask = _veins[index].OreMask;
-            for (int i = 1; i < AmsProtocol.OreCount; i++)
+            var mask = _veins[index].OreMask;
+            for (var i = 1; i < AmsProtocol.OreCount; i++)
             {
                 if ((mask & (1 << i)) == 0) continue;
                 sb.Ap(' ').Ap(OreSymbol(i));
@@ -511,7 +511,7 @@ namespace IngameScript
 
         void AppendGpsCoords(StringBuilder sb, int index)
         {
-            VeinMark v = _veins[index];
+            var v = _veins[index];
             sb.Ap(GpsMeter(v.X)).Ap(':').Ap(GpsMeter(v.Y)).Ap(':').Ap(GpsMeter(v.Z));
         }
 
@@ -525,13 +525,13 @@ namespace IngameScript
         // Catalog menu tile value: just the rounded coordinates, so the line stays short and scales up.
         void AppendGpsTileCoords(StringBuilder sb, int index)
         {
-            VeinMark v = _veins[index];
+            var v = _veins[index];
             sb.Ap(GpsMeter(v.X)).Ap(", ").Ap(GpsMeter(v.Y)).Ap(", ").Ap(GpsMeter(v.Z));
         }
         string BuildQuotaText()
         {
             _qsb.Clear();
-            for (int i = 0; i < AmsProtocol.OreCount; i++)
+            for (var i = 0; i < AmsProtocol.OreCount; i++)
             {
                 _qsb.Ap(AmsProtocol.OreName(i)).Ap("  ").Ap(FormatQty(_have[i])).Ap(" / ");
                 if (_cfg.Quota[i] <= 0) _qsb.Ap("--");
@@ -539,7 +539,7 @@ namespace IngameScript
                 _qsb.Ap('\n');
             }
             _qsb.Ap("Catalog: ").Ap(_cfg.Catalog ? "on" : "off").Ap('\n');
-            for (int i = 0; i < _veins.Cnt(); i++)
+            for (var i = 0; i < _veins.Cnt(); i++)
             {
                 AppendGps(_qsb, i);
                 _qsb.Ap('\n');
@@ -566,7 +566,7 @@ namespace IngameScript
         {
             if (mins < 1) return "<1m";
             if (mins < 90) return mins.ToString("0") + "m";
-            double hours = mins / 60.0;
+            var hours = mins / 60.0;
             if (hours < 48) return hours.ToString("0.0") + "h";
             return (hours / 24.0).ToString("0.0") + "d";
         }

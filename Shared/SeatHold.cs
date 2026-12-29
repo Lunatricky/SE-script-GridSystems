@@ -74,9 +74,9 @@ namespace IngameScript
             Note = "";
             if (Seat == seat && Occupied(seat)) { wait = false; return true; }
             if (Seat != null) Release();
-            string who = Holder();
+            var who = Holder();
             if (who != null) { Note = who + " menu holds a seat. Close it first."; return false; }
-            int n = 0;
+            var n = 0;
             foreach (var c in ctl) if (Free(c, seat)) n++;
             if (n == 0) { Note = "No other cockpit or remote can fly the ship."; return false; }
             Seat = seat;
@@ -109,14 +109,14 @@ namespace IngameScript
 
         void Apply(List<IMyShipController> ctl)
         {
-            bool spare = false;
+            var spare = false;
             foreach (var c in ctl) if (c is IMyCockpit && Free(c, Seat)) spare = true;
             foreach (var c in ctl)
             {
                 if (!Free(c, Seat)) continue;
-                bool main = !spare || c is IMyCockpit;
+                var main = !spare || c is IMyCockpit;
                 // A controller made main needs Control Thrusters on to keep flying the ship.
-                bool thr = main && !c.ControlThrusters;
+                var thr = main && !c.ControlThrusters;
                 if (c.IsMainCockpit == main && !thr) continue;
                 Prev p;
                 if (!prev.TryGetValue(c.EntityId, out p))
@@ -137,7 +137,7 @@ namespace IngameScript
             Seat = null;
             wait = false;
             IMyShipController c;
-            for (int on = 0; on < 2; on++)
+            for (var on = 0; on < 2; on++)
                 foreach (var kv in prev)
                 {
                     c = gts.GetBlockWithId(kv.Key) as IMyShipController;
@@ -189,7 +189,7 @@ namespace IngameScript
         long Owner(IMyTerminalBlock b, out string script)
         {
             script = "";
-            string cd = b.CustomData ?? "";
+            var cd = b.CustomData ?? "";
             if (cd.IndexOf("[" + Sec + "]") < 0 || !ini.TryParse(cd)) return 0;
             script = ini.Get(Sec, "Script").ToString();
             return ini.Get(Sec, "Owner").ToInt64();
@@ -208,7 +208,7 @@ namespace IngameScript
         {
             if (s == null) return false;
             string script;
-            long o = Owner(s, out script);
+            var o = Owner(s, out script);
             return o != 0 && Live(s, o);
         }
 
@@ -220,7 +220,7 @@ namespace IngameScript
             string who = null, script;
             foreach (var c in all)
             {
-                long o = Owner(c, out script);
+                var o = Owner(c, out script);
                 if (o == 0 || c == flag) continue;
                 if (o != me.EntityId && Live(c, o)) { if (who == null) who = script == "" ? "Another" : script; }
                 else Flag(c, false);
@@ -243,9 +243,9 @@ namespace IngameScript
         public bool Load(string line)
         {
             if (!line.StartsWith("H|")) return false;
-            string[] p = line.Trim().Split('|');
+            var p = line.Trim().Split('|');
             long id;
-            int main = 0;
+            var main = 0;
             if (!long.TryParse(p[1], out id) || p.Length >= 6 && !int.TryParse(p[5], out main)) return true;
             prev[id] = p.Length < 6 ? new Prev { Main = 0 } : new Prev { Ctl = p[2] == "1", Thr = p[3] == "1", Wheels = p[4] == "1", Main = main };
             return true;

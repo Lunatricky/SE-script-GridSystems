@@ -34,9 +34,9 @@ namespace IngameScript
             if (_dockNote.Length > 0 && (_state == MinerState.Undocking || (_state >= MinerState.Returning && _state <= MinerState.FinalDocking)))
                 _sb.Ap("Dock: ").Ap(_dockNote).Ap("\n");
 
-            int drillPct = (int)(_inv.GetDrillFillRatio(_blocks) * 100.0);
-            int battPct = _inv.GetBatteryPct(_blocks);
-            int h2Pct = _inv.GetH2Pct(_blocks);
+            var drillPct = (int)(_inv.GetDrillFillRatio(_blocks) * 100.0);
+            var battPct = _inv.GetBatteryPct(_blocks);
+            var h2Pct = _inv.GetH2Pct(_blocks);
 
             _sb.Ap("Shaft: #").Ap(_vein.ShaftIndex)
                .Ap("  Depth: ").Ap(_currentDepth.ToString("0.0"))
@@ -57,7 +57,7 @@ namespace IngameScript
             if (_blocks.HasInShaft)
                 _sb.Ap("In shaft: ").Ap((_blocks.InL + _blocks.InR).ToString("0.0")).Ap("x").Ap((_blocks.InD + _blocks.InU).ToString("0.0")).Ap("m")
                    .Ap(_blocks.WideB > _blocks.WideF ? " Wide: " + _blocks.WideF.ToString("0.0") + "-" + _blocks.WideB.ToString("0.0") + "m back" : " Wide: none").Ap("\n");
-            IMySensorBlock sn = _blocks.AvoidSensor;
+            var sn = _blocks.AvoidSensor;
             if (sn == null || sn.Cls())
                 _sb.Ap("Sensor: NONE - Need Sensor\n");
             else if (!sn.IsFunctional)
@@ -80,7 +80,7 @@ namespace IngameScript
             }
             else if (_digActive && _state == MinerState.Digging)
             {
-                double digSpd = _clearingOverburden ? _cfg.ClearSpeed : _cfg.MineSpeed;
+                var digSpd = _clearingOverburden ? _cfg.ClearSpeed : _cfg.MineSpeed;
                 _sb.Ap("Dig: ").Ap(digSpd.ToString("0.0")).Ap(" m/s ");
                 if (_clearingOverburden)
                     if (!_vein.HasOreStartDepth || _currentDepth >= ClearStop()) _sb.Ap("[CLEAR PULSE]");
@@ -120,16 +120,16 @@ namespace IngameScript
             else if (_state == MinerState.Docked && IsResumableRtb(_lastRtb))
                 _sb.Ap("Resume: none (no job to resume)\n");
 
-            string text = _sb.ToString();
+            var text = _sb.ToString();
             Echo(text);
 
             if (text == _lastText) return;
             _lastText = text;
 
             WriteSurface(Me.GetSurface(0), text);
-            for (int i = 0; i < _blocks.Lcds.Cnt(); i++)
+            for (var i = 0; i < _blocks.Lcds.Cnt(); i++)
             {
-                IMyTextPanel lcd = _blocks.Lcds[i];
+                var lcd = _blocks.Lcds[i];
                 if (lcd != null && !lcd.Cls())
                     WriteSurface(lcd, text);
             }

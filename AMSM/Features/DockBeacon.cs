@@ -10,12 +10,12 @@ namespace IngameScript
         {
             while (_bcastListener.HasPendingMessage)
             {
-                MyIGCMessage msg = _bcastListener.AcceptMessage();
+                var msg = _bcastListener.AcceptMessage();
                 HandleIgcMessage(msg);
             }
             while (_unicastListener.HasPendingMessage)
             {
-                MyIGCMessage msg = _unicastListener.AcceptMessage();
+                var msg = _unicastListener.AcceptMessage();
                 HandleIgcMessage(msg);
             }
         }
@@ -24,8 +24,8 @@ namespace IngameScript
         bool ClaimWorker(long sender, long gridId, long bound, int docked, out IMyShipConnector mine)
         {
             mine = _blocks.FindConstructConnector(gridId);
-            bool onMine = mine != null;
-            bool foreign = bound != 0 && bound != Me.EntityId;
+            var onMine = mine != null;
+            var foreign = bound != 0 && bound != Me.EntityId;
             if ((foreign && !onMine) || (bound == 0 && docked != 0 && !onMine))
             {
                 if (_registry.Remove(sender)) _displayDirty = true;
@@ -37,19 +37,19 @@ namespace IngameScript
         void SendBind(long workerPbId, IMyShipConnector conn, long bound)
         {
             if (workerPbId == 0 || conn == null || conn.Cls() || bound == Me.EntityId) return;
-            int seq = _tx.NextSeq();
-            string payload = AmsProtocol.EncodeBind(seq, Me.EntityId, Me.CubeGrid.EntityId, conn.EntityId);
+            var seq = _tx.NextSeq();
+            var payload = AmsProtocol.EncodeBind(seq, Me.EntityId, Me.CubeGrid.EntityId, conn.EntityId);
             _tx.EnqueueUnicast("BND_" + workerPbId, workerPbId, _cfg.ChannelTag, payload, _cfg.TxTicks);
         }
 
         void HandleIgcMessage(MyIGCMessage msg)
         {
-            string data = msg.Data as string;
+            var data = msg.Data as string;
             if (Mx.IsE(data)) return;
-            string[] p = data.Split('|');
+            var p = data.Split('|');
             if (p.Length < 3) return;
 
-            string kind = p[0];
+            var kind = p[0];
             int seq;
             if (!AmsProtocol.TryParseInt(p[1], out seq)) return;
             if (_dedup.IsDuplicate(msg.Source, kind, seq)) return;
@@ -66,17 +66,17 @@ namespace IngameScript
                 AmsProtocol.TryParseInt(p[7], out h2);
                 AmsProtocol.TryParseInt(p[8], out drill);
                 long bound = 0;
-                int docked = st == 1 ? 1 : 0;
+                var docked = st == 1 ? 1 : 0;
                 if (p.Length >= 16) AmsProtocol.TryParseLong(p[15], out bound);
                 int dockFlag;
                 if (p.Length >= 17 && AmsProtocol.TryParseInt(p[16], out dockFlag)) docked = dockFlag;
                 IMyShipConnector mine;
                 if (!ClaimWorker(msg.Source, gridId, bound, docked, out mine)) return;
 
-                WorkerEntry w = _registry.GetOrAdd(msg.Source);
+                var w = _registry.GetOrAdd(msg.Source);
                 w.WorkerPbId = msg.Source;
                 w.WorkerGridId = gridId;
-                int prevState = w.StateCode;
+                var prevState = w.StateCode;
                 w.StateCode = st;
                 w.BattPct = batt;
                 w.H2Pct = h2;
@@ -124,10 +124,10 @@ namespace IngameScript
                 }
                 _registry.Dedupe(w, _tick);
 
-                IMyShipConnector c = _blocks.FindConstructConnector(gridId);
+                var c = _blocks.FindConstructConnector(gridId);
                 if (c != null)
                 {
-                    bool changed = (w.MotherConnId != c.EntityId);
+                    var changed = (w.MotherConnId != c.EntityId);
                     w.MotherConnId = c.EntityId;
                     if (CaptureMotherDockFrame(w, c)) changed = true;
                     if (changed) Save();
@@ -148,15 +148,15 @@ namespace IngameScript
                 AmsProtocol.TryParseInt(p[4], out st);
                 long bound = 0;
                 if (p.Length >= 6) AmsProtocol.TryParseLong(p[5], out bound);
-                int ackShadow = 0;
-                bool hasAckShadow = p.Length >= 7 && AmsProtocol.TryParseInt(p[6], out ackShadow);
+                var ackShadow = 0;
+                var hasAckShadow = p.Length >= 7 && AmsProtocol.TryParseInt(p[6], out ackShadow);
                 IMyShipConnector mine;
                 if (!ClaimWorker(msg.Source, gridId, bound, 0, out mine)) return;
 
-                WorkerEntry w = _registry.GetOrAdd(msg.Source);
+                var w = _registry.GetOrAdd(msg.Source);
                 w.WorkerGridId = gridId;
                 w.ActiveJobId = jobId;
-                int prevState = w.StateCode;
+                var prevState = w.StateCode;
                 w.StateCode = st;
                 if (hasAckShadow) w.ShadowPhase = ackShadow != 0;
                 w.LastSeenTick = _tick;
@@ -181,16 +181,16 @@ namespace IngameScript
                 AmsProtocol.TryParseInt(p[8], out batt);
                 AmsProtocol.TryParseInt(p[9], out h2);
                 long bound = 0;
-                int docked = st == 1 ? 1 : 0;
+                var docked = st == 1 ? 1 : 0;
                 if (p.Length >= 20) AmsProtocol.TryParseLong(p[19], out bound);
                 int dockFlag;
                 if (p.Length >= 21 && AmsProtocol.TryParseInt(p[20], out dockFlag)) docked = dockFlag;
                 IMyShipConnector mine;
                 if (!ClaimWorker(msg.Source, gridId, bound, docked, out mine)) return;
 
-                WorkerEntry w = _registry.GetOrAdd(msg.Source);
+                var w = _registry.GetOrAdd(msg.Source);
                 w.WorkerGridId = gridId;
-                int prevState = w.StateCode;
+                var prevState = w.StateCode;
                 w.StateCode = st;
                 int stShadow;
                 if (p.Length >= 22 && AmsProtocol.TryParseInt(p[21], out stShadow)) w.ShadowPhase = stShadow != 0;
@@ -283,12 +283,12 @@ namespace IngameScript
                 long bound = 0;
                 if (p.Length >= 11) AmsProtocol.TryParseLong(p[10], out bound);
                 long gridId = 0;
-                WorkerEntry prev = _registry.FindByPb(msg.Source);
+                var prev = _registry.FindByPb(msg.Source);
                 if (prev != null) gridId = prev.WorkerGridId;
                 IMyShipConnector mine;
                 if (!ClaimWorker(msg.Source, gridId, bound, 0, out mine)) return;
 
-                WorkerEntry w = _registry.GetOrAdd(msg.Source);
+                var w = _registry.GetOrAdd(msg.Source);
                 w.WorkerPbId = msg.Source;
                 w.LastSeenTick = _tick;
                 w.ShaftIdx = idx;
@@ -306,12 +306,12 @@ namespace IngameScript
                 AmsProtocol.TryParseInt(p[3], out rtb);
                 long bound = 0;
                 if (p.Length >= 5) AmsProtocol.TryParseLong(p[4], out bound);
-                int docked = 0;
+                var docked = 0;
                 if (p.Length >= 6) AmsProtocol.TryParseInt(p[5], out docked);
                 IMyShipConnector mine;
                 if (!ClaimWorker(msg.Source, gridId, bound, docked, out mine)) return;
 
-                WorkerEntry w = _registry.GetOrAdd(msg.Source);
+                var w = _registry.GetOrAdd(msg.Source);
                 w.WorkerGridId = gridId;
                 w.RtbCode = rtb;
                 w.WantsBeacon = true;
@@ -327,20 +327,20 @@ namespace IngameScript
         void TickDockBeacons()
         {
             TickDockGrants();
-            double motherSpd = (_blocks.Controller != null && !_blocks.Controller.Cls())
+            var motherSpd = (_blocks.Controller != null && !_blocks.Controller.Cls())
                 ? _blocks.Controller.GetShipVelocities().LinearVelocity.Length() : 0.0;
-            Vector3D motherPos = Me.CubeGrid.WorldVolume.Center;
-            for (int i = 0; i < _registry.Workers.Cnt(); i++)
+            var motherPos = Me.CubeGrid.WorldVolume.Center;
+            for (var i = 0; i < _registry.Workers.Cnt(); i++)
             {
-                WorkerEntry w = _registry.Workers[i];
-                bool airborne = AmsProtocol.IsAirborneState(w.StateCode);
-                bool closeOrMoving = airborne && (motherSpd > 2.5 || (w.HasTelemetry && Vector3D.DistanceSquared(w.Pos, motherPos) < 250000.0));
+                var w = _registry.Workers[i];
+                var airborne = AmsProtocol.IsAirborneState(w.StateCode);
+                var closeOrMoving = airborne && (motherSpd > 2.5 || (w.HasTelemetry && Vector3D.DistanceSquared(w.Pos, motherPos) < 250000.0));
                 if (!w.WantsBeacon && !closeOrMoving) continue;
 
-                IMyShipConnector connected = _blocks.FindConstructConnector(w.WorkerGridId);
+                var connected = _blocks.FindConstructConnector(w.WorkerGridId);
                 if (connected != null)
                 {
-                    bool changed = (w.MotherConnId != connected.EntityId);
+                    var changed = (w.MotherConnId != connected.EntityId);
                     w.MotherConnId = connected.EntityId;
                     if (CaptureMotherDockFrame(w, connected)) changed = true;
                     if (changed) Save();
@@ -359,16 +359,16 @@ namespace IngameScript
             if (w == null || conn == null || conn.Cls()) return false;
             if (conn.NotConn() || conn.OtherConnector == null) return false;
 
-            Vector3D rawOut = conn.OtherConnector.Pos() - conn.Pos();
+            var rawOut = conn.OtherConnector.Pos() - conn.Pos();
             if (rawOut.Lsq() < 0.0025) return false;
 
-            MatrixD wm = conn.Wm();
-            int axis = AmsProtocol.SnapToCardinalAxis(wm, rawOut);
-            double lx = Mx.Dot(rawOut, wm.Right);
-            double ly = Mx.Dot(rawOut, wm.Up);
-            double lz = Mx.Dot(rawOut, wm.Backward);
+            var wm = conn.Wm();
+            var axis = AmsProtocol.SnapToCardinalAxis(wm, rawOut);
+            var lx = Mx.Dot(rawOut, wm.Right);
+            var ly = Mx.Dot(rawOut, wm.Up);
+            var lz = Mx.Dot(rawOut, wm.Backward);
 
-            bool changed = !w.HasDockFrame
+            var changed = !w.HasDockFrame
                 || w.LocalApproachAxis != axis
                 || Mx.Abs(w.LocalOffX - lx) > 0.02
                 || Mx.Abs(w.LocalOffY - ly) > 0.02
@@ -387,9 +387,9 @@ namespace IngameScript
             if (conn.IsConn() && conn.OtherConnector != null)
                 CaptureMotherDockFrame(w, conn);
 
-            MatrixD wm = conn.Wm();
-            int axis = (w != null && w.HasDockFrame) ? w.LocalApproachAxis : AmsProtocol.GuessDefaultConnectorAxis(conn);
-            int upAxis = AmsProtocol.GetPerpCardinalAxisIndex(axis);
+            var wm = conn.Wm();
+            var axis = (w != null && w.HasDockFrame) ? w.LocalApproachAxis : AmsProtocol.GuessDefaultConnectorAxis(conn);
+            var upAxis = AmsProtocol.GetPerpCardinalAxisIndex(axis);
             approachFwd = AmsProtocol.GetCardinalAxis(wm, axis);
             approachUp = AmsProtocol.GetCardinalAxis(wm, upAxis);
 
@@ -401,11 +401,11 @@ namespace IngameScript
 
         void SendDockBeaconNow(WorkerEntry w)
         {
-            IMyShipConnector conn = _blocks.FindConnectorById(w.MotherConnId);
+            var conn = _blocks.FindConnectorById(w.MotherConnId);
             // Off/untagged connectors, and emergency connectors outside emergency mode, are never offered.
             if (!w.DockCleared && (conn == null || !conn.IsWorking || conn.ThrowOut || !_blocks.IsDockAllowed(conn, _emergency)))
             {
-                IMyShipConnector alt = _blocks.FindFallbackFreeConnector();
+                var alt = _blocks.FindFallbackFreeConnector();
                 if (alt != null)
                 {
                     if (w.MotherConnId != alt.EntityId) w.HasDockFrame = false;
@@ -418,11 +418,11 @@ namespace IngameScript
             // No usable dock: no beacon. The worker keeps requesting and holds its hover slot.
             if (conn == null) return;
 
-            Vector3D linVel = Vector3D.Zero;
+            var linVel = Vector3D.Zero;
             double angSpeed = 0;
             if (_blocks.Controller != null && !_blocks.Controller.Cls())
             {
-                MyShipVelocities v = _blocks.Controller.GetShipVelocities();
+                var v = _blocks.Controller.GetShipVelocities();
                 linVel = v.LinearVelocity;
                 angSpeed = v.AngularVelocity.Length();
             }
@@ -433,11 +433,11 @@ namespace IngameScript
             Vector3D motherCenter, halfExt;
             double motherRadius;
             _blocks.ComputeMotherBounds(Me.CubeGrid, out motherCenter, out halfExt, out motherRadius);
-            double clearDist = AmsProtocol.ComputeClearApproachDist(Me.CubeGrid, motherCenter, halfExt, dockPos, approachFwd, _cfg.MotherClearanceMargin);
+            var clearDist = AmsProtocol.ComputeClearApproachDist(Me.CubeGrid, motherCenter, halfExt, dockPos, approachFwd, _cfg.MotherClearanceMargin);
 
-            int ready = (w.DockCleared && conn.IsWorking && !conn.ThrowOut && conn.NotConn()) ? 1 : 0;
-            int seq = _tx.NextSeq();
-            string payload = AmsProtocol.EncodeDockBcn(
+            var ready = (w.DockCleared && conn.IsWorking && !conn.ThrowOut && conn.NotConn()) ? 1 : 0;
+            var seq = _tx.NextSeq();
+            var payload = AmsProtocol.EncodeDockBcn(
                 seq,
                 dockPos,
                 approachFwd,

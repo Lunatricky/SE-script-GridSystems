@@ -69,21 +69,21 @@ namespace IngameScript
                 y = SpacingY * r;
                 if ((q & 1) != 0) y += ColShiftY;
             }
-            Vector3D dig = Mx.Nrm(DigDir);
-            Vector3D up = UpHint;
+            var dig = Mx.Nrm(DigDir);
+            var up = UpHint;
             if (up.Lsq() > 1e-4)
             {
-                Vector3D proj = up - dig * Mx.Dot(up, dig);
+                var proj = up - dig * Mx.Dot(up, dig);
                 if (proj.Lsq() > 1e-4)
                 {
-                    Vector3D upAxis = Mx.Nrm(proj);
-                    Vector3D rightAxis = Mx.Nrm(Mx.Crs(dig, upAxis));
+                    var upAxis = Mx.Nrm(proj);
+                    var rightAxis = Mx.Nrm(Mx.Crs(dig, upAxis));
                     return Origin + rightAxis * x + upAxis * y;
                 }
             }
-            Vector3D upRef = Mx.Abs(Mx.Dot(dig, Vector3D.Up)) < 0.9 ? Vector3D.Up : Vector3D.Right;
-            Vector3D right = Mx.Nrm(Mx.Crs(dig, upRef));
-            Vector3D fallbackUp = Mx.Nrm(Mx.Crs(right, dig));
+            var upRef = Mx.Abs(Mx.Dot(dig, Vector3D.Up)) < 0.9 ? Vector3D.Up : Vector3D.Right;
+            var right = Mx.Nrm(Mx.Crs(dig, upRef));
+            var fallbackUp = Mx.Nrm(Mx.Crs(right, dig));
             return Origin + right * x + fallbackUp * y;
         }
 
@@ -119,7 +119,7 @@ namespace IngameScript
         public bool SameTarget(Vector3D hit, Vector3D digDir)
         {
             if (!HasFrame || digDir.Lsq() < 0.01) return false;
-            Vector3D nd = Mx.Nrm(digDir);
+            var nd = Mx.Nrm(digDir);
             return Vector3D.DistanceSquared(Origin, hit) <= 4.0 && Mx.Dot(DigDir, nd) > 0.999;
         }
 
@@ -151,7 +151,7 @@ namespace IngameScript
             r = 0;
             index = 0;
             if (workerId == 0) return false;
-            for (int i = 0; i < _assigned.Cnt(); i++)
+            for (var i = 0; i < _assigned.Cnt(); i++)
             {
                 if (_assigned[i].Owner != workerId) continue;
                 q = _assigned[i].Q;
@@ -209,12 +209,12 @@ namespace IngameScript
         public bool TryPickFrontier(bool[] allowed, out int best)
         {
             best = -1;
-            int bestScore = int.MaxValue;
-            for (int i = 0; i < _frontier.Cnt(); i++)
+            var bestScore = int.MaxValue;
+            for (var i = 0; i < _frontier.Cnt(); i++)
             {
                 if (allowed != null && (i >= allowed.Length || !allowed[i])) continue;
-                Cell c = _frontier[i];
-                int score = CellDist(c.Q, c.R);
+                var c = _frontier[i];
+                var score = CellDist(c.Q, c.R);
                 if (score < bestScore)
                 {
                     bestScore = score;
@@ -241,7 +241,7 @@ namespace IngameScript
             int best;
             if (!TryPickFrontier(allowed, out best)) return false;
 
-            Cell next = _frontier[best];
+            var next = _frontier[best];
             _frontier.RemoveAt(best);
             next.Owner = workerId;
             next.Index = NextIndex++;
@@ -258,7 +258,7 @@ namespace IngameScript
         public void SeedForWorkers(int count)
         {
             if (!Active || count <= 1) return;
-            int ring = 1;
+            var ring = 1;
             while (OpenCount < count && ring < 64)
             {
                 SeedRing(ring);
@@ -271,12 +271,12 @@ namespace IngameScript
             if (Hex)
             {
                 // Each side starts at a ring corner and walks `ring` steps along the direction two turns on.
-                for (int d = 0; d < 6; d++)
+                for (var d = 0; d < 6; d++)
                 {
-                    int q = HexDq[d] * ring;
-                    int r = HexDr[d] * ring;
-                    int nd = (d + 2) % 6;
-                    for (int step = 0; step < ring; step++)
+                    var q = HexDq[d] * ring;
+                    var r = HexDr[d] * ring;
+                    var nd = (d + 2) % 6;
+                    for (var step = 0; step < ring; step++)
                     {
                         SeedCell(q, r);
                         q += HexDq[nd];
@@ -285,9 +285,9 @@ namespace IngameScript
                 }
                 return;
             }
-            for (int q = -ring; q <= ring; q++)
+            for (var q = -ring; q <= ring; q++)
             {
-                for (int r = -ring; r <= ring; r++)
+                for (var r = -ring; r <= ring; r++)
                 {
                     if (Mx.Max(Mx.Abs(q), Mx.Abs(r)) != ring) continue;
                     SeedCell(q, r);
@@ -313,11 +313,11 @@ namespace IngameScript
                 return;
             }
 
-            for (int i = _assigned.Cnt() - 1; i >= 0; i--)
+            for (var i = _assigned.Cnt() - 1; i >= 0; i--)
             {
                 if (_assigned[i].Q == q && _assigned[i].R == r)
                 {
-                    Cell done = _assigned[i];
+                    var done = _assigned[i];
                     _assigned.RemoveAt(i);
                     done.Owner = 0;
                     _visited.Add(done);
@@ -340,12 +340,12 @@ namespace IngameScript
             NoteSafe(safe);
             if (!expand) return;
 
-            int[] dq = Hex ? HexDq : RectDq;
-            int[] dr = Hex ? HexDr : RectDr;
-            for (int i = 0; i < dq.Length; i++)
+            var dq = Hex ? HexDq : RectDq;
+            var dr = Hex ? HexDr : RectDr;
+            for (var i = 0; i < dq.Length; i++)
             {
-                int nq = q + dq[i];
-                int nr = r + dr[i];
+                var nq = q + dq[i];
+                var nr = r + dr[i];
                 if (IsVisited(nq, nr) || IsAssigned(nq, nr) || IsFrontier(nq, nr)) continue;
                 AddFrontier(nq, nr);
             }
@@ -375,21 +375,21 @@ namespace IngameScript
 
         bool IsVisited(int q, int r)
         {
-            for (int i = 0; i < _visited.Cnt(); i++)
+            for (var i = 0; i < _visited.Cnt(); i++)
                 if (_visited[i].Q == q && _visited[i].R == r) return true;
             return false;
         }
 
         bool IsAssigned(int q, int r)
         {
-            for (int i = 0; i < _assigned.Cnt(); i++)
+            for (var i = 0; i < _assigned.Cnt(); i++)
                 if (_assigned[i].Q == q && _assigned[i].R == r) return true;
             return false;
         }
 
         bool IsFrontier(int q, int r)
         {
-            for (int i = 0; i < _frontier.Cnt(); i++)
+            for (var i = 0; i < _frontier.Cnt(); i++)
                 if (_frontier[i].Q == q && _frontier[i].R == r) return true;
             return false;
         }
@@ -398,7 +398,7 @@ namespace IngameScript
         {
             if (Hex)
             {
-                int s = -q - r;
+                var s = -q - r;
                 return Mx.Max(Mx.Abs(q), Mx.Max(Mx.Abs(r), Mx.Abs(s)));
             }
             return Mx.Max(Mx.Abs(q), Mx.Abs(r));
@@ -423,7 +423,7 @@ namespace IngameScript
             AppendQr(sb, _frontier);
             sb.Ap('\n');
             sb.Ap("A|");
-            for (int i = 0; i < _assigned.Cnt(); i++)
+            for (var i = 0; i < _assigned.Cnt(); i++)
             {
                 if (i > 0) sb.Ap(';');
                 sb.Ap(_assigned[i].Q).Ap(',').Ap(_assigned[i].R).Ap(',').Ap(_assigned[i].Owner).Ap(',').Ap(_assigned[i].Index);
@@ -436,7 +436,7 @@ namespace IngameScript
 
         static void AppendQr(StringBuilder sb, List<Cell> list)
         {
-            for (int i = 0; i < list.Cnt(); i++)
+            for (var i = 0; i < list.Cnt(); i++)
             {
                 if (i > 0) sb.Ap(';');
                 sb.Ap(list[i].Q).Ap(',').Ap(list[i].R);
@@ -472,7 +472,7 @@ namespace IngameScript
 
         void ReadHeader(string line)
         {
-            string[] p = line.Split('|');
+            var p = line.Split('|');
             if (p.Length < 18) return;
             int active, jobId, hex, nextIdx;
             double ox, oy, oz, dx, dy, dz, sx, sy, standoff, maxDepth, safe, minOre, maxOre;
@@ -493,7 +493,7 @@ namespace IngameScript
             if (!AmsProtocol.TryParseDouble(p[15], out minOre)) return;
             if (!AmsProtocol.TryParseDouble(p[16], out maxOre)) return;
             if (!AmsProtocol.TryParseInt(p[17], out nextIdx)) return;
-            Vector3D dir = new Vector3D(dx, dy, dz);
+            var dir = new Vector3D(dx, dy, dz);
             if (dir.Lsq() < 0.01) return;
             Active = active != 0;
             JobId = jobId;
@@ -528,10 +528,10 @@ namespace IngameScript
         static void ParseQr(string s, List<Cell> dst)
         {
             if (Mx.IsE(s)) return;
-            string[] items = s.Split(';');
-            for (int i = 0; i < items.Length; i++)
+            var items = s.Split(';');
+            for (var i = 0; i < items.Length; i++)
             {
-                string[] qr = items[i].Split(',');
+                var qr = items[i].Split(',');
                 int q, r;
                 if (qr.Length < 2) continue;
                 if (!AmsProtocol.TryParseInt(qr[0], out q)) continue;
@@ -548,10 +548,10 @@ namespace IngameScript
         void ParseAssigned(string s)
         {
             if (Mx.IsE(s)) return;
-            string[] items = s.Split(';');
-            for (int i = 0; i < items.Length; i++)
+            var items = s.Split(';');
+            for (var i = 0; i < items.Length; i++)
             {
-                string[] qr = items[i].Split(',');
+                var qr = items[i].Split(',');
                 int q, r, idx;
                 long owner;
                 if (qr.Length < 4) continue;

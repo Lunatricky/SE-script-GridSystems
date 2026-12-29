@@ -24,13 +24,13 @@ namespace IngameScript
                 if (_tick - _stkTick >= 60) { _stkTick = _tick; PulseAntenna(); }
                 return;
             }
-            IMyShipController c = _blocks.Controller;
+            var c = _blocks.Controller;
             if (c == null || c.Cls() || _state < MinerState.Undocking || _state > MinerState.FinalDocking || StuckExempt())
             {
                 _stkHas = false;
                 return;
             }
-            Vector3D pos = c.Pos();
+            var pos = c.Pos();
             // Turning in place (alignment gate, nose turns) is progress; net movement resets the window.
             if (!_stkHas || Mx.Dist(pos, _stkRef) >= StuckMoveM || c.GetShipVelocities().AngularVelocity.Lsq() > 0.01)
             {
@@ -63,7 +63,7 @@ namespace IngameScript
             _flight.StopAllMotion(_blocks);
             SetState(MinerState.Stopped);
             _dockNote = StuckNote;
-            IMyRadioAntenna a = _blocks.Antenna;
+            var a = _blocks.Antenna;
             if (a != null && !_antSaved)
             {
                 _antHud = a.HudText ?? "";
@@ -79,7 +79,7 @@ namespace IngameScript
 
         void PulseAntenna()
         {
-            IMyRadioAntenna a = _blocks.Antenna;
+            var a = _blocks.Antenna;
             if (a == null || a.Cls() || !_antSaved) return;
             if (!a.Enabled) a.Enabled = true;
             if (!a.EnableBroadcasting) a.EnableBroadcasting = true;
@@ -103,7 +103,7 @@ namespace IngameScript
 
         void RestoreAntenna()
         {
-            IMyRadioAntenna a = _blocks.Antenna;
+            var a = _blocks.Antenna;
             if (_antSaved && a != null && !a.Cls())
             {
                 a.HudText = _antHud;
@@ -141,7 +141,7 @@ namespace IngameScript
 
         void LoadStuck(string line)
         {
-            string[] hp = line.Split(new[] { '|' }, 4);
+            var hp = line.Split(new[] { '|' }, 4);
             if (hp.Length < 4) return;
             _antEn = hp[1] == "1";
             _antBc = hp[2] == "1";

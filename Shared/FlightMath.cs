@@ -18,18 +18,18 @@ namespace IngameScript
         // [0]=+Right, [1]=-Right, [2]=+Up, [3]=-Up, [4]=+Backward, [5]=-Backward (Forward)
         public static void SumThrustAxes(List<IMyThrust> thrusters, MatrixD refMatrix, double[] axisForce, bool includeOff = false)
         {
-            for (int i = 0; i < 6; i++) axisForce[i] = 0;
-            for (int i = 0; i < thrusters.Count; i++)
+            for (var i = 0; i < 6; i++) axisForce[i] = 0;
+            for (var i = 0; i < thrusters.Count; i++)
             {
-                IMyThrust t = thrusters[i];
+                var t = thrusters[i];
                 if (t == null || t.Closed || !t.IsFunctional || (!includeOff && !t.Enabled)) continue;
                 double force = includeOff ? t.MaxThrust : t.MaxEffectiveThrust;
                 if (force <= 0) continue;
                 // Thrust pushes the ship in -t.WorldMatrix.Forward direction
-                Vector3D pushDir = -t.WorldMatrix.Forward;
-                double dr = Vector3D.Dot(pushDir, refMatrix.Right);
-                double du = Vector3D.Dot(pushDir, refMatrix.Up);
-                double db = Vector3D.Dot(pushDir, refMatrix.Backward);
+                var pushDir = -t.WorldMatrix.Forward;
+                var dr = Vector3D.Dot(pushDir, refMatrix.Right);
+                var du = Vector3D.Dot(pushDir, refMatrix.Up);
+                var db = Vector3D.Dot(pushDir, refMatrix.Backward);
 
                 if (dr > 0.7) axisForce[0] += force;
                 else if (dr < -0.7) axisForce[1] += force;
@@ -42,7 +42,7 @@ namespace IngameScript
 
         public static bool HasAllSixThrustAxes(double[] axisForce)
         {
-            for (int i = 0; i < 6; i++)
+            for (var i = 0; i < 6; i++)
                 if (axisForce[i] <= 1.0) return false;
             return true;
         }
@@ -56,24 +56,24 @@ namespace IngameScript
             double brakeAccel,
             double gain)
         {
-            Vector3D delta = targetPos - currentPos;
-            double dist = delta.Length();
+            var delta = targetPos - currentPos;
+            var dist = delta.Length();
             if (dist < 0.02) return targetVel;
 
-            double safeAccel = brakeAccel > 0.5 ? brakeAccel * 0.65 : 1.0;
-            double brakeSpeed = Math.Sqrt(2.0 * safeAccel * dist);
-            double propSpeed = dist * gain;
-            double speed = Math.Min(maxSpeed, Math.Min(brakeSpeed, propSpeed));
+            var safeAccel = brakeAccel > 0.5 ? brakeAccel * 0.65 : 1.0;
+            var brakeSpeed = Math.Sqrt(2.0 * safeAccel * dist);
+            var propSpeed = dist * gain;
+            var speed = Math.Min(maxSpeed, Math.Min(brakeSpeed, propSpeed));
             return targetVel + (delta / dist) * speed;
         }
 
         static double AxisCap(double fAxis, double fGravAxis, double axisMaxForce, double maxThrustPct)
         {
             if (axisMaxForce <= 1.0 || fAxis <= 0.0) return 0.0;
-            double cap = maxThrustPct;
+            var cap = maxThrustPct;
             if (fGravAxis > 0.0)
             {
-                double gravPct = fGravAxis / axisMaxForce;
+                var gravPct = fGravAxis / axisMaxForce;
                 if (gravPct + 0.15 > cap) cap = Clamp(gravPct + 0.15, 0.0, 1.0);
             }
             return Clamp(fAxis / axisMaxForce, 0.0, cap);
@@ -94,44 +94,44 @@ namespace IngameScript
             double maxLinearAccel = 0.0)
         {
             if (mass <= 1.0) mass = 1.0;
-            double capPct = Clamp(maxThrustPct, 0.05, 1.0);
+            var capPct = Clamp(maxThrustPct, 0.05, 1.0);
 
-            Vector3D dv = desiredVel - currentVel;
-            Vector3D cmdAccel = dv * velGain;
+            var dv = desiredVel - currentVel;
+            var cmdAccel = dv * velGain;
             if (maxLinearAccel > 0.05)
             {
-                double mag = cmdAccel.Length();
+                var mag = cmdAccel.Length();
                 if (mag > maxLinearAccel) cmdAccel *= (maxLinearAccel / mag);
             }
-            Vector3D reqAccel = cmdAccel - gravity;
-            Vector3D reqForce = reqAccel * mass;
-            Vector3D gravForce = (-gravity) * mass;
+            var reqAccel = cmdAccel - gravity;
+            var reqForce = reqAccel * mass;
+            var gravForce = (-gravity) * mass;
 
-            double fRight = Vector3D.Dot(reqForce, refMatrix.Right);
-            double fUp = Vector3D.Dot(reqForce, refMatrix.Up);
-            double fBack = Vector3D.Dot(reqForce, refMatrix.Backward);
+            var fRight = Vector3D.Dot(reqForce, refMatrix.Right);
+            var fUp = Vector3D.Dot(reqForce, refMatrix.Up);
+            var fBack = Vector3D.Dot(reqForce, refMatrix.Backward);
 
-            double gRight = Vector3D.Dot(gravForce, refMatrix.Right);
-            double gUp = Vector3D.Dot(gravForce, refMatrix.Up);
-            double gBack = Vector3D.Dot(gravForce, refMatrix.Backward);
+            var gRight = Vector3D.Dot(gravForce, refMatrix.Right);
+            var gUp = Vector3D.Dot(gravForce, refMatrix.Up);
+            var gBack = Vector3D.Dot(gravForce, refMatrix.Backward);
 
-            double pctPosR = AxisCap(fRight, gRight, axisForce[0], capPct);
-            double pctNegR = AxisCap(-fRight, -gRight, axisForce[1], capPct);
-            double pctPosU = AxisCap(fUp, gUp, axisForce[2], capPct);
-            double pctNegU = AxisCap(-fUp, -gUp, axisForce[3], capPct);
-            double pctPosB = AxisCap(fBack, gBack, axisForce[4], capPct);
-            double pctNegB = AxisCap(-fBack, -gBack, axisForce[5], capPct);
+            var pctPosR = AxisCap(fRight, gRight, axisForce[0], capPct);
+            var pctNegR = AxisCap(-fRight, -gRight, axisForce[1], capPct);
+            var pctPosU = AxisCap(fUp, gUp, axisForce[2], capPct);
+            var pctNegU = AxisCap(-fUp, -gUp, axisForce[3], capPct);
+            var pctPosB = AxisCap(fBack, gBack, axisForce[4], capPct);
+            var pctNegB = AxisCap(-fBack, -gBack, axisForce[5], capPct);
 
-            for (int i = 0; i < thrusters.Count; i++)
+            for (var i = 0; i < thrusters.Count; i++)
             {
-                IMyThrust t = thrusters[i];
+                var t = thrusters[i];
                 if (t == null || t.Closed || !t.IsFunctional) continue;
-                Vector3D pushDir = -t.WorldMatrix.Forward;
-                double dr = Vector3D.Dot(pushDir, refMatrix.Right);
-                double du = Vector3D.Dot(pushDir, refMatrix.Up);
-                double db = Vector3D.Dot(pushDir, refMatrix.Backward);
+                var pushDir = -t.WorldMatrix.Forward;
+                var dr = Vector3D.Dot(pushDir, refMatrix.Right);
+                var du = Vector3D.Dot(pushDir, refMatrix.Up);
+                var db = Vector3D.Dot(pushDir, refMatrix.Backward);
 
-                float pct = 0f;
+                var pct = 0f;
                 if (dr > 0.7) pct = (float)pctPosR;
                 else if (dr < -0.7) pct = (float)pctNegR;
                 else if (du > 0.7) pct = (float)pctPosU;
@@ -140,7 +140,7 @@ namespace IngameScript
                 else if (db < -0.7) pct = (float)pctNegB;
 
                 // Use tiny non-zero floor (0.00001f) when zero so dampeners don't fight override
-                float targetPct = pct > 0.001f ? pct : 0.00001f;
+                var targetPct = pct > 0.001f ? pct : 0.00001f;
                 if (Math.Abs(t.ThrustOverridePercentage - targetPct) > 0.002f)
                     t.ThrustOverridePercentage = targetPct;
             }
@@ -148,9 +148,9 @@ namespace IngameScript
 
         public static void ClearThrustOverrides(List<IMyThrust> thrusters)
         {
-            for (int i = 0; i < thrusters.Count; i++)
+            for (var i = 0; i < thrusters.Count; i++)
             {
-                IMyThrust t = thrusters[i];
+                var t = thrusters[i];
                 if (t == null || t.Closed) continue;
                 if (t.ThrustOverridePercentage != 0f)
                     t.ThrustOverridePercentage = 0f;
@@ -165,24 +165,24 @@ namespace IngameScript
             out double fwdErrRad,
             out double rollErrRad)
         {
-            Vector3D fwd = Vector3D.Normalize(desiredForward);
-            Vector3D curFwd = refMatrix.Forward;
-            Vector3D axisFwd = Vector3D.Cross(curFwd, fwd);
-            double sinFwd = axisFwd.Length();
-            double cosFwd = Clamp(Vector3D.Dot(curFwd, fwd), -1.0, 1.0);
+            var fwd = Vector3D.Normalize(desiredForward);
+            var curFwd = refMatrix.Forward;
+            var axisFwd = Vector3D.Cross(curFwd, fwd);
+            var sinFwd = axisFwd.Length();
+            var cosFwd = Clamp(Vector3D.Dot(curFwd, fwd), -1.0, 1.0);
             fwdErrRad = Math.Atan2(sinFwd, cosFwd);
 
             rollErrRad = 0.0;
             if (matchRoll && desiredUp.LengthSquared() > 0.01)
             {
-                Vector3D projDesUp = desiredUp - curFwd * Vector3D.Dot(desiredUp, curFwd);
+                var projDesUp = desiredUp - curFwd * Vector3D.Dot(desiredUp, curFwd);
                 if (projDesUp.LengthSquared() > 1e-4)
                 {
                     projDesUp.Normalize();
-                    Vector3D curUp = refMatrix.Up;
-                    Vector3D axisRoll = Vector3D.Cross(curUp, projDesUp);
-                    double sinRoll = Vector3D.Dot(axisRoll, curFwd);
-                    double cosRoll = Clamp(Vector3D.Dot(curUp, projDesUp), -1.0, 1.0);
+                    var curUp = refMatrix.Up;
+                    var axisRoll = Vector3D.Cross(curUp, projDesUp);
+                    var sinRoll = Vector3D.Dot(axisRoll, curFwd);
+                    var cosRoll = Clamp(Vector3D.Dot(curUp, projDesUp), -1.0, 1.0);
                     rollErrRad = Math.Abs(Math.Atan2(sinRoll, cosRoll));
                 }
             }
@@ -206,16 +206,16 @@ namespace IngameScript
             out double fwdErrRad,
             out double rollErrRad)
         {
-            Vector3D fwd = Vector3D.Normalize(desiredForward);
-            Vector3D curFwd = refMatrix.Forward;
+            var fwd = Vector3D.Normalize(desiredForward);
+            var curFwd = refMatrix.Forward;
 
-            Vector3D axisFwd = Vector3D.Cross(curFwd, fwd);
-            double sinFwd = axisFwd.Length();
-            double cosFwd = Clamp(Vector3D.Dot(curFwd, fwd), -1.0, 1.0);
-            double angFwd = Math.Atan2(sinFwd, cosFwd);
+            var axisFwd = Vector3D.Cross(curFwd, fwd);
+            var sinFwd = axisFwd.Length();
+            var cosFwd = Clamp(Vector3D.Dot(curFwd, fwd), -1.0, 1.0);
+            var angFwd = Math.Atan2(sinFwd, cosFwd);
             fwdErrRad = angFwd;
 
-            Vector3D worldRot = Vector3D.Zero;
+            var worldRot = Vector3D.Zero;
             if (sinFwd > 1e-5)
                 worldRot += (axisFwd / sinFwd) * angFwd;
             else if (cosFwd < 0)
@@ -225,38 +225,38 @@ namespace IngameScript
             if (matchRoll && desiredUp.LengthSquared() > 0.01)
             {
                 // Project desiredUp orthogonal to curFwd
-                Vector3D projDesUp = desiredUp - curFwd * Vector3D.Dot(desiredUp, curFwd);
+                var projDesUp = desiredUp - curFwd * Vector3D.Dot(desiredUp, curFwd);
                 if (projDesUp.LengthSquared() > 1e-4)
                 {
                     projDesUp.Normalize();
-                    Vector3D curUp = refMatrix.Up;
-                    Vector3D axisRoll = Vector3D.Cross(curUp, projDesUp);
-                    double sinRoll = Vector3D.Dot(axisRoll, curFwd);
-                    double cosRoll = Clamp(Vector3D.Dot(curUp, projDesUp), -1.0, 1.0);
+                    var curUp = refMatrix.Up;
+                    var axisRoll = Vector3D.Cross(curUp, projDesUp);
+                    var sinRoll = Vector3D.Dot(axisRoll, curFwd);
+                    var cosRoll = Clamp(Vector3D.Dot(curUp, projDesUp), -1.0, 1.0);
                     rollErr = Math.Atan2(sinRoll, cosRoll);
                     worldRot += curFwd * rollErr;
                 }
             }
             rollErrRad = Math.Abs(rollErr);
 
-            Vector3D desiredAngVel = (worldRot - angVel * GyroLead) * gain;
-            double maxRad = Math.Min(maxRpm * (Math.PI / 30.0), Math.Sqrt(2.0 * GyroBrake * (angFwd + rollErrRad)) + 0.02);
-            double mag = desiredAngVel.Length();
+            var desiredAngVel = (worldRot - angVel * GyroLead) * gain;
+            var maxRad = Math.Min(maxRpm * (Math.PI / 30.0), Math.Sqrt(2.0 * GyroBrake * (angFwd + rollErrRad)) + 0.02);
+            var mag = desiredAngVel.Length();
             if (mag > maxRad && mag > 1e-6)
                 desiredAngVel *= (maxRad / mag);
 
-            for (int i = 0; i < gyros.Count; i++)
+            for (var i = 0; i < gyros.Count; i++)
             {
-                IMyGyro g = gyros[i];
+                var g = gyros[i];
                 if (g == null || g.Closed || !g.IsFunctional) continue;
                 if (!g.GyroOverride) g.GyroOverride = true;
 
                 // Transform world angular velocity into gyro local space
-                MatrixD gm = g.WorldMatrix;
+                var gm = g.WorldMatrix;
                 // SE Gyro Pitch/Yaw/Roll signs in gyro local coords
-                float pitch = (float)(-Vector3D.Dot(desiredAngVel, gm.Right));
-                float yaw = (float)(-Vector3D.Dot(desiredAngVel, gm.Up));
-                float roll = (float)(-Vector3D.Dot(desiredAngVel, gm.Backward));
+                var pitch = (float)(-Vector3D.Dot(desiredAngVel, gm.Right));
+                var yaw = (float)(-Vector3D.Dot(desiredAngVel, gm.Up));
+                var roll = (float)(-Vector3D.Dot(desiredAngVel, gm.Backward));
 
                 if (Math.Abs(g.Pitch - pitch) > 0.003f) g.Pitch = pitch;
                 if (Math.Abs(g.Yaw - yaw) > 0.003f) g.Yaw = yaw;
@@ -268,9 +268,9 @@ namespace IngameScript
 
         public static void ClearGyroOverrides(List<IMyGyro> gyros)
         {
-            for (int i = 0; i < gyros.Count; i++)
+            for (var i = 0; i < gyros.Count; i++)
             {
-                IMyGyro g = gyros[i];
+                var g = gyros[i];
                 if (g == null || g.Closed) continue;
                 if (g.GyroOverride) g.GyroOverride = false;
                 if (g.Pitch != 0f) g.Pitch = 0f;
@@ -282,7 +282,7 @@ namespace IngameScript
         // Oriented box (center c, forward f, up u, half-extents h: X=right, Y=up, Z=forward) helpers.
         static Vector3D ToBox(Vector3D p, Vector3D c, Vector3D f, Vector3D u)
         {
-            Vector3D d = p - c;
+            var d = p - c;
             return new Vector3D(Vector3D.Dot(d, Vector3D.Cross(f, u)), Vector3D.Dot(d, u), Vector3D.Dot(d, f));
         }
 
@@ -293,7 +293,7 @@ namespace IngameScript
 
         public static bool IsInsideBox(Vector3D pos, Vector3D c, Vector3D f, Vector3D u, Vector3D h)
         {
-            Vector3D lp = ToBox(pos, c, f, u);
+            var lp = ToBox(pos, c, f, u);
             return Math.Abs(lp.X) <= h.X && Math.Abs(lp.Y) <= h.Y && Math.Abs(lp.Z) <= h.Z;
         }
 
@@ -315,17 +315,17 @@ namespace IngameScript
         // Shortest distance from pos to the OBB surface (0 if inside).
         public static double DistanceToBox(Vector3D pos, Vector3D c, Vector3D f, Vector3D u, Vector3D h)
         {
-            Vector3D lp = ToBox(pos, c, f, u);
-            double dx = Math.Max(0.0, Math.Abs(lp.X) - h.X);
-            double dy = Math.Max(0.0, Math.Abs(lp.Y) - h.Y);
-            double dz = Math.Max(0.0, Math.Abs(lp.Z) - h.Z);
+            var lp = ToBox(pos, c, f, u);
+            var dx = Math.Max(0.0, Math.Abs(lp.X) - h.X);
+            var dy = Math.Max(0.0, Math.Abs(lp.Y) - h.Y);
+            var dz = Math.Max(0.0, Math.Abs(lp.Z) - h.Z);
             return Math.Sqrt(dx * dx + dy * dy + dz * dz);
         }
 
         // How far the box reaches past 'from' along unit 'axis' (0 if entirely behind).
         public static double BoxExtentAlong(Vector3D from, Vector3D axis, Vector3D c, Vector3D f, Vector3D u, Vector3D h)
         {
-            Vector3D r = Vector3D.Cross(f, u);
+            var r = Vector3D.Cross(f, u);
             return Math.Max(0.0, Vector3D.Dot(c - from, axis)
                 + Math.Abs(Vector3D.Dot(r, axis)) * h.X
                 + Math.Abs(Vector3D.Dot(u, axis)) * h.Y
@@ -336,19 +336,19 @@ namespace IngameScript
         static bool SegHitsLocalBox(Vector3D a, Vector3D b, Vector3D h)
         {
             double t0 = 0.0, t1 = 1.0;
-            for (int k = 0; k < 3; k++)
+            for (var k = 0; k < 3; k++)
             {
-                double pa = a.GetDim(k);
-                double d = b.GetDim(k) - pa;
-                double hk = h.GetDim(k);
+                var pa = a.GetDim(k);
+                var d = b.GetDim(k) - pa;
+                var hk = h.GetDim(k);
                 if (Math.Abs(d) < 1e-9)
                 {
                     if (Math.Abs(pa) > hk) return false;
                     continue;
                 }
-                double ta = (-hk - pa) / d;
-                double tb = (hk - pa) / d;
-                if (ta > tb) { double t = ta; ta = tb; tb = t; }
+                var ta = (-hk - pa) / d;
+                var tb = (hk - pa) / d;
+                if (ta > tb) { var t = ta; ta = tb; tb = t; }
                 if (ta > t0) t0 = ta;
                 if (tb < t1) t1 = tb;
                 if (t0 > t1) return false;
@@ -364,83 +364,83 @@ namespace IngameScript
         public static Vector3D ComputeBoxAvoidWaypoint(Vector3D pos, Vector3D goal, Vector3D c, Vector3D f, Vector3D u, Vector3D h, out bool isDetour, Vector3D avoidPushDir = default(Vector3D), double clearPad = 3.0, bool hasPrefer = false, Vector3D preferLocal = default(Vector3D))
         {
             isDetour = false;
-            Vector3D lp = ToBox(pos, c, f, u);
-            Vector3D lg = ToBox(goal, c, f, u);
+            var lp = ToBox(pos, c, f, u);
+            var lg = ToBox(goal, c, f, u);
             if (!SegHitsLocalBox(lp, lg, h)) return goal;
             isDetour = true;
 
             if (Math.Abs(lp.X) < h.X && Math.Abs(lp.Y) < h.Y && Math.Abs(lp.Z) < h.Z)
             {
                 // Nearest exit face; if avoidPushDir is set, skip faces that push along it (into the asteroid) when another face exists.
-                int bk = 0;
-                double bs = 1.0;
-                double bd = double.MaxValue;
-                bool avoid = avoidPushDir.LengthSquared() > 0.25;
-                int passes = avoid ? 2 : 1;
-                for (int pass = 0; pass < passes; pass++)
+                var bk = 0;
+                var bs = 1.0;
+                var bd = double.MaxValue;
+                var avoid = avoidPushDir.LengthSquared() > 0.25;
+                var passes = avoid ? 2 : 1;
+                for (var pass = 0; pass < passes; pass++)
                 {
                     bd = double.MaxValue;
-                    for (int k = 0; k < 3; k++)
+                    for (var k = 0; k < 3; k++)
                     {
-                        double s = lp.GetDim(k) >= 0 ? 1.0 : -1.0;
-                        double pen = h.GetDim(k) - Math.Abs(lp.GetDim(k));
+                        var s = lp.GetDim(k) >= 0 ? 1.0 : -1.0;
+                        var pen = h.GetDim(k) - Math.Abs(lp.GetDim(k));
                         if (pen >= bd) continue;
-                        Vector3D o = lp;
+                        var o = lp;
                         o.SetDim(k, s * (h.GetDim(k) + clearPad));
                         if (pass == 0 && avoid && Vector3D.Dot(FromBox(o, c, f, u) - pos, avoidPushDir) > 0.0) continue;
                         bd = pen;
                     }
                     if (bd < double.MaxValue) break;
                 }
-                double bestPref = double.MaxValue;
-                bool found = false;
-                for (int pass = 0; pass < passes; pass++)
+                var bestPref = double.MaxValue;
+                var found = false;
+                for (var pass = 0; pass < passes; pass++)
                 {
-                    for (int k = 0; k < 3; k++)
+                    for (var k = 0; k < 3; k++)
                     {
-                        double s = lp.GetDim(k) >= 0 ? 1.0 : -1.0;
-                        double pen = h.GetDim(k) - Math.Abs(lp.GetDim(k));
+                        var s = lp.GetDim(k) >= 0 ? 1.0 : -1.0;
+                        var pen = h.GetDim(k) - Math.Abs(lp.GetDim(k));
                         if (pen > bd + 0.75) continue;
-                        Vector3D o = lp;
+                        var o = lp;
                         o.SetDim(k, s * (h.GetDim(k) + clearPad));
                         if (pass == 0 && avoid && Vector3D.Dot(FromBox(o, c, f, u) - pos, avoidPushDir) > 0.0) continue;
-                        double dp = hasPrefer ? (o - preferLocal).LengthSquared() : pen;
+                        var dp = hasPrefer ? (o - preferLocal).LengthSquared() : pen;
                         if (found && dp >= bestPref) continue;
                         if (!hasPrefer && pen > bd + 1e-6) continue;
                         found = true; bestPref = dp; bk = k; bs = s;
                     }
                     if (found) break;
                 }
-                Vector3D ex = lp;
+                var ex = lp;
                 ex.SetDim(bk, bs * (h.GetDim(bk) + clearPad));
                 return FromBox(ex, c, f, u);
             }
 
-            Vector3D best = lg;
-            double bestScore = double.MaxValue;
-            for (int src = 0; src < 2; src++)
-                for (int k = 0; k < 3; k++)
-                    for (int s = -1; s <= 1; s += 2)
+            var best = lg;
+            var bestScore = double.MaxValue;
+            for (var src = 0; src < 2; src++)
+                for (var k = 0; k < 3; k++)
+                    for (var s = -1; s <= 1; s += 2)
                     {
-                        Vector3D w = src == 0 ? lp : lg;
+                        var w = src == 0 ? lp : lg;
                         w.SetDim(k, s * (h.GetDim(k) + clearPad));
                         if (SegHitsLocalBox(lp, w, h)) continue;
-                        double sc = (w - lp).Length() + (lg - w).Length();
+                        var sc = (w - lp).Length() + (lg - w).Length();
                         if (SegHitsLocalBox(w, lg, h)) sc += 1e5;
                         if (sc < bestScore) bestScore = sc;
                     }
-            double bestTie = double.MaxValue;
-            for (int src = 0; src < 2; src++)
-                for (int k = 0; k < 3; k++)
-                    for (int s = -1; s <= 1; s += 2)
+            var bestTie = double.MaxValue;
+            for (var src = 0; src < 2; src++)
+                for (var k = 0; k < 3; k++)
+                    for (var s = -1; s <= 1; s += 2)
                     {
-                        Vector3D w = src == 0 ? lp : lg;
+                        var w = src == 0 ? lp : lg;
                         w.SetDim(k, s * (h.GetDim(k) + clearPad));
                         if (SegHitsLocalBox(lp, w, h)) continue;
-                        double sc = (w - lp).Length() + (lg - w).Length();
+                        var sc = (w - lp).Length() + (lg - w).Length();
                         if (SegHitsLocalBox(w, lg, h)) sc += 1e5;
                         if (sc > bestScore + 1.5) continue;
-                        double tie = hasPrefer ? (w - preferLocal).LengthSquared() : sc;
+                        var tie = hasPrefer ? (w - preferLocal).LengthSquared() : sc;
                         if (tie < bestTie) { bestTie = tie; best = w; }
                     }
             // Dead end: every reachable hop still leaves w -> goal blocked, and the chosen hop sits on the face
@@ -448,32 +448,32 @@ namespace IngameScript
             // Flying there cannot get around, so take the best reachable hop on another axis instead.
             if (SegHitsLocalBox(best, lg, h))
             {
-                int dom = -1;
-                double domOut = 0.0;
-                for (int k = 0; k < 3; k++)
+                var dom = -1;
+                var domOut = 0.0;
+                for (var k = 0; k < 3; k++)
                 {
-                    double o = Math.Abs(lp.GetDim(k)) - h.GetDim(k);
+                    var o = Math.Abs(lp.GetDim(k)) - h.GetDim(k);
                     if (o > domOut) { domOut = o; dom = k; }
                 }
-                bool onDom = dom >= 0 && Math.Abs(Math.Abs(best.GetDim(dom)) - (h.GetDim(dom) + clearPad)) < 0.05;
+                var onDom = dom >= 0 && Math.Abs(Math.Abs(best.GetDim(dom)) - (h.GetDim(dom) + clearPad)) < 0.05;
                 if (onDom)
                 {
-                    double altScore = double.MaxValue;
-                    double altTie = double.MaxValue;
-                    bool foundAlt = false;
-                    Vector3D alt = best;
-                    for (int src = 0; src < 2; src++)
-                        for (int k = 0; k < 3; k++)
+                    var altScore = double.MaxValue;
+                    var altTie = double.MaxValue;
+                    var foundAlt = false;
+                    var alt = best;
+                    for (var src = 0; src < 2; src++)
+                        for (var k = 0; k < 3; k++)
                         {
                             if (k == dom) continue;
-                            for (int s = -1; s <= 1; s += 2)
+                            for (var s = -1; s <= 1; s += 2)
                             {
-                                Vector3D w = src == 0 ? lp : lg;
+                                var w = src == 0 ? lp : lg;
                                 w.SetDim(k, s * (h.GetDim(k) + clearPad));
                                 if (SegHitsLocalBox(lp, w, h)) continue;
-                                double sc = (w - lp).Length() + (lg - w).Length();
+                                var sc = (w - lp).Length() + (lg - w).Length();
                                 if (SegHitsLocalBox(w, lg, h)) sc += 1e5;
-                                double tie = hasPrefer ? (w - preferLocal).LengthSquared() : sc;
+                                var tie = hasPrefer ? (w - preferLocal).LengthSquared() : sc;
                                 if (!foundAlt || sc < altScore - 1.5 || (sc <= altScore + 1.5 && tie < altTie))
                                 {
                                     if (!foundAlt || sc < altScore) altScore = sc;

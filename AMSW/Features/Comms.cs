@@ -49,9 +49,9 @@ namespace IngameScript
 
         IMyShipConnector DockedOther()
         {
-            IMyShipConnector c = _blocks.DockConnector;
+            var c = _blocks.DockConnector;
             if (c == null || c.Cls() || c.NotConn()) return null;
-            IMyShipConnector o = c.OtherConnector;
+            var o = c.OtherConnector;
             if (o == null || o.Cls()) return null;
             return o;
         }
@@ -59,7 +59,7 @@ namespace IngameScript
         void Bind(long pbId, long gridId)
         {
             if (pbId == 0) return;
-            bool changed = false;
+            var changed = false;
             if (_motherPbId != pbId) { _motherPbId = pbId; changed = true; }
             if (gridId != 0 && _motherGridId != gridId) { _motherGridId = gridId; changed = true; }
             if (changed) Save();
@@ -68,7 +68,7 @@ namespace IngameScript
         // Bound workers take orders only from that mother. BND is the only rebind, and only while docked there.
         bool AcceptOrder(string kind, long sender)
         {
-            bool order = kind == AmsProtocol.MsgJob || kind == AmsProtocol.MsgShaft || kind == AmsProtocol.MsgEnd
+            var order = kind == AmsProtocol.MsgJob || kind == AmsProtocol.MsgShaft || kind == AmsProtocol.MsgEnd
                 || kind == AmsProtocol.MsgHover || kind == AmsProtocol.MsgDockBcn
                 || kind == AmsProtocol.MsgRecall || kind == AmsProtocol.MsgStop || kind == AmsProtocol.MsgSkip || kind == AmsProtocol.MsgLim;
             if (!order) return true;
@@ -90,12 +90,12 @@ namespace IngameScript
             if (!AmsProtocol.TryParseLong(p[2], out pbId)) return;
             if (!AmsProtocol.TryParseLong(p[3], out gridId)) return;
             if (!AmsProtocol.TryParseLong(p[4], out connId)) return;
-            IMyShipConnector other = DockedOther();
+            var other = DockedOther();
             if (other == null) return;
-            bool connOk = connId != 0 && connId == other.EntityId;
-            bool gridOk = gridId != 0 && other.CubeGrid != null && gridId == other.CubeGrid.EntityId;
+            var connOk = connId != 0 && connId == other.EntityId;
+            var gridOk = gridId != 0 && other.CubeGrid != null && gridId == other.CubeGrid.EntityId;
             if (!connOk && !gridOk) return;
-            long bindPb = sender != 0 ? sender : pbId;
+            var bindPb = sender != 0 ? sender : pbId;
             if (bindPb == 0) return;
             Bind(bindPb, gridId);
             NoteMotherRx();
@@ -123,7 +123,7 @@ namespace IngameScript
             // A local stop, dock or reset just ran. Ignore a hover already in flight.
             if (_tick - _rejectHoverTick < 20) return;
 
-            bool connected = _blocks.DockConnector != null
+            var connected = _blocks.DockConnector != null
                 && !_blocks.DockConnector.Cls()
                 && _blocks.DockConnector.IsConn();
             if (InShadowPhase() && !connected)
@@ -175,7 +175,7 @@ namespace IngameScript
             _endStayDock = -1;
             if (!_hasJobObb && _hasHoverFrame)
             {
-                double rad = _hovFrameH.Len();
+                var rad = _hovFrameH.Len();
                 if (rad < 0.5) rad = 1.0;
                 SetJobMotherBounds(true, _hovCenter, rad, _cfg.UndockDist, true, _hovFrameF, _hovFrameU, _hovFrameH);
             }
@@ -194,24 +194,24 @@ namespace IngameScript
         {
             while (_bcastListener.HasPendingMessage)
             {
-                MyIGCMessage msg = _bcastListener.AcceptMessage();
+                var msg = _bcastListener.AcceptMessage();
                 HandleIgcMessage(msg);
             }
             while (_unicastListener.HasPendingMessage)
             {
-                MyIGCMessage msg = _unicastListener.AcceptMessage();
+                var msg = _unicastListener.AcceptMessage();
                 HandleIgcMessage(msg);
             }
         }
 
         void HandleIgcMessage(MyIGCMessage msg)
         {
-            string data = msg.Data as string;
+            var data = msg.Data as string;
             if (Mx.IsE(data)) return;
-            string[] p = data.Split('|');
+            var p = data.Split('|');
             if (p.Length < 3) return;
 
-            string kind = p[0];
+            var kind = p[0];
             int seq;
             if (!AmsProtocol.TryParseInt(p[1], out seq)) return;
             if (_dedup.IsDuplicate(msg.Source, kind, seq)) return;
@@ -243,7 +243,7 @@ namespace IngameScript
 
                 if (_state != MinerState.Docked && _state != MinerState.Idle && _state != MinerState.Stopped)
                 {
-                    bool holdLaunch = _hoverCommand && !_wantDock
+                    var holdLaunch = _hoverCommand && !_wantDock
                         && (InShadowPhase() || _state == MinerState.Undocking);
                     if (!holdLaunch) return;
                 }
@@ -253,14 +253,14 @@ namespace IngameScript
                 _motherConnId = motherConnId;
                 _activeJobId = jobId;
 
-                Vector3D hit = Mx.V3(hx, hy, hz);
-                Vector3D dir = Mx.V3(dx, dy, dz);
+                var hit = Mx.V3(hx, hy, hz);
+                var dir = Mx.V3(dx, dy, dz);
                 if (dir.Lsq() < 0.01) return;
 
-                bool hasBounds = false;
-                Vector3D mCenter = Mx.Zero;
-                double mRadius = 0.0;
-                double mClear = _cfg.UndockDist;
+                var hasBounds = false;
+                var mCenter = Mx.Zero;
+                var mRadius = 0.0;
+                var mClear = _cfg.UndockDist;
                 if (p.Length >= 19)
                 {
                     double mcx, mcy, mcz, mRad, clr;
@@ -281,26 +281,26 @@ namespace IngameScript
                     }
                 }
                 Vector3D oF = Mx.Zero, oU = oF, oH = oF;
-                bool hasObb = hasBounds && AmsProtocol.TryParseObb(p, 19, out oF, out oU, out oH);
+                var hasObb = hasBounds && AmsProtocol.TryParseObb(p, 19, out oF, out oU, out oH);
                 SetJobMotherBounds(hasBounds, mCenter, mRadius, mClear, hasObb, oF, oU, oH);
                 if (!_blocks.SensorOk()) { Echo("Need Sensor: JOB refused"); _displayDirty = true; return; }
-                Vector3D motherUp = Mx.Zero;
+                var motherUp = Mx.Zero;
                 double mux, muy, muz;
                 if (p.Length >= 31 && AmsProtocol.TryParseDouble(p[28], out mux) && AmsProtocol.TryParseDouble(p[29], out muy) && AmsProtocol.TryParseDouble(p[30], out muz))
                     motherUp = Mx.V3(mux, muy, muz);
-                bool hasShaft = true;
-                int shaftIdx = 1;
-                int sq = 0;
-                int sr = 0;
-                double spX = _blocks.AutoSpacingX;
-                double spY = _blocks.AutoSpacingY;
-                bool hex = _blocks.IsHexDrillHead;
+                var hasShaft = true;
+                var shaftIdx = 1;
+                var sq = 0;
+                var sr = 0;
+                var spX = _blocks.AutoSpacingX;
+                var spY = _blocks.AutoSpacingY;
+                var hex = _blocks.IsHexDrillHead;
                 double oreStart = -9999;
                 double oreEnd = -9999;
-                double safe = standoff;
-                int share = 0;
+                var safe = standoff;
+                var share = 0;
                 double hr = 0, hu = 0, hb = 0, lx = 0, ly = 0, lz = 0;
-                bool haveHover = false;
+                var haveHover = false;
                 if (p.Length >= 48)
                 {
                     int hexI, hasI;
@@ -354,13 +354,13 @@ namespace IngameScript
                 if (!AmsProtocol.TryParseDouble(p[9], out maxD)) return;
 
                 if (!_blocks.SensorOk()) { Echo("Need Sensor: shaft refused"); _displayDirty = true; return; }
-                bool reportedOld = false;
+                var reportedOld = false;
                 if (_state == MinerState.BackingOut && _vein.HasShaft && !_resultSentForShaft)
                 {
                     CaptureShaftResult();
                     reportedOld = _sresPending;
                 }
-                bool same = _vein.HasShaft && _vein.CurrentQ == q && _vein.CurrentR == r
+                var same = _vein.HasShaft && _vein.CurrentQ == q && _vein.CurrentR == r
                     && (_state == MinerState.Digging || _state == MinerState.EjectingStone);
                 if (maxD >= 5.0) _vein.MaxDepth = maxD;
                 if (oreStart > -9000.0) _vein.NoteOreDepth(oreStart);
@@ -430,13 +430,13 @@ namespace IngameScript
                 if (!AmsProtocol.TryParseDouble(p[6], out ly)) return;
                 if (!AmsProtocol.TryParseDouble(p[7], out lz)) return;
                 if (!AmsProtocol.TryParseInt(p[8], out share)) share = 0;
-                int hold = 0;
+                var hold = 0;
                 if (p.Length >= 10) AmsProtocol.TryParseInt(p[9], out hold);
-                bool hasFrame = false;
-                Vector3D center = Mx.Zero;
-                Vector3D fwd = Vector3D.Forward;
-                Vector3D up = Vector3D.Up;
-                Vector3D half = Mx.Zero;
+                var hasFrame = false;
+                var center = Mx.Zero;
+                var fwd = Vector3D.Forward;
+                var up = Vector3D.Up;
+                var half = Mx.Zero;
                 double cx, cy, cz, fx, fy, fz, ux, uy, uz, hx, hy, hz;
                 if (p.Length >= 22
                     && AmsProtocol.TryParseDouble(p[10], out cx)
@@ -481,10 +481,10 @@ namespace IngameScript
                 if (!AmsProtocol.TryParseDouble(p[14], out ang)) return;
                 AmsProtocol.TryParseInt(p[15], out ready);
 
-                bool hasBounds = false;
-                Vector3D mCenter = Mx.V3(px, py, pz);
-                double mRadius = 0.0;
-                double mClear = _cfg.ApproachDist;
+                var hasBounds = false;
+                var mCenter = Mx.V3(px, py, pz);
+                var mRadius = 0.0;
+                var mClear = _cfg.ApproachDist;
                 if (p.Length >= 22)
                 {
                     double mcx, mcy, mcz, mRad, clr;
@@ -505,7 +505,7 @@ namespace IngameScript
                     }
                 }
                 Vector3D bF = Mx.Zero, bU = bF, bH = bF;
-                bool bObb = hasBounds && AmsProtocol.TryParseObb(p, 22, out bF, out bU, out bH);
+                var bObb = hasBounds && AmsProtocol.TryParseObb(p, 22, out bF, out bU, out bH);
                 if (_motherPbId != 0 && msg.Source != _motherPbId) return;
                 if (_motherPbId == 0) Bind(msg.Source, 0);
                 NoteMotherRx();
@@ -532,7 +532,7 @@ namespace IngameScript
 
                 NoteMotherRx();
                 CancelResume();
-                bool inside = ShouldBackoutOnRecall();
+                var inside = ShouldBackoutOnRecall();
                 DoRecall(inside);
                 return;
             }
@@ -581,7 +581,7 @@ namespace IngameScript
             _wantDock = stay != 0;
             CancelResume();
             _flight.SetDrills(_blocks, false);
-            bool docked = _state == MinerState.Docked
+            var docked = _state == MinerState.Docked
                 || (_blocks.DockConnector != null && _blocks.DockConnector.IsConn());
             if (docked)
             {
@@ -619,8 +619,8 @@ namespace IngameScript
         void SendShaftResult()
         {
             if (_motherPbId == 0) return;
-            int seq = _tx.NextSeq();
-            string payload = AmsProtocol.EncodeResult(seq, _activeJobId, _sresIdx, _sresQ, _sresR, _sresExpand, _sresStart, _sresEnd, _sresSafe, _motherPbId);
+            var seq = _tx.NextSeq();
+            var payload = AmsProtocol.EncodeResult(seq, _activeJobId, _sresIdx, _sresQ, _sresR, _sresExpand, _sresStart, _sresEnd, _sresSafe, _motherPbId);
             _tx.EnqueueUnicast("SRES", _motherPbId, _cfg.ChannelTag, payload, _cfg.TxTicks);
             _lastSresTick = _tick;
         }
@@ -640,19 +640,19 @@ namespace IngameScript
 
         void SendRegistration()
         {
-            long dockId = _blocks.DockConnector != null ? _blocks.DockConnector.EntityId : 0;
-            int batt = _inv.GetBatteryPct(_blocks);
-            int h2 = _inv.GetH2Pct(_blocks);
-            int drill = (int)(_inv.GetDrillFillRatio(_blocks) * 100.0);
-            int seq = _tx.NextSeq();
-            int docked = DockedOther() != null ? 1 : 0;
-            string payload = AmsProtocol.EncodeReg(
+            var dockId = _blocks.DockConnector != null ? _blocks.DockConnector.EntityId : 0;
+            var batt = _inv.GetBatteryPct(_blocks);
+            var h2 = _inv.GetH2Pct(_blocks);
+            var drill = (int)(_inv.GetDrillFillRatio(_blocks) * 100.0);
+            var seq = _tx.NextSeq();
+            var docked = DockedOther() != null ? 1 : 0;
+            var payload = AmsProtocol.EncodeReg(
                 seq, Me.EntityId, Me.CubeGrid.EntityId, dockId, (int)_state, batt, h2, drill, Me.CubeGrid.CustomName,
                 _blocks.AutoSpacingX, _blocks.AutoSpacingY, _blocks.IsHexDrillHead ? 1 : 0, _cfg.HoverClearance, _blocks.MinerRadius,
                 _motherPbId, docked, _blocks.HullW, _blocks.HullH,
                 _blocks.HullLeft, _blocks.HullRight, _blocks.HullDown, _blocks.HullUp, _blocks.RowShiftX, _blocks.ColShiftY);
             // Without the profile the in-shaft reach is the full hull and there is no wide section (mother keeps full-hull spacing).
-            WorkerBlocks b = _blocks;
+            var b = _blocks;
             payload += AmsProtocol.EncodeRegCut(b.HasInShaft ? b.InL : b.HullLeft, b.HasInShaft ? b.InR : b.HullRight,
                 b.HasInShaft ? b.InD : b.HullDown, b.HasInShaft ? b.InU : b.HullUp, b.HullFwd, b.HullRearExtent,
                 b.HasInShaft ? b.WideF : 0.0, b.HasInShaft ? b.WideB : 0.0, b.Gap);
@@ -663,23 +663,23 @@ namespace IngameScript
         void SendAck()
         {
             if (_motherPbId == 0) return;
-            int seq = _tx.NextSeq();
-            string payload = AmsProtocol.EncodeAck(seq, _activeJobId, Me.CubeGrid.EntityId, (int)_state, _motherPbId, _shadowPhase ? 1 : 0);
+            var seq = _tx.NextSeq();
+            var payload = AmsProtocol.EncodeAck(seq, _activeJobId, Me.CubeGrid.EntityId, (int)_state, _motherPbId, _shadowPhase ? 1 : 0);
             _tx.EnqueueUnicast("ACK", _motherPbId, _cfg.ChannelTag, payload, _cfg.TxTicks);
         }
 
         void SendStatus()
         {
             if (_motherPbId == 0) return;
-            int batt = _inv.GetBatteryPct(_blocks);
-            int h2 = _inv.GetH2Pct(_blocks);
-            int drill = (int)(_inv.GetDrillFillRatio(_blocks) * 100.0);
-            int seq = _tx.NextSeq();
-            Vector3D wPos = _blocks.Controller != null && !_blocks.Controller.Cls() ? _blocks.Controller.Pos() : Me.Pos();
-            Vector3D wVel = _blocks.Controller != null && !_blocks.Controller.Cls() ? _blocks.Controller.GetShipVelocities().LinearVelocity : Mx.Zero;
-            int ores = _inv.NoteFoundOre(_blocks);
-            int docked = DockedOther() != null ? 1 : 0;
-            string payload = AmsProtocol.EncodeStat(
+            var batt = _inv.GetBatteryPct(_blocks);
+            var h2 = _inv.GetH2Pct(_blocks);
+            var drill = (int)(_inv.GetDrillFillRatio(_blocks) * 100.0);
+            var seq = _tx.NextSeq();
+            var wPos = _blocks.Controller != null && !_blocks.Controller.Cls() ? _blocks.Controller.Pos() : Me.Pos();
+            var wVel = _blocks.Controller != null && !_blocks.Controller.Cls() ? _blocks.Controller.GetShipVelocities().LinearVelocity : Mx.Zero;
+            var ores = _inv.NoteFoundOre(_blocks);
+            var docked = DockedOther() != null ? 1 : 0;
+            var payload = AmsProtocol.EncodeStat(
                 seq, Me.CubeGrid.EntityId, (int)_state, (int)_rtb, _vein.ShaftIndex, _currentDepth, drill, batt, h2,
                 wPos, wVel, _blocks.MinerRadius, _wantDock ? 1 : 0, ores, _motherPbId, docked, _shadowPhase ? 1 : 0,
                 _vein.HasPlan && _blocks.Controller != null ? DrillDepthNow() : -AmsProtocol.LimNone);
@@ -689,8 +689,8 @@ namespace IngameScript
 
         void SendDockRequest()
         {
-            int seq = _tx.NextSeq();
-            string payload = AmsProtocol.EncodeDockReq(seq, Me.CubeGrid.EntityId, (int)_rtb, _motherPbId, DockedOther() != null ? 1 : 0);
+            var seq = _tx.NextSeq();
+            var payload = AmsProtocol.EncodeDockReq(seq, Me.CubeGrid.EntityId, (int)_rtb, _motherPbId, DockedOther() != null ? 1 : 0);
             if (_motherPbId != 0)
                 _tx.EnqueueUnicast("DREQ", _motherPbId, _cfg.ChannelTag, payload, _cfg.TxTicks);
             else
@@ -709,7 +709,7 @@ namespace IngameScript
             }
             else
             {
-                int statInterval = (_state >= MinerState.Undocking && _state <= MinerState.FinalDocking) ? 30 : 120;
+                var statInterval = (_state >= MinerState.Undocking && _state <= MinerState.FinalDocking) ? 30 : 120;
                 if (_tick - _lastStatTick >= statInterval)
                     SendStatus();
             }

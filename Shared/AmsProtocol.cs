@@ -105,12 +105,12 @@ namespace IngameScript
         // Shared so a grid-local hover offset round-trips through the OBB forward/up pair.
         public static void GridAxes(Vector3D gridF, Vector3D gridU, out Vector3D right, out Vector3D up, out Vector3D back)
         {
-            Vector3D f = gridF.LengthSquared() > 0.25 ? Vector3D.Normalize(gridF) : Vector3D.Forward;
-            Vector3D u0 = gridU.LengthSquared() > 0.25 ? Vector3D.Normalize(gridU) : Vector3D.Up;
-            Vector3D r = Vector3D.Cross(f, u0);
+            var f = gridF.LengthSquared() > 0.25 ? Vector3D.Normalize(gridF) : Vector3D.Forward;
+            var u0 = gridU.LengthSquared() > 0.25 ? Vector3D.Normalize(gridU) : Vector3D.Up;
+            var r = Vector3D.Cross(f, u0);
             if (r.LengthSquared() < 1e-6) r = Vector3D.Cross(f, Vector3D.Up);
             r.Normalize();
-            Vector3D u = Vector3D.Cross(r, f);
+            var u = Vector3D.Cross(r, f);
             if (Vector3D.Dot(u, u0) < 0) u = -u;
             if (u.LengthSquared() < 1e-6) u = u0;
             else u.Normalize();
@@ -138,16 +138,16 @@ namespace IngameScript
         // Dig-aligned when digDir is set; otherwise the mother's controller axes.
         public static void BuildPlanFrame(Vector3D digDir, Vector3D upHint, Vector3D fallbackFwd, Vector3D fallbackUp, out Vector3D fwd, out Vector3D up, out Vector3D right)
         {
-            Vector3D f = digDir;
+            var f = digDir;
             if (f.LengthSquared() < 0.25) f = fallbackFwd;
             if (f.LengthSquared() < 0.25) f = Vector3D.Forward;
             f.Normalize();
-            Vector3D hint = upHint.LengthSquared() > 0.01 ? upHint : fallbackUp;
+            var hint = upHint.LengthSquared() > 0.01 ? upHint : fallbackUp;
             if (hint.LengthSquared() < 0.01) hint = Vector3D.Up;
-            Vector3D proj = hint - f * Vector3D.Dot(hint, f);
+            var proj = hint - f * Vector3D.Dot(hint, f);
             if (proj.LengthSquared() < 1e-4)
             {
-                Vector3D alt = Math.Abs(Vector3D.Dot(f, Vector3D.Up)) < 0.9 ? Vector3D.Up : Vector3D.Right;
+                var alt = Math.Abs(Vector3D.Dot(f, Vector3D.Up)) < 0.9 ? Vector3D.Up : Vector3D.Right;
                 proj = alt - f * Vector3D.Dot(alt, f);
             }
             up = Vector3D.Normalize(proj);
@@ -158,19 +158,19 @@ namespace IngameScript
         public static string SanitizeName(string s)
         {
             if (string.IsNullOrEmpty(s)) return "Miner";
-            string r = s.Replace('|', ' ').Replace('\n', ' ').Replace('\r', ' ').Trim();
+            var r = s.Replace('|', ' ').Replace('\n', ' ').Replace('\r', ' ').Trim();
             return r.Length > 24 ? r.Substring(0, 24) : (r.Length == 0 ? "Miner" : r);
         }
 
         // Computes true world-space OBB center, local half-extents, and circumsphere radius for a grid.
         public static void ComputeGridBounds(IMyCubeGrid grid, out Vector3D worldCenter, out Vector3D halfExtents, out double radius)
         {
-            Vector3I min = grid.Min;
-            Vector3I max = grid.Max;
+            var min = grid.Min;
+            var max = grid.Max;
             double gs = grid.GridSize;
-            Vector3D localMin = new Vector3D(min.X - 0.5, min.Y - 0.5, min.Z - 0.5) * gs;
-            Vector3D localMax = new Vector3D(max.X + 0.5, max.Y + 0.5, max.Z + 0.5) * gs;
-            Vector3D localCenter = (localMin + localMax) * 0.5;
+            var localMin = new Vector3D(min.X - 0.5, min.Y - 0.5, min.Z - 0.5) * gs;
+            var localMax = new Vector3D(max.X + 0.5, max.Y + 0.5, max.Z + 0.5) * gs;
+            var localCenter = (localMin + localMax) * 0.5;
             halfExtents = (localMax - localMin) * 0.5;
             worldCenter = Vector3D.Transform(localCenter, grid.WorldMatrix);
             radius = halfExtents.Length();
@@ -185,7 +185,7 @@ namespace IngameScript
 
         static bool ContainsGrid(List<IMyCubeGrid> grids, IMyCubeGrid g)
         {
-            for (int i = 0; i < grids.Count; i++)
+            for (var i = 0; i < grids.Count; i++)
                 if (grids[i] == g) return true;
             return false;
         }
@@ -200,21 +200,21 @@ namespace IngameScript
             if (gts == null) return;
             _mechBuf.Clear();
             gts.GetBlocksOfType<IMyMechanicalConnectionBlock>(_mechBuf);
-            bool grew = true;
-            int guard = 0;
+            var grew = true;
+            var guard = 0;
             while (grew && guard < 32)
             {
                 grew = false;
                 guard++;
-                for (int i = 0; i < _mechBuf.Count; i++)
+                for (var i = 0; i < _mechBuf.Count; i++)
                 {
-                    IMyMechanicalConnectionBlock m = _mechBuf[i];
+                    var m = _mechBuf[i];
                     if (m == null || m.Closed) continue;
-                    IMyCubeGrid a = m.CubeGrid;
-                    IMyCubeGrid b = m.TopGrid;
+                    var a = m.CubeGrid;
+                    var b = m.TopGrid;
                     if (a == null || b == null || a == b) continue;
-                    bool aIn = ContainsGrid(grids, a);
-                    bool bIn = ContainsGrid(grids, b);
+                    var aIn = ContainsGrid(grids, a);
+                    var bIn = ContainsGrid(grids, b);
                     if (aIn && !bIn) { grids.Add(b); grew = true; }
                     else if (bIn && !aIn) { grids.Add(a); grew = true; }
                 }
@@ -238,23 +238,23 @@ namespace IngameScript
         {
             if (refGrid == null) refGrid = root;
             CollectConstructGrids(gts, root, _constructGrids);
-            MatrixD rm = refGrid.WorldMatrix;
-            MatrixD inv = MatrixD.Invert(rm);
-            Vector3D mn = new Vector3D(double.MaxValue);
-            Vector3D mx = new Vector3D(double.MinValue);
-            for (int g = 0; g < _constructGrids.Count; g++)
+            var rm = refGrid.WorldMatrix;
+            var inv = MatrixD.Invert(rm);
+            var mn = new Vector3D(double.MaxValue);
+            var mx = new Vector3D(double.MinValue);
+            for (var g = 0; g < _constructGrids.Count; g++)
             {
-                IMyCubeGrid grid = _constructGrids[g];
+                var grid = _constructGrids[g];
                 if (grid == null || grid.Closed) continue;
                 double gs = grid.GridSize;
-                Vector3D gmin = new Vector3D(grid.Min.X - 0.5, grid.Min.Y - 0.5, grid.Min.Z - 0.5) * gs;
-                Vector3D gmax = new Vector3D(grid.Max.X + 0.5, grid.Max.Y + 0.5, grid.Max.Z + 0.5) * gs;
+                var gmin = new Vector3D(grid.Min.X - 0.5, grid.Min.Y - 0.5, grid.Min.Z - 0.5) * gs;
+                var gmax = new Vector3D(grid.Max.X + 0.5, grid.Max.Y + 0.5, grid.Max.Z + 0.5) * gs;
                 if (grid == TrimGrid) { gmin = TrimMin; gmax = TrimMax; }
-                MatrixD toRef = grid.WorldMatrix * inv;
-                for (int c = 0; c < 8; c++)
+                var toRef = grid.WorldMatrix * inv;
+                for (var c = 0; c < 8; c++)
                 {
-                    Vector3D corner = new Vector3D((c & 1) == 0 ? gmin.X : gmax.X, (c & 2) == 0 ? gmin.Y : gmax.Y, (c & 4) == 0 ? gmin.Z : gmax.Z);
-                    Vector3D p = Vector3D.Transform(corner, toRef);
+                    var corner = new Vector3D((c & 1) == 0 ? gmin.X : gmax.X, (c & 2) == 0 ? gmin.Y : gmax.Y, (c & 4) == 0 ? gmin.Z : gmax.Z);
+                    var p = Vector3D.Transform(corner, toRef);
                     mn = Vector3D.Min(mn, p);
                     mx = Vector3D.Max(mx, p);
                 }
@@ -263,14 +263,14 @@ namespace IngameScript
             if (mn.X > mx.X)
             {
                 ComputeGridBounds(refGrid, out worldCenter, out halfExtents, out radius);
-                Vector3D lc = Vector3D.Transform(worldCenter, inv);
+                var lc = Vector3D.Transform(worldCenter, inv);
                 localMin = lc - halfExtents;
                 localMax = lc + halfExtents;
                 return;
             }
             localMin = mn;
             localMax = mx;
-            Vector3D centerLocal = (mn + mx) * 0.5;
+            var centerLocal = (mn + mx) * 0.5;
             halfExtents = (mx - mn) * 0.5;
             worldCenter = Vector3D.Transform(centerLocal, rm);
             radius = halfExtents.Length();
@@ -281,12 +281,12 @@ namespace IngameScript
         public static int SnapToCardinalAxis(MatrixD wm, Vector3D worldDir)
         {
             if (worldDir.LengthSquared() < 1e-6) return 0;
-            Vector3D d = Vector3D.Normalize(worldDir);
-            double best = -2.0;
-            int bestAxis = 0;
-            for (int i = 0; i < 6; i++)
+            var d = Vector3D.Normalize(worldDir);
+            var best = -2.0;
+            var bestAxis = 0;
+            for (var i = 0; i < 6; i++)
             {
-                double dot = Vector3D.Dot(GetCardinalAxis(wm, i), d);
+                var dot = Vector3D.Dot(GetCardinalAxis(wm, i), d);
                 if (dot > best) { best = dot; bestAxis = i; }
             }
             return bestAxis;
@@ -326,15 +326,15 @@ namespace IngameScript
 
         public static int SnapToPerpCardinalAxis(MatrixD wm, Vector3D worldDir, int excludeAxis)
         {
-            int opp = OppositeCardinalAxis(excludeAxis);
+            var opp = OppositeCardinalAxis(excludeAxis);
             if (worldDir.LengthSquared() < 1e-6) return GetPerpCardinalAxisIndex(excludeAxis);
-            Vector3D d = Vector3D.Normalize(worldDir);
-            double best = -2.0;
-            int bestAxis = GetPerpCardinalAxisIndex(excludeAxis);
-            for (int i = 0; i < 6; i++)
+            var d = Vector3D.Normalize(worldDir);
+            var best = -2.0;
+            var bestAxis = GetPerpCardinalAxisIndex(excludeAxis);
+            for (var i = 0; i < 6; i++)
             {
                 if (i == excludeAxis || i == opp) continue;
-                double dot = Vector3D.Dot(GetCardinalAxis(wm, i), d);
+                var dot = Vector3D.Dot(GetCardinalAxis(wm, i), d);
                 if (dot > best) { best = dot; bestAxis = i; }
             }
             return bestAxis;
@@ -344,8 +344,8 @@ namespace IngameScript
         {
             if (upAxis == fwdAxis || upAxis == OppositeCardinalAxis(fwdAxis))
                 upAxis = GetPerpCardinalAxisIndex(fwdAxis);
-            Vector3D fwd = GetCardinalAxis(wm, fwdAxis);
-            Vector3D up = GetCardinalAxis(wm, upAxis);
+            var fwd = GetCardinalAxis(wm, fwdAxis);
+            var up = GetCardinalAxis(wm, upAxis);
             return MatrixD.CreateWorld(wm.Translation, fwd, up);
         }
 
@@ -354,10 +354,10 @@ namespace IngameScript
         {
             if (conn != null)
             {
-                string sub = conn.BlockDefinition.SubtypeName;
+                var sub = conn.BlockDefinition.SubtypeName;
                 if (!string.IsNullOrEmpty(sub))
                 {
-                    string lo = sub.ToLowerInvariant();
+                    var lo = sub.ToLowerInvariant();
                     if (lo.Contains("platform") || lo.Contains("pad") || lo.Contains("deck") || lo.Contains("flat"))
                         return 2; // Up
                 }
@@ -382,13 +382,13 @@ namespace IngameScript
 
         static double ClearApproachFromBox(IMyCubeGrid grid, Vector3D center, Vector3D half, Vector3D connPos, Vector3D approachFwd, double safetyMargin)
         {
-            Vector3D fwd = approachFwd.LengthSquared() > 0.01 ? Vector3D.Normalize(approachFwd) : Vector3D.Up;
-            MatrixD wm = grid.WorldMatrix;
-            double projHalf = Math.Abs(Vector3D.Dot(wm.Right, fwd)) * half.X
+            var fwd = approachFwd.LengthSquared() > 0.01 ? Vector3D.Normalize(approachFwd) : Vector3D.Up;
+            var wm = grid.WorldMatrix;
+            var projHalf = Math.Abs(Vector3D.Dot(wm.Right, fwd)) * half.X
                 + Math.Abs(Vector3D.Dot(wm.Up, fwd)) * half.Y
                 + Math.Abs(Vector3D.Dot(wm.Backward, fwd)) * half.Z;
-            double centerAlong = Vector3D.Dot(center - connPos, fwd);
-            double boxExtentPastConn = Math.Max(0.0, centerAlong + projHalf);
+            var centerAlong = Vector3D.Dot(center - connPos, fwd);
+            var boxExtentPastConn = Math.Max(0.0, centerAlong + projHalf);
             return boxExtentPastConn + safetyMargin;
         }
 
@@ -524,8 +524,8 @@ namespace IngameScript
         {
             f = Vector3D.Forward; u = Vector3D.Up; h = Vector3D.Zero;
             if (p.Length < i + 9) return false;
-            double[] v = new double[9];
-            for (int k = 0; k < 9; k++)
+            var v = new double[9];
+            for (var k = 0; k < 9; k++)
                 if (!TryParseDouble(p[i + k], out v[k])) return false;
             f = new Vector3D(v[0], v[1], v[2]);
             u = new Vector3D(v[3], v[4], v[5]);

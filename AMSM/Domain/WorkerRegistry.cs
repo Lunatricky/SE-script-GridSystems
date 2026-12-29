@@ -85,12 +85,12 @@ namespace IngameScript
 
         public WorkerEntry GetOrAdd(long workerPbId)
         {
-            for (int i = 0; i < Workers.Cnt(); i++)
+            for (var i = 0; i < Workers.Cnt(); i++)
             {
                 if (Workers[i].WorkerPbId == workerPbId)
                     return Workers[i];
             }
-            WorkerEntry w = new WorkerEntry();
+            var w = new WorkerEntry();
             w.WorkerPbId = workerPbId;
             Workers.Add(w);
             return w;
@@ -98,7 +98,7 @@ namespace IngameScript
 
         public WorkerEntry FindByPb(long workerPbId)
         {
-            for (int i = 0; i < Workers.Cnt(); i++)
+            for (var i = 0; i < Workers.Cnt(); i++)
                 if (Workers[i].WorkerPbId == workerPbId) return Workers[i];
             return null;
         }
@@ -106,7 +106,7 @@ namespace IngameScript
         public bool Remove(long workerPbId)
         {
             if (workerPbId == 0) return false;
-            for (int i = Workers.Cnt() - 1; i >= 0; i--)
+            for (var i = Workers.Cnt() - 1; i >= 0; i--)
             {
                 if (Workers[i].WorkerPbId != workerPbId) continue;
                 Workers.RemoveAt(i);
@@ -117,9 +117,9 @@ namespace IngameScript
 
         public bool AnyActiveOrReturning()
         {
-            for (int i = 0; i < Workers.Cnt(); i++)
+            for (var i = 0; i < Workers.Cnt(); i++)
             {
-                int s = Workers[i].StateCode;
+                var s = Workers[i].StateCode;
                 if (Workers[i].WantsBeacon || AmsProtocol.IsAirborneState(s))
                     return true;
             }
@@ -131,14 +131,14 @@ namespace IngameScript
         // e.g. a persisted entry left behind after the worker PB was replaced/re-pasted.
         public void Dedupe(WorkerEntry live, int nowTick)
         {
-            for (int i = Workers.Cnt() - 1; i >= 0; i--)
+            for (var i = Workers.Cnt() - 1; i >= 0; i--)
             {
-                WorkerEntry o = Workers[i];
+                var o = Workers[i];
                 if (o == live) continue;
-                bool stale = o.LastSeenTick < 0 || (nowTick - o.LastSeenTick) > 600;
-                bool sameGrid = live.WorkerGridId != 0 && o.WorkerGridId == live.WorkerGridId;
-                bool sameConn = stale && live.MotherConnId != 0 && o.MotherConnId == live.MotherConnId;
-                bool sameName = stale && o.Name == live.Name;
+                var stale = o.LastSeenTick < 0 || (nowTick - o.LastSeenTick) > 600;
+                var sameGrid = live.WorkerGridId != 0 && o.WorkerGridId == live.WorkerGridId;
+                var sameConn = stale && live.MotherConnId != 0 && o.MotherConnId == live.MotherConnId;
+                var sameName = stale && o.Name == live.Name;
                 if (sameGrid || sameConn || sameName)
                 {
                     if (!live.HasDockFrame && o.HasDockFrame)
@@ -162,9 +162,9 @@ namespace IngameScript
 
         public void Serialize(StringBuilder sb)
         {
-            for (int i = 0; i < Workers.Cnt(); i++)
+            for (var i = 0; i < Workers.Cnt(); i++)
             {
-                WorkerEntry w = Workers[i];
+                var w = Workers[i];
                 sb.Ap("W|")
                   .Ap(w.WorkerPbId).Ap('|')
                   .Ap(w.WorkerGridId).Ap('|')
@@ -189,18 +189,18 @@ namespace IngameScript
 
         public void DeserializeLine(string line)
         {
-            string[] p = line.Split('|');
+            var p = line.Split('|');
             if (p.Length < 5 || p[0] != "W") return;
             long pbId, gridId, connId;
             if (!AmsProtocol.TryParseLong(p[1], out pbId)) return;
             if (!AmsProtocol.TryParseLong(p[2], out gridId)) return;
             if (!AmsProtocol.TryParseLong(p[3], out connId)) return;
 
-            WorkerEntry w = GetOrAdd(pbId);
+            var w = GetOrAdd(pbId);
             w.WorkerGridId = gridId;
             w.MotherConnId = connId;
             w.Name = p[4];
-            for (int i = Workers.Cnt() - 1; i >= 0; i--)
+            for (var i = Workers.Cnt() - 1; i >= 0; i--)
                 if (Workers[i] != w && gridId != 0 && Workers[i].WorkerGridId == gridId) Workers.RemoveAt(i);
             if (p.Length >= 10)
             {
