@@ -115,7 +115,7 @@ namespace IngameScript
         {
             _hoverHold = true;
             _wantDock = false;
-            var note = _awaitShaft ? "Waiting for shaft" : "Holding hover";
+            var note = _awaitShaft ? "Waiting for shaft" : TxHoldingHover;
             if (_dockNote != note) { _dockNote = note; _displayDirty = true; }
             if (!InShadowPhase())
                 SetDockApproach(true);
@@ -172,7 +172,7 @@ namespace IngameScript
             var fwdAim = NoseFwdLeg(Dist(pos, goal)) && toNav.Lsq() > 4.0 ? toNav / toNav.Len() : _blocks.Controller.Wm().Forward;
             fwdAim = GuardPostBackoutTurn(fwdAim);
             _flight.FlyPointTo(_blocks, pos, nav, vel, spd, _blocks.Controller.Wm(), fwdAim, _blocks.Controller.Wm().Up, false, 0.9, 1.8);
-            var note = _awaitShaft ? "Waiting for shaft" : "Holding hover";
+            var note = _awaitShaft ? "Waiting for shaft" : TxHoldingHover;
             if (_dockNote != note) { _dockNote = note; _displayDirty = true; }
         }
 
@@ -859,7 +859,7 @@ namespace IngameScript
                 var e = _rockBuf[i];
                 if (e.IsEmpty()) continue;
                 string kind;
-                if (e.Type == MyDetectedEntityType.Asteroid || e.Type == MyDetectedEntityType.Planet) kind = "voxel";
+                if (e.Type == MyDetectedEntityType.Asteroid || e.Type == MyDetectedEntityType.Planet) kind = TxVoxel;
                 else if (IsPlayerType(e.Type)) kind = "player";
                 else if (IsGridType(e.Type)) kind = "grid";
                 else continue;
@@ -874,7 +874,7 @@ namespace IngameScript
                 var along = Dot(rel, travelDir);
                 if (along < 0.5 || along > maxAlong) continue;
                 var lat = (rel - travelDir * along).Len();
-                var allow = kind == "voxel" ? _blocks.MinerRadius + 1.5 : corridor;
+                var allow = kind == TxVoxel ? _blocks.MinerRadius + 1.5 : corridor;
                 if (lat > allow) continue;
                 if (along < bestAlong)
                 {
@@ -895,15 +895,15 @@ namespace IngameScript
             var kind = FindTravelObstacle(travelDir, maxAlong);
             if (kind == null)
             {
-                if (_dockNote.StartsWith("Path blocked (", StringComparison.Ordinal)) { _dockNote = ""; _displayDirty = true; }
+                if (_dockNote.StartsWith(TxPathBlocked, StringComparison.Ordinal)) { _dockNote = ""; _displayDirty = true; }
                 return false;
             }
-            if (kind == "voxel") _lastClusterRockTick = _tick;
-            var note = "Path blocked (" + kind + ")";
+            if (kind == TxVoxel) _lastClusterRockTick = _tick;
+            var note = TxPathBlocked + kind + ")";
             if (_dockNote != note) { _dockNote = note; _displayDirty = true; }
             if (!holdFlight) return false;
             var connPos = _blocks.DockConnector != null ? _blocks.DockConnector.Pos() : _blocks.Controller.Pos();
-            if (kind == "voxel") HoldClearOfDockRock(connPos);
+            if (kind == TxVoxel) HoldClearOfDockRock(connPos);
             else
                 _flight.FlyPointTo(_blocks, connPos, connPos, _bcnVel, 1.0,
                     GetWorkerDockAlignMatrix(), -_bcnFwd, _bcnUp, true, 1.0, 2.0);

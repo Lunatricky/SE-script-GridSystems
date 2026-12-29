@@ -250,12 +250,12 @@ namespace IngameScript
             // Job tag line in a connector's Custom Data. An empty Connector setting means the default.
             public static string JobTag(MotherSettings cfg)
             {
-                if (cfg == null) return "[AMS Dock]";
+                if (cfg == null) return TxAMSDock;
                 var tag = cfg.ConnectorTag;
-                if (IsE(tag)) tag = "[AMS Dock]";
+                if (IsE(tag)) tag = TxAMSDock;
                 // The job line must differ from the emergency line.
                 if (EqI(tag, cfg.EmergencyTag))
-                    tag = EqI(tag, "[AMS Dock]") ? "[AMS Job]" : "[AMS Dock]";
+                    tag = EqI(tag, TxAMSDock) ? "[AMS Job]" : TxAMSDock;
                 return tag;
             }
 

@@ -8,6 +8,8 @@ namespace IngameScript
 {
     partial class Program
     {
+        // Field separator of every AMS message.
+        const string Bar = "|";
         public const string DefaultTag = "AMS_V1";
 
         public const string MsgReg = "REG";
@@ -397,64 +399,64 @@ namespace IngameScript
         // newer receivers treat a missing tail as unknown and fall back to the reported spacing or radius.
         public static string EncodeReg(int seq, long workerPbId, long workerGridId, long dockConnId, int stateCode, int battPct, int h2Pct, int drillPct, string name, double spacingX, double spacingY, int hex, double hoverClear, double radius, long boundPb, int docked, double hullW, double hullH, double hullLeft, double hullRight, double hullDown, double hullUp, double rowShift, double colShift)
         {
-            return MsgReg + "|" + seq + "|" + workerPbId + "|" + workerGridId + "|" + dockConnId + "|" + stateCode + "|" + battPct + "|" + h2Pct + "|" + drillPct + "|" + SanitizeName(name)
-                + "|" + FmtD(spacingX) + "|" + FmtD(spacingY) + "|" + hex + "|" + FmtD(hoverClear) + "|" + FmtD(radius)
-                + "|" + boundPb + "|" + docked
-                + "|" + FmtD(hullW) + "|" + FmtD(hullH)
-                + "|" + FmtD(hullLeft) + "|" + FmtD(hullRight) + "|" + FmtD(hullDown) + "|" + FmtD(hullUp)
-                + "|" + FmtD(rowShift) + "|" + FmtD(colShift);
+            return MsgReg + Bar + seq + Bar + workerPbId + Bar + workerGridId + Bar + dockConnId + Bar + stateCode + Bar + battPct + Bar + h2Pct + Bar + drillPct + Bar + SanitizeName(name)
+                + Bar + FmtD(spacingX) + Bar + FmtD(spacingY) + Bar + hex + Bar + FmtD(hoverClear) + Bar + FmtD(radius)
+                + Bar + boundPb + Bar + docked
+                + Bar + FmtD(hullW) + Bar + FmtD(hullH)
+                + Bar + FmtD(hullLeft) + Bar + FmtD(hullRight) + Bar + FmtD(hullDown) + Bar + FmtD(hullUp)
+                + Bar + FmtD(rowShift) + Bar + FmtD(colShift);
         }
 
         // Appended to EncodeReg (indices 25-33): in-shaft reach from the drill center (left, right, down, up), hull front and
         // rear reach along the dig axis, wide section [wideF, wideB] behind the drill center (none when wideB <= wideF), clearance.
         public static string EncodeRegCut(double inL, double inR, double inD, double inU, double fwd, double back, double wideF, double wideB, double gap)
         {
-            return "|" + FmtD(inL) + "|" + FmtD(inR) + "|" + FmtD(inD) + "|" + FmtD(inU) + "|" + FmtD(fwd) + "|" + FmtD(back)
-                + "|" + FmtD(wideF) + "|" + FmtD(wideB) + "|" + FmtD(gap);
+            return Bar + FmtD(inL) + Bar + FmtD(inR) + Bar + FmtD(inD) + Bar + FmtD(inU) + Bar + FmtD(fwd) + Bar + FmtD(back)
+                + Bar + FmtD(wideF) + Bar + FmtD(wideB) + Bar + FmtD(gap);
         }
 
         public static string EncodeLim(int seq, double maxDepth, double minDepth)
         {
-            return MsgLim + "|" + seq + "|" + FmtD(maxDepth) + "|" + FmtD(minDepth);
+            return MsgLim + Bar + seq + Bar + FmtD(maxDepth) + Bar + FmtD(minDepth);
         }
 
         // Appended to EncodeJob. Indices start at 31 (after scan-up).
         public static string EncodeJobTail(double spX, double spY, int hex, int hasShaft, int shaftIdx, int q, int r, double oreStart, double oreEnd, double safe, double hovR, double hovU, double hovB, double lx, double ly, double lz, int share, double rowShift, double colShift, int slow)
         {
-            return "|" + FmtD(spX) + "|" + FmtD(spY) + "|" + hex + "|" + hasShaft + "|" + shaftIdx + "|" + q + "|" + r
-                + "|" + FmtD(oreStart) + "|" + FmtD(oreEnd) + "|" + FmtD(safe)
-                + "|" + FmtD(hovR) + "|" + FmtD(hovU) + "|" + FmtD(hovB)
-                + "|" + FmtD(lx) + "|" + FmtD(ly) + "|" + FmtD(lz) + "|" + share
-                + "|" + FmtD(rowShift) + "|" + FmtD(colShift) + "|" + slow;
+            return Bar + FmtD(spX) + Bar + FmtD(spY) + Bar + hex + Bar + hasShaft + Bar + shaftIdx + Bar + q + Bar + r
+                + Bar + FmtD(oreStart) + Bar + FmtD(oreEnd) + Bar + FmtD(safe)
+                + Bar + FmtD(hovR) + Bar + FmtD(hovU) + Bar + FmtD(hovB)
+                + Bar + FmtD(lx) + Bar + FmtD(ly) + Bar + FmtD(lz) + Bar + share
+                + Bar + FmtD(rowShift) + Bar + FmtD(colShift) + Bar + slow;
         }
 
         public static string EncodeShaft(int seq, int jobId, int shaftIdx, int q, int r, double oreStart, double oreEnd, double safe, double maxDepth, int slow)
         {
-            return MsgShaft + "|" + seq + "|" + jobId + "|" + shaftIdx + "|" + q + "|" + r + "|"
-                + FmtD(oreStart) + "|" + FmtD(oreEnd) + "|" + FmtD(safe) + "|" + FmtD(maxDepth) + "|" + slow;
+            return MsgShaft + Bar + seq + Bar + jobId + Bar + shaftIdx + Bar + q + Bar + r + Bar
+                + FmtD(oreStart) + Bar + FmtD(oreEnd) + Bar + FmtD(safe) + Bar + FmtD(maxDepth) + Bar + slow;
         }
 
         public static string EncodeResult(int seq, int jobId, int shaftIdx, int q, int r, int expand, double oreStart, double oreEnd, double safe, long boundPb)
         {
-            return MsgResult + "|" + seq + "|" + jobId + "|" + shaftIdx + "|" + q + "|" + r + "|" + expand + "|"
-                + FmtD(oreStart) + "|" + FmtD(oreEnd) + "|" + FmtD(safe) + "|" + boundPb;
+            return MsgResult + Bar + seq + Bar + jobId + Bar + shaftIdx + Bar + q + Bar + r + Bar + expand + Bar
+                + FmtD(oreStart) + Bar + FmtD(oreEnd) + Bar + FmtD(safe) + Bar + boundPb;
         }
 
         public static string EncodeEnd(int seq, int jobId, int stayDock)
         {
-            return MsgEnd + "|" + seq + "|" + jobId + "|" + stayDock;
+            return MsgEnd + Bar + seq + Bar + jobId + Bar + stayDock;
         }
 
         // hold is 1 when the worker must fly the spot and stay there. The mother frame lets that work with no job.
         // Older receivers read the first nine fields and ignore the rest.
         public static string EncodeHover(int seq, double hovR, double hovU, double hovB, double lx, double ly, double lz, int share, int hold, Vector3D center, Vector3D fwd, Vector3D up, Vector3D half)
         {
-            return MsgHover + "|" + seq + "|" + FmtD(hovR) + "|" + FmtD(hovU) + "|" + FmtD(hovB) + "|"
-                + FmtD(lx) + "|" + FmtD(ly) + "|" + FmtD(lz) + "|" + share + "|" + hold + "|"
-                + FmtD(center.X) + "|" + FmtD(center.Y) + "|" + FmtD(center.Z) + "|"
-                + FmtD(fwd.X) + "|" + FmtD(fwd.Y) + "|" + FmtD(fwd.Z) + "|"
-                + FmtD(up.X) + "|" + FmtD(up.Y) + "|" + FmtD(up.Z) + "|"
-                + FmtD(half.X) + "|" + FmtD(half.Y) + "|" + FmtD(half.Z);
+            return MsgHover + Bar + seq + Bar + FmtD(hovR) + Bar + FmtD(hovU) + Bar + FmtD(hovB) + Bar
+                + FmtD(lx) + Bar + FmtD(ly) + Bar + FmtD(lz) + Bar + share + Bar + hold + Bar
+                + FmtD(center.X) + Bar + FmtD(center.Y) + Bar + FmtD(center.Z) + Bar
+                + FmtD(fwd.X) + Bar + FmtD(fwd.Y) + Bar + FmtD(fwd.Z) + Bar
+                + FmtD(up.X) + Bar + FmtD(up.Y) + Bar + FmtD(up.Z) + Bar
+                + FmtD(half.X) + Bar + FmtD(half.Y) + Bar + FmtD(half.Z);
         }
 
         public static string EncodeJob(
@@ -462,62 +464,62 @@ namespace IngameScript
             Vector3D motherCenter, double motherRadius, double clearApproachDist, long motherGridId, MatrixD gridWm, Vector3D halfExt,
             Vector3D scanUp = default(Vector3D))
         {
-            return MsgJob + "|" + seq + "|" + jobId + "|" + motherPbId + "|"
-                + FmtD(hit.X) + "|" + FmtD(hit.Y) + "|" + FmtD(hit.Z) + "|"
-                + FmtD(dir.X) + "|" + FmtD(dir.Y) + "|" + FmtD(dir.Z) + "|"
-                + FmtD(maxDepth) + "|" + FmtD(standoff) + "|" + motherConnId + "|"
-                + FmtD(motherCenter.X) + "|" + FmtD(motherCenter.Y) + "|" + FmtD(motherCenter.Z) + "|"
-                + FmtD(motherRadius) + "|" + FmtD(clearApproachDist) + "|" + motherGridId + FmtObb(gridWm, halfExt)
-                + "|" + FmtD(scanUp.X) + "|" + FmtD(scanUp.Y) + "|" + FmtD(scanUp.Z);
+            return MsgJob + Bar + seq + Bar + jobId + Bar + motherPbId + Bar
+                + FmtD(hit.X) + Bar + FmtD(hit.Y) + Bar + FmtD(hit.Z) + Bar
+                + FmtD(dir.X) + Bar + FmtD(dir.Y) + Bar + FmtD(dir.Z) + Bar
+                + FmtD(maxDepth) + Bar + FmtD(standoff) + Bar + motherConnId + Bar
+                + FmtD(motherCenter.X) + Bar + FmtD(motherCenter.Y) + Bar + FmtD(motherCenter.Z) + Bar
+                + FmtD(motherRadius) + Bar + FmtD(clearApproachDist) + Bar + motherGridId + FmtObb(gridWm, halfExt)
+                + Bar + FmtD(scanUp.X) + Bar + FmtD(scanUp.Y) + Bar + FmtD(scanUp.Z);
         }
 
         // shadow (trailing) is 1 while a DockApproach worker is in the shadowing phase.
         public static string EncodeAck(int seq, int jobId, long workerGridId, int stateCode, long boundPb, int shadow)
         {
-            return MsgAck + "|" + seq + "|" + jobId + "|" + workerGridId + "|" + stateCode + "|" + boundPb + "|" + shadow;
+            return MsgAck + Bar + seq + Bar + jobId + Bar + workerGridId + Bar + stateCode + Bar + boundPb + Bar + shadow;
         }
 
         public static string EncodeStat(
             int seq, long workerGridId, int stateCode, int rtbCode, int shaftIdx, double depthM, int drillPct, int battPct, int h2Pct,
             Vector3D pos, Vector3D vel, double minerRadius, int wantDock, int oreMask, long boundPb, int docked, int shadow, double planeDepth)
         {
-            return MsgStat + "|" + seq + "|" + workerGridId + "|" + stateCode + "|" + rtbCode + "|" + shaftIdx + "|" + FmtD(depthM) + "|" + drillPct + "|" + battPct + "|" + h2Pct + "|"
-                + FmtD(pos.X) + "|" + FmtD(pos.Y) + "|" + FmtD(pos.Z) + "|"
-                + FmtD(vel.X) + "|" + FmtD(vel.Y) + "|" + FmtD(vel.Z) + "|"
-                + FmtD(minerRadius) + "|" + wantDock + "|" + oreMask + "|" + boundPb + "|" + docked + "|" + shadow + "|" + FmtD(planeDepth);
+            return MsgStat + Bar + seq + Bar + workerGridId + Bar + stateCode + Bar + rtbCode + Bar + shaftIdx + Bar + FmtD(depthM) + Bar + drillPct + Bar + battPct + Bar + h2Pct + Bar
+                + FmtD(pos.X) + Bar + FmtD(pos.Y) + Bar + FmtD(pos.Z) + Bar
+                + FmtD(vel.X) + Bar + FmtD(vel.Y) + Bar + FmtD(vel.Z) + Bar
+                + FmtD(minerRadius) + Bar + wantDock + Bar + oreMask + Bar + boundPb + Bar + docked + Bar + shadow + Bar + FmtD(planeDepth);
         }
 
         public static string EncodeDockReq(int seq, long workerGridId, int rtbCode, long boundPb, int docked)
         {
-            return MsgDockReq + "|" + seq + "|" + workerGridId + "|" + rtbCode + "|" + boundPb + "|" + docked;
+            return MsgDockReq + Bar + seq + Bar + workerGridId + Bar + rtbCode + Bar + boundPb + Bar + docked;
         }
 
         public static string EncodeBind(int seq, long motherPbId, long motherGridId, long motherConnId)
         {
-            return MsgBind + "|" + seq + "|" + motherPbId + "|" + motherGridId + "|" + motherConnId;
+            return MsgBind + Bar + seq + Bar + motherPbId + Bar + motherGridId + Bar + motherConnId;
         }
 
         public static string EncodeDockBcn(
             int seq, Vector3D pos, Vector3D fwd, Vector3D up, Vector3D vel, double angSpeed, int readyFlag,
             Vector3D motherCenter, double motherRadius, double clearApproachDist, long motherGridId, MatrixD gridWm, Vector3D halfExt)
         {
-            return MsgDockBcn + "|" + seq + "|"
-                + FmtD(pos.X) + "|" + FmtD(pos.Y) + "|" + FmtD(pos.Z) + "|"
-                + FmtD(fwd.X) + "|" + FmtD(fwd.Y) + "|" + FmtD(fwd.Z) + "|"
-                + FmtD(up.X) + "|" + FmtD(up.Y) + "|" + FmtD(up.Z) + "|"
-                + FmtD(vel.X) + "|" + FmtD(vel.Y) + "|" + FmtD(vel.Z) + "|"
-                + FmtD(angSpeed) + "|" + readyFlag + "|"
-                + FmtD(motherCenter.X) + "|" + FmtD(motherCenter.Y) + "|" + FmtD(motherCenter.Z) + "|"
-                + FmtD(motherRadius) + "|" + FmtD(clearApproachDist) + "|" + motherGridId + FmtObb(gridWm, halfExt);
+            return MsgDockBcn + Bar + seq + Bar
+                + FmtD(pos.X) + Bar + FmtD(pos.Y) + Bar + FmtD(pos.Z) + Bar
+                + FmtD(fwd.X) + Bar + FmtD(fwd.Y) + Bar + FmtD(fwd.Z) + Bar
+                + FmtD(up.X) + Bar + FmtD(up.Y) + Bar + FmtD(up.Z) + Bar
+                + FmtD(vel.X) + Bar + FmtD(vel.Y) + Bar + FmtD(vel.Z) + Bar
+                + FmtD(angSpeed) + Bar + readyFlag + Bar
+                + FmtD(motherCenter.X) + Bar + FmtD(motherCenter.Y) + Bar + FmtD(motherCenter.Z) + Bar
+                + FmtD(motherRadius) + Bar + FmtD(clearApproachDist) + Bar + motherGridId + FmtObb(gridWm, halfExt);
         }
 
         // Mothership OBB orientation (grid Forward, Up) + half-extents, 9 fields with leading separator.
         static string FmtObb(MatrixD wm, Vector3D h)
         {
             Vector3D f = wm.Forward, u = wm.Up;
-            return "|" + FmtD(f.X) + "|" + FmtD(f.Y) + "|" + FmtD(f.Z) + "|"
-                + FmtD(u.X) + "|" + FmtD(u.Y) + "|" + FmtD(u.Z) + "|"
-                + FmtD(h.X) + "|" + FmtD(h.Y) + "|" + FmtD(h.Z);
+            return Bar + FmtD(f.X) + Bar + FmtD(f.Y) + Bar + FmtD(f.Z) + Bar
+                + FmtD(u.X) + Bar + FmtD(u.Y) + Bar + FmtD(u.Z) + Bar
+                + FmtD(h.X) + Bar + FmtD(h.Y) + Bar + FmtD(h.Z);
         }
 
         public static bool TryParseObb(string[] p, int i, out Vector3D f, out Vector3D u, out Vector3D h)
@@ -537,7 +539,7 @@ namespace IngameScript
 
         public static string EncodeCmd(string kind, int seq, long targetWorkerPbId)
         {
-            return kind + "|" + seq + "|" + targetWorkerPbId;
+            return kind + Bar + seq + Bar + targetWorkerPbId;
         }
 
         // Worker state codes (AMSW MinerState). Shared so AMSM reads the same numbers.

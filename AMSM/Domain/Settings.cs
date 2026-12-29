@@ -30,10 +30,10 @@ namespace IngameScript
 
             public string ChannelTag = DefaultTag;
             public string ReferenceTag = "";
-            public string CameraTag = "[AMS]";
-            public string ConnectorTag = "[AMS Dock]";
-            public string LcdTag = "[AMS]";
-            public string SoundTag = "[AMS]";
+            public string CameraTag = TxAMS;
+            public string ConnectorTag = TxAMSDock;
+            public string LcdTag = TxAMS;
+            public string SoundTag = TxAMS;
             public double ScanRange = 2000.0;
             public double MaxChargeDist = 5000.0;
             public double MaxDepth = 10.0;
@@ -58,10 +58,10 @@ namespace IngameScript
             {
                 ChannelTag = DefaultTag;
                 ReferenceTag = "";
-                CameraTag = "[AMS]";
-                ConnectorTag = "[AMS Dock]";
-                LcdTag = "[AMS]";
-                SoundTag = "[AMS]";
+                CameraTag = TxAMS;
+                ConnectorTag = TxAMSDock;
+                LcdTag = TxAMS;
+                SoundTag = TxAMS;
                 ScanRange = 2000.0;
                 MaxChargeDist = 5000.0;
                 MaxDepth = 10.0;
@@ -174,7 +174,7 @@ namespace IngameScript
                 if (tag.Length > 0) ChannelTag = tag;
                 var tx = _ini.Get(sec, "TxTicks").ToInt32(TxTicks);
                 if (tx >= 4 && tx <= 40) TxTicks = tx;
-                var bi = _ini.Get(sec, "BeaconIntervalTicks").ToInt32(BeaconIntervalTicks);
+                var bi = _ini.Get(sec, TxBeaconIntervalTicks).ToInt32(BeaconIntervalTicks);
                 if (bi >= 30 && bi <= 240) BeaconIntervalTicks = bi;
             }
 
@@ -183,36 +183,36 @@ namespace IngameScript
                 ScanRange = IniR(sec, "ScanRange", ScanRange, 50, 20000);
                 MaxChargeDist = IniR(sec, "MaxChargeDist", MaxChargeDist, 100, 50000);
                 MaxDepth = IniR(sec, "MaxDepth", MaxDepth, 5, 500);
-                StandoffDist = IniR(sec, "StandoffDist", StandoffDist, 6, 80);
-                GapHorizontal = IniR(sec, "GapHorizontal", GapHorizontal, -10, 20);
+                StandoffDist = IniR(sec, TxStandoffDist, StandoffDist, 6, 80);
+                GapHorizontal = IniR(sec, TxGapHorizontal, GapHorizontal, -10, 20);
                 GapVertical = IniR(sec, "GapVertical", GapVertical, -10, 20);
             }
 
             void ReadDockSection(string sec)
             {
-                MotherClearanceMargin = IniR(sec, "MotherClearanceMargin", MotherClearanceMargin, 5, 60);
-                HoverDistance = IniR(sec, "HoverDistance", HoverDistance, 30, 1000);
-                if (_ini.ContainsKey(sec, "AutoUnload"))
-                    AutoUnload = _ini.Get(sec, "AutoUnload").ToBoolean(true);
+                MotherClearanceMargin = IniR(sec, TxMotherClearanceMargin, MotherClearanceMargin, 5, 60);
+                HoverDistance = IniR(sec, TxHoverDistance, HoverDistance, 30, 1000);
+                if (_ini.ContainsKey(sec, TxAutoUnload))
+                    AutoUnload = _ini.Get(sec, TxAutoUnload).ToBoolean(true);
             }
 
             void ReadTagsSection(string sec)
             {
                 ReferenceTag = IniT(sec, "Reference", ReferenceTag);
                 CameraTag = IniT(sec, "Camera", CameraTag);
-                ConnectorTag = IniT(sec, "Connector", ConnectorTag);
+                ConnectorTag = IniT(sec, TxConnector, ConnectorTag);
                 // A blank Connector tag never means "every connector": fall back to the default job tag.
-                if (ConnectorTag.Length == 0) ConnectorTag = "[AMS Dock]";
+                if (ConnectorTag.Length == 0) ConnectorTag = TxAMSDock;
                 LcdTag = IniT(sec, "Lcd", LcdTag);
                 SoundTag = IniT(sec, "Sound", SoundTag);
                 QuotaTag = IniT(sec, "Quota", QuotaTag);
-                EmergencyTag = IniT(sec, "Emergency", EmergencyTag);
+                EmergencyTag = IniT(sec, TxEmergency, EmergencyTag);
             }
 
             void ReadDisplaySection()
             {
-                if (_ini.ContainsKey(SecDisplay, "Text Panels"))
-                    TextPanels = _ini.Get(SecDisplay, "Text Panels").ToBoolean(false);
+                if (_ini.ContainsKey(SecDisplay, TxTextPanels))
+                    TextPanels = _ini.Get(SecDisplay, TxTextPanels).ToBoolean(false);
             }
 
             void ReadQuotaSection()
@@ -230,8 +230,8 @@ namespace IngameScript
 
             void ReadCatalogSection()
             {
-                if (_ini.ContainsKey(SecCatalog, "Catalog"))
-                    Catalog = _ini.Get(SecCatalog, "Catalog").ToBoolean(true);
+                if (_ini.ContainsKey(SecCatalog, TxCatalog))
+                    Catalog = _ini.Get(SecCatalog, TxCatalog).ToBoolean(true);
             }
 
             void WriteOwned(bool hasSnap, bool migrateLegacy)
@@ -239,31 +239,31 @@ namespace IngameScript
                 var leg = migrateLegacy ? LegacySec : null;
                 SetKept(SecComms, "ChannelTag", ChannelTag, hasSnap, leg);
                 SetKept(SecComms, "TxTicks", TxTicks.ToString(), hasSnap, leg);
-                SetKept(SecComms, "BeaconIntervalTicks", BeaconIntervalTicks.ToString(), hasSnap, leg);
+                SetKept(SecComms, TxBeaconIntervalTicks, BeaconIntervalTicks.ToString(), hasSnap, leg);
 
                 SetKept(SecScan, "ScanRange", FmtD(ScanRange), hasSnap, leg);
                 SetKept(SecScan, "MaxChargeDist", FmtD(MaxChargeDist), hasSnap, leg);
                 SetKept(SecScan, "MaxDepth", FmtD(MaxDepth), hasSnap, leg);
-                SetKept(SecScan, "StandoffDist", FmtD(StandoffDist), hasSnap, leg);
-                SetKept(SecScan, "GapHorizontal", FmtD(GapHorizontal), hasSnap, null);
-                _ini.SetComment(SecScan, "GapHorizontal", "m added to shaft pitch on next mine: sideways in a row / between rows (+/-)");
+                SetKept(SecScan, TxStandoffDist, FmtD(StandoffDist), hasSnap, leg);
+                SetKept(SecScan, TxGapHorizontal, FmtD(GapHorizontal), hasSnap, null);
+                _ini.SetComment(SecScan, TxGapHorizontal, "m added to shaft pitch on next mine: sideways in a row / between rows (+/-)");
                 SetKept(SecScan, "GapVertical", FmtD(GapVertical), hasSnap, null);
 
-                SetKept(SecDock, "MotherClearanceMargin", FmtD(MotherClearanceMargin), hasSnap, leg);
-                SetKept(SecDock, "HoverDistance", FmtD(HoverDistance), hasSnap, null);
-                SetKept(SecDock, "AutoUnload", AutoUnload ? "true" : "false", hasSnap, null);
+                SetKept(SecDock, TxMotherClearanceMargin, FmtD(MotherClearanceMargin), hasSnap, leg);
+                SetKept(SecDock, TxHoverDistance, FmtD(HoverDistance), hasSnap, null);
+                SetKept(SecDock, TxAutoUnload, AutoUnload ? "true" : "false", hasSnap, null);
 
                 var legTag = migrateLegacy ? LegacyTagSec : null;
                 SetKept(SecTags, "Reference", ReferenceTag, hasSnap, legTag);
                 SetKept(SecTags, "Camera", CameraTag, hasSnap, legTag);
-                SetKept(SecTags, "Connector", ConnectorTag, hasSnap, legTag);
+                SetKept(SecTags, TxConnector, ConnectorTag, hasSnap, legTag);
                 SetKept(SecTags, "Lcd", LcdTag, hasSnap, legTag);
                 SetKept(SecTags, "Sound", SoundTag, hasSnap, legTag);
                 SetKept(SecTags, "Quota", QuotaTag, hasSnap, null);
-                SetKept(SecTags, "Emergency", EmergencyTag, hasSnap, legTag);
+                SetKept(SecTags, TxEmergency, EmergencyTag, hasSnap, legTag);
 
-                SetKept(SecDisplay, "Text Panels", TextPanels ? "true" : "false", hasSnap, null);
-                SetKept(SecCatalog, "Catalog", Catalog ? "true" : "false", hasSnap, null);
+                SetKept(SecDisplay, TxTextPanels, TextPanels ? "true" : "false", hasSnap, null);
+                SetKept(SecCatalog, TxCatalog, Catalog ? "true" : "false", hasSnap, null);
                 for (var i = 0; i < OreCount; i++)
                     SetKept(SecQuotas, OreName(i), FmtD(Quota[i]), hasSnap, null);
             }
@@ -279,19 +279,19 @@ namespace IngameScript
                     MyIniParseResult res;
                     if (!_ini.TryParse(raw, out res)) return false;
                 }
-                _ini.Set(SecDisplay, "Text Panels", TextPanels);
-                _ini.Set(SecCatalog, "Catalog", Catalog);
+                _ini.Set(SecDisplay, TxTextPanels, TextPanels);
+                _ini.Set(SecCatalog, TxCatalog, Catalog);
                 _ini.Set(SecTags, "Quota", QuotaTag ?? "");
                 for (var i = 0; i < OreCount; i++)
                     _ini.Set(SecQuotas, OreName(i), Quota[i]);
                 _ini.Set(SecScan, "MaxDepth", MaxDepth);
-                _ini.Set(SecScan, "StandoffDist", StandoffDist);
+                _ini.Set(SecScan, TxStandoffDist, StandoffDist);
                 _ini.Set(SecScan, "ScanRange", ScanRange);
                 _ini.Set(SecComms, "TxTicks", TxTicks);
-                _ini.Set(SecComms, "BeaconIntervalTicks", BeaconIntervalTicks);
-                _ini.Set(SecDock, "MotherClearanceMargin", MotherClearanceMargin);
-                _ini.Set(SecDock, "HoverDistance", HoverDistance);
-                _ini.Set(SecDock, "AutoUnload", AutoUnload);
+                _ini.Set(SecComms, TxBeaconIntervalTicks, BeaconIntervalTicks);
+                _ini.Set(SecDock, TxMotherClearanceMargin, MotherClearanceMargin);
+                _ini.Set(SecDock, TxHoverDistance, HoverDistance);
+                _ini.Set(SecDock, TxAutoUnload, AutoUnload);
                 me.CustomData = _ini.ToString();
                 SyncCustomData(me);
                 return !BadCustomData;
@@ -361,10 +361,10 @@ namespace IngameScript
             {
                 return EqI(key, "Reference")
                     || EqI(key, "Camera")
-                    || EqI(key, "Connector")
+                    || EqI(key, TxConnector)
                     || EqI(key, "Lcd")
                     || EqI(key, "Sound")
-                    || EqI(key, "Emergency");
+                    || EqI(key, TxEmergency);
             }
 
             void WriteForeign(bool migrateLegacy)

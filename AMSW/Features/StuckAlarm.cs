@@ -49,8 +49,8 @@ namespace IngameScript
             if (_state == MinerState.EjectingStone || InShadowPhase()) return true;
             if (_state == MinerState.Returning && !_returnTransit) return true;
             if (_state >= MinerState.Digging && _state <= MinerState.BackingOut)
-                return _shaftNote == "Blocked behind" || _shaftNote.StartsWith("Mother behind", StringComparison.Ordinal);
-            return _dockNote.StartsWith("Path blocked (", StringComparison.Ordinal) && _dockNote != "Path blocked (voxel)";
+                return _shaftNote == TxBlockedBehind || _shaftNote.StartsWith("Mother behind", StringComparison.Ordinal);
+            return _dockNote.StartsWith(TxPathBlocked, StringComparison.Ordinal) && _dockNote != "Path blocked (voxel)";
         }
 
         void RaiseStuckAlarm(Vector3D pos)

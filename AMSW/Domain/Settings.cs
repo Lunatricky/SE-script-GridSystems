@@ -178,7 +178,7 @@ namespace IngameScript
                 if (!IsE(endContent)) _ini.EndContent = endContent;
 
                 var body = _ini.ToString();
-                if (body.Length == 0 || body[body.Length - 1] != '\n') body += "\n";
+                if (body.Length == 0 || body[body.Length - 1] != '\n') body += TxNl;
                 var written = "[" + HeaderPrefix + me.EntityId + " ]\n\n" + body;
                 if (raw != written) me.CustomData = written;
             }
@@ -240,7 +240,7 @@ namespace IngameScript
             {
                 CruiseSpeed = IniR(sec, "CruiseSpeed", CruiseSpeed, 3, 80);
                 OpenSpaceSpeed = IniR(sec, "OpenSpaceSpeed", OpenSpaceSpeed, 10, 100);
-                AsteroidClearDist = IniR(sec, "AsteroidClearDist", AsteroidClearDist, 30, 600);
+                AsteroidClearDist = IniR(sec, TxAsteroidClearDist, AsteroidClearDist, 30, 600);
                 InsideObbMaxSpeed = IniR(sec, "InsideObbMaxSpeed", InsideObbMaxSpeed, 1.0, 10.0);
                 SensorMargin = IniR(sec, "SensorMargin", SensorMargin, 1, 20);
                 MotherSafetyMargin = IniR(sec, "HullMargin", MotherSafetyMargin, 2, 50);
@@ -258,7 +258,7 @@ namespace IngameScript
                 DepleteDist = IniR(sec, "DepleteDist", DepleteDist, 1.5, 30);
                 StoneOnlyDist = IniR(sec, "StoneOnlyDist", StoneOnlyDist, 0.5, 15);
                 MaxStonePct = IniR(sec, "MaxStonePct", MaxStonePct, 30, 100);
-                ShaftSpacingOverride = IniRz(sec, "ShaftSpacing", ShaftSpacingOverride, 1.5, 20);
+                ShaftSpacingOverride = IniRz(sec, TxShaftSpacing, ShaftSpacingOverride, 1.5, 20);
                 HullWidthOverride = IniRz(sec, "HullWidth", HullWidthOverride, 1.0, 60);
                 HullHeightOverride = IniRz(sec, "HullHeight", HullHeightOverride, 1.0, 60);
                 StuckSec = IniR(sec, "StuckSec", StuckSec, 5, 120);
@@ -293,7 +293,7 @@ namespace IngameScript
             {
                 ReferenceTag = IniT(sec, "Reference", ReferenceTag);
                 SensorTag = IniT(sec, "Sensor", SensorTag);
-                DockConnectorTag = IniT(sec, "DockConnector", DockConnectorTag);
+                DockConnectorTag = IniT(sec, TxDockConnector, DockConnectorTag);
                 EjectorTag = IniT(sec, "Ejector", EjectorTag);
                 DrillTag = IniT(sec, "Drill", DrillTag);
                 CargoTag = IniT(sec, "Cargo", CargoTag);
@@ -311,8 +311,8 @@ namespace IngameScript
 
                 SetKeptD(SecTransit, "CruiseSpeed", CruiseSpeed);
                 SetKeptD(SecTransit, "OpenSpaceSpeed", OpenSpaceSpeed);
-                SetKeptD(SecTransit, "AsteroidClearDist", AsteroidClearDist);
-                _ini.SetComment(SecTransit, "AsteroidClearDist", "Distance from asteroid hit beyond which transit may use OpenSpaceSpeed");
+                SetKeptD(SecTransit, TxAsteroidClearDist, AsteroidClearDist);
+                _ini.SetComment(SecTransit, TxAsteroidClearDist, "Distance from asteroid hit beyond which transit may use OpenSpaceSpeed");
                 SetKeptD(SecTransit, "InsideObbMaxSpeed", InsideObbMaxSpeed);
                 SetKeptD(SecTransit, "SensorMargin", SensorMargin);
                 SetKeptD(SecTransit, "HullMargin", MotherSafetyMargin);
@@ -332,8 +332,8 @@ namespace IngameScript
                 SetKeptD(SecMining, "HullWidth", HullWidthOverride);
                 _ini.SetComment(SecMining, "HullWidth", "0 = measured (ladders ignored). Hull width/height in m for shaft spacing");
                 SetKeptD(SecMining, "HullHeight", HullHeightOverride);
-                SetKeptD(SecMining, "ShaftSpacing", ShaftSpacingOverride);
-                _ini.SetComment(SecMining, "ShaftSpacing", "0 = auto. Fixed pitch in m for both axes");
+                SetKeptD(SecMining, TxShaftSpacing, ShaftSpacingOverride);
+                _ini.SetComment(SecMining, TxShaftSpacing, "0 = auto. Fixed pitch in m for both axes");
 
                 SetKeptD(SecSafety, "DrillFullPct", DrillFullPct);
                 SetKeptD(SecSafety, "LowBattPct", LowBattPct);
@@ -349,7 +349,7 @@ namespace IngameScript
                 var legTag = migrateLegacy ? LegacyTagSec : null;
                 SetKept(SecTags, "Reference", ReferenceTag, hasSnap, legTag);
                 SetKept(SecTags, "Sensor", SensorTag, hasSnap, legTag);
-                SetKept(SecTags, "DockConnector", DockConnectorTag, hasSnap, legTag);
+                SetKept(SecTags, TxDockConnector, DockConnectorTag, hasSnap, legTag);
                 SetKept(SecTags, "Ejector", EjectorTag, hasSnap, legTag);
                 SetKept(SecTags, "Drill", DrillTag, hasSnap, legTag);
                 SetKept(SecTags, "Cargo", CargoTag, hasSnap, legTag);
@@ -420,7 +420,7 @@ namespace IngameScript
             {
                 return EqI(key, "Reference")
                     || EqI(key, "Sensor")
-                    || EqI(key, "DockConnector")
+                    || EqI(key, TxDockConnector)
                     || EqI(key, "Ejector")
                     || EqI(key, "Drill")
                     || EqI(key, "Cargo")

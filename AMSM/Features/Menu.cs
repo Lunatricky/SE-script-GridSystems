@@ -297,7 +297,7 @@ namespace IngameScript
             _lastText = "";
             _spriteBucket = -1;
             if (!_cfg.Store(Me))
-                _lastAction = "Bad custom data; not saved";
+                _lastAction = TxBadCustomDataNot;
             else
                 _lastAction = _cfg.TextPanels ? "Text" : "Sprites";
             _displayDirty = true;
@@ -327,7 +327,7 @@ namespace IngameScript
             }
             else if (_menuPage == 2)
             {
-                AddRow(3, 20, "Catalog", _cfg.Catalog ? "on" : "off");
+                AddRow(3, 20, TxCatalog, _cfg.Catalog ? "on" : "off");
                 AddRow(1, 18, "Broadcast all GPS", "");
                 if (_veins.Cnt() == 0)
                     AddRow(0, 0, "Marks", "none");
@@ -352,7 +352,7 @@ namespace IngameScript
                 AddRow(2, 5, "Clearance", _cfg.MotherClearanceMargin.F0() + "m");
                 AddRow(2, 6, "Hover dist", _cfg.HoverDistance.F0() + "m");
                 AddRow(3, 23, "Auto-unload", _cfg.AutoUnload ? "on" : "off");
-                AddRow(3, 22, "Emergency", _emergency ? "on" : "off");
+                AddRow(3, 22, TxEmergency, _emergency ? "on" : "off");
             }
             else if (_menuPage == 5)
             {
@@ -364,7 +364,7 @@ namespace IngameScript
                     for (var i = 0; i < _blocks.AllConnectors.Cnt(); i++)
                     {
                         var conn = _blocks.AllConnectors[i];
-                        var name = conn != null && conn.CustomName != null ? conn.CustomName : "Connector";
+                        var name = conn != null && conn.CustomName != null ? conn.CustomName : TxConnector;
                         if (name.Length > 26) name = name.Substring(0, 26);
                         var role = MotherBlocks.RoleOf(conn, MotherBlocks.JobTag(_cfg), _cfg.EmergencyTag);
                         AddRow(6, i, name, MotherBlocks.RoleLabel(role));
@@ -372,7 +372,7 @@ namespace IngameScript
                 }
             }
             else
-                AddRow(3, 21, "Text Panels", _cfg.TextPanels ? "text" : "sprites");
+                AddRow(3, 21, TxTextPanels, _cfg.TextPanels ? "text" : "sprites");
 
             if (_menuRows.Cnt() == 0) _menuRow = 0;
             else if (_menuRow >= _menuRows.Cnt()) _menuRow = _menuRows.Cnt() - 1;
@@ -442,7 +442,7 @@ namespace IngameScript
             {
                 case 0: return "Job";
                 case 1: return "Quotas";
-                case 2: return "Catalog";
+                case 2: return TxCatalog;
                 case 3: return "Comms";
                 case 4: return "Docking";
                 case 5: return "Connectors";
@@ -557,7 +557,7 @@ namespace IngameScript
             else
                 return;
             if (!_cfg.Store(Me))
-                _lastAction = "Bad custom data; not saved";
+                _lastAction = TxBadCustomDataNot;
         }
 
         void NudgeQuota(int index, int dir)
@@ -568,7 +568,7 @@ namespace IngameScript
             if (q > 1000000000000.0) q = 1000000000000.0;
             _cfg.Quota[index] = q;
             if (!_cfg.Store(Me))
-                _lastAction = "Bad custom data; not saved";
+                _lastAction = TxBadCustomDataNot;
             else
                 _lastAction = OreName(index) + " quota " + (q <= 0 ? "off" : FormatAmt(q));
         }
@@ -579,7 +579,7 @@ namespace IngameScript
             {
                 _cfg.Catalog = !_cfg.Catalog;
                 if (!_cfg.Store(Me))
-                    _lastAction = "Bad custom data; not saved";
+                    _lastAction = TxBadCustomDataNot;
                 else
                     _lastAction = _cfg.Catalog ? "Catalog on" : "Catalog off";
             }
@@ -595,7 +595,7 @@ namespace IngameScript
                 _cfg.AutoUnload = !_cfg.AutoUnload;
                 if (!_cfg.AutoUnload) SetMotherCargoFull(false);
                 if (!_cfg.Store(Me))
-                    _lastAction = "Bad custom data; not saved";
+                    _lastAction = TxBadCustomDataNot;
                 else
                     _lastAction = _cfg.AutoUnload ? "Auto-unload on" : "Auto-unload off";
                 _displayDirty = true;
@@ -637,7 +637,7 @@ namespace IngameScript
             else if (next == 2) ConnectorStamp.AppendLine(conn, emTag);
 
             _alert = _blocks.Scan(GridTerminalSystem, Me, _cfg);
-            var name = conn.CustomName != null ? conn.CustomName : "Connector";
+            var name = conn.CustomName != null ? conn.CustomName : TxConnector;
             _lastAction = name + " " + MotherBlocks.RoleLabel(next);
         }
 
@@ -1087,8 +1087,8 @@ namespace IngameScript
                     _sb2.Ap("No JOB set - using all");
                 }
                 var label = _sb2.ToString();
-                var lsc = FitText(surf, label, "Debug", area.X - pad * 2f, 16f, 0.7f);
-                frame.Add(new MySprite(SpriteType.TEXT, label, view + V2(pad, top), V2(area.X - pad * 2f, 16f), Col(180, 180, 190), "Debug", TextAlignment.LEFT, lsc));
+                var lsc = FitText(surf, label, TxDebug, area.X - pad * 2f, 16f, 0.7f);
+                frame.Add(new MySprite(SpriteType.TEXT, label, view + V2(pad, top), V2(area.X - pad * 2f, 16f), Col(180, 180, 190), TxDebug, TextAlignment.LEFT, lsc));
             }
 
             var tileW = (area.X - pad * (cols + 1f)) / cols;
@@ -1123,7 +1123,7 @@ namespace IngameScript
                 if (sel)
                 {
                     var b = Max(2f, pad * 0.5f);
-                    frame.Add(new MySprite(SpriteType.TEXTURE, "SquareSimple", tl + V2(tileW * 0.5f, tileH * 0.5f), V2(tileW + b * 2f, tileH + b * 2f), cyan));
+                    frame.Add(new MySprite(SpriteType.TEXTURE, TxSquareSimple, tl + V2(tileW * 0.5f, tileH * 0.5f), V2(tileW + b * 2f, tileH + b * 2f), cyan));
                 }
                 // Catalog cluster tiles: the short coordinate line may grow up to the title size when the tile has room.
                 DrawCard(ref frame, surf, tl, tileW, tileH, sel ? cyan : bar, name, val, "", "", mr.Kind == 5 ? 1.05f : 0.9f);
@@ -1153,26 +1153,26 @@ namespace IngameScript
             var head = _sb2.ToString();
             var pad = Max(4f, Min(area.X, area.Y) * 0.02f);
             var headMax = Min(area.Y * 0.1f, 32f);
-            var headSc = FitText(surf, head, "Debug", area.X - pad * 2f, headMax, 1.1f);
-            var headSz = Measure(surf, head, "Debug", headSc);
+            var headSc = FitText(surf, head, TxDebug, area.X - pad * 2f, headMax, 1.1f);
+            var headSz = Measure(surf, head, TxDebug, headSc);
             var hint = MenuNavCols() > 1 ? GridHint : MenuHint;
-            var hintSc = FitText(surf, hint, "Debug", area.X - pad * 2f, 22f, 0.7f);
-            var hintSz = Measure(surf, hint, "Debug", hintSc);
+            var hintSc = FitText(surf, hint, TxDebug, area.X - pad * 2f, 22f, 0.7f);
+            var hintSz = Measure(surf, hint, TxDebug, hintSc);
             var frame = surf.DrawFrame();
             try
             {
                 if (flush)
                     frame.Add(new MySprite());
-                frame.Add(new MySprite(SpriteType.TEXTURE, "SquareSimple", view + area * 0.5f, area, Color.Black));
-                frame.Add(new MySprite(SpriteType.TEXT, head, view + V2(pad, pad * 0.4f), V2(area.X - pad * 2f, headSz.Y), Color.White, "Debug", TextAlignment.LEFT, headSc));
+                frame.Add(new MySprite(SpriteType.TEXTURE, TxSquareSimple, view + area * 0.5f, area, Color.Black));
+                frame.Add(new MySprite(SpriteType.TEXT, head, view + V2(pad, pad * 0.4f), V2(area.X - pad * 2f, headSz.Y), Color.White, TxDebug, TextAlignment.LEFT, headSc));
                 var hintY = area.Y - hintSz.Y - pad * 0.4f;
-                frame.Add(new MySprite(SpriteType.TEXT, hint, view + V2(pad, hintY), V2(area.X - pad * 2f, hintSz.Y), Col(160, 160, 170), "Debug", TextAlignment.LEFT, hintSc));
+                frame.Add(new MySprite(SpriteType.TEXT, hint, view + V2(pad, hintY), V2(area.X - pad * 2f, hintSz.Y), Col(160, 160, 170), TxDebug, TextAlignment.LEFT, hintSc));
                 var top = pad * 0.4f + headSz.Y + pad * 0.5f;
             if (!IsE(_lastAction))
             {
-                var actSc = FitText(surf, _lastAction, "Debug", area.X - pad * 2f, 20f, 0.65f);
-                var actSz = Measure(surf, _lastAction, "Debug", actSc);
-                frame.Add(new MySprite(SpriteType.TEXT, _lastAction, view + V2(pad, top), V2(area.X - pad * 2f, actSz.Y), Col(200, 200, 140), "Debug", TextAlignment.LEFT, actSc));
+                var actSc = FitText(surf, _lastAction, TxDebug, area.X - pad * 2f, 20f, 0.65f);
+                var actSz = Measure(surf, _lastAction, TxDebug, actSc);
+                frame.Add(new MySprite(SpriteType.TEXT, _lastAction, view + V2(pad, top), V2(area.X - pad * 2f, actSz.Y), Col(200, 200, 140), TxDebug, TextAlignment.LEFT, actSc));
                 top += actSz.Y + pad * 0.3f;
             }
                 var bodyH = hintY - top - pad;

@@ -63,5 +63,17 @@ namespace IngameScript
         public static Vector3D Tf(Vector3D v, MatrixD m) { return Vector3D.Transform(v, m); }
         public static readonly Vector3D VUp = Vector3D.Up;
         IMyCubeGrid MeGrid => Me.CubeGrid;
+        // Repeated string literals (MDK cannot shorten strings; a const name is 1-2 characters).
+        const string TxNeedSensor = "Need Sensor";
+        const string TxPathBlocked = "Path blocked (";
+        const string TxHoldingHover = "Holding hover";
+        const string TxMyObjectBuilderOre = "MyObjectBuilder_Ore";
+        const string TxAsteroidClearDist = "AsteroidClearDist";
+        const string TxNl = "\n";
+        const string TxBlockedBehind = "Blocked behind";
+        const string TxWaitingToTurnMiner = "Waiting to turn (miner near)";
+        const string TxDockConnector = "DockConnector";
+        const string TxVoxel = "voxel";
+        const string TxShaftSpacing = "ShaftSpacing";
     }
 }

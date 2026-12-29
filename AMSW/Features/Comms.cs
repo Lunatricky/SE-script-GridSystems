@@ -129,7 +129,7 @@ namespace IngameScript
             if (InShadowPhase() && !connected)
             {
                 ArmCommandedHover();
-                if (_dockNote != "Holding hover") { _dockNote = "Holding hover"; _displayDirty = true; }
+                if (_dockNote != TxHoldingHover) { _dockNote = TxHoldingHover; _displayDirty = true; }
                 return;
             }
             if (connected || _state == MinerState.Docked)
@@ -143,10 +143,10 @@ namespace IngameScript
                 }
                 if (!_blocks.SensorOk())
                 {
-                    if (_dockNote != "Need Sensor")
+                    if (_dockNote != TxNeedSensor)
                     {
-                        Echo("Need Sensor");
-                        _dockNote = "Need Sensor";
+                        Echo(TxNeedSensor);
+                        _dockNote = TxNeedSensor;
                         _displayDirty = true;
                     }
                     return;
@@ -592,7 +592,7 @@ namespace IngameScript
                     return;
                 }
                 if (_blocks.SensorOk()) BeginUndock();
-                else if (_dockNote != "Need Sensor") { _dockNote = "Need Sensor"; _displayDirty = true; }
+                else if (_dockNote != TxNeedSensor) { _dockNote = TxNeedSensor; _displayDirty = true; }
                 return;
             }
             if (_state == MinerState.Stopped) return;

@@ -17,22 +17,22 @@ namespace IngameScript
             if (_cfg.BadCustomData)
                 _sb.Ap("WARN: Bad custom data (using last good)\n");
 
-            _sb.Ap("State: ").Ap(MinerLabels.StateLabel(_state)).Ap(_state == MinerState.Digging && !_aligned ? " (align)" : (!_digActive && _state == MinerState.Digging ? (_rockAheadSlowing ? " (braking)" : " (approach)") : (_clearingOverburden ? " (clearing)" : (_isLateralHop && _state == MinerState.TransitToStandoff ? " (hop)" : (_state == MinerState.Digging && _shaftFoundOre ? " (ore)" : ""))))).Ap("\n");
+            _sb.Ap("State: ").Ap(MinerLabels.StateLabel(_state)).Ap(_state == MinerState.Digging && !_aligned ? " (align)" : (!_digActive && _state == MinerState.Digging ? (_rockAheadSlowing ? " (braking)" : " (approach)") : (_clearingOverburden ? " (clearing)" : (_isLateralHop && _state == MinerState.TransitToStandoff ? " (hop)" : (_state == MinerState.Digging && _shaftFoundOre ? " (ore)" : ""))))).Ap(TxNl);
             AppendStuck(_sb);
             if (_rtb != RtbReason.None)
-                _sb.Ap("RTB: ").Ap(MinerLabels.RtbLabel(_rtb)).Ap("\n");
+                _sb.Ap("RTB: ").Ap(MinerLabels.RtbLabel(_rtb)).Ap(TxNl);
             else if (_lastRtb != RtbReason.None && (_state == MinerState.Docked || _state == MinerState.Idle))
-                _sb.Ap("Last return: ").Ap(MinerLabels.RtbLabel(_lastRtb)).Ap("\n");
+                _sb.Ap("Last return: ").Ap(MinerLabels.RtbLabel(_lastRtb)).Ap(TxNl);
             if (_motherDodgeActive && _motherDodgeNote.Length > 0)
-                _sb.Ap("EVADE: ").Ap(_motherDodgeNote).Ap("\n");
+                _sb.Ap("EVADE: ").Ap(_motherDodgeNote).Ap(TxNl);
             if (_avoid.IsAvoiding && _avoid.StatusNote.Length > 0)
-                _sb.Ap("Avoid: ").Ap(_avoid.StatusNote).Ap("\n");
+                _sb.Ap("Avoid: ").Ap(_avoid.StatusNote).Ap(TxNl);
             if (_shaftNote.Length > 0 && (_state >= MinerState.Digging && _state <= MinerState.BackingOut))
-                _sb.Ap("Shaft: ").Ap(_shaftNote).Ap("\n");
+                _sb.Ap("Shaft: ").Ap(_shaftNote).Ap(TxNl);
             if (_exitWhy.Length > 0 && _state >= MinerState.TransitToStandoff && _state <= MinerState.BackingOut)
-                _sb.Ap("Last exit: ").Ap(_exitWhy).Ap("\n");
+                _sb.Ap("Last exit: ").Ap(_exitWhy).Ap(TxNl);
             if (_dockNote.Length > 0 && (_state == MinerState.Undocking || (_state >= MinerState.Returning && _state <= MinerState.FinalDocking)))
-                _sb.Ap("Dock: ").Ap(_dockNote).Ap("\n");
+                _sb.Ap("Dock: ").Ap(_dockNote).Ap(TxNl);
 
             var drillPct = (int)(_inv.GetDrillFillRatio(_blocks) * 100.0);
             var battPct = _inv.GetBatteryPct(_blocks);
@@ -42,21 +42,21 @@ namespace IngameScript
                .Ap("  Depth: ").Ap(_currentDepth.F1())
                .Ap(" / ").Ap(_vein.EffectiveSearchDepth.F0()).Ap(" m\n");
             _sb.Ap("Drills: ").Ap(drillPct).Ap("%")
-               .Ap("  Ejector: ").Ap(_blocks.HasStoneEjector ? "YES" : "NO").Ap("\n");
+               .Ap("  Ejector: ").Ap(_blocks.HasStoneEjector ? "YES" : "NO").Ap(TxNl);
             _sb.Ap("Batt: ").Ap(battPct).Ap("%");
             if (h2Pct >= 0) _sb.Ap("  H2: ").Ap(h2Pct).Ap("%");
-            _sb.Ap("\n");
+            _sb.Ap(TxNl);
             _sb.Ap("Head: ").Ap(_blocks.IsHexDrillHead ? "Hex " : "Rect ")
                .Ap(_blocks.AutoSpacingX.F1()).Ap("x").Ap(_blocks.AutoSpacingY.F1()).Ap("m")
                .Ap(" D:").Ap(_blocks.Drills.Cnt())
-               .Ap(" SBox:").Ap(_blocks.ApproachBoxCount).Ap("\n");
+               .Ap(" SBox:").Ap(_blocks.ApproachBoxCount).Ap(TxNl);
             if (_blocks.TrimPending)
                 _sb.Ap("Hull: scanning ").Ap(_blocks.HullScanPct()).Ap("%\n");
             else
                 _sb.Ap("Hull: ").Ap(_blocks.HullW.F1()).Ap("x").Ap(_blocks.HullH.F1()).Ap("m\n");
             if (_blocks.HasInShaft)
                 _sb.Ap("In shaft: ").Ap((_blocks.InL + _blocks.InR).F1()).Ap("x").Ap((_blocks.InD + _blocks.InU).F1()).Ap("m")
-                   .Ap(_blocks.WideB > _blocks.WideF ? " Wide: " + _blocks.WideF.F1() + "-" + _blocks.WideB.F1() + "m back" : " Wide: none").Ap("\n");
+                   .Ap(_blocks.WideB > _blocks.WideF ? " Wide: " + _blocks.WideF.F1() + "-" + _blocks.WideB.F1() + "m back" : " Wide: none").Ap(TxNl);
             var sn = _blocks.AvoidSensor;
             if (sn == null || sn.Cls())
                 _sb.Ap("Sensor: NONE - Need Sensor\n");
@@ -71,12 +71,12 @@ namespace IngameScript
             else if (_state == MinerState.TransitToStandoff && _lastApproachLook > 0.1)
             {
                 _sb.Ap("Transit: ").Ap(_lastApproachTargetSpeed.F1()).Ap(" m/s  Look: ")
-                   .Ap(_lastApproachLook.F1()).Ap(_rockAheadSlowing ? "m (ROCK)" : "m (clear)").Ap(_pulseClearing ? " [PULSE]\n" : "\n");
+                   .Ap(_lastApproachLook.F1()).Ap(_rockAheadSlowing ? "m (ROCK)" : "m (clear)").Ap(_pulseClearing ? " [PULSE]\n" : TxNl);
             }
             else if (!_digActive && _state == MinerState.Digging && _aligned && _lastApproachLook > 0.1)
             {
                 _sb.Ap("Approach: ").Ap(_lastApproachTargetSpeed.F1()).Ap(" m/s  Look: ")
-                   .Ap(_lastApproachLook.F1()).Ap(_rockAheadSlowing ? "m (ROCK)" : "m (clear)").Ap(_pulseClearing ? " [PULSE]\n" : "\n");
+                   .Ap(_lastApproachLook.F1()).Ap(_rockAheadSlowing ? "m (ROCK)" : "m (clear)").Ap(_pulseClearing ? " [PULSE]\n" : TxNl);
             }
             else if (_digActive && _state == MinerState.Digging)
             {
@@ -95,7 +95,7 @@ namespace IngameScript
                     _sb.Ap(" St:").Ap(((int)System.Math.Round(_liveStonePct)).ToString()).Ap("%");
                 if (!_clearingOverburden && !_shaftFoundOre && !_anyOre && _dN > 0)
                     _sb.Ap(" Dr:").Ap(_dStoneN).Ap("/").Ap(_dN);
-                _sb.Ap("\n");
+                _sb.Ap(TxNl);
             }
             else
             {
@@ -103,7 +103,7 @@ namespace IngameScript
                 {
                     _sb.Ap("Sensor: ON  Cap: ").Ap(_flight.LastTransitSpeedCap.F1()).Ap(" m/s");
                     if (_transitSpeedNote.Length > 0) _sb.Ap(" [").Ap(_transitSpeedNote).Ap("]");
-                    _sb.Ap("\n");
+                    _sb.Ap(TxNl);
                 }
                 else
                 {

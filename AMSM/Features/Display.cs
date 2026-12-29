@@ -437,7 +437,7 @@ namespace IngameScript
             {
                 if (flush)
                     frame.Add(new MySprite());
-                frame.Add(new MySprite(SpriteType.TEXTURE, "SquareSimple", view + area * 0.5f, area, Color.Black));
+                frame.Add(new MySprite(SpriteType.TEXTURE, TxSquareSimple, view + area * 0.5f, area, Color.Black));
                 var idx = 0;
                 DrawAt(ref frame, surf, view, pad, cols, tileW, tileH, idx, Col(70, 140, 200), "AMSM", act, job, "");
                 idx++;
@@ -514,8 +514,8 @@ namespace IngameScript
             if (tileH > 120f) tileH = 120f;
             if (pageLabel.Length > 0)
             {
-                var sc = FitText(surf, pageLabel, "Debug", area.X - pad * 2f, 16f, 0.7f);
-                frame.Add(new MySprite(SpriteType.TEXT, pageLabel, view + V2(pad, topH), V2(area.X - pad * 2f, 16f), Col(180, 180, 190), "Debug", TextAlignment.LEFT, sc));
+                var sc = FitText(surf, pageLabel, TxDebug, area.X - pad * 2f, 16f, 0.7f);
+                frame.Add(new MySprite(SpriteType.TEXT, pageLabel, view + V2(pad, topH), V2(area.X - pad * 2f, 16f), Col(180, 180, 190), TxDebug, TextAlignment.LEFT, sc));
             }
             for (var i = 0; i < shown; i++)
             {
@@ -576,12 +576,12 @@ namespace IngameScript
             if (c == null) c = "";
             if (d == null) d = "";
             frame.Add(new MySprite(SpriteType.CLIP_RECT, null, tl, V2(tw, th)));
-            frame.Add(new MySprite(SpriteType.TEXTURE, "SquareSimple", tl + V2(tw * 0.5f, th * 0.5f), V2(tw, th), Col(20, 20, 24)));
+            frame.Add(new MySprite(SpriteType.TEXTURE, TxSquareSimple, tl + V2(tw * 0.5f, th * 0.5f), V2(tw, th), Col(20, 20, 24)));
             var barW = Max(4f, Min(tw * 0.07f, 12f));
             var inn = Max(2f, Min(th * 0.08f, 8f));
             var barH = th - inn * 2f;
             if (barH < 4f) barH = 4f;
-            frame.Add(new MySprite(SpriteType.TEXTURE, "SquareSimple", tl + V2(inn + barW * 0.5f, th * 0.5f), V2(barW, barH), bar));
+            frame.Add(new MySprite(SpriteType.TEXTURE, TxSquareSimple, tl + V2(inn + barW * 0.5f, th * 0.5f), V2(barW, barH), bar));
             var textW = tw - barW - inn * 3f;
             if (textW < 8f) textW = 8f;
             var n = 0;
@@ -604,9 +604,9 @@ namespace IngameScript
         float DrawLine(ref MySpriteDrawFrame frame, IMyTextSurface surf, Vector2 tl, float x, float y, float textW, float lineH, string text, Color color, float cap)
         {
             if (IsE(text)) return y;
-            var sc = FitText(surf, text, "Debug", textW, lineH, cap);
-            var sz = Measure(surf, text, "Debug", sc);
-            frame.Add(new MySprite(SpriteType.TEXT, text, tl + V2(x, y), V2(textW, sz.Y), color, "Debug", TextAlignment.LEFT, sc));
+            var sc = FitText(surf, text, TxDebug, textW, lineH, cap);
+            var sz = Measure(surf, text, TxDebug, sc);
+            frame.Add(new MySprite(SpriteType.TEXT, text, tl + V2(x, y), V2(textW, sz.Y), color, TxDebug, TextAlignment.LEFT, sc));
             return y + lineH;
         }
 

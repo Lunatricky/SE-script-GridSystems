@@ -47,7 +47,7 @@ namespace IngameScript
             {
                 if (JobBlocksNewTarget())
                 {
-                    _lastAction = "Job running. dock or stop first.";
+                    _lastAction = TxJobRunningDockOr;
                     _displayDirty = true;
                     return;
                 }

@@ -607,7 +607,7 @@ namespace IngameScript
         {
             if (!_blocks.SensorOk())
             {
-                if (_dockNote != "Need Sensor") { _dockNote = "Need Sensor"; _displayDirty = true; }
+                if (_dockNote != TxNeedSensor) { _dockNote = TxNeedSensor; _displayDirty = true; }
                 return;
             }
             _hoverHold = false;
@@ -677,7 +677,7 @@ namespace IngameScript
         {
             TickShareUnpark();
             if (!_resumeJobPending || _state != MinerState.Docked) return;
-            if (!_blocks.SensorOk()) { SetResumeWhy("Need Sensor"); return; }
+            if (!_blocks.SensorOk()) { SetResumeWhy(TxNeedSensor); return; }
             if (_blocks.HasCriticalDamage() || _blocks.Controller == null) { CancelResume(); return; }
 
             // Stone is ejected at the site anyway, so leftover stone the mother won't take must not block the resume
@@ -976,8 +976,8 @@ namespace IngameScript
             var undockBlock = FindTravelObstacle(_undockAxis, undockCap);
             if (undockBlock != null)
             {
-                if (undockBlock == "voxel") _lastClusterRockTick = _tick;
-                if (undockBlock == "voxel" && backedOut >= 4.0)
+                if (undockBlock == TxVoxel) _lastClusterRockTick = _tick;
+                if (undockBlock == TxVoxel && backedOut >= 4.0)
                 {
                     // Clear of the connector: stop pushing along the undock axis and let transit avoidance steer around the rock
                     if (!_didPostUndockReload)
@@ -985,7 +985,7 @@ namespace IngameScript
                         _didPostUndockReload = true;
                         _blocks.Scan(GridTerminalSystem, Me, _cfg);
                     }
-                    if (_dockNote.StartsWith("Path blocked (", StringComparison.Ordinal)) _dockNote = "";
+                    if (_dockNote.StartsWith(TxPathBlocked, StringComparison.Ordinal)) _dockNote = "";
                     _undockTrack = false;
                     if (_hoverHold || !_vein.HasShaft) EnterHoverHold();
                     else SetState(MinerState.TransitToStandoff);
@@ -993,11 +993,11 @@ namespace IngameScript
                 }
                 _flight.FlyPointTo(_blocks, pos, pos, UndockMotherVelAt(pos), 1.0,
                     _blocks.Controller.Wm(), _undockFwd, _undockUp, true, 1.0, 2.0);
-                var undockNote = "Path blocked (" + undockBlock + ")";
+                var undockNote = TxPathBlocked + undockBlock + ")";
                 if (_dockNote != undockNote) { _dockNote = undockNote; _displayDirty = true; }
                 return;
             }
-            if (_dockNote.StartsWith("Path blocked (", StringComparison.Ordinal)) { _dockNote = ""; _displayDirty = true; }
+            if (_dockNote.StartsWith(TxPathBlocked, StringComparison.Ordinal)) { _dockNote = ""; _displayDirty = true; }
             var undockSpeed = backedOut > 6.0 ? 6.5 : _cfg.InsideObbMaxSpeed;
             var obbCenter = _uoHasCenter && _undockTrack ? _uoCenter : _jobMotherCenter;
             if (IsInsideMotherObb(pos, obbCenter, _hasJobObb, _jobObbF, _jobObbU, _jobObbH))
@@ -1767,7 +1767,7 @@ namespace IngameScript
             var v = StepDynamicSpeed(cur, Min(1.5, bk), vMax, safeA, reactionSec, 0.5, 0.8, 28.0, (_tick - _rockSeenTick) <= holdTicks, out look);
             _blocks.SetSensorApproachBox(boxIdx, look, true);
             if (gap < DMax) v = Min(v, Sqrt(2.0 * safeA * Max(0.0, gap - 1.5)));
-            SetShaftNote(gap < DMax ? "Blocked behind" : "Backing out");
+            SetShaftNote(gap < DMax ? TxBlockedBehind : "Backing out");
             return v;
         }
 
@@ -1810,7 +1810,7 @@ namespace IngameScript
             double look;
             var v = StepDynamicSpeed(cur, Min(1.5, bk), vMax, safeA, 0.25, 0.5, 0.8, 28.0, rock, out look);
             if (gap < DMax) v = Min(v, Sqrt(2.0 * safeA * Max(0.0, gap - 1.5)));
-            SetShaftNote(gap < DMax ? "Blocked behind" : "Backing out");
+            SetShaftNote(gap < DMax ? TxBlockedBehind : "Backing out");
             return v;
         }
 
@@ -1868,7 +1868,7 @@ namespace IngameScript
             var cur = _blocks.Controller.Wm().Forward;
             if (Dot(cur, Nrm(desiredFwd)) >= 0.978) return desiredFwd; // within ~12 deg: not turning
             if (!NeighborInHullSweep()) return desiredFwd;
-            if (_dockNote != "Waiting to turn (miner near)") { _dockNote = "Waiting to turn (miner near)"; _displayDirty = true; }
+            if (_dockNote != TxWaitingToTurnMiner) { _dockNote = TxWaitingToTurnMiner; _displayDirty = true; }
             return cur;
         }
 

@@ -200,7 +200,7 @@ namespace IngameScript
             }
             if (_plan.Active && !_plan.SameTarget(_lidar.HitPos, _lidar.DigDir))
             {
-                _lastAction = "Job running. dock or stop first.";
+                _lastAction = TxJobRunningDockOr;
                 return;
             }
             if (setDepth)

@@ -60,5 +60,22 @@ namespace IngameScript
         public static Vector3D Tf(Vector3D v, MatrixD m) { return Vector3D.Transform(v, m); }
         public static readonly Vector3D VUp = Vector3D.Up;
         IMyCubeGrid MeGrid => Me.CubeGrid;
+        // Repeated string literals (MDK cannot shorten strings; a const name is 1-2 characters).
+        const string TxBadCustomDataNot = "Bad custom data; not saved";
+        const string TxDebug = "Debug";
+        const string TxAMSDock = "[AMS Dock]";
+        const string TxSquareSimple = "SquareSimple";
+        const string TxTextPanels = "Text Panels";
+        const string TxMotherClearanceMargin = "MotherClearanceMargin";
+        const string TxBeaconIntervalTicks = "BeaconIntervalTicks";
+        const string TxConnector = "Connector";
+        const string TxCatalog = "Catalog";
+        const string TxJobRunningDockOr = "Job running. dock or stop first.";
+        const string TxAutoUnload = "AutoUnload";
+        const string TxEmergency = "Emergency";
+        const string TxGapHorizontal = "GapHorizontal";
+        const string TxHoverDistance = "HoverDistance";
+        const string TxAMS = "[AMS]";
+        const string TxStandoffDist = "StandoffDist";
     }
 }

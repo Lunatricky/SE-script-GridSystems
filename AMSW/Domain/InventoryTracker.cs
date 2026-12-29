@@ -67,7 +67,7 @@ namespace IngameScript
                 for (var i = 0; i < _items.Cnt(); i++)
                 {
                     var t = _items[i].Type;
-                    if (t.TypeId == "MyObjectBuilder_Ore" && t.SubtypeId == "Stone")
+                    if (t.TypeId == TxMyObjectBuilderOre && t.SubtypeId == "Stone")
                         v -= (double)_items[i].Amount * t.GetItemInfo().Volume;
                 }
                 cur += v > 0 ? v : 0;
@@ -123,7 +123,7 @@ namespace IngameScript
                 for (var i = 0; i < _items.Cnt(); i++)
                 {
                     var t = _items[i].Type;
-                    if (t.TypeId != "MyObjectBuilder_Ore") continue;
+                    if (t.TypeId != TxMyObjectBuilderOre) continue;
                     if (t.SubtypeId == "Stone")
                         stone += (double)_items[i].Amount;
                     else if (countNonStone)
@@ -247,7 +247,7 @@ namespace IngameScript
                 for (var i = 0; i < _items.Cnt(); i++)
                 {
                     var t = _items[i].Type;
-                    if (t.TypeId != "MyObjectBuilder_Ore") continue;
+                    if (t.TypeId != TxMyObjectBuilderOre) continue;
                     var idx = OreIndex(t.SubtypeId.ToString());
                     if (idx < 0) continue;
                     _oreNow[idx] += (double)_items[i].Amount;
