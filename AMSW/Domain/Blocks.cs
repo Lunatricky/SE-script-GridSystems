@@ -147,19 +147,18 @@ namespace IngameScript
 
             bool IsDockedManagedType(IMyFunctionalBlock fb, bool isAmsLcd)
             {
-                if (fb is IMyThrust) return Yes;
-                if (fb is IMyGyro) return Yes;
-                if (fb is IMyMechanicalConnectionBlock) return Yes;
-                if (fb is IMyReflectorLight) return Yes;
-                if (fb is IMySearchlight) return Yes;
-                if (fb is IMySensorBlock) return Yes;
-                if (fb is IMyLaserAntenna) return Yes;
-                if (fb is IMyBeacon) return Yes;
-                if (fb is IMyOreDetector) return Yes;
-                if (fb is IMyEmotionControllerBlock) return Yes;
-                if (fb is IMyProgrammableBlock) return Yes;
-                if (fb is IMyTextPanel) return !isAmsLcd;
-                return No;
+                return fb is IMyThrust
+                    || fb is IMyGyro
+                    || fb is IMyMechanicalConnectionBlock
+                    || fb is IMyReflectorLight
+                    || fb is IMySearchlight
+                    || fb is IMySensorBlock
+                    || fb is IMyLaserAntenna
+                    || fb is IMyBeacon
+                    || fb is IMyOreDetector
+                    || fb is IMyEmotionControllerBlock
+                    || fb is IMyProgrammableBlock
+                    || (fb is IMyTextPanel && !isAmsLcd);
             }
 
             public void Scan(IMyGridTerminalSystem gts, IMyProgrammableBlock me, WorkerSettings cfg)

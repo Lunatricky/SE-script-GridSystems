@@ -895,7 +895,7 @@ namespace IngameScript
             var kind = FindTravelObstacle(travelDir, maxAlong);
             if (kind == null)
             {
-                if (_dockNote.StartsWith(TxPathBlocked, StringComparison.Ordinal)) { _dockNote = ""; _displayDirty = Yes; }
+                if (_dockNote.Sw(TxPathBlocked)) { _dockNote = ""; _displayDirty = Yes; }
                 return No;
             }
             if (kind == TxVoxel) _lastClusterRockTick = _tick;

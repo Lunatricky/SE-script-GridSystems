@@ -17,6 +17,7 @@ namespace IngameScript
         public static StringBuilder Ap(this StringBuilder sb, char c) { return sb.Append(c); }
         public static StringBuilder Ap(this StringBuilder sb, long v) { return sb.Append(v); }
         public static int IxI(this string s, string v) { return s.IndexOf(v, StringComparison.OrdinalIgnoreCase); }
+        public static bool Sw(this string s, string v) { return s.StartsWith(v, StringComparison.Ordinal); }
         public static double Lsq(this Vector3D v) { return v.LengthSquared(); }
         public static double Len(this Vector3D v) { return v.Length(); }
         public static MatrixD Wm(this IMyTerminalBlock e) { return e.WorldMatrix; }

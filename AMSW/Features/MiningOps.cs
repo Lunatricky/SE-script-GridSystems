@@ -985,7 +985,7 @@ namespace IngameScript
                         _didPostUndockReload = Yes;
                         _blocks.Scan(GridTerminalSystem, Me, _cfg);
                     }
-                    if (_dockNote.StartsWith(TxPathBlocked, StringComparison.Ordinal)) _dockNote = "";
+                    if (_dockNote.Sw(TxPathBlocked)) _dockNote = "";
                     _undockTrack = No;
                     if (_hoverHold || !_vein.HasShaft) EnterHoverHold();
                     else SetState(MinerState.TransitToStandoff);
@@ -997,7 +997,7 @@ namespace IngameScript
                 if (_dockNote != undockNote) { _dockNote = undockNote; _displayDirty = Yes; }
                 return;
             }
-            if (_dockNote.StartsWith(TxPathBlocked, StringComparison.Ordinal)) { _dockNote = ""; _displayDirty = Yes; }
+            if (_dockNote.Sw(TxPathBlocked)) { _dockNote = ""; _displayDirty = Yes; }
             var undockSpeed = backedOut > 6.0 ? 6.5 : _cfg.InsideObbMaxSpeed;
             var obbCenter = _uoHasCenter && _undockTrack ? _uoCenter : _jobMotherCenter;
             if (IsInsideMotherObb(pos, obbCenter, _hasJobObb, _jobObbF, _jobObbU, _jobObbH))

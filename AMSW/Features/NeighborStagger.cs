@@ -88,7 +88,7 @@ namespace IngameScript
 
         void NbNoteClear()
         {
-            if (_nbHoldTick != _tick && _shaftNote.StartsWith("Neighbor", StringComparison.Ordinal)) SetShaftNote("");
+            if (_nbHoldTick != _tick && _shaftNote.Sw("Neighbor")) SetShaftNote("");
         }
 
         void NbHold(string note)
