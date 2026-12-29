@@ -147,19 +147,19 @@ namespace IngameScript
 
             bool IsDockedManagedType(IMyFunctionalBlock fb, bool isAmsLcd)
             {
-                if (fb is IMyThrust) return true;
-                if (fb is IMyGyro) return true;
-                if (fb is IMyMechanicalConnectionBlock) return true;
-                if (fb is IMyReflectorLight) return true;
-                if (fb is IMySearchlight) return true;
-                if (fb is IMySensorBlock) return true;
-                if (fb is IMyLaserAntenna) return true;
-                if (fb is IMyBeacon) return true;
-                if (fb is IMyOreDetector) return true;
-                if (fb is IMyEmotionControllerBlock) return true;
-                if (fb is IMyProgrammableBlock) return true;
+                if (fb is IMyThrust) return Yes;
+                if (fb is IMyGyro) return Yes;
+                if (fb is IMyMechanicalConnectionBlock) return Yes;
+                if (fb is IMyReflectorLight) return Yes;
+                if (fb is IMySearchlight) return Yes;
+                if (fb is IMySensorBlock) return Yes;
+                if (fb is IMyLaserAntenna) return Yes;
+                if (fb is IMyBeacon) return Yes;
+                if (fb is IMyOreDetector) return Yes;
+                if (fb is IMyEmotionControllerBlock) return Yes;
+                if (fb is IMyProgrammableBlock) return Yes;
                 if (fb is IMyTextPanel) return !isAmsLcd;
-                return false;
+                return No;
             }
 
             public void Scan(IMyGridTerminalSystem gts, IMyProgrammableBlock me, WorkerSettings cfg)
@@ -203,12 +203,12 @@ namespace IngameScript
                     var b = _scanBuf[i];
                     if (b == null || b.Cls() || b.CubeGrid != me.CubeGrid) continue;
 
-                    var isAmsLcd = false;
+                    var isAmsLcd = No;
                     var lcd = b as IMyTextPanel;
                     if (lcd != null && HasTag(lcd.CustomName, cfg.LcdTag))
                     {
                         Lcds.Add(lcd);
-                        isAmsLcd = true;
+                        isAmsLcd = Yes;
                     }
 
                     // Collect FS-style docked power-down blocks (never Me, never IMyRadioAntenna so IGC always wakes worker)
@@ -298,16 +298,16 @@ namespace IngameScript
 
             bool IsStoneSorter(IMyConveyorSorter s)
             {
-                if (s.Mode != MyConveyorSorterMode.Whitelist) return false;
+                if (s.Mode != MyConveyorSorterMode.Whitelist) return No;
                 _filterBuf.Clear();
                 s.GetFilterList(_filterBuf);
                 for (var i = 0; i < _filterBuf.Cnt(); i++)
                 {
                     var f = _filterBuf[i];
                     if (f.ItemId == (MyDefinitionId)MyItemType.MakeOre("Stone"))
-                        return true;
+                        return Yes;
                 }
-                return false;
+                return No;
             }
 
             void ClassifyConnectors(WorkerSettings cfg)
@@ -433,7 +433,7 @@ namespace IngameScript
             // ~2 m out from the hull, which widened the shaft lattice. The drill axis is not trimmed. See AddOnLayer.
             void TrimHull(IMyCubeGrid g)
             {
-                if (g == null) { TrimGrid = null; TrimPending = false; return; }
+                if (g == null) { TrimGrid = null; TrimPending = No; return; }
                 var same = _trimId == g.EntityId && _trimKMin == g.Min && _trimKMax == g.Max;
                 if (same && !TrimPending) return;
                 if (!same)
@@ -444,7 +444,7 @@ namespace IngameScript
                     _trimKMin = g.Min;
                     _trimKMax = g.Max;
                     _pK = int.MinValue;
-                    HasProfile = false;
+                    HasProfile = No;
                     _tLo[0] = g.Min.X; _tLo[1] = g.Min.Y; _tLo[2] = g.Min.Z;
                     _tHi[0] = g.Max.X; _tHi[1] = g.Max.Y; _tHi[2] = g.Max.Z;
                     _tSide = 0;
@@ -456,11 +456,11 @@ namespace IngameScript
                         double ax = Abs(f.X), ay = Abs(f.Y), az = Abs(f.Z);
                         _tSkip = ax > ay ? (ax > az ? 0 : 2) : (ay > az ? 1 : 2);
                     }
-                    TrimPending = true;
+                    TrimPending = Yes;
                 }
                 // Resumable: a layer scan can cost more than one run's instruction budget, so progress
                 // (side, layers removed) is kept and the next run continues where this one stopped.
-                _tCut = false;
+                _tCut = No;
                 while (_tSide < 6)
                 {
                     var a = _tSide >> 1;
@@ -483,19 +483,19 @@ namespace IngameScript
                 TrimMin = V3(_tLo[0] - 0.5, _tLo[1] - 0.5, _tLo[2] - 0.5) * gs;
                 TrimMax = V3(_tHi[0] + 0.5, _tHi[1] + 0.5, _tHi[2] + 0.5) * gs;
                 TrimGrid = g;
-                TrimPending = false;
+                TrimPending = No;
             }
 
             // Continues an unfinished hull trim (call at the start of a run for a fresh instruction budget).
             // Returns true once when the trim completes and hull size, spacing and hull reach were recomputed.
             public bool ContinueTrim(IMyProgrammableBlock me, WorkerSettings cfg)
             {
-                if (!TrimPending || me == null) return false;
+                if (!TrimPending || me == null) return No;
                 TrimHull(_rootGrid);
-                if (TrimPending) return false;
+                if (TrimPending) return No;
                 ComputeDrillSpacing(cfg);
                 ComputeBoundsAndSensor(me, cfg);
-                return true;
+                return Yes;
             }
 
             int _pK = int.MinValue;
@@ -520,7 +520,7 @@ namespace IngameScript
                     int mnB = int.MaxValue, mxB = int.MinValue, mnD = int.MaxValue, mxD = int.MinValue;
                     for (var i = _tLo[b]; i <= _tHi[b]; i++)
                     {
-                        if (Rt != null && Rt.CurrentInstructionCount > Rt.MaxInstructionCount / 2) return false;
+                        if (Rt != null && Rt.CurrentInstructionCount > Rt.MaxInstructionCount / 2) return No;
                         for (var j = _tLo[d]; j <= _tHi[d]; j++)
                         {
                             if (i >= mnB && i <= mxB && j >= mnD && j <= mxD) continue;
@@ -538,8 +538,8 @@ namespace IngameScript
                     _pLy[o + 2] = mnD;
                     _pLy[o + 3] = mxD;
                 }
-                HasProfile = true;
-                return true;
+                HasProfile = Yes;
+                return Yes;
             }
 
             // Profile boxes in the controller frame relative to the drill center, 6 values each: f0, f1 (Forward), r0, r1 (Right),
@@ -548,7 +548,7 @@ namespace IngameScript
             {
                 _prof.Clear();
                 var g = TrimGrid;
-                if (!HasProfile || g == null || Controller == null || Controller.CubeGrid != g) return false;
+                if (!HasProfile || g == null || Controller == null || Controller.CubeGrid != g) return No;
                 int a = _tSkip, b = a == 0 ? 1 : 0, d = a == 2 ? 1 : 2;
                 double gs = g.GridSize;
                 var gm = g.Wm();
@@ -605,7 +605,7 @@ namespace IngameScript
             // center) enters the shaft; its reach floors the shaft pitch. False until the profile scan has finished.
             bool ComputeInShaft(double cL, double cR, double cD, double cU)
             {
-                if (!BuildProfile()) return false;
+                if (!BuildProfile()) return No;
                 var top = DMin;
                 for (var i = 0; i < _prof.Cnt(); i += 6)
                 {
@@ -613,18 +613,18 @@ namespace IngameScript
                     if (wider && _prof[i + 1] > top) top = _prof[i + 1];
                 }
                 InL = InR = InD = InU = 0.0;
-                var any = false;
+                var any = No;
                 for (var i = 0; i < _prof.Cnt(); i += 6)
                 {
                     if (top > DMin && _prof[i] < top - 0.01) continue;
-                    any = true;
+                    any = Yes;
                     InL = Max(InL, -_prof[i + 2]);
                     InR = Max(InR, _prof[i + 3]);
                     InD = Max(InD, -_prof[i + 4]);
                     InU = Max(InU, _prof[i + 5]);
                 }
                 if (!any) { InL = cL; InR = cR; InD = cD; InU = cU; }
-                return true;
+                return Yes;
             }
 
             // Depth range of the profile boxes that could touch a neighbour's hull with both drill centers at the same depth
@@ -684,15 +684,15 @@ namespace IngameScript
                 int filled = 0, cap = (_tHi[b] - _tLo[b] + 1) * (_tHi[d] - _tLo[d] + 1) / 8;
                 for (var i = _tLo[b]; i <= _tHi[b]; i++)
                 {
-                    if (Rt != null && Rt.CurrentInstructionCount > Rt.MaxInstructionCount / 2) { _tCut = true; return false; }
+                    if (Rt != null && Rt.CurrentInstructionCount > Rt.MaxInstructionCount / 2) { _tCut = Yes; return No; }
                     for (var j = _tLo[d]; j <= _tHi[d]; j++)
                     {
                         var p = a == 0 ? new Vector3I(c, i, j) : a == 1 ? new Vector3I(i, c, j) : new Vector3I(i, j, c);
                         if (!g.CubeExists(p)) continue;
-                        if (++filled > cap || g.GetCubeBlock(p) != null) return false;
+                        if (++filled > cap || g.GetCubeBlock(p) != null) return No;
                     }
                 }
-                return true;
+                return Yes;
             }
 
             // Hull scan progress for the LCD: add-on trim (6 sides) 0-30 %, cell profile 30-100 %.
@@ -745,22 +745,22 @@ namespace IngameScript
                         u = Max(u, _prof[i + 5]);
                     }
                     HullLeft = l; HullRight = r; HullDown = d; HullUp = u;
-                    _hullFixW = _hullFixH = true;
+                    _hullFixW = _hullFixH = Yes;
                 }
-                if (cfg.HullWidthOverride > 0.5) { HullLeft = HullRight = cfg.HullWidthOverride * 0.5; _hullFixW = true; }
-                if (cfg.HullHeightOverride > 0.5) { HullDown = HullUp = cfg.HullHeightOverride * 0.5; _hullFixH = true; }
+                if (cfg.HullWidthOverride > 0.5) { HullLeft = HullRight = cfg.HullWidthOverride * 0.5; _hullFixW = Yes; }
+                if (cfg.HullHeightOverride > 0.5) { HullDown = HullUp = cfg.HullHeightOverride * 0.5; _hullFixH = Yes; }
                 if (_hullFixW) HullW = HullLeft + HullRight;
                 if (_hullFixH) HullH = HullDown + HullUp;
             }
 
             void ComputeDrillSpacing(WorkerSettings cfg)
             {
-                _hullFixW = _hullFixH = false;
+                _hullFixW = _hullFixH = No;
                 ComputeDrillCenter();
-                IsHexDrillHead = false;
+                IsHexDrillHead = No;
                 RowShiftX = 0.0;
                 ColShiftY = 0.0;
-                HasInShaft = false;
+                HasInShaft = No;
                 WideF = 0.0;
                 WideB = 0.0;
                 ApproachBoxCount = 1;
@@ -1033,7 +1033,7 @@ namespace IngameScript
 
                 // Accept ANY sensor orientation: prefer working > functional, tie-break by closest to nose
                 IMySensorBlock best = null;
-                var bestWorking = false;
+                var bestWorking = No;
                 var bestFwdPos = DMin;
 
                 for (var i = 0; i < _filtSensors.Cnt(); i++)
@@ -1053,17 +1053,17 @@ namespace IngameScript
                 if (AvoidSensor == null) return;
 
                 // Dirty-checked sensor detection flags (do not force Enabled here if docked power-down will turn it off)
-                if (!AvoidSensor.DetectAsteroids) AvoidSensor.DetectAsteroids = true;
-                if (!AvoidSensor.DetectSmallShips) AvoidSensor.DetectSmallShips = true;
-                if (!AvoidSensor.DetectLargeShips) AvoidSensor.DetectLargeShips = true;
-                if (!AvoidSensor.DetectStations) AvoidSensor.DetectStations = true;
-                if (AvoidSensor.DetectSubgrids) AvoidSensor.DetectSubgrids = false;
-                if (AvoidSensor.DetectPlayers) AvoidSensor.DetectPlayers = false;
-                if (AvoidSensor.DetectFloatingObjects) AvoidSensor.DetectFloatingObjects = false;
-                if (!AvoidSensor.DetectOwner) AvoidSensor.DetectOwner = true;
-                if (!AvoidSensor.DetectFriendly) AvoidSensor.DetectFriendly = true;
-                if (!AvoidSensor.DetectNeutral) AvoidSensor.DetectNeutral = true;
-                if (!AvoidSensor.DetectEnemy) AvoidSensor.DetectEnemy = true;
+                if (!AvoidSensor.DetectAsteroids) AvoidSensor.DetectAsteroids = Yes;
+                if (!AvoidSensor.DetectSmallShips) AvoidSensor.DetectSmallShips = Yes;
+                if (!AvoidSensor.DetectLargeShips) AvoidSensor.DetectLargeShips = Yes;
+                if (!AvoidSensor.DetectStations) AvoidSensor.DetectStations = Yes;
+                if (AvoidSensor.DetectSubgrids) AvoidSensor.DetectSubgrids = No;
+                if (AvoidSensor.DetectPlayers) AvoidSensor.DetectPlayers = No;
+                if (AvoidSensor.DetectFloatingObjects) AvoidSensor.DetectFloatingObjects = No;
+                if (!AvoidSensor.DetectOwner) AvoidSensor.DetectOwner = Yes;
+                if (!AvoidSensor.DetectFriendly) AvoidSensor.DetectFriendly = Yes;
+                if (!AvoidSensor.DetectNeutral) AvoidSensor.DetectNeutral = Yes;
+                if (!AvoidSensor.DetectEnemy) AvoidSensor.DetectEnemy = Yes;
 
                 var sm = AvoidSensor.Wm();
                 var sensorPos = AvoidSensor.Pos();
@@ -1203,7 +1203,7 @@ namespace IngameScript
 
             // Sizes the approach sensor to inset sub-box [boxIndex] (strictly inside the drill footprint) with forward lookahead;
             // rear = true mirrors it to reach lookahead past the hull rear instead (backout).
-            public void SetSensorApproachBox(int boxIndex, double lookahead, bool rear = false)
+            public void SetSensorApproachBox(int boxIndex, double lookahead, bool rear = No)
             {
                 if (AvoidSensor == null || AvoidSensor.Cls()) return;
                 if (boxIndex < 0 || boxIndex >= ApproachBoxCount) boxIndex = 0;
@@ -1229,30 +1229,30 @@ namespace IngameScript
 
             public bool HasCriticalDamage()
             {
-                if (Controller == null || Controller.Cls() || !Controller.Fn()) return true;
-                if (DockConnector == null || DockConnector.Cls() || !DockConnector.Fn()) return true;
+                if (Controller == null || Controller.Cls() || !Controller.Fn()) return Yes;
+                if (DockConnector == null || DockConnector.Cls() || !DockConnector.Fn()) return Yes;
 
                 var workingDrills = 0;
                 for (var i = 0; i < Drills.Cnt(); i++)
                 {
                     var d = Drills[i];
-                    if (d == null || d.Cls() || !d.Fn()) return true;
+                    if (d == null || d.Cls() || !d.Fn()) return Yes;
                     workingDrills++;
                 }
-                if (workingDrills == 0) return true;
-                if (!SensorOk()) return true;
+                if (workingDrills == 0) return Yes;
+                if (!SensorOk()) return Yes;
 
                 var workingGyros = 0;
                 for (var i = 0; i < Gyros.Cnt(); i++)
                     if (Gyros[i] != null && !Gyros[i].Cls() && Gyros[i].Fn()) workingGyros++;
-                if (workingGyros == 0) return true;
+                if (workingGyros == 0) return Yes;
 
                 SumThrustAxes(Thrusters, Controller.Wm(), AxisForce);
                 // Damage check counts switched-off thrusters: docked power-down turns them off, which was cancelling the auto-resume
-                SumThrustAxes(Thrusters, Controller.Wm(), _dmgAxis, true);
-                if (!HasAllSixThrustAxes(_dmgAxis)) return true;
+                SumThrustAxes(Thrusters, Controller.Wm(), _dmgAxis, Yes);
+                if (!HasAllSixThrustAxes(_dmgAxis)) return Yes;
 
-                return false;
+                return No;
             }
         }
     }

@@ -7,13 +7,13 @@ namespace IngameScript
     {
         void ReleaseCoordHold()
         {
-            _awaitShaft = false;
-            _hoverHold = false;
-            _hoverCommand = false;
+            _awaitShaft = No;
+            _hoverHold = No;
+            _hoverCommand = No;
             RejectCommandedHover();
             _endStayDock = -1;
-            _shaftQueued = false;
-            _wantDock = false;
+            _shaftQueued = No;
+            _wantDock = No;
         }
 
         void DoRecall(bool inside)
@@ -24,7 +24,7 @@ namespace IngameScript
                 || (_blocks.DockConnector != null && _blocks.DockConnector.IsConn());
             if (docked)
             {
-                _sresPending = false;
+                _sresPending = No;
                 if (_state != MinerState.Docked)
                 {
                     _flight.StopAllMotion(_blocks);
@@ -76,7 +76,7 @@ namespace IngameScript
             {
                 _cfg.SyncCustomData(Me);
                 _blocks.Scan(GridTerminalSystem, Me, _cfg);
-                _displayDirty = true;
+                _displayDirty = Yes;
                 return;
             }
 
@@ -87,10 +87,10 @@ namespace IngameScript
                 var keepResult = _sresPending;
                 _flight.StopAllMotion(_blocks);
                 ClearSavedJob();
-                if (keepResult) _sresPending = true;
-                _wantDock = false;
+                if (keepResult) _sresPending = Yes;
+                _wantDock = No;
                 _rtb = RtbReason.None;
-                _hasBeacon = false;
+                _hasBeacon = No;
                 _motherPbId = 0;
                 _motherGridId = 0;
                 if (_blocks.DockConnector != null && _blocks.DockConnector.IsConn())
@@ -109,7 +109,7 @@ namespace IngameScript
 
             if (arg == "status")
             {
-                _displayDirty = true;
+                _displayDirty = Yes;
             }
         }
     }

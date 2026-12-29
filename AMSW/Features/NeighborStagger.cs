@@ -41,9 +41,9 @@ namespace IngameScript
         // True while a neighbour keeps this worker short of its standoff point.
         bool EntryHeld()
         {
-            if (_limMax >= StandoffDepth() + 0.05) { NbNoteClear(); return false; }
+            if (_limMax >= StandoffDepth() + 0.05) { NbNoteClear(); return No; }
             NbHold("Neighbor: wait");
-            return true;
+            return Yes;
         }
 
         // Standoff point, pulled back along the shaft axis while a neighbour holds the entry.

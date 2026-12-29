@@ -27,14 +27,14 @@ namespace IngameScript
             var c = _blocks.Controller;
             if (c == null || c.Cls() || _state < MinerState.Undocking || _state > MinerState.FinalDocking || StuckExempt())
             {
-                _stkHas = false;
+                _stkHas = No;
                 return;
             }
             var pos = c.Pos();
             // Turning in place (alignment gate, nose turns) is progress; net movement resets the window.
             if (!_stkHas || Dist(pos, _stkRef) >= StuckMoveM || c.GetShipVelocities().AngularVelocity.Lsq() > 0.01)
             {
-                _stkHas = true;
+                _stkHas = Yes;
                 _stkRef = pos;
                 _stkTick = _tick;
                 return;
@@ -45,9 +45,9 @@ namespace IngameScript
         // Intentional holds are waiting, not stuck.
         bool StuckExempt()
         {
-            if (NbHolding()) return true;
-            if (_state == MinerState.EjectingStone || InShadowPhase()) return true;
-            if (_state == MinerState.Returning && !_returnTransit) return true;
+            if (NbHolding()) return Yes;
+            if (_state == MinerState.EjectingStone || InShadowPhase()) return Yes;
+            if (_state == MinerState.Returning && !_returnTransit) return Yes;
             if (_state >= MinerState.Digging && _state <= MinerState.BackingOut)
                 return _shaftNote == TxBlockedBehind || _shaftNote.StartsWith("Mother behind", StringComparison.Ordinal);
             return _dockNote.StartsWith(TxPathBlocked, StringComparison.Ordinal) && _dockNote != "Path blocked (voxel)";
@@ -55,7 +55,7 @@ namespace IngameScript
 
         void RaiseStuckAlarm(Vector3D pos)
         {
-            _stuckAlarm = true;
+            _stuckAlarm = Yes;
             _stkTick = _tick;
             _stuckGps = "GPS:" + MeGrid.CustomName.Replace(':', ' ') + " STUCK:" + FmtD(Math.Round(pos.X, 1)) + ":"
                 + FmtD(Math.Round(pos.Y, 1)) + ":" + FmtD(Math.Round(pos.Z, 1)) + ":";
@@ -69,10 +69,10 @@ namespace IngameScript
                 _antHud = a.HudText ?? "";
                 _antEn = a.Enabled;
                 _antBc = a.EnableBroadcasting;
-                _antSaved = true;
+                _antSaved = Yes;
             }
             PulseAntenna();
-            _displayDirty = true;
+            _displayDirty = Yes;
             Save();
             SendStatus();
         }
@@ -81,8 +81,8 @@ namespace IngameScript
         {
             var a = _blocks.Antenna;
             if (a == null || a.Cls() || !_antSaved) return;
-            if (!a.Enabled) a.Enabled = true;
-            if (!a.EnableBroadcasting) a.EnableBroadcasting = true;
+            if (!a.Enabled) a.Enabled = Yes;
+            if (!a.EnableBroadcasting) a.EnableBroadcasting = Yes;
             _blinkOn = !_blinkOn;
             a.HudText = _blinkOn ? "!! " + MeGrid.CustomName + " " + StuckNote + " !!" : _antHud;
         }
@@ -90,13 +90,13 @@ namespace IngameScript
         // Any player command ends the alarm; restores the antenna and drops the HELP flag.
         void ClearStuckAlarm()
         {
-            _stkHas = false;
+            _stkHas = No;
             if (!_stuckAlarm) return;
-            _stuckAlarm = false;
+            _stuckAlarm = No;
             if (_rtb == RtbReason.Help) _rtb = RtbReason.None;
             if (_dockNote == StuckNote) _dockNote = "";
             RestoreAntenna();
-            _displayDirty = true;
+            _displayDirty = Yes;
             Save();
             SendStatus();
         }
@@ -110,19 +110,19 @@ namespace IngameScript
                 a.Enabled = _antEn;
                 a.EnableBroadcasting = _antBc;
             }
-            _antSaved = false;
+            _antSaved = No;
         }
 
         // While alarmed: mother dock / recall / stop / skip aimed at this worker clear it; automatic orders are ignored.
         bool StuckTakesOrder(string kind, string[] p)
         {
-            if (!_stuckAlarm) return true;
+            if (!_stuckAlarm) return Yes;
             if (kind == MsgRecall || kind == MsgStop || kind == MsgSkip)
             {
                 long target;
                 TryParseLong(p[2], out target);
                 if (target == 0 || target == Me.EntityId) ClearStuckAlarm();
-                return true;
+                return Yes;
             }
             return kind != MsgJob && kind != MsgShaft && kind != MsgEnd && kind != MsgHover;
         }
@@ -146,7 +146,7 @@ namespace IngameScript
             _antEn = hp[1] == "1";
             _antBc = hp[2] == "1";
             _antHud = hp[3];
-            _antSaved = true;
+            _antSaved = Yes;
         }
     }
 }

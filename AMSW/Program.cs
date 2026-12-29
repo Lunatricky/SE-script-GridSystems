@@ -47,12 +47,12 @@ namespace IngameScript
                 _flight.EnterDockedPowerMode(_blocks);
                 _state = MinerState.Docked;
                 var reportedThis = _sresPending && _sresIdx == _vein.ShaftIndex && _sresQ == _vein.CurrentQ && _sresR == _vein.CurrentR;
-                if (_vein.HasShaft && !reportedThis) _resumeJobPending = true;
+                if (_vein.HasShaft && !reportedThis) _resumeJobPending = Yes;
             }
             else
             {
                 _flight.StopAllMotion(_blocks);
-                _flight.EnableStoneEjector(_blocks, false);
+                _flight.EnableStoneEjector(_blocks, No);
                 _state = MinerState.Idle;
             }
 
@@ -68,9 +68,9 @@ namespace IngameScript
             if (next != MinerState.Stopped) ClearStuckAlarm();
             _state = next;
             // Digging entered from the shaft mouth starts in the alignment gate; entered from inside the shaft it digs.
-            if (next == MinerState.Digging && prev == MinerState.EjectingStone) _aligned = true;
-            if (next == MinerState.Returning) _returnTransit = false;
-            if (next == MinerState.DockApproach) _shadowPhase = false;
+            if (next == MinerState.Digging && prev == MinerState.EjectingStone) _aligned = Yes;
+            if (next == MinerState.Returning) _returnTransit = No;
+            if (next == MinerState.DockApproach) _shadowPhase = No;
             ApplyStateEntry(next);
         }
 
@@ -82,14 +82,14 @@ namespace IngameScript
             var diggingShaft = next == MinerState.Digging && _aligned;
             _avoid.Reset();
             ResetMotherDetour();
-            _noseFwd = false;
-            if (!diggingShaft) { _clearingOverburden = false; _digActive = false; _flight.SetDrills(_blocks, false); }
-            if (next != MinerState.TransitToStandoff) { _isLateralHop = false; _hopBacking = false; _hopClearTicks = 0; }
+            _noseFwd = No;
+            if (!diggingShaft) { _clearingOverburden = No; _digActive = No; _flight.SetDrills(_blocks, No); }
+            if (next != MinerState.TransitToStandoff) { _isLateralHop = No; _hopBacking = No; _hopClearTicks = 0; }
             if (next == MinerState.BackingOut)
             {
                 _backoutClearTicks = 0;
-                _backoutMarginSet = false;
-                _backoutHullOk = false;
+                _backoutMarginSet = No;
+                _backoutHullOk = No;
                 _regSpeed = -1.0;
                 _backoutStartDepth = _blocks.Controller != null ? Dot(_blocks.GetDrillCenterWorld() - _vein.CurrentEntryPos(), _vein.DigDir) : _currentDepth;
                 ArmHullClearanceSensor();
@@ -97,13 +97,13 @@ namespace IngameScript
             else if (next == MinerState.Digging || next == MinerState.EjectingStone)
             {
                 if (_sensorMode != 2) { _blocks.SetSensorApproachBox(0, 1.0); SwitchSensorMode(2); }
-                if (!diggingShaft) { _rockAheadSlowing = false; _lastApproachLook = 0; }
+                if (!diggingShaft) { _rockAheadSlowing = No; _lastApproachLook = 0; }
                 _regSpeed = -1.0;
             }
             else if (next == MinerState.TransitToStandoff && _isLateralHop)
             {
                 ArmHullClearanceSensor();
-                _rockAheadSlowing = false;
+                _rockAheadSlowing = No;
                 _lastApproachLook = 0;
                 _regSpeed = -1.0;
             }
@@ -111,21 +111,21 @@ namespace IngameScript
             {
                 _blocks.SetSensorBox(50, _cfg.SensorMargin);
                 SwitchSensorMode(1);
-                _rockAheadSlowing = false;
+                _rockAheadSlowing = No;
                 _lastApproachLook = 0;
                 _regSpeed = -1.0;
             }
-            if (next < MinerState.Digging || next > MinerState.BackingOut) { _backoutWedged = false; _shaftNote = ""; }
+            if (next < MinerState.Digging || next > MinerState.BackingOut) { _backoutWedged = No; _shaftNote = ""; }
             if (next < MinerState.TransitToStandoff || next > MinerState.BackingOut) NbReset();
-            if (next == MinerState.Idle) { _flight.StopAllMotion(_blocks); _flight.EnableStoneEjector(_blocks, false); }
-            _displayDirty = true;
+            if (next == MinerState.Idle) { _flight.StopAllMotion(_blocks); _flight.EnableStoneEjector(_blocks, No); }
+            _displayDirty = Yes;
             SendStatus();
         }
 
         // Alignment gate finished at the shaft mouth: same entry effects as the old AlignDigVector -> Boring/Mining change.
         void EnterShaftDig()
         {
-            _aligned = true;
+            _aligned = Yes;
             if (_state != MinerState.Digging) { SetState(MinerState.Digging); return; }
             ApplyStateEntry(MinerState.Digging);
         }
@@ -202,7 +202,7 @@ namespace IngameScript
                         && TryParseDouble(ap[3], out ay)
                         && TryParseDouble(ap[4], out az))
                     {
-                        _hasAsteroidPos = true;
+                        _hasAsteroidPos = Yes;
                         _asteroidPos = V3(ax, ay, az);
                     }
                 }
@@ -262,8 +262,8 @@ namespace IngameScript
                         _sresStart = oreStart;
                         _sresEnd = oreEnd;
                         _sresSafe = safe;
-                        _sresPending = true;
-                        _resultSentForShaft = true;
+                        _sresPending = Yes;
+                        _resultSentForShaft = Yes;
                     }
                 }
             }
@@ -272,9 +272,9 @@ namespace IngameScript
             if (!_vein.HasPlan)
             {
                 _resumeShaftDepth = 0;
-                _resumeShaftHadOre = false;
+                _resumeShaftHadOre = No;
                 _currentDepth = 0;
-                _shaftFoundOre = false;
+                _shaftFoundOre = No;
                 _lastOreDepth = 0;
             }
         }
@@ -321,7 +321,7 @@ namespace IngameScript
 
         public void Main(string argument, UpdateType updateSource)
         {
-            if (_blocks.ContinueTrim(Me, _cfg)) { SendRegistration(); _displayDirty = true; }
+            if (_blocks.ContinueTrim(Me, _cfg)) { SendRegistration(); _displayDirty = Yes; }
             if ((updateSource & (UpdateType.Terminal | UpdateType.Trigger | UpdateType.Script)) != 0 && !IsE(argument))
                 HandleCommand(argument);
 
@@ -356,7 +356,7 @@ namespace IngameScript
 
             if (_displayDirty || (_tick % 20 == 0))
             {
-                _displayDirty = false;
+                _displayDirty = No;
                 UpdateDisplay();
             }
             else if (!IsE(_lastText))

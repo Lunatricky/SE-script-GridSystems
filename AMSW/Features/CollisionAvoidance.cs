@@ -36,7 +36,7 @@ namespace IngameScript
 
             public void Reset()
             {
-                _active = false;
+                _active = No;
                 _clearTicks = 0;
                 _activeTicks = 0;
                 _cooldownTicks = 0;
@@ -60,7 +60,7 @@ namespace IngameScript
                 if (b.Controller == null || b.AvoidSensor == null || b.AvoidSensor.Cls() || !b.AvoidSensor.IsWorking)
                 {
                     if (_active) Reset();
-                    return false;
+                    return No;
                 }
 
                 if (travelDir.Lsq() < 0.01)
@@ -68,9 +68,9 @@ namespace IngameScript
                 else
                     travelDir = Nrm(travelDir);
 
-                var threatFound = false;
-                var threatAsteroid = false;
-                LastThreatIsAsteroid = false;
+                var threatFound = No;
+                var threatAsteroid = No;
+                LastThreatIsAsteroid = No;
                 var threatCenter = Zero;
                 var bestDistSq = DMax;
 
@@ -107,7 +107,7 @@ namespace IngameScript
                         var dSq = Vector3D.DistanceSquared(pos, c);
                         if (!threatFound || dSq < bestDistSq)
                         {
-                            threatFound = true;
+                            threatFound = Yes;
                             bestDistSq = dSq;
                             threatCenter = c;
                             threatAsteroid = e.Type == MyDetectedEntityType.Asteroid;
@@ -122,7 +122,7 @@ namespace IngameScript
                     _clearTicks = 0;
                     if (!_active)
                     {
-                        _active = true;
+                        _active = Yes;
                         _activeTicks = 0;
                         _sideDir = PickSideDirection(b.Controller.Wm(), pos, travelDir, threatCenter);
                     }
@@ -151,8 +151,8 @@ namespace IngameScript
                         _note = "Dodging obstacle";
                     }
                     var desVel = _sideDir * sideSpeed;
-                    flight.FlyVelocity(b, desVel, b.Controller.Wm(), travelDir, b.Controller.Wm().Up, false, 2.4);
-                    return true;
+                    flight.FlyVelocity(b, desVel, b.Controller.Wm(), travelDir, b.Controller.Wm().Up, No, 2.4);
+                    return Yes;
                 }
 
                 if (_active)
@@ -164,23 +164,23 @@ namespace IngameScript
                     var clearedM = Dist(pos, _clearStartPos);
                     if (clearedM >= 8.5 || _clearTicks >= 90)
                     {
-                        _active = false;
+                        _active = No;
                         _clearTicks = 0;
                         _activeTicks = 0;
                         _cooldownTicks = 20;
                         _note = "";
-                        return false;
+                        return No;
                     }
 
                     var desVel = _sideDir * 4.5;
-                    flight.FlyVelocity(b, desVel, b.Controller.Wm(), travelDir, b.Controller.Wm().Up, false, 2.4);
+                    flight.FlyVelocity(b, desVel, b.Controller.Wm(), travelDir, b.Controller.Wm().Up, No, 2.4);
                     _note = "Clearing +" + clearedM.F1() + "m";
-                    return true;
+                    return Yes;
                 }
 
                 if (_cooldownTicks > 0) _cooldownTicks--;
                 _note = "";
-                return false;
+                return No;
             }
 
             Vector3D PickSideDirection(MatrixD ctrlMat, Vector3D pos, Vector3D travelDir, Vector3D threatCenter)

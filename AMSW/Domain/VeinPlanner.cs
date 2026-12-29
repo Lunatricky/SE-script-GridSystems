@@ -16,7 +16,7 @@ namespace IngameScript
             public Vector3D MotherUp;
             public double SpacingX = 3.2;
             public double SpacingY = 3.2;
-            public bool HexPacking = true;
+            public bool HexPacking = Yes;
             public double RowShiftX, ColShiftY;
             public double StandoffDist = 16.0;
             public double SafeStandoff = 16.0;
@@ -52,8 +52,8 @@ namespace IngameScript
 
             public void Clear()
             {
-                _hasFrame = false;
-                _hasShaft = false;
+                _hasFrame = No;
+                _hasShaft = No;
                 OriginHit = Zero;
                 DigDir = Zero;
                 RightAxis = Zero;
@@ -69,7 +69,7 @@ namespace IngameScript
 
             public bool MatchesTarget(Vector3D hit, Vector3D digDir)
             {
-                if (!HasPlan || digDir.Lsq() < 0.01) return false;
+                if (!HasPlan || digDir.Lsq() < 0.01) return No;
                 var nd = Nrm(digDir);
                 return Vector3D.DistanceSquared(OriginHit, hit) <= 4.0 && Dot(DigDir, nd) > 0.999;
             }
@@ -111,8 +111,8 @@ namespace IngameScript
                 CurrentQ = 0;
                 CurrentR = 0;
                 ShaftIndex = 0;
-                _hasFrame = true;
-                _hasShaft = false;
+                _hasFrame = Yes;
+                _hasShaft = No;
                 MinOreStartDepth = -9999.0;
                 MaxOreEndDepth = -9999.0;
                 SafeStandoff = StandoffDist;
@@ -123,13 +123,13 @@ namespace IngameScript
                 CurrentQ = q;
                 CurrentR = r;
                 ShaftIndex = index > 0 ? index : 1;
-                _hasFrame = true;
-                _hasShaft = true;
+                _hasFrame = Yes;
+                _hasShaft = Yes;
             }
 
             public void ClearShaft()
             {
-                _hasShaft = false;
+                _hasShaft = No;
                 ShaftIndex = 0;
             }
 
@@ -161,28 +161,28 @@ namespace IngameScript
             public bool DeserializeLine(string line)
             {
                 var p = line.Split('|');
-                if (p.Length < 18 || p[0] != "S") return false;
+                if (p.Length < 18 || p[0] != "S") return No;
                 double ox, oy, oz, dx, dy, dz, sx, sy, standoff, maxDepth, minOre, maxOre, safe;
                 int hex, q, r, idx, hasShaft;
-                if (!TryParseDouble(p[1], out ox)) return false;
-                if (!TryParseDouble(p[2], out oy)) return false;
-                if (!TryParseDouble(p[3], out oz)) return false;
-                if (!TryParseDouble(p[4], out dx)) return false;
-                if (!TryParseDouble(p[5], out dy)) return false;
-                if (!TryParseDouble(p[6], out dz)) return false;
-                if (!TryParseDouble(p[7], out sx)) return false;
-                if (!TryParseDouble(p[8], out sy)) return false;
-                if (!TryParseInt(p[9], out hex)) return false;
-                if (!TryParseDouble(p[10], out standoff)) return false;
-                if (!TryParseDouble(p[11], out maxDepth)) return false;
-                if (!TryParseInt(p[12], out q)) return false;
-                if (!TryParseInt(p[13], out r)) return false;
-                if (!TryParseInt(p[14], out idx)) return false;
-                if (!TryParseInt(p[15], out hasShaft)) return false;
-                if (!TryParseDouble(p[16], out minOre)) return false;
-                if (!TryParseDouble(p[17], out maxOre)) return false;
+                if (!TryParseDouble(p[1], out ox)) return No;
+                if (!TryParseDouble(p[2], out oy)) return No;
+                if (!TryParseDouble(p[3], out oz)) return No;
+                if (!TryParseDouble(p[4], out dx)) return No;
+                if (!TryParseDouble(p[5], out dy)) return No;
+                if (!TryParseDouble(p[6], out dz)) return No;
+                if (!TryParseDouble(p[7], out sx)) return No;
+                if (!TryParseDouble(p[8], out sy)) return No;
+                if (!TryParseInt(p[9], out hex)) return No;
+                if (!TryParseDouble(p[10], out standoff)) return No;
+                if (!TryParseDouble(p[11], out maxDepth)) return No;
+                if (!TryParseInt(p[12], out q)) return No;
+                if (!TryParseInt(p[13], out r)) return No;
+                if (!TryParseInt(p[14], out idx)) return No;
+                if (!TryParseInt(p[15], out hasShaft)) return No;
+                if (!TryParseDouble(p[16], out minOre)) return No;
+                if (!TryParseDouble(p[17], out maxOre)) return No;
                 var dir = V3(dx, dy, dz);
-                if (dir.Lsq() < 0.01) return false;
+                if (dir.Lsq() < 0.01) return No;
                 OriginHit = V3(ox, oy, oz);
                 DigDir = Nrm(dir);
                 SpacingX = sx > 1.5 ? sx : 3.2;
@@ -193,7 +193,7 @@ namespace IngameScript
                 CurrentQ = q;
                 CurrentR = r;
                 ShaftIndex = idx;
-                _hasFrame = true;
+                _hasFrame = Yes;
                 _hasShaft = hasShaft != 0 && idx > 0;
                 MinOreStartDepth = minOre > -9000.0 ? minOre : -9999.0;
                 MaxOreEndDepth = maxOre > -9000.0 ? maxOre : -9999.0;
@@ -204,7 +204,7 @@ namespace IngameScript
                 RowShiftX = p.Length >= 20 && TryParseDouble(p[19], out rs) ? rs : 0.0;
                 ColShiftY = p.Length >= 21 && TryParseDouble(p[20], out cs) ? cs : 0.0;
                 ComputeAxes();
-                return true;
+                return Yes;
             }
 
             public Vector3D CurrentEntryPos()
@@ -233,9 +233,9 @@ namespace IngameScript
                 if (clamped > SafeStandoff + 0.25)
                 {
                     SafeStandoff = clamped;
-                    return true;
+                    return Yes;
                 }
-                return false;
+                return No;
             }
 
             public Vector3D CurrentStandoffPos()

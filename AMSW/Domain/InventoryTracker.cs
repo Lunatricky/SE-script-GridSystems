@@ -100,17 +100,17 @@ namespace IngameScript
                 {
                     var d = blocks.Drills[i];
                     double o = 0, s = 0;
-                    AddOreAndStone(d, ref o, ref s, true);
+                    AddOreAndStone(d, ref o, ref s, Yes);
                     nonStoneOre += o;
                     shipStone += s;
                     if (DCnt < 16) { DOre[DCnt] = o; DStone[DCnt] = s; DOk[DCnt] = d != null && !d.Cls() && d.Fn(); DCnt++; }
                 }
                 for (var i = 0; i < blocks.Cargo.Cnt(); i++)
-                    AddOreAndStone(blocks.Cargo[i], ref nonStoneOre, ref shipStone, true);
+                    AddOreAndStone(blocks.Cargo[i], ref nonStoneOre, ref shipStone, Yes);
                 if (blocks.DockConnector != null)
-                    AddOreAndStone(blocks.DockConnector, ref nonStoneOre, ref shipStone, true);
+                    AddOreAndStone(blocks.DockConnector, ref nonStoneOre, ref shipStone, Yes);
                 for (var i = 0; i < blocks.EjectConnectors.Cnt(); i++)
-                    AddOreAndStone(blocks.EjectConnectors[i], ref nonStoneOre, ref ejectorStone, false);
+                    AddOreAndStone(blocks.EjectConnectors[i], ref nonStoneOre, ref ejectorStone, No);
             }
 
             void AddOreAndStone(IMyTerminalBlock b, ref double nonStoneOre, ref double stone, bool countNonStone)
@@ -202,7 +202,7 @@ namespace IngameScript
             public void ResetFoundOre()
             {
                 _foundMask = 0;
-                _oreReady = false;
+                _oreReady = No;
                 for (var i = 0; i < OreCount; i++)
                     _oreKg[i] = 0;
             }
@@ -224,7 +224,7 @@ namespace IngameScript
                 {
                     for (var i = 0; i < OreCount; i++)
                         _oreKg[i] = _oreNow[i];
-                    _oreReady = true;
+                    _oreReady = Yes;
                     return _foundMask;
                 }
 

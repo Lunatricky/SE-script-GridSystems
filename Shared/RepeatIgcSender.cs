@@ -114,13 +114,13 @@ namespace IngameScript
                 for (var i = 0; i < _ring.Length; i++)
                 {
                     if (_ring[i].Sender == sender && _ring[i].Seq == seq && _ring[i].Kind == kind)
-                        return true;
+                        return Yes;
                 }
                 _ring[_head].Sender = sender;
                 _ring[_head].Kind = kind;
                 _ring[_head].Seq = seq;
                 _head = (_head + 1) % _ring.Length;
-                return false;
+                return No;
             }
         }
     }

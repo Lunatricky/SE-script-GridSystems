@@ -140,13 +140,13 @@ namespace IngameScript
             {
                 if (me == null) return;
                 ResetDefaults();
-                BadCustomData = false;
+                BadCustomData = No;
 
                 var raw = me.CustomData ?? "";
                 var trimmed = raw.Trim();
                 var endContent = "";
-                var hasSnap = false;
-                var migrateLegacy = false;
+                var hasSnap = No;
+                var migrateLegacy = No;
 
                 if (trimmed.Length > 0)
                 {
@@ -156,7 +156,7 @@ namespace IngameScript
                     {
                         SnapshotIni();
                         endContent = _ini.EndContent ?? "";
-                        hasSnap = true;
+                        hasSnap = Yes;
                         migrateLegacy = _ini.ContainsSection(LegacySec);
                         ReadFromParsed(migrateLegacy);
                     }
@@ -164,7 +164,7 @@ namespace IngameScript
                     {
                         if (MentionsOwnedSection(raw))
                         {
-                            BadCustomData = true;
+                            BadCustomData = Yes;
                             return;
                         }
                         // Foreign non-INI content from another script: preserve verbatim after ---

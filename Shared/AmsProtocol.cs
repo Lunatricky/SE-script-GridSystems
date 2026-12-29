@@ -10,6 +10,8 @@ namespace IngameScript
     {
         // Field separator of every AMS message.
         const string Bar = "|";
+        // Size: bool literals as consts (MDK renames them to one char; true/false cost 4-5 chars each).
+        const bool Yes = true, No = false;
         public const string DefaultTag = "AMS_V1";
 
         public const string MsgReg = "REG";
@@ -38,21 +40,21 @@ namespace IngameScript
         public static bool TryParseDouble(string s, out double v)
         {
             v = 0;
-            if (IsE(s)) return false;
+            if (IsE(s)) return No;
             return double.TryParse(s, out v);
         }
 
         public static bool TryParseLong(string s, out long v)
         {
             v = 0;
-            if (IsE(s)) return false;
+            if (IsE(s)) return No;
             return long.TryParse(s, out v);
         }
 
         public static bool TryParseInt(string s, out int v)
         {
             v = 0;
-            if (IsE(s)) return false;
+            if (IsE(s)) return No;
             return int.TryParse(s, out v);
         }
 
@@ -96,12 +98,12 @@ namespace IngameScript
         {
             v = Zero;
             double x, y, z;
-            if (p == null || p.Length < i + 3) return false;
-            if (!TryParseDouble(p[i], out x)) return false;
-            if (!TryParseDouble(p[i + 1], out y)) return false;
-            if (!TryParseDouble(p[i + 2], out z)) return false;
+            if (p == null || p.Length < i + 3) return No;
+            if (!TryParseDouble(p[i], out x)) return No;
+            if (!TryParseDouble(p[i + 1], out y)) return No;
+            if (!TryParseDouble(p[i + 2], out z)) return No;
             v = V3(x, y, z);
-            return true;
+            return Yes;
         }
 
         // Shared so a grid-local hover offset round-trips through the OBB forward/up pair.
@@ -188,8 +190,8 @@ namespace IngameScript
         static bool ContainsGrid(List<IMyCubeGrid> grids, IMyCubeGrid g)
         {
             for (var i = 0; i < grids.Count; i++)
-                if (grids[i] == g) return true;
-            return false;
+                if (grids[i] == g) return Yes;
+            return No;
         }
 
         // Grids joined to root by rotors, hinges, pistons or wheels (followed through nested subgrids).
@@ -202,11 +204,11 @@ namespace IngameScript
             if (gts == null) return;
             _mechBuf.Clear();
             gts.GetBlocksOfType<IMyMechanicalConnectionBlock>(_mechBuf);
-            var grew = true;
+            var grew = Yes;
             var guard = 0;
             while (grew && guard < 32)
             {
-                grew = false;
+                grew = No;
                 guard++;
                 for (var i = 0; i < _mechBuf.Count; i++)
                 {
@@ -217,8 +219,8 @@ namespace IngameScript
                     if (a == null || b == null || a == b) continue;
                     var aIn = ContainsGrid(grids, a);
                     var bIn = ContainsGrid(grids, b);
-                    if (aIn && !bIn) { grids.Add(b); grew = true; }
-                    else if (bIn && !aIn) { grids.Add(a); grew = true; }
+                    if (aIn && !bIn) { grids.Add(b); grew = Yes; }
+                    else if (bIn && !aIn) { grids.Add(a); grew = Yes; }
                 }
             }
             _mechBuf.Clear();
@@ -525,16 +527,16 @@ namespace IngameScript
         public bool TryParseObb(string[] p, int i, out Vector3D f, out Vector3D u, out Vector3D h)
         {
             f = Vector3D.Forward; u = VUp; h = Zero;
-            if (p.Length < i + 9) return false;
+            if (p.Length < i + 9) return No;
             var v = new double[9];
             for (var k = 0; k < 9; k++)
-                if (!TryParseDouble(p[i + k], out v[k])) return false;
+                if (!TryParseDouble(p[i + k], out v[k])) return No;
             f = V3(v[0], v[1], v[2]);
             u = V3(v[3], v[4], v[5]);
             h = V3(v[6], v[7], v[8]);
-            if (f.Lsq() < 0.25 || u.Lsq() < 0.25 || h.X <= 0.1) return false;
+            if (f.Lsq() < 0.25 || u.Lsq() < 0.25 || h.X <= 0.1) return No;
             f.Normalize(); u.Normalize();
-            return true;
+            return Yes;
         }
 
         public string EncodeCmd(string kind, int seq, long targetWorkerPbId)

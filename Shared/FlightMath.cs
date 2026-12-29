@@ -16,7 +16,7 @@ namespace IngameScript
 
         // Computes available effective thrust along each of the 6 local axes of refMatrix:
         // [0]=+Right, [1]=-Right, [2]=+Up, [3]=-Up, [4]=+Backward, [5]=-Backward (Forward)
-        public static void SumThrustAxes(List<IMyThrust> thrusters, MatrixD refMatrix, double[] axisForce, bool includeOff = false)
+        public static void SumThrustAxes(List<IMyThrust> thrusters, MatrixD refMatrix, double[] axisForce, bool includeOff = No)
         {
             for (var i = 0; i < 6; i++) axisForce[i] = 0;
             for (var i = 0; i < thrusters.Count; i++)
@@ -43,8 +43,8 @@ namespace IngameScript
         public static bool HasAllSixThrustAxes(double[] axisForce)
         {
             for (var i = 0; i < 6; i++)
-                if (axisForce[i] <= 1.0) return false;
-            return true;
+                if (axisForce[i] <= 1.0) return No;
+            return Yes;
         }
 
         // Computes safe target velocity toward targetPos given targetVel, maxSpeed, and real braking accel.
@@ -249,7 +249,7 @@ namespace IngameScript
             {
                 var g = gyros[i];
                 if (g == null || g.Closed || !g.Fn()) continue;
-                if (!g.GyroOverride) g.GyroOverride = true;
+                if (!g.GyroOverride) g.GyroOverride = Yes;
 
                 // Transform world angular velocity into gyro local space
                 var gm = g.WorldMatrix;
@@ -272,7 +272,7 @@ namespace IngameScript
             {
                 var g = gyros[i];
                 if (g == null || g.Closed) continue;
-                if (g.GyroOverride) g.GyroOverride = false;
+                if (g.GyroOverride) g.GyroOverride = No;
                 if (g.Pitch != 0f) g.Pitch = 0f;
                 if (g.Yaw != 0f) g.Yaw = 0f;
                 if (g.Roll != 0f) g.Roll = 0f;
@@ -343,7 +343,7 @@ namespace IngameScript
                 var hk = h.GetDim(k);
                 if (Abs(d) < 1e-9)
                 {
-                    if (Abs(pa) > hk) return false;
+                    if (Abs(pa) > hk) return No;
                     continue;
                 }
                 var ta = (-hk - pa) / d;
@@ -351,9 +351,9 @@ namespace IngameScript
                 if (ta > tb) { var t = ta; ta = tb; tb = t; }
                 if (ta > t0) t0 = ta;
                 if (tb < t1) t1 = tb;
-                if (t0 > t1) return false;
+                if (t0 > t1) return No;
             }
-            return true;
+            return Yes;
         }
 
         // Returns goal when the straight segment pos -> goal stays clear of the (already inflated) box.
@@ -361,13 +361,13 @@ namespace IngameScript
         // Waypoints sit clearPad outside the box face. When hasPrefer is set, candidates whose score is within
         // 1.5 m of the best (or exit faces within 0.75 m of the nearest) prefer the one nearest preferLocal,
         // so nearly tied detour sides do not flip back and forth.
-        public Vector3D ComputeBoxAvoidWaypoint(Vector3D pos, Vector3D goal, Vector3D c, Vector3D f, Vector3D u, Vector3D h, out bool isDetour, Vector3D avoidPushDir = default(Vector3D), double clearPad = 3.0, bool hasPrefer = false, Vector3D preferLocal = default(Vector3D))
+        public Vector3D ComputeBoxAvoidWaypoint(Vector3D pos, Vector3D goal, Vector3D c, Vector3D f, Vector3D u, Vector3D h, out bool isDetour, Vector3D avoidPushDir = default(Vector3D), double clearPad = 3.0, bool hasPrefer = No, Vector3D preferLocal = default(Vector3D))
         {
-            isDetour = false;
+            isDetour = No;
             var lp = ToBox(pos, c, f, u);
             var lg = ToBox(goal, c, f, u);
             if (!SegHitsLocalBox(lp, lg, h)) return goal;
-            isDetour = true;
+            isDetour = Yes;
 
             if (Abs(lp.X) < h.X && Abs(lp.Y) < h.Y && Abs(lp.Z) < h.Z)
             {
@@ -393,7 +393,7 @@ namespace IngameScript
                     if (bd < DMax) break;
                 }
                 var bestPref = DMax;
-                var found = false;
+                var found = No;
                 for (var pass = 0; pass < passes; pass++)
                 {
                     for (var k = 0; k < 3; k++)
@@ -407,7 +407,7 @@ namespace IngameScript
                         var dp = hasPrefer ? (o - preferLocal).Lsq() : pen;
                         if (found && dp >= bestPref) continue;
                         if (!hasPrefer && pen > bd + 1e-6) continue;
-                        found = true; bestPref = dp; bk = k; bs = s;
+                        found = Yes; bestPref = dp; bk = k; bs = s;
                     }
                     if (found) break;
                 }
@@ -460,7 +460,7 @@ namespace IngameScript
                 {
                     var altScore = DMax;
                     var altTie = DMax;
-                    var foundAlt = false;
+                    var foundAlt = No;
                     var alt = best;
                     for (var src = 0; src < 2; src++)
                         for (var k = 0; k < 3; k++)
@@ -477,7 +477,7 @@ namespace IngameScript
                                 if (!foundAlt || sc < altScore - 1.5 || (sc <= altScore + 1.5 && tie < altTie))
                                 {
                                     if (!foundAlt || sc < altScore) altScore = sc;
-                                    altTie = tie; alt = w; foundAlt = true;
+                                    altTie = tie; alt = w; foundAlt = Yes;
                                 }
                             }
                         }

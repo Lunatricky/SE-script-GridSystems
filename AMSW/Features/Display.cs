@@ -8,7 +8,7 @@ namespace IngameScript
     {
         readonly StringBuilder _sb = new StringBuilder(512);
         string _lastText = "";
-        bool _displayDirty = true;
+        bool _displayDirty = Yes;
 
         void UpdateDisplay()
         {
@@ -140,7 +140,7 @@ namespace IngameScript
             if (surf == null) return;
             if (surf.ContentType != ContentType.TEXT_AND_IMAGE)
                 surf.ContentType = ContentType.TEXT_AND_IMAGE;
-            surf.WriteText(text, false);
+            surf.WriteText(text, No);
         }
     }
 }

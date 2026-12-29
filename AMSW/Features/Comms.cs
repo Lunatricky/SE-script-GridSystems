@@ -59,9 +59,9 @@ namespace IngameScript
         void Bind(long pbId, long gridId)
         {
             if (pbId == 0) return;
-            var changed = false;
-            if (_motherPbId != pbId) { _motherPbId = pbId; changed = true; }
-            if (gridId != 0 && _motherGridId != gridId) { _motherGridId = gridId; changed = true; }
+            var changed = No;
+            if (_motherPbId != pbId) { _motherPbId = pbId; changed = Yes; }
+            if (gridId != 0 && _motherGridId != gridId) { _motherGridId = gridId; changed = Yes; }
             if (changed) Save();
         }
 
@@ -71,16 +71,16 @@ namespace IngameScript
             var order = kind == MsgJob || kind == MsgShaft || kind == MsgEnd
                 || kind == MsgHover || kind == MsgDockBcn
                 || kind == MsgRecall || kind == MsgStop || kind == MsgSkip || kind == MsgLim;
-            if (!order) return true;
+            if (!order) return Yes;
             if (_motherPbId != 0) return sender == _motherPbId;
-            if (kind == MsgRecall || kind == MsgStop || kind == MsgSkip || kind == MsgLim) return false;
+            if (kind == MsgRecall || kind == MsgStop || kind == MsgSkip || kind == MsgLim) return No;
             if (DockedOther() != null
                 && kind != MsgJob && kind != MsgHover && kind != MsgDockBcn
                 && kind != MsgShaft && kind != MsgEnd)
-                return false;
+                return No;
             if (kind == MsgJob || kind == MsgHover || kind == MsgDockBcn)
                 Bind(sender, 0);
-            return true;
+            return Yes;
         }
 
         void TakeBind(long sender, string[] p)
@@ -107,9 +107,9 @@ namespace IngameScript
             _hovR = hr;
             _hovU = hu;
             _hovB = hb;
-            _hasHover = true;
+            _hasHover = Yes;
             _lanePos = V3(lx, ly, lz);
-            _hasLane = true;
+            _hasLane = Yes;
             _shareConnectors = share != 0;
             if (hasFrame && half.X > 0.1 && fwd.Lsq() > 0.25 && up.Lsq() > 0.25)
             {
@@ -117,7 +117,7 @@ namespace IngameScript
                 _hovFrameF = Nrm(fwd);
                 _hovFrameU = Nrm(up);
                 _hovFrameH = half;
-                _hasHoverFrame = true;
+                _hasHoverFrame = Yes;
             }
             if (hold == 0 || HoverBusy()) return;
             // A local stop, dock or reset just ran. Ignore a hover already in flight.
@@ -129,7 +129,7 @@ namespace IngameScript
             if (InShadowPhase() && !connected)
             {
                 ArmCommandedHover();
-                if (_dockNote != TxHoldingHover) { _dockNote = TxHoldingHover; _displayDirty = true; }
+                if (_dockNote != TxHoldingHover) { _dockNote = TxHoldingHover; _displayDirty = Yes; }
                 return;
             }
             if (connected || _state == MinerState.Docked)
@@ -147,7 +147,7 @@ namespace IngameScript
                     {
                         Echo(TxNeedSensor);
                         _dockNote = TxNeedSensor;
-                        _displayDirty = true;
+                        _displayDirty = Yes;
                     }
                     return;
                 }
@@ -168,26 +168,26 @@ namespace IngameScript
 
         void ArmCommandedHover()
         {
-            _hoverCommand = true;
-            _hoverHold = true;
-            _wantDock = false;
-            _awaitShaft = false;
+            _hoverCommand = Yes;
+            _hoverHold = Yes;
+            _wantDock = No;
+            _awaitShaft = No;
             _endStayDock = -1;
             if (!_hasJobObb && _hasHoverFrame)
             {
                 var rad = _hovFrameH.Len();
                 if (rad < 0.5) rad = 1.0;
-                SetJobMotherBounds(true, _hovCenter, rad, _cfg.UndockDist, true, _hovFrameF, _hovFrameU, _hovFrameH);
+                SetJobMotherBounds(Yes, _hovCenter, rad, _cfg.UndockDist, Yes, _hovFrameF, _hovFrameU, _hovFrameH);
             }
         }
 
         bool HoverBusy()
         {
-            if (_state >= MinerState.Undocking && _state <= MinerState.BackingOut) return true;
+            if (_state >= MinerState.Undocking && _state <= MinerState.BackingOut) return Yes;
             if (_state == MinerState.Returning || _state == MinerState.FinalDocking)
-                return true;
-            if (_state == MinerState.DockApproach && (!_shadowPhase || _wantDock)) return true;
-            return false;
+                return Yes;
+            if (_state == MinerState.DockApproach && (!_shadowPhase || _wantDock)) return Yes;
+            return No;
         }
 
         void ProcessIncomingIgc()
@@ -257,7 +257,7 @@ namespace IngameScript
                 var dir = V3(dx, dy, dz);
                 if (dir.Lsq() < 0.01) return;
 
-                var hasBounds = false;
+                var hasBounds = No;
                 var mCenter = Zero;
                 var mRadius = 0.0;
                 var mClear = _cfg.UndockDist;
@@ -283,12 +283,12 @@ namespace IngameScript
                 Vector3D oF = Zero, oU = oF, oH = oF;
                 var hasObb = hasBounds && TryParseObb(p, 19, out oF, out oU, out oH);
                 SetJobMotherBounds(hasBounds, mCenter, mRadius, mClear, hasObb, oF, oU, oH);
-                if (!_blocks.SensorOk()) { Echo("Need Sensor: JOB refused"); _displayDirty = true; return; }
+                if (!_blocks.SensorOk()) { Echo("Need Sensor: JOB refused"); _displayDirty = Yes; return; }
                 var motherUp = Zero;
                 double mux, muy, muz;
                 if (p.Length >= 31 && TryParseDouble(p[28], out mux) && TryParseDouble(p[29], out muy) && TryParseDouble(p[30], out muz))
                     motherUp = V3(mux, muy, muz);
-                var hasShaft = true;
+                var hasShaft = Yes;
                 var shaftIdx = 1;
                 var sq = 0;
                 var sr = 0;
@@ -300,7 +300,7 @@ namespace IngameScript
                 var safe = standoff;
                 var share = 0;
                 double hr = 0, hu = 0, hb = 0, lx = 0, ly = 0, lz = 0;
-                var haveHover = false;
+                var haveHover = No;
                 if (p.Length >= 48)
                 {
                     int hexI, hasI;
@@ -319,7 +319,7 @@ namespace IngameScript
                         TryParseDouble(p[40], out safe);
                         if (TryParseDouble(p[41], out hr) && TryParseDouble(p[42], out hu) && TryParseDouble(p[43], out hb)
                             && TryParseDouble(p[44], out lx) && TryParseDouble(p[45], out ly) && TryParseDouble(p[46], out lz))
-                            haveHover = true;
+                            haveHover = Yes;
                         int shareI;
                         if (p.Length >= 48 && TryParseInt(p[47], out shareI)) share = shareI;
                         double rs, cs;
@@ -330,7 +330,7 @@ namespace IngameScript
                 _shareConnectors = share != 0;
                 NoteMotherRx();
                 BeginJob(hit, dir, standoff, maxDepth, motherUp, hasShaft, shaftIdx, sq, sr, spX, spY, hex, oreStart, oreEnd, safe);
-                if (haveHover) ApplyHover(hr, hu, hb, lx, ly, lz, share, 0, false, Zero, Vector3D.Forward, VUp, Zero);
+                if (haveHover) ApplyHover(hr, hu, hb, lx, ly, lz, share, 0, No, Zero, Vector3D.Forward, VUp, Zero);
                 SendAck();
                 Save();
                 return;
@@ -353,8 +353,8 @@ namespace IngameScript
                 if (!TryParseDouble(p[8], out safe)) return;
                 if (!TryParseDouble(p[9], out maxD)) return;
 
-                if (!_blocks.SensorOk()) { Echo("Need Sensor: shaft refused"); _displayDirty = true; return; }
-                var reportedOld = false;
+                if (!_blocks.SensorOk()) { Echo("Need Sensor: shaft refused"); _displayDirty = Yes; return; }
+                var reportedOld = No;
                 if (_state == MinerState.BackingOut && _vein.HasShaft && !_resultSentForShaft)
                 {
                     CaptureShaftResult();
@@ -368,30 +368,30 @@ namespace IngameScript
                 if (safe > _vein.SafeStandoff) _vein.SafeStandoff = safe;
                 if (!same)
                 {
-                    _resumeShaftHadOre = false;
+                    _resumeShaftHadOre = No;
                     _resumeShaftDepth = 0;
-                    _shaftFoundOre = false;
+                    _shaftFoundOre = No;
                     _currentDepth = 0;
                     _lastOreDepth = 0;
                 }
                 _vein.Assign(q, r, idx);
-                _resultSentForShaft = false;
-                if (!reportedOld) _sresPending = false;
-                _awaitShaft = false;
-                _hoverHold = false;
+                _resultSentForShaft = No;
+                if (!reportedOld) _sresPending = No;
+                _awaitShaft = No;
+                _hoverHold = No;
                 _endStayDock = -1;
                 if (jobId != 0) _activeJobId = jobId;
                 Save();
                 if (same) return;
-                if (_state == MinerState.BackingOut) { _shaftQueued = true; return; }
+                if (_state == MinerState.BackingOut) { _shaftQueued = Yes; return; }
                 if (_state == MinerState.FinalDocking) return;
                 if (_rtb == RtbReason.Recalled) return;
                 // Still inside a shaft (digging, ejecting, or hull not fully out): back straight out first, then hop.
                 if (HullInsideShaft() && (_state == MinerState.Digging || _state == MinerState.EjectingStone || _state == MinerState.TransitToStandoff))
                 {
                     NoteExit("new shaft");
-                    _shaftQueued = true;
-                    _flight.SetDrills(_blocks, false);
+                    _shaftQueued = Yes;
+                    _flight.SetDrills(_blocks, No);
                     ResetShaftRecovery(_currentDepth);
                     SetState(MinerState.BackingOut);
                     Save();
@@ -432,7 +432,7 @@ namespace IngameScript
                 if (!TryParseInt(p[8], out share)) share = 0;
                 var hold = 0;
                 if (p.Length >= 10) TryParseInt(p[9], out hold);
-                var hasFrame = false;
+                var hasFrame = No;
                 var center = Zero;
                 var fwd = Vector3D.Forward;
                 var up = VUp;
@@ -456,7 +456,7 @@ namespace IngameScript
                     fwd = V3(fx, fy, fz);
                     up = V3(ux, uy, uz);
                     half = V3(hx, hy, hz);
-                    hasFrame = true;
+                    hasFrame = Yes;
                 }
                 ApplyHover(hr, hu, hb, lx, ly, lz, share, hold, hasFrame, center, fwd, up, half);
                 return;
@@ -481,7 +481,7 @@ namespace IngameScript
                 if (!TryParseDouble(p[14], out ang)) return;
                 TryParseInt(p[15], out ready);
 
-                var hasBounds = false;
+                var hasBounds = No;
                 var mCenter = V3(px, py, pz);
                 var mRadius = 0.0;
                 var mClear = _cfg.ApproachDist;
@@ -556,14 +556,14 @@ namespace IngameScript
 
                 NoteMotherRx();
                 CancelResume();
-                _awaitShaft = false;
-                _hoverHold = false;
-                _hoverCommand = false;
+                _awaitShaft = No;
+                _hoverHold = No;
+                _hoverCommand = No;
                 RejectCommandedHover();
-                _wantDock = false;
+                _wantDock = No;
                 _endStayDock = -1;
-                _shaftQueued = false;
-                _sresPending = false;
+                _shaftQueued = No;
+                _sresPending = No;
                 _flight.StopAllMotion(_blocks);
                 SetState(MinerState.Stopped);
             }
@@ -573,14 +573,14 @@ namespace IngameScript
         {
             NoteMotherRx();
             if (_hoverCommand) return;
-            _sresPending = false;
-            _awaitShaft = false;
-            _shaftQueued = false;
+            _sresPending = No;
+            _awaitShaft = No;
+            _shaftQueued = No;
             _endStayDock = stay != 0 ? 1 : 0;
             _hoverHold = stay == 0;
             _wantDock = stay != 0;
             CancelResume();
-            _flight.SetDrills(_blocks, false);
+            _flight.SetDrills(_blocks, No);
             var docked = _state == MinerState.Docked
                 || (_blocks.DockConnector != null && _blocks.DockConnector.IsConn());
             if (docked)
@@ -588,11 +588,11 @@ namespace IngameScript
                 if (stay != 0)
                 {
                     _endStayDock = -1;
-                    _hoverHold = false;
+                    _hoverHold = No;
                     return;
                 }
                 if (_blocks.SensorOk()) BeginUndock();
-                else if (_dockNote != TxNeedSensor) { _dockNote = TxNeedSensor; _displayDirty = true; }
+                else if (_dockNote != TxNeedSensor) { _dockNote = TxNeedSensor; _displayDirty = Yes; }
                 return;
             }
             if (_state == MinerState.Stopped) return;
@@ -611,8 +611,8 @@ namespace IngameScript
             _sresStart = _vein.HasOreStartDepth ? _vein.MinOreStartDepth : -9999;
             _sresEnd = _vein.HasOreEndDepth ? _vein.MaxOreEndDepth : -9999;
             _sresSafe = _vein.SafeStandoff;
-            _resultSentForShaft = true;
-            _sresPending = true;
+            _resultSentForShaft = Yes;
+            _sresPending = Yes;
             SendShaftResult();
         }
 
@@ -630,9 +630,9 @@ namespace IngameScript
             if (!_awaitShaft || !_sresPending || _motherPbId == 0) return;
             if (_tick - _lastMotherRxTick < 600) return;
             if (_tick - _lastSresTick < 180) return;
-            _awaitShaft = false;
-            _hoverHold = false;
-            _wantDock = true;
+            _awaitShaft = No;
+            _hoverHold = No;
+            _wantDock = Yes;
             if (_state != MinerState.Docked && _state != MinerState.Returning
                 && !(_state == MinerState.DockApproach && !_shadowPhase) && _state != MinerState.FinalDocking)
                 BeginRequestDock();

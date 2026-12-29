@@ -134,13 +134,13 @@ namespace IngameScript
                 Vector3D desiredUp)
             {
                 if (b.Controller == null || b.Controller.Cls()) return;
-                SetDrills(b, false);
+                SetDrills(b, No);
                 ClearThrustOverrides(b.Thrusters);
                 b.Controller.DampOn();
-                LastAlignErrRad = ApplyGyroAlignment(b.Gyros, alignRefMatrix, desiredFwd, desiredUp, true, 2.0, 12.0, b.Controller.GetShipVelocities().AngularVelocity, out LastFwdErrRad, out LastRollErrRad);
+                LastAlignErrRad = ApplyGyroAlignment(b.Gyros, alignRefMatrix, desiredFwd, desiredUp, Yes, 2.0, 12.0, b.Controller.GetShipVelocities().AngularVelocity, out LastFwdErrRad, out LastRollErrRad);
             }
 
-            public void SetDrills(WorkerBlocks b, bool on, bool terrainClearing = false)
+            public void SetDrills(WorkerBlocks b, bool on, bool terrainClearing = No)
             {
                 var wantClear = on && terrainClearing;
                 for (var i = 0; i < b.Drills.Cnt(); i++)
@@ -165,15 +165,15 @@ namespace IngameScript
                     if (c == null || c.Cls()) continue;
                     if (c.Enabled != on) c.Enabled = on;
                     if (!on) continue;
-                    if (!c.ThrowOut) c.ThrowOut = true;
-                    if (!c.CollectAll) c.CollectAll = true;
+                    if (!c.ThrowOut) c.ThrowOut = Yes;
+                    if (!c.CollectAll) c.CollectAll = Yes;
                 }
             }
 
             public void EnterDockedPowerMode(WorkerBlocks b)
             {
-                SetDrills(b, false);
-                EnableStoneEjector(b, false);
+                SetDrills(b, No);
+                EnableStoneEjector(b, No);
                 ClearThrustOverrides(b.Thrusters);
                 ClearGyroOverrides(b.Gyros);
 
@@ -181,19 +181,19 @@ namespace IngameScript
                 {
                     var tool = b.DockedToolBlocks[i];
                     if (tool != null && !tool.Cls() && tool.Enabled)
-                        tool.Enabled = false;
+                        tool.Enabled = No;
                 }
 
                 for (var i = 0; i < b.DockedOffBlocks.Cnt(); i++)
                 {
                     var fb = b.DockedOffBlocks[i];
                     if (fb != null && !fb.Cls() && fb.Enabled)
-                        fb.Enabled = false;
+                        fb.Enabled = No;
                 }
 
                 if (b.BackupBattery != null && !b.BackupBattery.Cls())
                 {
-                    if (!b.BackupBattery.Enabled) b.BackupBattery.Enabled = true;
+                    if (!b.BackupBattery.Enabled) b.BackupBattery.Enabled = Yes;
                     if (b.BackupBattery.ChargeMode != ChargeMode.Auto)
                         b.BackupBattery.ChargeMode = ChargeMode.Auto;
                 }
@@ -209,7 +209,7 @@ namespace IngameScript
                 {
                     var tank = b.AllGasTanks[i];
                     if (tank != null && !tank.Cls() && tank.Fn() && !tank.Stockpile)
-                        tank.Stockpile = true;
+                        tank.Stockpile = Yes;
                 }
             }
 
@@ -217,7 +217,7 @@ namespace IngameScript
             {
                 if (b.BackupBattery != null && !b.BackupBattery.Cls())
                 {
-                    if (!b.BackupBattery.Enabled) b.BackupBattery.Enabled = true;
+                    if (!b.BackupBattery.Enabled) b.BackupBattery.Enabled = Yes;
                     if (b.BackupBattery.ChargeMode != ChargeMode.Recharge)
                         b.BackupBattery.ChargeMode = ChargeMode.Recharge;
                 }
@@ -233,7 +233,7 @@ namespace IngameScript
                 {
                     var tank = b.AllGasTanks[i];
                     if (tank != null && !tank.Cls() && tank.Fn() && tank.Stockpile)
-                        tank.Stockpile = false;
+                        tank.Stockpile = No;
                 }
 
                 // Always keep tools off on undock (mirrors Flight Systems)
@@ -241,25 +241,25 @@ namespace IngameScript
                 {
                     var tool = b.DockedToolBlocks[i];
                     if (tool != null && !tool.Cls() && tool.Enabled)
-                        tool.Enabled = false;
+                        tool.Enabled = No;
                 }
 
                 for (var i = 0; i < b.DockedOffBlocks.Cnt(); i++)
                 {
                     var fb = b.DockedOffBlocks[i];
                     if (fb != null && !fb.Cls() && !fb.Enabled)
-                        fb.Enabled = true;
+                        fb.Enabled = Yes;
                 }
 
                 for (var i = 0; i < b.Thrusters.Cnt(); i++)
                 {
                     var t = b.Thrusters[i];
-                    if (t != null && !t.Cls() && !t.Enabled) t.Enabled = true;
+                    if (t != null && !t.Cls() && !t.Enabled) t.Enabled = Yes;
                 }
                 for (var i = 0; i < b.Gyros.Cnt(); i++)
                 {
                     var g = b.Gyros[i];
-                    if (g != null && !g.Cls() && !g.Enabled) g.Enabled = true;
+                    if (g != null && !g.Cls() && !g.Enabled) g.Enabled = Yes;
                 }
                 ClearThrustOverrides(b.Thrusters);
                 ClearGyroOverrides(b.Gyros);
@@ -267,11 +267,11 @@ namespace IngameScript
 
             public void StopAllMotion(WorkerBlocks b)
             {
-                SetDrills(b, false);
+                SetDrills(b, No);
                 ClearThrustOverrides(b.Thrusters);
                 ClearGyroOverrides(b.Gyros);
                 if (b.Controller != null && !b.Controller.Cls() && !b.Controller.DampenersOverride)
-                    b.Controller.DampenersOverride = true;
+                    b.Controller.DampenersOverride = Yes;
             }
         }
     }
