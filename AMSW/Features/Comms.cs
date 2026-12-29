@@ -70,10 +70,10 @@ namespace IngameScript
         {
             bool order = kind == AmsProtocol.MsgJob || kind == AmsProtocol.MsgShaft || kind == AmsProtocol.MsgEnd
                 || kind == AmsProtocol.MsgHover || kind == AmsProtocol.MsgDockBcn
-                || kind == AmsProtocol.MsgRecall || kind == AmsProtocol.MsgStop || kind == AmsProtocol.MsgSkip;
+                || kind == AmsProtocol.MsgRecall || kind == AmsProtocol.MsgStop || kind == AmsProtocol.MsgSkip || kind == AmsProtocol.MsgLim;
             if (!order) return true;
             if (_motherPbId != 0) return sender == _motherPbId;
-            if (kind == AmsProtocol.MsgRecall || kind == AmsProtocol.MsgStop || kind == AmsProtocol.MsgSkip) return false;
+            if (kind == AmsProtocol.MsgRecall || kind == AmsProtocol.MsgStop || kind == AmsProtocol.MsgSkip || kind == AmsProtocol.MsgLim) return false;
             if (DockedOther() != null
                 && kind != AmsProtocol.MsgJob && kind != AmsProtocol.MsgHover && kind != AmsProtocol.MsgDockBcn
                 && kind != AmsProtocol.MsgShaft && kind != AmsProtocol.MsgEnd)
@@ -411,6 +411,13 @@ namespace IngameScript
                 return;
             }
 
+            if (kind == AmsProtocol.MsgLim)
+            {
+                NoteMotherRx();
+                TakeLimits(p);
+                return;
+            }
+
             if (kind == AmsProtocol.MsgHover && p.Length >= 9)
             {
                 NoteMotherRx();
@@ -644,6 +651,11 @@ namespace IngameScript
                 _blocks.AutoSpacingX, _blocks.AutoSpacingY, _blocks.IsHexDrillHead ? 1 : 0, _cfg.HoverClearance, _blocks.MinerRadius,
                 _motherPbId, docked, _blocks.HullW, _blocks.HullH,
                 _blocks.HullLeft, _blocks.HullRight, _blocks.HullDown, _blocks.HullUp, _blocks.RowShiftX, _blocks.ColShiftY);
+            // Without the profile the in-shaft reach is the full hull and there is no wide section (mother keeps full-hull spacing).
+            WorkerBlocks b = _blocks;
+            payload += AmsProtocol.EncodeRegCut(b.HasInShaft ? b.InL : b.HullLeft, b.HasInShaft ? b.InR : b.HullRight,
+                b.HasInShaft ? b.InD : b.HullDown, b.HasInShaft ? b.InU : b.HullUp, b.HullFwd, b.HullRearExtent,
+                b.HasInShaft ? b.WideF : 0.0, b.HasInShaft ? b.WideB : 0.0, b.Gap);
             _tx.EnqueueBroadcast("REG", _cfg.ChannelTag, payload, _cfg.TxTicks);
             _lastRegTick = _tick;
         }
@@ -669,7 +681,8 @@ namespace IngameScript
             int docked = DockedOther() != null ? 1 : 0;
             string payload = AmsProtocol.EncodeStat(
                 seq, Me.CubeGrid.EntityId, (int)_state, (int)_rtb, _vein.ShaftIndex, _currentDepth, drill, batt, h2,
-                wPos, wVel, _blocks.MinerRadius, _wantDock ? 1 : 0, ores, _motherPbId, docked, _shadowPhase ? 1 : 0);
+                wPos, wVel, _blocks.MinerRadius, _wantDock ? 1 : 0, ores, _motherPbId, docked, _shadowPhase ? 1 : 0,
+                _vein.HasPlan && _blocks.Controller != null ? DrillDepthNow() : -AmsProtocol.LimNone);
             _tx.EnqueueUnicast("STAT", _motherPbId, _cfg.ChannelTag, payload, _cfg.TxTicks);
             _lastStatTick = _tick;
         }

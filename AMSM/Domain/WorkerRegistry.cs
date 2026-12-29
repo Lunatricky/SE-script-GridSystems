@@ -46,6 +46,12 @@ namespace IngameScript
         // Hull reach from the drill center (left, right, down, up) and the row/column shifts this head needs. 0 = not reported.
         public double HullLeft, HullRight, HullDown, HullUp;
         public double RowShiftX, ColShiftY;
+        // Drill-cut spacing data from REG: in-shaft reach (left, right, down, up), hull front/rear reach along the dig axis,
+        // wide section [WideF, WideB] behind the drill center (none when WideB <= WideF) and half-block clearance. 0 = not reported.
+        public double InL, InR, InD, InU, HullFwd, HullBack, WideF, WideB, Gap;
+        // Drill-center depth from the job plane along the dig axis (STAT) and the neighbour stagger limits (LIM).
+        public double PlaneDepth, NbMax, NbMin, SentNbMax, SentNbMin;
+        public int PlaneTick = -9999, NbSentTick = -9999, NbActiveTick = -9999;
 
         // Shaft this worker was last given, kept after its result so it still blocks neighbours while backing out.
         public int HoldQ = -999;

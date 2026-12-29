@@ -45,6 +45,7 @@ namespace IngameScript
         // Intentional holds are waiting, not stuck.
         bool StuckExempt()
         {
+            if (NbHolding()) return true;
             if (_state == MinerState.EjectingStone || InShadowPhase()) return true;
             if (_state == MinerState.Returning && !_returnTransit) return true;
             if (_state >= MinerState.Digging && _state <= MinerState.BackingOut)

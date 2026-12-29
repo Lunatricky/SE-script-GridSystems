@@ -116,6 +116,7 @@ namespace IngameScript
                 _regSpeed = -1.0;
             }
             if (next < MinerState.Digging || next > MinerState.BackingOut) { _backoutWedged = false; _shaftNote = ""; }
+            if (next < MinerState.TransitToStandoff || next > MinerState.BackingOut) NbReset();
             if (next == MinerState.Idle) { _flight.StopAllMotion(_blocks); _flight.EnableStoneEjector(_blocks, false); }
             _displayDirty = true;
             SendStatus();

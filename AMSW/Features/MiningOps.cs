@@ -486,6 +486,7 @@ namespace IngameScript
 
         void BeginJob(Vector3D hit, Vector3D dir, double standoff, double maxDepth, Vector3D motherUp, bool hasShaft, int shaftIdx, int q, int r, double spX, double spY, bool hex, double oreStart, double oreEnd, double safeStandoff)
         {
+            NbReset();
             _hoverCommand = false;
             RejectCommandedHover();
             _endStayDock = -1;
@@ -1051,7 +1052,7 @@ namespace IngameScript
             Vector3D drillPos = _blocks.GetDrillCenterWorld();
             Vector3D newEntry = _vein.CurrentEntryPos();
             double curDepth = Mx.Dot(drillPos - newEntry, _vein.DigDir);
-            Vector3D linePoint = newEntry + _vein.DigDir * curDepth;
+            Vector3D linePoint = newEntry + _vein.DigDir * Mx.Min(curDepth, _limMax);
             Vector3D target = _blocks.ControllerTargetForDrillPoint(linePoint, _vein.DigDir, _vein.UpAxis);
             Vector3D pos = _blocks.Controller.Pos();
 
@@ -1078,7 +1079,7 @@ namespace IngameScript
             _flight.FlyPointTo(_blocks, pos, target, Mx.Zero, 4.0, ctrlMat, _vein.DigDir, _vein.UpAxis, true, 1.2, 2.2, capPct, capAccel);
             double latDist = (linePoint - drillPos).Len();
             double speed = _blocks.Controller.GetShipVelocities().LinearVelocity.Len();
-            if (latDist < 0.45 && _flight.LastFwdErrRad < ShaftFwdClearRad && _flight.LastRollErrRad < ShaftRollClearRad && speed < 0.5)
+            if (latDist < 0.45 && _flight.LastFwdErrRad < ShaftFwdClearRad && _flight.LastRollErrRad < ShaftRollClearRad && speed < 0.5 && !EntryHeld())
             {
                 _isLateralHop = false;
                 BeginShaftEntry();
@@ -1092,7 +1093,7 @@ namespace IngameScript
             if (TickMotherDodge()) return;
             if (_isLateralHop) { TickLateralShaftHop(); return; }
 
-            Vector3D shaftWorld = _vein.CurrentStandoffPos();
+            Vector3D shaftWorld = HeldStandoffPos();
             Vector3D pos = _blocks.Controller.Pos();
             bool viaLane = false;
             if (_hasLane)
@@ -1221,7 +1222,7 @@ namespace IngameScript
 
             double capPct = _cfg.ShaftThrustCapPct / 100.0;
             double capAccel = _cfg.ShaftMaxAccel;
-            Vector3D target = _blocks.ControllerTargetForDrillPoint(_vein.CurrentStandoffPos(), _vein.DigDir, _vein.UpAxis);
+            Vector3D target = _blocks.ControllerTargetForDrillPoint(HeldStandoffPos(), _vein.DigDir, _vein.UpAxis);
             Vector3D pos = _blocks.Controller.Pos();
             _flight.FlyPointTo(_blocks, pos, target, Mx.Zero, 4.0,
                 _blocks.Controller.Wm(), _vein.DigDir, _vein.UpAxis, true, 1.2, 2.2, capPct, capAccel);
@@ -1237,7 +1238,8 @@ namespace IngameScript
             if (distToStandoff < 0.5
                 && _flight.LastFwdErrRad < ShaftFwdClearRad
                 && _flight.LastRollErrRad < ShaftRollClearRad
-                && speed < 0.35)
+                && speed < 0.35
+                && !EntryHeld())
             {
                 BeginShaftEntry();
             }
@@ -1368,7 +1370,7 @@ namespace IngameScript
             }
 
             // Overall net progress guard (StuckSec)
-            if (_currentDepth - _stuckRefDepth >= 0.25)
+            if (_currentDepth - _stuckRefDepth >= 0.25 || NbHolding())
             {
                 _stuckRefDepth = _currentDepth;
                 _stuckTicks = 0;
@@ -1485,6 +1487,7 @@ namespace IngameScript
         // Parallel lidar-line shaft flight with low thrust cap, alignment-first recovery, and last-resort wiggle.
         void TickShaftMotion(Vector3D drillPos, double depth, double desiredAxialSpeed, int axialSign = -1, bool isForwardDig = false)
         {
+            NbClamp(depth, ref desiredAxialSpeed, ref axialSign);
             double capPct = _cfg.ShaftThrustCapPct / 100.0;
             double capAccel = _cfg.ShaftMaxAccel;
             MatrixD ctrlMat = _blocks.Controller.Wm();

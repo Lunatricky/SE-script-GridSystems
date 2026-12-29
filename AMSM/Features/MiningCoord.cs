@@ -249,15 +249,11 @@ namespace IngameScript
 
         // Active-miner separation. The shaft grid is sized on the drill head, so two miners whose hulls are
         // wider than their drills must not dig shafts that are too close at the same time.
-        // Margin added to both hulls.
-        // Half a small-grid block; the worker lattice pitch itself adds half its own block (0.25 m small, 1.25 m large).
+        // Margin between hulls: half a small-grid block; the worker pitch floor adds half its own block (0.25 m small, 1.25 m large).
         const double MinerSeparationGap = 0.25;
         readonly List<double> _blkX = new List<double>(16);
         readonly List<double> _blkY = new List<double>(16);
-        readonly List<double> _blkL = new List<double>(16);
-        readonly List<double> _blkR = new List<double>(16);
-        readonly List<double> _blkD = new List<double>(16);
-        readonly List<double> _blkU = new List<double>(16);
+        readonly List<WorkerEntry> _blkW = new List<WorkerEntry>(16);
         readonly List<long> _blkOwner = new List<long>(16);
         bool[] _shaftAllowed = new bool[0];
 
@@ -311,10 +307,7 @@ namespace IngameScript
             }
             _blkX.Add(x);
             _blkY.Add(y);
-            _blkL.Add(HullExt(o, 0));
-            _blkR.Add(HullExt(o, 1));
-            _blkD.Add(HullExt(o, 2));
-            _blkU.Add(HullExt(o, 3));
+            _blkW.Add(o);
             _blkOwner.Add(o.WorkerPbId);
         }
 
@@ -323,10 +316,7 @@ namespace IngameScript
         {
             _blkX.Clear();
             _blkY.Clear();
-            _blkL.Clear();
-            _blkR.Clear();
-            _blkD.Clear();
-            _blkU.Clear();
+            _blkW.Clear();
             _blkOwner.Clear();
             for (int i = 0; i < _registry.Workers.Cnt(); i++)
             {
@@ -345,22 +335,21 @@ namespace IngameScript
             }
         }
 
-        // Two miners may work shafts together when the shaft distance fits both hulls plus the margin on the
-        // width axis or on the height axis (hull reach measured from each drill center). Otherwise they conflict.
+        // Two miners may work shafts together when the shaft distance fits both full hulls plus the margin on the width
+        // axis or on the height axis (hull reach measured from each drill center). Closer (drill-cut pitch) only when the
+        // in-shaft parts fit, and only in the stagger pass when the busy neighbour is deep enough (EntryStaggerOk).
         bool ConflictsWithBlockers(WorkerEntry w, int q, int r)
         {
             double cx, cy;
             _plan.CellOffset(q, r, out cx, out cy);
-            double sL = HullExt(w, 0), sR = HullExt(w, 1), sD = HullExt(w, 2), sU = HullExt(w, 3);
             for (int i = 0; i < _blkX.Cnt(); i++)
             {
                 double dx = cx - _blkX[i];
                 double dy = cy - _blkY[i];
-                double clearX = Mx.Abs(dx) - (dx >= 0 ? sL + _blkR[i] : sR + _blkL[i]);
-                double clearY = Mx.Abs(dy) - (dy >= 0 ? sD + _blkU[i] : sU + _blkD[i]);
-                double best = clearX > clearY ? clearX : clearY;
-                // Small tolerance so neighbours at exactly hull + gap pitch (the lattice spec) may mine together.
-                if (best < MinerSeparationGap - 0.05) return true;
+                // Small tolerance so neighbours at exactly the lattice pitch may mine together.
+                if (PairClear(w, _blkW[i], dx, dy, false) >= MinerSeparationGap - 0.05) continue;
+                if (PairClear(w, _blkW[i], dx, dy, true) < MinerSeparationGap - 0.05) return true;
+                if (!_staggerPass || !EntryStaggerOk(w, _blkW[i])) return true;
             }
             return false;
         }
@@ -373,14 +362,20 @@ namespace IngameScript
             int n = _plan.FrontierCount;
             if (_shaftAllowed.Length < n) _shaftAllowed = new bool[n + 16];
             bool any = false;
-            for (int i = 0; i < n; i++)
+            // Pass 1: shafts whose full hulls stay clear of every busy neighbour. Pass 2 (none free): depth-staggered neighbours.
+            for (int pass = 0; pass < 2 && !any; pass++)
             {
-                int q, r;
-                _plan.GetFrontierCell(i, out q, out r);
-                bool ok = _blkX.Cnt() == 0 || !ConflictsWithBlockers(w, q, r);
-                _shaftAllowed[i] = ok;
-                if (ok) any = true;
+                _staggerPass = pass == 1;
+                for (int i = 0; i < n; i++)
+                {
+                    int q, r;
+                    _plan.GetFrontierCell(i, out q, out r);
+                    bool ok = _blkX.Cnt() == 0 || !ConflictsWithBlockers(w, q, r);
+                    _shaftAllowed[i] = ok;
+                    if (ok) any = true;
+                }
             }
+            _staggerPass = false;
             return any || n == 0;
         }
 
@@ -408,10 +403,7 @@ namespace IngameScript
         {
             _blkX.Clear();
             _blkY.Clear();
-            _blkL.Clear();
-            _blkR.Clear();
-            _blkD.Clear();
-            _blkU.Clear();
+            _blkW.Clear();
             _blkOwner.Clear();
             // Shafts already owned by workers block their neighbours.
             for (int i = 0; i < _registry.Workers.Cnt(); i++)
@@ -503,6 +495,7 @@ namespace IngameScript
         void TickJobCoordination()
         {
             TickQuotas();
+            TickNeighborLimits();
             if (_cfg.Catalog) SendPendingVeins();
             if (_jobClosing)
             {

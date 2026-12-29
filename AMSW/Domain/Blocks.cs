@@ -65,6 +65,11 @@ namespace IngameScript
         public double HullLeft, HullRight, HullDown, HullUp;
         // Offset of every other shaft row (sideways) / column (vertically) that covers strips the drill head leaves uncut.
         public double RowShiftX, ColShiftY;
+        // Drill-cut spacing (ComputeInShaft / ComputeWide): reach of the hull part that enters the shaft from the drill center
+        // (left, right, down, up), hull front reach along Forward, the depth range [WideF, WideB] behind the drill center where
+        // the hull could touch a neighbour (none when WideB <= WideF) and the half-block clearance. Reported in REG.
+        public double InL, InR, InD, InU, HullFwd, WideF, WideB, Gap;
+        public bool HasInShaft;
         public bool IsHexDrillHead;
         public readonly SensorSubBox[] ApproachBoxes = new SensorSubBox[3];
         public int ApproachBoxCount = 1;
@@ -436,6 +441,8 @@ namespace IngameScript
                 _trimId = g.EntityId;
                 _trimKMin = g.Min;
                 _trimKMax = g.Max;
+                _pK = int.MinValue;
+                HasProfile = false;
                 _tLo[0] = g.Min.X; _tLo[1] = g.Min.Y; _tLo[2] = g.Min.Z;
                 _tHi[0] = g.Max.X; _tHi[1] = g.Max.Y; _tHi[2] = g.Max.Z;
                 _tSide = 0;
@@ -469,6 +476,7 @@ namespace IngameScript
                 _tSide++;
                 _tK = 0;
             }
+            if (!ScanProfile(g)) return;
             double gs = g.GridSize;
             AmsProtocol.TrimMin = new Vector3D(_tLo[0] - 0.5, _tLo[1] - 0.5, _tLo[2] - 0.5) * gs;
             AmsProtocol.TrimMax = new Vector3D(_tHi[0] + 0.5, _tHi[1] + 0.5, _tHi[2] + 0.5) * gs;
@@ -486,6 +494,184 @@ namespace IngameScript
             ComputeDrillSpacing(cfg);
             ComputeBoundsAndSensor(me, cfg);
             return true;
+        }
+
+        int _pK = int.MinValue;
+        int[] _pLy = new int[0];
+        bool HasProfile;
+        readonly List<double> _prof = new List<double>(96);
+        readonly List<IMyCubeGrid> _profGrids = new List<IMyCubeGrid>(8);
+
+        // Occupied cell range across the drill axis for every cell layer along it (ladders ignored), 4 ints per layer:
+        // min/max on the first and second cross axis. Resumable over runs like the trim.
+        bool ScanProfile(IMyCubeGrid g)
+        {
+            int a = _tSkip, b = a == 0 ? 1 : 0, d = a == 2 ? 1 : 2;
+            if (_pK == int.MinValue)
+            {
+                int n = (_tHi[a] - _tLo[a] + 1) * 4;
+                if (_pLy.Length < n) _pLy = new int[n];
+                _pK = _tLo[a];
+            }
+            for (; _pK <= _tHi[a]; _pK++)
+            {
+                int mnB = int.MaxValue, mxB = int.MinValue, mnD = int.MaxValue, mxD = int.MinValue;
+                for (int i = _tLo[b]; i <= _tHi[b]; i++)
+                {
+                    if (Rt != null && Rt.CurrentInstructionCount > Rt.MaxInstructionCount / 2) return false;
+                    for (int j = _tLo[d]; j <= _tHi[d]; j++)
+                    {
+                        if (i >= mnB && i <= mxB && j >= mnD && j <= mxD) continue;
+                        Vector3I p = a == 0 ? new Vector3I(_pK, i, j) : a == 1 ? new Vector3I(i, _pK, j) : new Vector3I(i, j, _pK);
+                        if (!g.CubeExists(p)) continue;
+                        IMySlimBlock s = g.GetCubeBlock(p);
+                        if (s != null && s.BlockDefinition.SubtypeName.Contains("Ladder")) continue;
+                        if (i < mnB) mnB = i;
+                        if (i > mxB) mxB = i;
+                        if (j < mnD) mnD = j;
+                        if (j > mxD) mxD = j;
+                    }
+                }
+                int o = (_pK - _tLo[a]) * 4;
+                _pLy[o] = mnB;
+                _pLy[o + 1] = mxB;
+                _pLy[o + 2] = mnD;
+                _pLy[o + 3] = mxD;
+            }
+            HasProfile = true;
+            return true;
+        }
+
+        // Profile boxes in the controller frame relative to the drill center, 6 values each: f0, f1 (Forward), r0, r1 (Right),
+        // u0, u1 (Up). One box per scanned layer of the main grid plus one per mechanical subgrid.
+        bool BuildProfile()
+        {
+            _prof.Clear();
+            IMyCubeGrid g = AmsProtocol.TrimGrid;
+            if (!HasProfile || g == null || Controller == null || Controller.CubeGrid != g) return false;
+            int a = _tSkip, b = a == 0 ? 1 : 0, d = a == 2 ? 1 : 2;
+            double gs = g.GridSize;
+            MatrixD gm = g.Wm();
+            for (int k = _tLo[a]; k <= _tHi[a]; k++)
+            {
+                int o = (k - _tLo[a]) * 4;
+                if (_pLy[o] > _pLy[o + 1]) continue;
+                Vector3D lo = Mx.Zero, hi = Mx.Zero;
+                lo.SetDim(a, (k - 0.5) * gs);
+                hi.SetDim(a, (k + 0.5) * gs);
+                lo.SetDim(b, (_pLy[o] - 0.5) * gs);
+                hi.SetDim(b, (_pLy[o + 1] + 0.5) * gs);
+                lo.SetDim(d, (_pLy[o + 2] - 0.5) * gs);
+                hi.SetDim(d, (_pLy[o + 3] + 0.5) * gs);
+                AddProfBox(lo, hi, gm);
+            }
+            AmsProtocol.CollectConstructGrids(_gts, _rootGrid, _profGrids);
+            for (int i = 0; i < _profGrids.Cnt(); i++)
+            {
+                IMyCubeGrid s = _profGrids[i];
+                if (s == null || s == g || s.Closed) continue;
+                double ss = s.GridSize;
+                AddProfBox(new Vector3D(s.Min.X - 0.5, s.Min.Y - 0.5, s.Min.Z - 0.5) * ss, new Vector3D(s.Max.X + 0.5, s.Max.Y + 0.5, s.Max.Z + 0.5) * ss, s.Wm());
+            }
+            _profGrids.Clear();
+            return _prof.Cnt() > 0;
+        }
+
+        void AddProfBox(Vector3D lo, Vector3D hi, MatrixD gm)
+        {
+            MatrixD m = Controller.Wm();
+            Vector3D dc = GetDrillCenterWorld();
+            double f0 = Mx.DMax, f1 = Mx.DMin, r0 = Mx.DMax, r1 = Mx.DMin, u0 = Mx.DMax, u1 = Mx.DMin;
+            for (int c = 0; c < 8; c++)
+            {
+                Vector3D p = Vector3D.Transform(new Vector3D((c & 1) == 0 ? lo.X : hi.X, (c & 2) == 0 ? lo.Y : hi.Y, (c & 4) == 0 ? lo.Z : hi.Z), gm) - dc;
+                double f = Mx.Dot(p, m.Forward), r = Mx.Dot(p, m.Right), u = Mx.Dot(p, m.Up);
+                if (f < f0) f0 = f;
+                if (f > f1) f1 = f;
+                if (r < r0) r0 = r;
+                if (r > r1) r1 = r;
+                if (u < u0) u0 = u;
+                if (u > u1) u1 = u;
+            }
+            _prof.Add(f0);
+            _prof.Add(f1);
+            _prof.Add(r0);
+            _prof.Add(r1);
+            _prof.Add(u0);
+            _prof.Add(u1);
+        }
+
+        // The hull ahead of the frontmost profile box that is wider than the drill cut (cL..cU: cut reach from the drill
+        // center) enters the shaft; its reach floors the shaft pitch. False until the profile scan has finished.
+        bool ComputeInShaft(double cL, double cR, double cD, double cU)
+        {
+            if (!BuildProfile()) return false;
+            double top = Mx.DMin;
+            for (int i = 0; i < _prof.Cnt(); i += 6)
+            {
+                bool wider = -_prof[i + 2] > cL + 0.05 || _prof[i + 3] > cR + 0.05 || -_prof[i + 4] > cD + 0.05 || _prof[i + 5] > cU + 0.05;
+                if (wider && _prof[i + 1] > top) top = _prof[i + 1];
+            }
+            InL = InR = InD = InU = 0.0;
+            bool any = false;
+            for (int i = 0; i < _prof.Cnt(); i += 6)
+            {
+                if (top > Mx.DMin && _prof[i] < top - 0.01) continue;
+                any = true;
+                InL = Mx.Max(InL, -_prof[i + 2]);
+                InR = Mx.Max(InR, _prof[i + 3]);
+                InD = Mx.Max(InD, -_prof[i + 4]);
+                InU = Mx.Max(InU, _prof[i + 5]);
+            }
+            if (!any) { InL = cL; InR = cR; InD = cD; InU = cU; }
+            return true;
+        }
+
+        // Depth range of the profile boxes that could touch a neighbour's hull with both drill centers at the same depth
+        // (neighbours: sideways one pitch, diagonal half a pitch sideways and one row up/down). Pass 1 checks against the
+        // in-shaft reach; pass 2 against the reach of every box pass 1 found narrow, so two narrow boxes never touch either.
+        void ComputeWide(double gap)
+        {
+            WideF = 0.0;
+            WideB = 0.0;
+            if (!HasInShaft || _prof.Cnt() == 0) return;
+            double eL = InL, eR = InR, eD = InD, eU = InU;
+            for (int pass = 0; pass < 2; pass++)
+            {
+                double nL = 0.0, nR = 0.0, nD = 0.0, nU = 0.0, wf = Mx.DMax, wb = Mx.DMin;
+                for (int i = 0; i < _prof.Cnt(); i += 6)
+                {
+                    if (NbTouch(i, eL, eR, eD, eU, gap - 0.01))
+                    {
+                        if (-_prof[i + 1] < wf) wf = -_prof[i + 1];
+                        if (-_prof[i] > wb) wb = -_prof[i];
+                        continue;
+                    }
+                    nL = Mx.Max(nL, -_prof[i + 2]);
+                    nR = Mx.Max(nR, _prof[i + 3]);
+                    nD = Mx.Max(nD, -_prof[i + 4]);
+                    nU = Mx.Max(nU, _prof[i + 5]);
+                }
+                if (pass == 1 && wb > wf) { WideF = wf; WideB = wb; }
+                eL = Mx.Max(eL, nL);
+                eR = Mx.Max(eR, nR);
+                eD = Mx.Max(eD, nD);
+                eU = Mx.Max(eU, nU);
+            }
+        }
+
+        bool NbTouch(int i, double eL, double eR, double eD, double eU, double c)
+        {
+            double px = AutoSpacingX, hx = px * 0.5, dy = IsHexDrillHead ? AutoSpacingY * 0.8660254 : AutoSpacingY;
+            return BoxTouch(i, px, 0.0, eL, eR, eD, eU, c) || BoxTouch(i, -px, 0.0, eL, eR, eD, eU, c)
+                || BoxTouch(i, hx, dy, eL, eR, eD, eU, c) || BoxTouch(i, -hx, dy, eL, eR, eD, eU, c)
+                || BoxTouch(i, hx, -dy, eL, eR, eD, eU, c) || BoxTouch(i, -hx, -dy, eL, eR, eD, eU, c);
+        }
+
+        // Profile box i within c of a neighbour reach box (eL..eU around a drill center at dx, dy).
+        bool BoxTouch(int i, double dx, double dy, double eL, double eR, double eD, double eU, double c)
+        {
+            return _prof[i + 3] + c > dx - eL && _prof[i + 2] - c < dx + eR && _prof[i + 5] + c > dy - eD && _prof[i + 4] - c < dy + eU;
         }
 
         // True when the cell layer at coordinate c on axis a holds no block other than ladders.
@@ -535,6 +721,9 @@ namespace IngameScript
             IsHexDrillHead = false;
             RowShiftX = 0.0;
             ColShiftY = 0.0;
+            HasInShaft = false;
+            WideF = 0.0;
+            WideB = 0.0;
             ApproachBoxCount = 1;
             ApproachBoxes[0] = MakeSubBox(-0.6, 0.6, -0.6, 0.6);
 
@@ -612,6 +801,11 @@ namespace IngameScript
             }
 
             ComputeHullSize();
+            double gap = Controller.CubeGrid.GridSize * 0.5;
+            Gap = gap;
+            double cutR = cutDiam * 0.5;
+            HasInShaft = ComputeInShaft(DrillCenterLocal.X - minR + cutR, maxR + cutR - DrillCenterLocal.X,
+                DrillCenterLocal.Y - minU + cutR, maxU + cutR - DrillCenterLocal.Y);
             if (cfg.ShaftSpacingOverride > 0.5)
             {
                 AutoShaftSpacing = cfg.ShaftSpacingOverride;
@@ -620,11 +814,12 @@ namespace IngameScript
             }
             else
             {
-                // Full-hull spacing: the larger of drill head span and full hull, plus half a block between hulls
-                // (0.25 m small grid, 1.25 m large grid).
-                double gap = Controller.CubeGrid.GridSize * 0.5;
-                double spX = Mx.Max(spanR, HullW) + gap;
-                double spY = Mx.Max(spanU, HullH) + gap;
+                // Drill-cut spacing: neighbouring tunnels just meet. Floor: the part of the hull that enters the shaft plus
+                // half a block (0.25 m small grid, 1.25 m large grid), so in-shaft parts never touch; the wider rest of the
+                // hull is kept apart by the mother's depth stagger (WideF..WideB). Until the profile scan has finished:
+                // full hull plus half a block.
+                double spX = HasInShaft ? Mx.Max(spanR, InL + InR + gap) : Mx.Max(spanR, HullW) + gap;
+                double spY = HasInShaft ? Mx.Max(spanU, InD + InU + gap) : Mx.Max(spanU, HullH) + gap;
                 // Hex rows are 0.8660254 * SpacingY apart vertically.
                 if (IsHexDrillHead) spY = spY / 0.8660254;
                 AutoSpacingX = FlightMath.Clamp(spX, 2.2, 60.0);
@@ -634,6 +829,7 @@ namespace IngameScript
             // Brick pattern: every other rect row shifts sideways by half the sideways spacing.
             // Hex rows are already offset by 0.5 * SpacingX, so no extra shift there.
             if (!IsHexDrillHead) RowShiftX = AutoSpacingX * 0.5;
+            ComputeWide(gap);
 
             // Build inset approach sensor box(es) strictly inside the physical drill head silhouette (0.30m/0.40m inside outer drill faces)
             double insetRad = isLarge ? 0.85 : 0.45;
@@ -759,6 +955,7 @@ namespace IngameScript
             }
             HullRearExtent = Mx.Max(0.5, _hullMax.Z + DrillCenterLocal.Z);
             HullLength = Mx.Max(0.0, _hullMax.Z - _hullMin.Z);
+            HullFwd = Mx.Max(0.1, -_hullMin.Z - DrillCenterLocal.Z);
             HullLeft = Mx.Max(0.1, DrillCenterLocal.X - _hullMin.X);
             HullRight = Mx.Max(0.1, _hullMax.X - DrillCenterLocal.X);
             HullDown = Mx.Max(0.1, DrillCenterLocal.Y - _hullMin.Y);

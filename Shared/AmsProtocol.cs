@@ -24,6 +24,9 @@ namespace IngameScript
         public const string MsgEnd = "END";
         public const string MsgHover = "HVR";
         public const string MsgBind = "BND";
+        // Mother -> worker depth limits for neighbour stagger: LIM|seq|maxDepth|minDepth (+/-LimNone = no limit).
+        public const string MsgLim = "LIM";
+        public const double LimNone = 9999.0;
 
         public static string FmtD(double v)
         {
@@ -402,6 +405,19 @@ namespace IngameScript
                 + "|" + FmtD(rowShift) + "|" + FmtD(colShift);
         }
 
+        // Appended to EncodeReg (indices 25-33): in-shaft reach from the drill center (left, right, down, up), hull front and
+        // rear reach along the dig axis, wide section [wideF, wideB] behind the drill center (none when wideB <= wideF), clearance.
+        public static string EncodeRegCut(double inL, double inR, double inD, double inU, double fwd, double back, double wideF, double wideB, double gap)
+        {
+            return "|" + FmtD(inL) + "|" + FmtD(inR) + "|" + FmtD(inD) + "|" + FmtD(inU) + "|" + FmtD(fwd) + "|" + FmtD(back)
+                + "|" + FmtD(wideF) + "|" + FmtD(wideB) + "|" + FmtD(gap);
+        }
+
+        public static string EncodeLim(int seq, double maxDepth, double minDepth)
+        {
+            return MsgLim + "|" + seq + "|" + FmtD(maxDepth) + "|" + FmtD(minDepth);
+        }
+
         // Appended to EncodeJob. Indices start at 31 (after scan-up).
         public static string EncodeJobTail(double spX, double spY, int hex, int hasShaft, int shaftIdx, int q, int r, double oreStart, double oreEnd, double safe, double hovR, double hovU, double hovB, double lx, double ly, double lz, int share, double rowShift, double colShift, int slow)
         {
@@ -463,12 +479,12 @@ namespace IngameScript
 
         public static string EncodeStat(
             int seq, long workerGridId, int stateCode, int rtbCode, int shaftIdx, double depthM, int drillPct, int battPct, int h2Pct,
-            Vector3D pos, Vector3D vel, double minerRadius, int wantDock, int oreMask, long boundPb, int docked, int shadow)
+            Vector3D pos, Vector3D vel, double minerRadius, int wantDock, int oreMask, long boundPb, int docked, int shadow, double planeDepth)
         {
             return MsgStat + "|" + seq + "|" + workerGridId + "|" + stateCode + "|" + rtbCode + "|" + shaftIdx + "|" + FmtD(depthM) + "|" + drillPct + "|" + battPct + "|" + h2Pct + "|"
                 + FmtD(pos.X) + "|" + FmtD(pos.Y) + "|" + FmtD(pos.Z) + "|"
                 + FmtD(vel.X) + "|" + FmtD(vel.Y) + "|" + FmtD(vel.Z) + "|"
-                + FmtD(minerRadius) + "|" + wantDock + "|" + oreMask + "|" + boundPb + "|" + docked + "|" + shadow;
+                + FmtD(minerRadius) + "|" + wantDock + "|" + oreMask + "|" + boundPb + "|" + docked + "|" + shadow + "|" + FmtD(planeDepth);
         }
 
         public static string EncodeDockReq(int seq, long workerGridId, int rtbCode, long boundPb, int docked)

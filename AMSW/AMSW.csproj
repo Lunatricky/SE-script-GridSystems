@@ -39,6 +39,7 @@
     <Compile Include="Features\Commands.cs" />
     <Compile Include="Features\StuckAlarm.cs" />
     <Compile Include="Features\Display.cs" />
+    <Compile Include="Features\NeighborStagger.cs" />
   </ItemGroup>
   <ItemGroup>
     <None Remove="Instructions.readme" />

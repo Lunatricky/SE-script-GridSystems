@@ -37,6 +37,7 @@
     <Compile Include="Features\DockBeacon.cs" />
     <Compile Include="Features\CollisionWarning.cs" />
     <Compile Include="Features\Display.cs" />
+    <Compile Include="Features\NeighborStagger.cs" />
     <Compile Include="Features\Quotas.cs" />
     <Compile Include="Features\AutoUnload.cs" />
     <Compile Include="Features\Menu.cs" />

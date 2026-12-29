@@ -109,6 +109,19 @@ namespace IngameScript
                     if (AmsProtocol.TryParseDouble(p[23], out rs)) w.RowShiftX = rs;
                     if (AmsProtocol.TryParseDouble(p[24], out cs)) w.ColShiftY = cs;
                 }
+                if (p.Length >= 34)
+                {
+                    double a0, a1, a2, a3, a4, a5, a6, a7, a8;
+                    if (AmsProtocol.TryParseDouble(p[25], out a0) && AmsProtocol.TryParseDouble(p[26], out a1)
+                        && AmsProtocol.TryParseDouble(p[27], out a2) && AmsProtocol.TryParseDouble(p[28], out a3)
+                        && AmsProtocol.TryParseDouble(p[29], out a4) && AmsProtocol.TryParseDouble(p[30], out a5)
+                        && AmsProtocol.TryParseDouble(p[31], out a6) && AmsProtocol.TryParseDouble(p[32], out a7)
+                        && AmsProtocol.TryParseDouble(p[33], out a8))
+                    {
+                        w.InL = a0; w.InR = a1; w.InD = a2; w.InU = a3;
+                        w.HullFwd = a4; w.HullBack = a5; w.WideF = a6; w.WideB = a7; w.Gap = a8;
+                    }
+                }
                 _registry.Dedupe(w, _tick);
 
                 IMyShipConnector c = _blocks.FindConstructConnector(gridId);
@@ -184,6 +197,8 @@ namespace IngameScript
                 w.RtbCode = rtb;
                 w.ShaftIdx = shaft;
                 w.DepthM = depth;
+                double pd;
+                if (p.Length >= 23 && AmsProtocol.TryParseDouble(p[22], out pd) && pd > -AmsProtocol.LimNone) { w.PlaneDepth = pd; w.PlaneTick = _tick; }
                 w.DrillPct = drill;
                 w.BattPct = batt;
                 w.H2Pct = h2;
