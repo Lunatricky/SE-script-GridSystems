@@ -170,6 +170,7 @@ namespace IngameScript
             // Nose along the travel direction only on a long leg (NoseFwdLeg); otherwise and once there hold current facing.
             Vector3D toNav = nav - pos;
             Vector3D fwdAim = NoseFwdLeg(Mx.Dist(pos, goal)) && toNav.Lsq() > 4.0 ? toNav / toNav.Len() : _blocks.Controller.Wm().Forward;
+            fwdAim = GuardPostBackoutTurn(fwdAim);
             _flight.FlyPointTo(_blocks, pos, nav, vel, spd, _blocks.Controller.Wm(), fwdAim, _blocks.Controller.Wm().Up, false, 0.9, 1.8);
             string note = _awaitShaft ? "Waiting for shaft" : "Holding hover";
             if (_dockNote != note) { _dockNote = note; _displayDirty = true; }
@@ -604,7 +605,7 @@ namespace IngameScript
             // Nose-forward only on a leg longer than 10 hull lengths (NoseFwdLeg), turning while it keeps moving;
             // otherwise hold the current facing. The docking orientation is only taken in DockApproach / FinalDocking.
             _flight.FlyPointTo(_blocks, pos, navTarget, _bcnVel, safeSpeed,
-                _blocks.Controller.Wm(), NoseFwdLeg(goalDist) ? travelDir : _blocks.Controller.Wm().Forward, _bcnUp, false, 0.85, 1.8);
+                _blocks.Controller.Wm(), GuardPostBackoutTurn(NoseFwdLeg(goalDist) ? travelDir : _blocks.Controller.Wm().Forward), _bcnUp, false, 0.85, 1.8);
 
             if (!isDetour && goalDist < 6.0)
             {

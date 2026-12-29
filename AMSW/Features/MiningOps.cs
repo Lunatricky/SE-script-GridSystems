@@ -90,9 +90,9 @@ namespace IngameScript
 
         // Overburden clearing pulses (SE MyShipDrill harvests every 90 ticks = 1.5s). Clearing mode destroys
         // voxel without collecting, so ore is only seen in the normal-drill checks between pulses.
-        // Per-drill check window: ends as soon as every working drill has harvested once (drills harvest every 90 ticks, so
-        // usually <= 1.5 s), at the latest after 2.5 s (a drill in open air never harvests).
-        const int PulseCheckTicks = 150;
+        // Per-drill check window: one full harvest cycle (drills harvest every 90 ticks = 1.5 s), so every drill at rock
+        // has delivered once. A drill that delivers nothing (open air) is ignored.
+        const int DrillHarvestCycleTicks = 90;
         const int PulseClearTicks = 120; // max 2.0s per pulse; also ends after 0.25 x clear margin of progress
         bool _pulseClearing;
         double _pulseStartDepth;
@@ -114,7 +114,7 @@ namespace IngameScript
         // sorters or ejectors pull out of a drill never reads as intake (or hides a later harvest's increase).
         readonly double[] _dPrevO = new double[16], _dPrevS = new double[16], _dWinO = new double[16], _dWinS = new double[16];
         int _dTicks, _dStoneN, _dN;
-        bool _dWinDig, _dAllStone, _dRich;
+        bool _dWinDig, _dClearOk, _dRich;
         string _exitWhy = "";
         // Latest harvest per drill (gains seen within DrillHarvestMergeTicks of each other count as one harvest).
         readonly double[] _dLastO = new double[16], _dLastS = new double[16];
@@ -130,8 +130,9 @@ namespace IngameScript
             for (int i = 0; i < 16; i++) { _dWinO[i] = 0; _dWinS[i] = 0; }
         }
 
-        // True at the end of each window. _dAllStone: drills were at the face the whole window, every working drill
-        // pulled in stone and none got ore. _dRich: some drill got >= 5 kg ore at <= MaxStonePct stone (angled vein edge).
+        // True at the end of each window. _dClearOk: drills were at the face the whole window, at least one drill
+        // pulled in stone and no drill got ore (drills that delivered nothing are ignored).
+        // _dRich: some drill got >= 5 kg ore at <= MaxStonePct stone (angled vein edge).
         bool TickDrillWindow()
         {
             int n = _inv.DCnt;
@@ -151,10 +152,7 @@ namespace IngameScript
             }
             if (!_digActive) _dWinDig = false;
             ++_dTicks;
-            bool all = _dTicks >= DrillHarvestMergeTicks + 1;
-            for (int i = 0; i < n && all; i++)
-                if (_inv.DOk[i] && _dWinO[i] + _dWinS[i] <= 0.5) all = false;
-            if (_dTicks < PulseCheckTicks && !all) return false;
+            if (_dTicks < DrillHarvestCycleTicks) return false;
             int ok = 0, st = 0;
             bool ore = false;
             _dRich = false;
@@ -173,7 +171,7 @@ namespace IngameScript
             if (_dN != ok || _dStoneN != st) _displayDirty = true;
             _dN = ok;
             _dStoneN = st;
-            _dAllStone = _dWinDig && ok > 0 && st == ok && !ore;
+            _dClearOk = _dWinDig && st > 0 && !ore;
             RestartDrillWindow();
             return true;
         }
@@ -209,7 +207,7 @@ namespace IngameScript
             for (int i = 0; i < _inv.DCnt; i++) { _dPrevO[i] = _inv.DOre[i]; _dPrevS[i] = _inv.DStone[i]; _dLastT[i] = -9999; }
             _dN = 0;
             _dStoneN = 0;
-            _dAllStone = false;
+            _dClearOk = false;
             for (int i = 0; i < IntakeBuckets; i++) { _winOre[i] = 0.0; _winStone[i] = 0.0; }
             _winIdx = 0;
             _winBucketTicks = 0;
@@ -1208,7 +1206,7 @@ namespace IngameScript
             double useCapPct = (!isDetour && goalDist < 20.0 && speed < 3.0) ? (_cfg.ShaftThrustCapPct / 100.0) : 1.0;
             double useCapAccel = (!isDetour && goalDist < 20.0 && speed < 3.0) ? _cfg.ShaftMaxAccel : 0.0;
             _flight.FlyPointTo(_blocks, pos, navTarget, Mx.Zero, cmdSpd,
-                _blocks.Controller.Wm(), fwd, _vein.UpAxis, matchRoll, 0.9, 1.8, useCapPct, useCapAccel);
+                _blocks.Controller.Wm(), GuardPostBackoutTurn(fwd), _vein.UpAxis, matchRoll, 0.9, 1.8, useCapPct, useCapAccel);
 
             if (!isDetour && goalDist < 1.5 && speed < 0.6)
             {
@@ -1447,9 +1445,10 @@ namespace IngameScript
                 }
             }
 
-            // Clearing (TerrainClearingMode destroys voxel without collecting it) only starts after a full normal-drill
-            // window in which every drill pulled in stone and none got ore: on an angled face one drill can be on stone
-            // while another is on ore. Above ClearStop a run lasts up to one clear margin; past it (or vein start unknown)
+            // Clearing (TerrainClearingMode destroys voxel without collecting it) only starts after a normal-drill
+            // check of one harvest cycle in which at least one drill pulled in stone and no drill got ore: on an angled
+            // face one drill can be on stone while another is on ore, and a drill in open air may get nothing.
+            // Above ClearStop a run lasts up to one clear margin; past it (or vein start unknown)
             // 2 s or 0.25 x margin. Any ore intake ends clearing for this shaft.
             if (!_shaftFoundOre && !_anyOre)
             {
@@ -1464,7 +1463,7 @@ namespace IngameScript
                         _displayDirty = true;
                     }
                 }
-                else if (dEnd && _dAllStone)
+                else if (dEnd && _dClearOk)
                 {
                     _pulseClearing = true;
                     _pulseStartDepth = _currentDepth;
@@ -1769,6 +1768,107 @@ namespace IngameScript
             return v;
         }
 
+        // Hull out of the shaft and exit check passed: the rest of the backout to BackoutExitDepth() uses the larger transit
+        // travel box (mode 4) aimed along -DigDir, with hull + SensorMargin on the sides, so neighbouring miners are seen.
+        // Voxel behind: crawl at 1.5 m/s. Other grid or player behind (within the side margin): stop 1.5 m short.
+        double StepBackoutTravelControl(double depth, double vMax)
+        {
+            double safeA = Mx.Max(0.4, _flight.ShaftBrakeAccel(_blocks, _cfg, 5) * 0.85);
+            double bk = _cfg.BackoutSpeed;
+            double cur = AxialSpeed(-1.0);
+            vMax = Mx.Min(Mx.Min(vMax, Math.Sqrt(safeA * 40.0)), Mx.Max(bk, Math.Sqrt(2.0 * safeA * Mx.Max(0.0, depth - BackoutExitDepth()))));
+            if (BackoutWouldHitMother(3.0 + cur * cur / (2.0 * safeA))) vMax = bk;
+            ArmTravelSensor(-_vein.DigDir, 50.0);
+            IMySensorBlock sn = _blocks.AvoidSensor;
+            Vector3D back = -_vein.DigDir;
+            Vector3D rear = _blocks.GetDrillCenterWorld() + back * _blocks.HullRearExtent;
+            double side = _blocks.MinerRadius + _cfg.SensorMargin;
+            double gap = Mx.DMax;
+            bool rock = false;
+            if (_tick >= _sensorSettleUntil && sn.IsWorking && sn.IsActive)
+            {
+                _rockBuf.Clear();
+                sn.DetectedEntities(_rockBuf);
+                for (int i = 0; i < _rockBuf.Cnt(); i++)
+                {
+                    MyDetectedEntityInfo e = _rockBuf[i];
+                    if (e.IsEmpty()) continue;
+                    bool voxel = e.Type == MyDetectedEntityType.Asteroid || e.Type == MyDetectedEntityType.Planet;
+                    bool other = IsPlayerType(e.Type) || (IsGridType(e.Type) && e.EntityId != Me.CubeGrid.EntityId && e.EntityId != _motherGridId);
+                    if (!voxel && !other) continue;
+                    Vector3D rel = DetectionPoint(e, rear) - rear;
+                    double along = Mx.Dot(rel, back);
+                    if (along <= 0.5) continue;
+                    if ((rel - back * along).Len() > side) continue;
+                    if (voxel) rock = true;
+                    else if (along < gap) gap = along;
+                }
+            }
+            double look;
+            double v = StepDynamicSpeed(cur, Mx.Min(1.5, bk), vMax, safeA, 0.25, 0.5, 0.8, 28.0, rock, out look);
+            if (gap < Mx.DMax) v = Mx.Min(v, Math.Sqrt(2.0 * safeA * Mx.Max(0.0, gap - 1.5)));
+            SetShaftNote(gap < Mx.DMax ? "Blocked behind" : "Backing out");
+            return v;
+        }
+
+        // Turn watch after backout: from the end of backout until the worker is 3 MinerRadius (min 20 m) away from that point,
+        // the sensor stays on the travel box along -DigDir and any turn is held while another grid or player is within the
+        // hull sweep radius (MinerRadius + SensorMargin), so two workers side by side do not turn into each other.
+        bool _turnWatch;
+        Vector3D _turnWatchPos;
+        Vector3D _backoutOutDir;
+
+        void StartTurnWatch()
+        {
+            _turnWatch = _blocks.Controller != null;
+            if (!_turnWatch) return;
+            _turnWatchPos = _blocks.Controller.Pos();
+            _backoutOutDir = -_vein.DigDir;
+        }
+
+        bool NeighborInHullSweep()
+        {
+            IMySensorBlock sn = _blocks.AvoidSensor;
+            if (sn == null || sn.Cls() || !sn.IsWorking) return false;
+            if (_tick < _sensorSettleUntil) return true;
+            if (!sn.IsActive) return false;
+            Vector3D pos = _blocks.Controller.Pos();
+            double lim = _blocks.MinerRadius + _cfg.SensorMargin;
+            _rockBuf.Clear();
+            sn.DetectedEntities(_rockBuf);
+            for (int i = 0; i < _rockBuf.Cnt(); i++)
+            {
+                MyDetectedEntityInfo e = _rockBuf[i];
+                if (e.IsEmpty()) continue;
+                if (IsGridType(e.Type))
+                {
+                    if (e.EntityId == Me.CubeGrid.EntityId || (_motherGridId != 0 && e.EntityId == _motherGridId)) continue;
+                }
+                else if (!IsPlayerType(e.Type)) continue;
+                if (Mx.Dist(DetectionPoint(e, pos), pos) <= lim) return true;
+            }
+            return false;
+        }
+
+        // Returns the facing to use: desiredFwd, or the current facing while a turn must wait for a clear sweep.
+        Vector3D GuardPostBackoutTurn(Vector3D desiredFwd)
+        {
+            if (!_turnWatch || _blocks.Controller == null) return desiredFwd;
+            Vector3D pos = _blocks.Controller.Pos();
+            if (Mx.Dist(pos, _turnWatchPos) > Mx.Max(20.0, 3.0 * _blocks.MinerRadius) || (_state == MinerState.DockApproach && !_hoverHold))
+            {
+                _turnWatch = false;
+                return desiredFwd;
+            }
+            if (_blocks.SensorOk()) ArmTravelSensor(_backoutOutDir, 50.0);
+            if (desiredFwd.Lsq() < 0.01) return desiredFwd;
+            Vector3D cur = _blocks.Controller.Wm().Forward;
+            if (Mx.Dot(cur, Mx.Nrm(desiredFwd)) >= 0.978) return desiredFwd; // within ~12 deg: not turning
+            if (!NeighborInHullSweep()) return desiredFwd;
+            if (_dockNote != "Waiting to turn (miner near)") { _dockNote = "Waiting to turn (miner near)"; _displayDirty = true; }
+            return cur;
+        }
+
         void TickEjectingStone()
         {
             if (CheckSafetyRtb(true)) return;
@@ -1984,7 +2084,7 @@ namespace IngameScript
                         SetShaftNote("Checking exit");
                         TickShaftMotion(pos, depth, 0.0);
                     }
-                    else TickShaftMotion(pos, depth, _blocks.SensorOk() ? StepReverseShaftControl(depth, _cfg.RockApproachSpeed * 2.0) : _cfg.BackoutSpeed);
+                    else TickShaftMotion(pos, depth, _blocks.SensorOk() ? StepBackoutTravelControl(depth, _cfg.RockApproachSpeed * 2.0) : _cfg.BackoutSpeed);
                     return;
                 }
             }
@@ -2006,6 +2106,7 @@ namespace IngameScript
                 return;
             }
             // Reached verified open space outside the asteroid!
+            StartTurnWatch();
             _backoutClearTicks = 0;
             _backoutMarginSet = false;
             ResetShaftRecovery(depth);
