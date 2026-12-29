@@ -550,25 +550,25 @@ namespace IngameScript
         static string FormatQty(double v)
         {
             if (v < 0) v = 0;
-            return v.ToString("0");
+            return v.F0();
         }
 
         static string FormatAmt(double v)
         {
             if (v < 0) v = 0;
-            if (v >= 10000000) return (v / 1000000.0).ToString("0") + "M";
-            if (v >= 1000000) return (v / 1000000.0).ToString("0.0") + "M";
-            if (v >= 1000) return (v / 1000.0).ToString("0") + "k";
-            return v.ToString("0");
+            if (v >= 10000000) return (v / 1000000.0).F0() + "M";
+            if (v >= 1000000) return (v / 1000000.0).F1() + "M";
+            if (v >= 1000) return (v / 1000.0).F0() + "k";
+            return v.F0();
         }
 
         static string FormatEta(double mins)
         {
             if (mins < 1) return "<1m";
-            if (mins < 90) return mins.ToString("0") + "m";
+            if (mins < 90) return mins.F0() + "m";
             var hours = mins / 60.0;
-            if (hours < 48) return hours.ToString("0.0") + "h";
-            return (hours / 24.0).ToString("0.0") + "d";
+            if (hours < 48) return hours.F1() + "h";
+            return (hours / 24.0).F1() + "d";
         }
     }
 }

@@ -316,9 +316,9 @@ namespace IngameScript
                 AddRow(1, 15, "Recall", "");
                 AddRow(1, 16, "Reload blocks", "");
                 AddRow(1, 17, "Reset job/workers", "");
-                AddRow(2, 0, "Depth", _cfg.MaxDepth.ToString("0") + "m");
-                AddRow(2, 1, "Standoff", _cfg.StandoffDist.ToString("0") + "m");
-                AddRow(2, 2, "Scan range", _cfg.ScanRange.ToString("0") + "m");
+                AddRow(2, 0, "Depth", _cfg.MaxDepth.F0() + "m");
+                AddRow(2, 1, "Standoff", _cfg.StandoffDist.F0() + "m");
+                AddRow(2, 2, "Scan range", _cfg.ScanRange.F0() + "m");
             }
             else if (_menuPage == 1)
             {
@@ -349,8 +349,8 @@ namespace IngameScript
             }
             else if (_menuPage == 4)
             {
-                AddRow(2, 5, "Clearance", _cfg.MotherClearanceMargin.ToString("0") + "m");
-                AddRow(2, 6, "Hover dist", _cfg.HoverDistance.ToString("0") + "m");
+                AddRow(2, 5, "Clearance", _cfg.MotherClearanceMargin.F0() + "m");
+                AddRow(2, 6, "Hover dist", _cfg.HoverDistance.F0() + "m");
                 AddRow(3, 23, "Auto-unload", _cfg.AutoUnload ? "on" : "off");
                 AddRow(3, 22, "Emergency", _emergency ? "on" : "off");
             }
@@ -505,7 +505,7 @@ namespace IngameScript
                 if (d > 500) d = 500;
                 _cfg.MaxDepth = d;
                 if (_plan.Active) _plan.MaxDepth = d;
-                _lastAction = "Max bore depth set to " + d.ToString("0.0") + "m";
+                _lastAction = "Max bore depth set to " + d.F1() + "m";
                 if (!_cfg.Store(Me))
                     _lastAction = "Bad custom data; depth kept this session";
                 Save();
@@ -517,7 +517,7 @@ namespace IngameScript
                 if (v < 6) v = 6;
                 if (v > 80) v = 80;
                 _cfg.StandoffDist = v;
-                _lastAction = "Standoff " + v.ToString("0") + "m";
+                _lastAction = "Standoff " + v.F0() + "m";
             }
             else if (id == 2)
             {
@@ -525,7 +525,7 @@ namespace IngameScript
                 if (v < 50) v = 50;
                 if (v > 20000) v = 20000;
                 _cfg.ScanRange = v;
-                _lastAction = "Scan range " + v.ToString("0") + "m";
+                _lastAction = "Scan range " + v.F0() + "m";
             }
             else if (id == 3)
             {
@@ -544,7 +544,7 @@ namespace IngameScript
                 if (v < 30) v = 30;
                 if (v > 1000) v = 1000;
                 _cfg.HoverDistance = v;
-                _lastAction = "Hover dist " + v.ToString("0") + "m";
+                _lastAction = "Hover dist " + v.F0() + "m";
             }
             else if (id == 5)
             {
@@ -552,7 +552,7 @@ namespace IngameScript
                 if (v < 5) v = 5;
                 if (v > 60) v = 60;
                 _cfg.MotherClearanceMargin = v;
-                _lastAction = "Clearance " + v.ToString("0") + "m";
+                _lastAction = "Clearance " + v.F0() + "m";
             }
             else
                 return;

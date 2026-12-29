@@ -242,7 +242,7 @@ namespace IngameScript
             if (sent <= 0)
                 _lastAction = "No ready worker for this job";
             else
-                _lastAction = "Launched " + sent + " workers (depth " + _cfg.MaxDepth.ToString("0") + "m)";
+                _lastAction = "Launched " + sent + " workers (depth " + _cfg.MaxDepth.F0() + "m)";
             Save();
         }
 

@@ -14,12 +14,14 @@ namespace IngameScript
             public double LastBrakeAccel;
             public double LastTransitSpeedCap;
 
+            // Physical mass, else total mass, else 1000 kg (unchanged fallback order).
+            static double ShipMass(WorkerBlocks b) { var m = b.Controller.CalculateShipMass(); return m.PhysicalMass > 1.0 ? m.PhysicalMass : (m.TotalMass > 1.0 ? m.TotalMass : 1000.0); }
+
             // Live reverse-thruster braking acceleration along the forward travel axis.
             public double ForwardBrakeAccel(WorkerBlocks b, int ax = 4)
             {
                 if (b.Controller == null) return 2.0;
-                var m = b.Controller.CalculateShipMass();
-                var mass = m.PhysicalMass > 1.0 ? m.PhysicalMass : (m.TotalMass > 1.0 ? m.TotalMass : 1000.0);
+                var mass = ShipMass(b);
                 SumThrustAxes(b.Thrusters, b.Controller.Wm(), b.AxisForce);
                 // AxisForce[4] = +Backward thrust opposing forward travel; ax = 5: +Forward thrust opposing reverse travel (backout)
                 var revForce = b.AxisForce[ax];
@@ -59,8 +61,7 @@ namespace IngameScript
             public double SafeBrakeAccel(WorkerBlocks b)
             {
                 if (b.Controller == null) return 2.0;
-                var m = b.Controller.CalculateShipMass();
-                var mass = m.PhysicalMass > 1.0 ? m.PhysicalMass : (m.TotalMass > 1.0 ? m.TotalMass : 1000.0);
+                var mass = ShipMass(b);
                 SumThrustAxes(b.Thrusters, b.Controller.Wm(), b.AxisForce);
 
                 var minF = DMax;
@@ -88,8 +89,7 @@ namespace IngameScript
                 if (b.Controller == null || b.Controller.Cls()) return;
                 if (!b.Controller.DampenersOverride) b.Controller.DampenersOverride = true;
 
-                var m = b.Controller.CalculateShipMass();
-                var mass = m.PhysicalMass > 1.0 ? m.PhysicalMass : (m.TotalMass > 1.0 ? m.TotalMass : 1000.0);
+                var mass = ShipMass(b);
                 var brakeAccel = SafeBrakeAccel(b);
                 if (maxThrustPct < 0.99) brakeAccel *= Clamp(maxThrustPct, 0.1, 1.0);
                 if (maxLinearAccel > 0.1 && brakeAccel > maxLinearAccel) brakeAccel = maxLinearAccel;
@@ -116,8 +116,7 @@ namespace IngameScript
                 if (b.Controller == null || b.Controller.Cls()) return;
                 if (!b.Controller.DampenersOverride) b.Controller.DampenersOverride = true;
 
-                var m = b.Controller.CalculateShipMass();
-                var mass = m.PhysicalMass > 1.0 ? m.PhysicalMass : (m.TotalMass > 1.0 ? m.TotalMass : 1000.0);
+                var mass = ShipMass(b);
                 SumThrustAxes(b.Thrusters, b.Controller.Wm(), b.AxisForce);
 
                 var curVel = b.Controller.Lv();

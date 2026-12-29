@@ -193,7 +193,7 @@ namespace IngameScript
 
         void NoteExit(string why)
         {
-            _exitWhy = why + " @" + _currentDepth.ToString("0.0") + "m";
+            _exitWhy = why + " @" + _currentDepth.F1() + "m";
             _displayDirty = true;
         }
 
@@ -695,11 +695,11 @@ namespace IngameScript
             var stalled = _tick - _resumeProgTick > 1800;
             string why = null;
             if (_resumeCargo > _cfg.ResumeCargoPct)
-                why = "wait Cargo " + _resumeCargo + "%>" + _cfg.ResumeCargoPct.ToString("0") + "%";
+                why = "wait Cargo " + _resumeCargo + "%>" + _cfg.ResumeCargoPct.F0() + "%";
             else if (_resumeBatt < _cfg.ResumeBattPct && !(stalled && _resumeBatt >= _cfg.LowBattPct + 10))
-                why = "wait Batt " + _resumeBatt + "%<" + _cfg.ResumeBattPct.ToString("0") + "%";
+                why = "wait Batt " + _resumeBatt + "%<" + _cfg.ResumeBattPct.F0() + "%";
             else if (_resumeH2 >= 0 && _resumeH2 < _cfg.ResumeH2Pct && !(stalled && _resumeH2 >= _cfg.LowH2Pct + 10))
-                why = "wait H2 " + _resumeH2 + "%<" + _cfg.ResumeH2Pct.ToString("0") + "%";
+                why = "wait H2 " + _resumeH2 + "%<" + _cfg.ResumeH2Pct.F0() + "%";
             if (why != null)
             {
                 _resumeReadyTick = -1;

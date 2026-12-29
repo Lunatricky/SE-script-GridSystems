@@ -39,24 +39,24 @@ namespace IngameScript
             var h2Pct = _inv.GetH2Pct(_blocks);
 
             _sb.Ap("Shaft: #").Ap(_vein.ShaftIndex)
-               .Ap("  Depth: ").Ap(_currentDepth.ToString("0.0"))
-               .Ap(" / ").Ap(_vein.EffectiveSearchDepth.ToString("0")).Ap(" m\n");
+               .Ap("  Depth: ").Ap(_currentDepth.F1())
+               .Ap(" / ").Ap(_vein.EffectiveSearchDepth.F0()).Ap(" m\n");
             _sb.Ap("Drills: ").Ap(drillPct).Ap("%")
                .Ap("  Ejector: ").Ap(_blocks.HasStoneEjector ? "YES" : "NO").Ap("\n");
             _sb.Ap("Batt: ").Ap(battPct).Ap("%");
             if (h2Pct >= 0) _sb.Ap("  H2: ").Ap(h2Pct).Ap("%");
             _sb.Ap("\n");
             _sb.Ap("Head: ").Ap(_blocks.IsHexDrillHead ? "Hex " : "Rect ")
-               .Ap(_blocks.AutoSpacingX.ToString("0.0")).Ap("x").Ap(_blocks.AutoSpacingY.ToString("0.0")).Ap("m")
+               .Ap(_blocks.AutoSpacingX.F1()).Ap("x").Ap(_blocks.AutoSpacingY.F1()).Ap("m")
                .Ap(" D:").Ap(_blocks.Drills.Cnt())
                .Ap(" SBox:").Ap(_blocks.ApproachBoxCount).Ap("\n");
             if (_blocks.TrimPending)
                 _sb.Ap("Hull: scanning ").Ap(_blocks.HullScanPct()).Ap("%\n");
             else
-                _sb.Ap("Hull: ").Ap(_blocks.HullW.ToString("0.0")).Ap("x").Ap(_blocks.HullH.ToString("0.0")).Ap("m\n");
+                _sb.Ap("Hull: ").Ap(_blocks.HullW.F1()).Ap("x").Ap(_blocks.HullH.F1()).Ap("m\n");
             if (_blocks.HasInShaft)
-                _sb.Ap("In shaft: ").Ap((_blocks.InL + _blocks.InR).ToString("0.0")).Ap("x").Ap((_blocks.InD + _blocks.InU).ToString("0.0")).Ap("m")
-                   .Ap(_blocks.WideB > _blocks.WideF ? " Wide: " + _blocks.WideF.ToString("0.0") + "-" + _blocks.WideB.ToString("0.0") + "m back" : " Wide: none").Ap("\n");
+                _sb.Ap("In shaft: ").Ap((_blocks.InL + _blocks.InR).F1()).Ap("x").Ap((_blocks.InD + _blocks.InU).F1()).Ap("m")
+                   .Ap(_blocks.WideB > _blocks.WideF ? " Wide: " + _blocks.WideF.F1() + "-" + _blocks.WideB.F1() + "m back" : " Wide: none").Ap("\n");
             var sn = _blocks.AvoidSensor;
             if (sn == null || sn.Cls())
                 _sb.Ap("Sensor: NONE - Need Sensor\n");
@@ -70,25 +70,25 @@ namespace IngameScript
             }
             else if (_state == MinerState.TransitToStandoff && _lastApproachLook > 0.1)
             {
-                _sb.Ap("Transit: ").Ap(_lastApproachTargetSpeed.ToString("0.0")).Ap(" m/s  Look: ")
-                   .Ap(_lastApproachLook.ToString("0.0")).Ap(_rockAheadSlowing ? "m (ROCK)" : "m (clear)").Ap(_pulseClearing ? " [PULSE]\n" : "\n");
+                _sb.Ap("Transit: ").Ap(_lastApproachTargetSpeed.F1()).Ap(" m/s  Look: ")
+                   .Ap(_lastApproachLook.F1()).Ap(_rockAheadSlowing ? "m (ROCK)" : "m (clear)").Ap(_pulseClearing ? " [PULSE]\n" : "\n");
             }
             else if (!_digActive && _state == MinerState.Digging && _aligned && _lastApproachLook > 0.1)
             {
-                _sb.Ap("Approach: ").Ap(_lastApproachTargetSpeed.ToString("0.0")).Ap(" m/s  Look: ")
-                   .Ap(_lastApproachLook.ToString("0.0")).Ap(_rockAheadSlowing ? "m (ROCK)" : "m (clear)").Ap(_pulseClearing ? " [PULSE]\n" : "\n");
+                _sb.Ap("Approach: ").Ap(_lastApproachTargetSpeed.F1()).Ap(" m/s  Look: ")
+                   .Ap(_lastApproachLook.F1()).Ap(_rockAheadSlowing ? "m (ROCK)" : "m (clear)").Ap(_pulseClearing ? " [PULSE]\n" : "\n");
             }
             else if (_digActive && _state == MinerState.Digging)
             {
                 var digSpd = _clearingOverburden ? _cfg.ClearSpeed : _cfg.MineSpeed;
-                _sb.Ap("Dig: ").Ap(digSpd.ToString("0.0")).Ap(" m/s ");
+                _sb.Ap("Dig: ").Ap(digSpd.F1()).Ap(" m/s ");
                 if (_clearingOverburden)
                     if (!_vein.HasOreStartDepth || _currentDepth >= ClearStop()) _sb.Ap("[CLEAR PULSE]");
-                    else _sb.Ap("[CLEAR < ").Ap(ClearStop().ToString("0.0")).Ap("m]");
+                    else _sb.Ap("[CLEAR < ").Ap(ClearStop().F1()).Ap("m]");
                 else if (_vein.HasOreStartDepth && _vein.HasOreEndDepth)
-                    _sb.Ap("[Ore ").Ap(_vein.MinOreStartDepth.ToString("0.0")).Ap("..").Ap(_vein.MaxOreEndDepth.ToString("0.0")).Ap("m]");
+                    _sb.Ap("[Ore ").Ap(_vein.MinOreStartDepth.F1()).Ap("..").Ap(_vein.MaxOreEndDepth.F1()).Ap("m]");
                 else if (_vein.HasOreStartDepth)
-                    _sb.Ap("[MINE Ore@").Ap(_vein.MinOreStartDepth.ToString("0.0")).Ap("m]");
+                    _sb.Ap("[MINE Ore@").Ap(_vein.MinOreStartDepth.F1()).Ap("m]");
                 else
                     _sb.Ap("[MINE Ore:?]");
                 if (_liveStonePct >= 0.0 && !_clearingOverburden)
@@ -101,7 +101,7 @@ namespace IngameScript
             {
                 if (_flight.LastTransitSpeedCap > 0.1)
                 {
-                    _sb.Ap("Sensor: ON  Cap: ").Ap(_flight.LastTransitSpeedCap.ToString("0.0")).Ap(" m/s");
+                    _sb.Ap("Sensor: ON  Cap: ").Ap(_flight.LastTransitSpeedCap.F1()).Ap(" m/s");
                     if (_transitSpeedNote.Length > 0) _sb.Ap(" [").Ap(_transitSpeedNote).Ap("]");
                     _sb.Ap("\n");
                 }

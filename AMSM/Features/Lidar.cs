@@ -53,14 +53,14 @@ namespace IngameScript
                     double rate = cam.RaycastTimeMultiplier;
                     var sec = rate > 0 ? need / (rate * 1000.0) : 0;
                     if (sec < 1.0 && need > 0) sec = 1.0;
-                    LastScanStatus = "Charging " + range.ToString("0") + "m: " + sec.ToString("0") + "s (avail " + cam.AvailableScanRange.ToString("0") + "m)";
+                    LastScanStatus = "Charging " + range.F0() + "m: " + sec.F0() + "s (avail " + cam.AvailableScanRange.F0() + "m)";
                     return false;
                 }
 
                 var h = cam.Raycast(range);
                 if (h.IsEmpty() || !h.HitPosition.HasValue)
                 {
-                    LastScanStatus = "No hit within " + range.ToString("0") + "m";
+                    LastScanStatus = "No hit within " + range.F0() + "m";
                     return false;
                 }
 
@@ -70,7 +70,7 @@ namespace IngameScript
                 var dist = delta.Length();
                 if (dist < 2.0)
                 {
-                    LastScanStatus = "Hit too close (" + dist.ToString("0.0") + "m)";
+                    LastScanStatus = "Hit too close (" + dist.F1() + "m)";
                     return false;
                 }
 
@@ -83,7 +83,7 @@ namespace IngameScript
                 var up = (ctrl != null && !ctrl.Cls()) ? ctrl.Wm().Up : cam.Wm().Up;
                 ScanUp = up.Lsq() > 0.01 ? Nrm(up) : VUp;
                 HitLabel = DetectedTypeLabel(h.Type);
-                LastScanStatus = "Hit " + HitLabel + " @ " + dist.ToString("0.0") + "m";
+                LastScanStatus = "Hit " + HitLabel + " @ " + dist.F1() + "m";
                 return true;
             }
 
@@ -140,7 +140,7 @@ namespace IngameScript
                     if (su.Lsq() > 0.01) ScanUp = Nrm(su);
                 }
                 HasTarget = true;
-                LastScanStatus = "Restored " + HitLabel + " @ " + sd.ToString("0.0") + "m";
+                LastScanStatus = "Restored " + HitLabel + " @ " + sd.F1() + "m";
             }
 
             static string DetectedTypeLabel(MyDetectedEntityType t)

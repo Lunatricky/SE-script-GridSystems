@@ -174,7 +174,7 @@ namespace IngameScript
 
                     var desVel = _sideDir * 4.5;
                     flight.FlyVelocity(b, desVel, b.Controller.Wm(), travelDir, b.Controller.Wm().Up, false, 2.4);
-                    _note = "Clearing +" + clearedM.ToString("0.0") + "m";
+                    _note = "Clearing +" + clearedM.F1() + "m";
                     return true;
                 }
 

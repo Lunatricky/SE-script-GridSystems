@@ -394,7 +394,7 @@ namespace IngameScript
 
             _flight.FlyVelocity(_blocks, desVel, _blocks.Controller.Wm(),
                 _blocks.Controller.Wm().Forward, _blocks.Controller.Wm().Up, false, 3.0);
-            _motherDodgeNote = "Dodge mother (" + closingSpeed.ToString("0") + "m/s)";
+            _motherDodgeNote = "Dodge mother (" + closingSpeed.F0() + "m/s)";
             _dockNote = _motherDodgeNote;
             return true;
         }
@@ -703,7 +703,7 @@ namespace IngameScript
             if (!stable)
             {
                 _dockStableTicks = 0;
-                _dockNote = "Shadowing " + shadowClear.ToString("0") + "m: " + why;
+                _dockNote = "Shadowing " + shadowClear.F0() + "m: " + why;
                 if (!isShadowing) SetDockApproach(true);
                 return;
             }

@@ -68,7 +68,7 @@ namespace IngameScript
             AppendHelp(_sb);
 
             if (_lidar.HasTarget)
-                _sb.Ap("Surface Dist: ").Ap(_lidar.SurfaceDistance.ToString("0.0")).Ap(" m (").Ap(_lidar.HitLabel).Ap(")\n");
+                _sb.Ap("Surface Dist: ").Ap(_lidar.SurfaceDistance.F1()).Ap(" m (").Ap(_lidar.HitLabel).Ap(")\n");
             else
                 _sb.Ap("Surface Dist: -- (run: scan)\n");
 
@@ -117,7 +117,7 @@ namespace IngameScript
                     if (w.HeadExcluded) _sb.Ap(" held");
                     if (w.HoverCommanded) _sb.Ap(" hover");
                     _sb.Ap("\n    S#").Ap(w.ShaftIdx)
-                       .Ap(" D:").Ap(w.DepthM.ToString("0")).Ap("m")
+                       .Ap(" D:").Ap(w.DepthM.F0()).Ap("m")
                        .Ap(" Ore:").Ap(w.DrillPct).Ap("%")
                        .Ap(" Bat:").Ap(w.BattPct).Ap("%");
                     if (w.H2Pct >= 0)
@@ -131,9 +131,9 @@ namespace IngameScript
         void AppendWarn(StringBuilder sb)
         {
             sb.Ap(_warnWorkerName)
-              .Ap(' ').Ap(_warnDist.ToString("0")).Ap("m (Stop ")
-              .Ap(_warnStopDist.ToString("0")).Ap("m, ")
-              .Ap(_warnCloseSpeed.ToString("0.0")).Ap("m/s)\n");
+              .Ap(' ').Ap(_warnDist.F0()).Ap("m (Stop ")
+              .Ap(_warnStopDist.F0()).Ap("m, ")
+              .Ap(_warnCloseSpeed.F1()).Ap("m/s)\n");
         }
 
         string JobLine()
@@ -158,7 +158,7 @@ namespace IngameScript
         {
             _sb2.Clear();
             if (_lidar.HasTarget)
-                _sb2.Ap(_lidar.SurfaceDistance.ToString("0.0")).Ap(" m ").Ap(_lidar.HitLabel);
+                _sb2.Ap(_lidar.SurfaceDistance.F1()).Ap(" m ").Ap(_lidar.HitLabel);
             else
                 _sb2.Ap("--  run scan");
             return _sb2.ToString();
@@ -223,7 +223,7 @@ namespace IngameScript
             if (_warnLevel > 0)
             {
                 _sb2.Ap(_warnLevel == 2 ? "COLLISION " : "CAUTION ");
-                _sb2.Ap(_warnWorkerName).Ap(' ').Ap(_warnDist.ToString("0")).Ap('m');
+                _sb2.Ap(_warnWorkerName).Ap(' ').Ap(_warnDist.F0()).Ap('m');
                 any = true;
             }
             if (_cfg.BadCustomData)
@@ -304,7 +304,7 @@ namespace IngameScript
         {
             _sb2.Clear();
             _sb2.Ap("S#").Ap(w.ShaftIdx)
-                .Ap(" D").Ap(w.DepthM.ToString("0"))
+                .Ap(" D").Ap(w.DepthM.F0())
                 .Ap(" Ore").Ap(w.DrillPct)
                 .Ap("% Bat").Ap(w.BattPct).Ap('%');
             if (w.H2Pct >= 0)
@@ -325,25 +325,25 @@ namespace IngameScript
             var origin = haveCtrl ? c.Pos() : Me.Pos();
             var delta = w.Pos - origin;
             var dist = delta.Length();
-            if (dist >= 10000) _sb2.Ap((dist / 1000.0).ToString("0")).Ap("km");
+            if (dist >= 10000) _sb2.Ap((dist / 1000.0).F0()).Ap("km");
             else if (dist >= 1000) _sb2.Ap((dist / 1000.0).ToString("0.00")).Ap("km");
-            else _sb2.Ap(dist.ToString("0")).Ap('m');
+            else _sb2.Ap(dist.F0()).Ap('m');
             if (haveCtrl && dist > 1.0)
             {
                 var fwd = Dot(delta, c.Wm().Forward);
                 var right = Dot(delta, c.Wm().Right);
                 var deg = Math.Atan2(right, fwd) * (180.0 / Math.PI);
-                _sb2.Ap(deg < 0 ? " L" : " R").Ap(Abs(deg).ToString("0"));
+                _sb2.Ap(deg < 0 ? " L" : " R").Ap(Abs(deg).F0());
             }
             var age = (_tick - w.TelemetryTick) / 60.0;
             if (age < 0) age = 0;
-            _sb2.Ap(' ').Ap(age.ToString("0")).Ap('s');
+            _sb2.Ap(' ').Ap(age.F0()).Ap('s');
             if (haveCtrl && w.Vel.Lsq() > 1.0)
             {
                 var fd = Dot(w.Vel, c.Wm().Forward);
                 var rd = Dot(w.Vel, c.Wm().Right);
                 var hdg = Math.Atan2(rd, fd) * (180.0 / Math.PI);
-                _sb2.Ap(" hdg ").Ap(hdg < 0 ? "L" : "R").Ap(Abs(hdg).ToString("0"));
+                _sb2.Ap(" hdg ").Ap(hdg < 0 ? "L" : "R").Ap(Abs(hdg).F0());
             }
             return _sb2.ToString();
         }
