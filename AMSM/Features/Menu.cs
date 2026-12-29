@@ -322,8 +322,8 @@ namespace IngameScript
             }
             else if (_menuPage == 1)
             {
-                for (var i = 0; i < AmsProtocol.OreCount; i++)
-                    AddRow(4, i, AmsProtocol.OreName(i), QuotaValue(i));
+                for (var i = 0; i < OreCount; i++)
+                    AddRow(4, i, OreName(i), QuotaValue(i));
             }
             else if (_menuPage == 2)
             {
@@ -413,7 +413,7 @@ namespace IngameScript
                 if (_connTop > n - win) _connTop = n - win;
                 if (_connTop < 0) _connTop = 0;
                 first = _connTop;
-                last = Mx.Min(n - 1, first + win - 1);
+                last = Min(n - 1, first + win - 1);
                 if (n > win || fallbackHint)
                 {
                     if (n > win)
@@ -428,7 +428,7 @@ namespace IngameScript
                 var row = _menuRows[i];
                 _sb.Ap(i == _menuRow ? "> " : "  ");
                 _sb.Ap(row.Label);
-                if (!Mx.IsE(row.Value))
+                if (!IsE(row.Value))
                     _sb.Ap("  ").Ap(row.Value);
                 _sb.Ap('\n');
             }
@@ -562,7 +562,7 @@ namespace IngameScript
 
         void NudgeQuota(int index, int dir)
         {
-            if (index < 0 || index >= AmsProtocol.OreCount) return;
+            if (index < 0 || index >= OreCount) return;
             var q = _cfg.Quota[index] + (dir * QuotaStepValue());
             if (q < 0) q = 0;
             if (q > 1000000000000.0) q = 1000000000000.0;
@@ -570,7 +570,7 @@ namespace IngameScript
             if (!_cfg.Store(Me))
                 _lastAction = "Bad custom data; not saved";
             else
-                _lastAction = AmsProtocol.OreName(index) + " quota " + (q <= 0 ? "off" : FormatAmt(q));
+                _lastAction = OreName(index) + " quota " + (q <= 0 ? "off" : FormatAmt(q));
         }
 
         void FlipToggle(int id)
@@ -629,10 +629,10 @@ namespace IngameScript
             var next = dir < 0 ? role - 1 : role + 1;
             if (next > 2) next = 0;
             if (next < 0) next = 2;
-            if (next == 2 && Mx.IsE(emTag)) next = dir < 0 ? 1 : 0;
+            if (next == 2 && IsE(emTag)) next = dir < 0 ? 1 : 0;
 
             ConnectorStamp.RemoveLine(conn, jobTag);
-            if (!Mx.IsE(emTag)) ConnectorStamp.RemoveLine(conn, emTag);
+            if (!IsE(emTag)) ConnectorStamp.RemoveLine(conn, emTag);
             if (next == 1) ConnectorStamp.AppendLine(conn, jobTag);
             else if (next == 2) ConnectorStamp.AppendLine(conn, emTag);
 
@@ -729,9 +729,9 @@ namespace IngameScript
         {
             _seatIni.Clear();
             MyIniParseResult res;
-            if (Mx.IsE(data) || !_seatIni.TryParse(data, out res)) return -1;
+            if (IsE(data) || !_seatIni.TryParse(data, out res)) return -1;
             if (!_seatIni.ContainsKey(SeatSec, "Menu")) return -1;
-            var v = Mx.IniS(_seatIni, SeatSec, "Menu");
+            var v = IniS(_seatIni, SeatSec, "Menu");
             int n;
             if (v.Length == 0 || !int.TryParse(v, out n)) return -2;
             if (n == -1) return -1;
@@ -744,14 +744,14 @@ namespace IngameScript
         {
             _seatIni.Clear();
             MyIniParseResult res;
-            if (Mx.IsE(data) || !_seatIni.TryParse(data, out res)) return -1;
+            if (IsE(data) || !_seatIni.TryParse(data, out res)) return -1;
             if (ownSectionOnly)
                 return ParseLcd1(_seatIni, SeatSec, count);
             _seatSecs.Clear();
             _seatIni.GetSections(_seatSecs);
             for (var i = 0; i < _seatSecs.Cnt(); i++)
             {
-                if (Mx.EqI(_seatSecs[i], SeatSec)) continue;
+                if (EqI(_seatSecs[i], SeatSec)) continue;
                 var n = ParseLcd1(_seatIni, _seatSecs[i], count);
                 if (n >= 0) return n;
             }
@@ -761,7 +761,7 @@ namespace IngameScript
         static int ParseLcd1(MyIni ini, string sec, int count)
         {
             if (!ini.ContainsKey(sec, "LCD1")) return -1;
-            var v = Mx.IniS(ini, sec, "LCD1");
+            var v = IniS(ini, sec, "LCD1");
             int n;
             if (v.Length == 0 || !int.TryParse(v, out n)) return -1;
             if (n < 0 || n >= count) return -1;
@@ -833,11 +833,11 @@ namespace IngameScript
             int ct;
             int align;
             double size;
-            if (!AmsProtocol.TryParseLong(p[1], out id)) return false;
-            if (!AmsProtocol.TryParseInt(p[2], out idx)) return false;
-            if (!AmsProtocol.TryParseInt(p[3], out ct)) return false;
-            if (!AmsProtocol.TryParseInt(p[4], out align)) return false;
-            if (!AmsProtocol.TryParseDouble(p[5], out size)) return false;
+            if (!TryParseLong(p[1], out id)) return false;
+            if (!TryParseInt(p[2], out idx)) return false;
+            if (!TryParseInt(p[3], out ct)) return false;
+            if (!TryParseInt(p[4], out align)) return false;
+            if (!TryParseDouble(p[5], out size)) return false;
             Color font;
             Color bg;
             Color scriptFg;
@@ -866,7 +866,7 @@ namespace IngameScript
             if (!_snapValid) return;
             sb.Ap("N|").Ap(_snapId).Ap('|').Ap(_snapIdx).Ap('|')
               .Ap(_snapCt).Ap('|').Ap(_snapAlign).Ap('|')
-              .Ap(AmsProtocol.FmtD(_snapSize)).Ap('|');
+              .Ap(FmtD(_snapSize)).Ap('|');
             AppendColor(sb, _snapFontC);
             sb.Ap('|');
             AppendColor(sb, _snapBgC);
@@ -891,10 +891,10 @@ namespace IngameScript
             int b;
             int a;
             if (p.Length < i + 4) return false;
-            if (!AmsProtocol.TryParseInt(p[i], out r)) return false;
-            if (!AmsProtocol.TryParseInt(p[i + 1], out g)) return false;
-            if (!AmsProtocol.TryParseInt(p[i + 2], out b)) return false;
-            if (!AmsProtocol.TryParseInt(p[i + 3], out a)) return false;
+            if (!TryParseInt(p[i], out r)) return false;
+            if (!TryParseInt(p[i + 1], out g)) return false;
+            if (!TryParseInt(p[i + 2], out b)) return false;
+            if (!TryParseInt(p[i + 3], out a)) return false;
             if (r < 0) r = 0;
             if (g < 0) g = 0;
             if (b < 0) b = 0;
@@ -903,13 +903,13 @@ namespace IngameScript
             if (g > 255) g = 255;
             if (b > 255) b = 255;
             if (a > 255) a = 255;
-            c = Mx.Col(r, g, b, a);
+            c = Col(r, g, b, a);
             return true;
         }
 
         static string Esc(string s)
         {
-            if (Mx.IsE(s)) return "";
+            if (IsE(s)) return "";
             var sb = new StringBuilder(s.Length + 8);
             for (var i = 0; i < s.Length; i++)
             {
@@ -925,7 +925,7 @@ namespace IngameScript
 
         static string Unesc(string s)
         {
-            if (Mx.IsE(s)) return "";
+            if (IsE(s)) return "";
             var sb = new StringBuilder(s.Length);
             for (var i = 0; i < s.Length; i++)
             {
@@ -1027,7 +1027,7 @@ namespace IngameScript
             else
             {
                 var rowStart = row * cols;
-                var rowLen = Mx.Min(cols, n - rowStart);
+                var rowLen = Min(cols, n - rowStart);
                 col += cmd == "left" ? -1 : 1;
                 if (col < 0) col = rowLen - 1;
                 if (col >= rowLen) col = 0;
@@ -1042,7 +1042,7 @@ namespace IngameScript
             var connPage = _menuPage == 5;
             if (connPage && _blocks.AllConnectors.Cnt() == 0)
             {
-                DrawCard(ref frame, surf, view + Mx.V2(pad, top), area.X - pad * 2f, Mx.Min(bodyH, 110f), Mx.Col(120, 120, 120), "Connectors", "None on this grid", "", "");
+                DrawCard(ref frame, surf, view + V2(pad, top), area.X - pad * 2f, Min(bodyH, 110f), Col(120, 120, 120), "Connectors", "None on this grid", "", "");
                 return;
             }
             if (n == 0) return;
@@ -1071,7 +1071,7 @@ namespace IngameScript
             _connTop = topRow * cols;
 
             var start = _connTop;
-            var end = Mx.Min(n, start + visRows * cols);
+            var end = Min(n, start + visRows * cols);
             if (labelH > 0f)
             {
                 _sb2.Clear();
@@ -1088,7 +1088,7 @@ namespace IngameScript
                 }
                 var label = _sb2.ToString();
                 var lsc = FitText(surf, label, "Debug", area.X - pad * 2f, 16f, 0.7f);
-                frame.Add(new MySprite(SpriteType.TEXT, label, view + Mx.V2(pad, top), Mx.V2(area.X - pad * 2f, 16f), Mx.Col(180, 180, 190), "Debug", TextAlignment.LEFT, lsc));
+                frame.Add(new MySprite(SpriteType.TEXT, label, view + V2(pad, top), V2(area.X - pad * 2f, 16f), Col(180, 180, 190), "Debug", TextAlignment.LEFT, lsc));
             }
 
             var tileW = (area.X - pad * (cols + 1f)) / cols;
@@ -1102,8 +1102,8 @@ namespace IngameScript
                 var mr = _menuRows[i];
                 var name = mr.Label ?? "";
                 var val = mr.Value ?? "";
-                var bar = Mx.Col(70, 80, 96);
-                var vc = Mx.Col(190, 190, 200);
+                var bar = Col(70, 80, 96);
+                var vc = Col(190, 190, 200);
                 var roleTile = false;
                 var role = 0;
                 if (mr.Kind == 6 && i < _blocks.AllConnectors.Cnt())
@@ -1112,26 +1112,26 @@ namespace IngameScript
                     var conn = _blocks.AllConnectors[i];
                     if (conn != null && conn.CustomName != null) name = conn.CustomName;
                     role = MotherBlocks.RoleOf(conn, jobTag, _cfg.EmergencyTag);
-                    bar = role == 2 ? Mx.Col(220, 130, 40) : role == 1 ? Mx.Col(50, 180, 80) : Mx.Col(120, 120, 120);
+                    bar = role == 2 ? Col(220, 130, 40) : role == 1 ? Col(50, 180, 80) : Col(120, 120, 120);
                     val = role == 2 ? "EMERG" : role == 1 ? "JOB" : "OFF";
-                    vc = role == 2 ? Mx.Col(240, 160, 60) : role == 1 ? Mx.Col(90, 220, 110) : Mx.Col(150, 150, 160);
+                    vc = role == 2 ? Col(240, 160, 60) : role == 1 ? Col(90, 220, 110) : Col(150, 150, 160);
                 }
                 var k = i - start;
-                var tl = view + Mx.V2(pad + (k % cols) * (tileW + pad), gridTop + pad + (k / cols) * (tileH + pad));
+                var tl = view + V2(pad + (k % cols) * (tileW + pad), gridTop + pad + (k / cols) * (tileH + pad));
                 var sel = i == _menuRow;
-                var cyan = Mx.Col(80, 200, 220);
+                var cyan = Col(80, 200, 220);
                 if (sel)
                 {
-                    var b = Mx.Max(2f, pad * 0.5f);
-                    frame.Add(new MySprite(SpriteType.TEXTURE, "SquareSimple", tl + Mx.V2(tileW * 0.5f, tileH * 0.5f), Mx.V2(tileW + b * 2f, tileH + b * 2f), cyan));
+                    var b = Max(2f, pad * 0.5f);
+                    frame.Add(new MySprite(SpriteType.TEXTURE, "SquareSimple", tl + V2(tileW * 0.5f, tileH * 0.5f), V2(tileW + b * 2f, tileH + b * 2f), cyan));
                 }
                 // Catalog cluster tiles: the short coordinate line may grow up to the title size when the tile has room.
                 DrawCard(ref frame, surf, tl, tileW, tileH, sel ? cyan : bar, name, val, "", "", mr.Kind == 5 ? 1.05f : 0.9f);
                 if (roleTile)
                 {
                     // Role line in its role colour, over the card's grey second line.
-                    var inn = Mx.Max(2f, Mx.Min(tileH * 0.08f, 8f));
-                    var barW = Mx.Max(4f, Mx.Min(tileW * 0.07f, 12f));
+                    var inn = Max(2f, Min(tileH * 0.08f, 8f));
+                    var barW = Max(4f, Min(tileW * 0.07f, 12f));
                     var lineH = (tileH - inn * 2f) / 2f;
                     var textW = tileW - barW - inn * 3f;
                     if (textW < 8f) textW = 8f;
@@ -1151,8 +1151,8 @@ namespace IngameScript
             if (_menuPage == 1)
                 _sb2.Ap("  step ").Ap(QuotaStepLabel());
             var head = _sb2.ToString();
-            var pad = Mx.Max(4f, Mx.Min(area.X, area.Y) * 0.02f);
-            var headMax = Mx.Min(area.Y * 0.1f, 32f);
+            var pad = Max(4f, Min(area.X, area.Y) * 0.02f);
+            var headMax = Min(area.Y * 0.1f, 32f);
             var headSc = FitText(surf, head, "Debug", area.X - pad * 2f, headMax, 1.1f);
             var headSz = Measure(surf, head, "Debug", headSc);
             var hint = MenuNavCols() > 1 ? GridHint : MenuHint;
@@ -1164,15 +1164,15 @@ namespace IngameScript
                 if (flush)
                     frame.Add(new MySprite());
                 frame.Add(new MySprite(SpriteType.TEXTURE, "SquareSimple", view + area * 0.5f, area, Color.Black));
-                frame.Add(new MySprite(SpriteType.TEXT, head, view + Mx.V2(pad, pad * 0.4f), Mx.V2(area.X - pad * 2f, headSz.Y), Color.White, "Debug", TextAlignment.LEFT, headSc));
+                frame.Add(new MySprite(SpriteType.TEXT, head, view + V2(pad, pad * 0.4f), V2(area.X - pad * 2f, headSz.Y), Color.White, "Debug", TextAlignment.LEFT, headSc));
                 var hintY = area.Y - hintSz.Y - pad * 0.4f;
-                frame.Add(new MySprite(SpriteType.TEXT, hint, view + Mx.V2(pad, hintY), Mx.V2(area.X - pad * 2f, hintSz.Y), Mx.Col(160, 160, 170), "Debug", TextAlignment.LEFT, hintSc));
+                frame.Add(new MySprite(SpriteType.TEXT, hint, view + V2(pad, hintY), V2(area.X - pad * 2f, hintSz.Y), Col(160, 160, 170), "Debug", TextAlignment.LEFT, hintSc));
                 var top = pad * 0.4f + headSz.Y + pad * 0.5f;
-            if (!Mx.IsE(_lastAction))
+            if (!IsE(_lastAction))
             {
                 var actSc = FitText(surf, _lastAction, "Debug", area.X - pad * 2f, 20f, 0.65f);
                 var actSz = Measure(surf, _lastAction, "Debug", actSc);
-                frame.Add(new MySprite(SpriteType.TEXT, _lastAction, view + Mx.V2(pad, top), Mx.V2(area.X - pad * 2f, actSz.Y), Mx.Col(200, 200, 140), "Debug", TextAlignment.LEFT, actSc));
+                frame.Add(new MySprite(SpriteType.TEXT, _lastAction, view + V2(pad, top), V2(area.X - pad * 2f, actSz.Y), Col(200, 200, 140), "Debug", TextAlignment.LEFT, actSc));
                 top += actSz.Y + pad * 0.3f;
             }
                 var bodyH = hintY - top - pad;

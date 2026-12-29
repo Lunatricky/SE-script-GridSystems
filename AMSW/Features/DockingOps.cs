@@ -68,11 +68,11 @@ namespace IngameScript
             var toMother = mc.Pos() - wc.Pos();
             if (toMother.Lsq() < 0.0025) return false;
 
-            var wAxis = AmsProtocol.SnapToCardinalAxis(wc.Wm(), toMother);
-            var mAxis = AmsProtocol.SnapToCardinalAxis(mc.Wm(), -toMother);
-            var mUpAxis = AmsProtocol.GetPerpCardinalAxisIndex(mAxis);
-            var mUpWorld = AmsProtocol.GetCardinalAxis(mc.Wm(), mUpAxis);
-            var wUpAxis = AmsProtocol.SnapToPerpCardinalAxis(wc.Wm(), mUpWorld, wAxis);
+            var wAxis = SnapToCardinalAxis(wc.Wm(), toMother);
+            var mAxis = SnapToCardinalAxis(mc.Wm(), -toMother);
+            var mUpAxis = GetPerpCardinalAxisIndex(mAxis);
+            var mUpWorld = GetCardinalAxis(mc.Wm(), mUpAxis);
+            var wUpAxis = SnapToPerpCardinalAxis(wc.Wm(), mUpWorld, wAxis);
 
             var changed = !_hasWorkerDockFrame || _workerDockAxis != wAxis || _workerDockUpAxis != wUpAxis;
             _hasWorkerDockFrame = true;
@@ -85,17 +85,17 @@ namespace IngameScript
         {
             var wc = _blocks.DockConnector;
             if (wc == null || wc.Cls()) return Vector3D.Forward;
-            var axis = _hasWorkerDockFrame ? _workerDockAxis : AmsProtocol.GuessDefaultConnectorAxis(wc);
-            return AmsProtocol.GetCardinalAxis(wc.Wm(), axis);
+            var axis = _hasWorkerDockFrame ? _workerDockAxis : GuessDefaultConnectorAxis(wc);
+            return GetCardinalAxis(wc.Wm(), axis);
         }
 
         MatrixD GetWorkerDockAlignMatrix()
         {
             var wc = _blocks.DockConnector;
             if (wc == null || wc.Cls()) return _blocks.Controller.Wm();
-            var axis = _hasWorkerDockFrame ? _workerDockAxis : AmsProtocol.GuessDefaultConnectorAxis(wc);
-            var upAxis = _hasWorkerDockFrame ? _workerDockUpAxis : AmsProtocol.GetPerpCardinalAxisIndex(axis);
-            return AmsProtocol.BuildAlignedMatrix(wc.Wm(), axis, upAxis);
+            var axis = _hasWorkerDockFrame ? _workerDockAxis : GuessDefaultConnectorAxis(wc);
+            var upAxis = _hasWorkerDockFrame ? _workerDockUpAxis : GetPerpCardinalAxisIndex(axis);
+            return BuildAlignedMatrix(wc.Wm(), axis, upAxis);
         }
 
         void BeginRequestDock()
@@ -161,15 +161,15 @@ namespace IngameScript
             {
                 var gf = f.Lsq() > 0.25 ? f : Vector3D.Forward;
                 var gu = u.Lsq() > 0.25 ? u : Vector3D.Up;
-                goal = AmsProtocol.FromGridLocal(center, gf, gu, _hovR, _hovU, _hovB);
+                goal = FromGridLocal(center, gf, gu, _hovR, _hovU, _hovB);
             }
             bool isDetour;
             var nav = RouteAroundMother(pos, goal, center, hasObb, f, u, h, out isDetour);
             var spd = ComputeTransitSpeed(pos, center, hasObb, f, u, h);
-            var vel = fresh ? _bcnVel : Mx.Zero;
+            var vel = fresh ? _bcnVel : Zero;
             // Nose along the travel direction only on a long leg (NoseFwdLeg); otherwise and once there hold current facing.
             var toNav = nav - pos;
-            var fwdAim = NoseFwdLeg(Mx.Dist(pos, goal)) && toNav.Lsq() > 4.0 ? toNav / toNav.Len() : _blocks.Controller.Wm().Forward;
+            var fwdAim = NoseFwdLeg(Dist(pos, goal)) && toNav.Lsq() > 4.0 ? toNav / toNav.Len() : _blocks.Controller.Wm().Forward;
             fwdAim = GuardPostBackoutTurn(fwdAim);
             _flight.FlyPointTo(_blocks, pos, nav, vel, spd, _blocks.Controller.Wm(), fwdAim, _blocks.Controller.Wm().Up, false, 0.9, 1.8);
             var note = _awaitShaft ? "Waiting for shaft" : "Holding hover";
@@ -195,8 +195,8 @@ namespace IngameScript
                 if (dt > 0.05 && dt < 10.0)
                 {
                     var predPos = _bcnPos + _bcnVel * dt;
-                    _beaconJumpErr = Mx.Dist(pos, predPos);
-                    _motherLinAccel = Mx.Dist(vel, _bcnVel) / dt;
+                    _beaconJumpErr = Dist(pos, predPos);
+                    _motherLinAccel = Dist(vel, _bcnVel) / dt;
                 }
             }
             else
@@ -206,8 +206,8 @@ namespace IngameScript
             }
 
             _bcnPos = pos;
-            _bcnFwd = fwd.Lsq() > 0.01 ? Mx.Nrm(fwd) : Vector3D.Forward;
-            _bcnUp = up.Lsq() > 0.01 ? Mx.Nrm(up) : Vector3D.Up;
+            _bcnFwd = fwd.Lsq() > 0.01 ? Nrm(fwd) : Vector3D.Forward;
+            _bcnUp = up.Lsq() > 0.01 ? Nrm(up) : Vector3D.Up;
             _bcnVel = vel;
             _bcnAngSpeed = angSpeed;
             _bcnReady = ready;
@@ -225,13 +225,13 @@ namespace IngameScript
 
         Vector3D EstimateMotherConnPos()
         {
-            var dt = FlightMath.Clamp((_tick - _bcnTick) / 60.0, 0.0, 2.5);
+            var dt = Clamp((_tick - _bcnTick) / 60.0, 0.0, 2.5);
             return _bcnPos + _bcnVel * dt;
         }
 
         Vector3D EstimateMotherCenter()
         {
-            var dt = FlightMath.Clamp((_tick - _bcnTick) / 60.0, 0.0, 2.5);
+            var dt = Clamp((_tick - _bcnTick) / 60.0, 0.0, 2.5);
             return _bcnMotherCenter + _bcnVel * dt;
         }
 
@@ -248,13 +248,13 @@ namespace IngameScript
         bool IsInsideMotherObb(Vector3D pos, Vector3D center, bool hasObb, Vector3D f, Vector3D u, Vector3D h)
         {
             if (!hasObb) return false;
-            return FlightMath.IsInsideBox(pos, center, f, u, h + Mx.V3(HullInflate()));
+            return IsInsideBox(pos, center, f, u, h + V3(HullInflate()));
         }
 
         bool IsClearOfAsteroid(Vector3D pos)
         {
             if (!_hasAsteroidPos) return false;
-            return Mx.Dist(pos, _asteroidPos) > _cfg.AsteroidClearDist;
+            return Dist(pos, _asteroidPos) > _cfg.AsteroidClearDist;
         }
 
         // Hover distance along the connector's true outward axis:
@@ -263,26 +263,26 @@ namespace IngameScript
         double ComputeHoverDist(Vector3D conn, Vector3D axis, Vector3D center, bool hasObb, Vector3D f, Vector3D u, Vector3D h)
         {
             if (hasObb)
-                return FlightMath.BoxExtentAlong(conn, axis, center, f, u, h) + _blocks.MinerRadius + _cfg.HoverClearance;
-            return Mx.Max(_cfg.ApproachDist, _blocks.MinerRadius + 15.0);
+                return BoxExtentAlong(conn, axis, center, f, u, h) + _blocks.MinerRadius + _cfg.HoverClearance;
+            return Max(_cfg.ApproachDist, _blocks.MinerRadius + 15.0);
         }
 
         // Dynamic standoff outside mothership OBB when mothership is moving/rotating too fast to dock.
         // Scales with worker's live worst-case braking acceleration so heavy ore-loaded miners hold further away.
         Vector3D ComputeShadowApproachPoint(Vector3D estConn, Vector3D estMotherCenter, out double clearance)
         {
-            var aMin = Mx.Max(0.5, _flight.SafeBrakeAccel(_blocks));
+            var aMin = Max(0.5, _flight.SafeBrakeAccel(_blocks));
             var vMother = _bcnVel.Len();
             var stopMargin = (vMother * vMother) / (2.0 * aMin) + vMother * 1.5;
-            var lever = _bcnHasMotherBounds ? Mx.Max(10.0, _bcnMotherRadius) : 30.0;
+            var lever = _bcnHasMotherBounds ? Max(10.0, _bcnMotherRadius) : 30.0;
             var turnMargin = _bcnAngSpeed * lever * 2.5;
-            clearance = FlightMath.Clamp(_cfg.HoverClearance + stopMargin + turnMargin, _cfg.ShadowMinClearance, _cfg.ShadowMaxClearance);
+            clearance = Clamp(_cfg.HoverClearance + stopMargin + turnMargin, _cfg.ShadowMinClearance, _cfg.ShadowMaxClearance);
 
             double dist;
             if (_bcnHasObb)
-                dist = FlightMath.BoxExtentAlong(estConn, _bcnFwd, estMotherCenter, _bcnObbF, _bcnObbU, _bcnObbH) + _blocks.MinerRadius + clearance;
+                dist = BoxExtentAlong(estConn, _bcnFwd, estMotherCenter, _bcnObbF, _bcnObbU, _bcnObbH) + _blocks.MinerRadius + clearance;
             else
-                dist = Mx.Max(ComputeHoverDist(estConn, _bcnFwd, estMotherCenter, false, _bcnObbF, _bcnObbU, _bcnObbH), _blocks.MinerRadius + clearance);
+                dist = Max(ComputeHoverDist(estConn, _bcnFwd, estMotherCenter, false, _bcnObbF, _bcnObbU, _bcnObbH), _blocks.MinerRadius + clearance);
 
             return estConn + _bcnFwd * dist;
         }
@@ -310,7 +310,7 @@ namespace IngameScript
             // Deep space: more than 2 km from both the asteroid GPS and the mother: full 100 m/s.
             // Avoidance and the player watch still brake at once when something is detected ahead.
             var motherKnown = hasObb || _hasJobMotherBounds || _hasHoverFrame || (_hasBeacon && _bcnHasMotherBounds);
-            if (_hasAsteroidPos && motherKnown && Mx.Dist(pos, _asteroidPos) > 2000.0 && Mx.Dist(pos, center) > 2000.0)
+            if (_hasAsteroidPos && motherKnown && Dist(pos, _asteroidPos) > 2000.0 && Dist(pos, center) > 2000.0)
             {
                 _transitSpeedNote = "DEEP";
                 _flight.LastTransitSpeedCap = 100.0;
@@ -348,7 +348,7 @@ namespace IngameScript
                 return false;
             }
 
-            var closingSpeed = Mx.Dot(relVel, relPos) / dist;
+            var closingSpeed = Dot(relVel, relPos) / dist;
             var minClose = _motherDodgeActive ? 1.5 : 3.0;
             if (closingSpeed <= minClose)
             {
@@ -357,9 +357,9 @@ namespace IngameScript
                 return false;
             }
 
-            var aMin = Mx.Max(0.5, _flight.SafeBrakeAccel(_blocks));
-            var horizon = FlightMath.Clamp((closingSpeed / aMin) + 3.0, 2.5, 12.0) + (_motherDodgeActive ? 2.0 : 0.0);
-            var tCpa = Mx.Dot(relPos, relVel) / relSpdSq;
+            var aMin = Max(0.5, _flight.SafeBrakeAccel(_blocks));
+            var horizon = Clamp((closingSpeed / aMin) + 3.0, 2.5, 12.0) + (_motherDodgeActive ? 2.0 : 0.0);
+            var tCpa = Dot(relPos, relVel) / relSpdSq;
             if (tCpa < 0.0 || tCpa > horizon)
             {
                 _motherDodgeActive = false;
@@ -371,9 +371,9 @@ namespace IngameScript
             var margin = _blocks.MinerRadius + _cfg.MotherSafetyMargin + 8.0 + (_motherDodgeActive ? 6.0 : 0.0);
             bool hitsCorridor;
             if (_bcnHasObb)
-                hitsCorridor = FlightMath.IsInsideBox(cpaPos, mCenter, _bcnObbF, _bcnObbU, _bcnObbH + Mx.V3(margin));
+                hitsCorridor = IsInsideBox(cpaPos, mCenter, _bcnObbF, _bcnObbU, _bcnObbH + V3(margin));
             else
-                hitsCorridor = Mx.Dist(cpaPos, mCenter) < (_bcnMotherRadius + margin);
+                hitsCorridor = Dist(cpaPos, mCenter) < (_bcnMotherRadius + margin);
 
             if (!hitsCorridor)
             {
@@ -384,12 +384,12 @@ namespace IngameScript
 
             var vDir = relVel / Math.Sqrt(relSpdSq);
             var dodgeDir = PickPerpDodgeDir(relPos, vDir);
-            if (_motherDodgeActive && Mx.Dot(dodgeDir, _motherDodgeDir) < -0.25)
+            if (_motherDodgeActive && Dot(dodgeDir, _motherDodgeDir) < -0.25)
                 dodgeDir = _motherDodgeDir; // keep consistent side while actively clearing
 
             _motherDodgeActive = true;
             _motherDodgeDir = dodgeDir;
-            var burnSpd = FlightMath.Clamp(closingSpeed * 1.25, 18.0, 45.0);
+            var burnSpd = Clamp(closingSpeed * 1.25, 18.0, 45.0);
             var desVel = dodgeDir * burnSpd;
 
             _flight.FlyVelocity(_blocks, desVel, _blocks.Controller.Wm(),
@@ -401,31 +401,31 @@ namespace IngameScript
 
         Vector3D PickPerpDodgeDir(Vector3D relPos, Vector3D vDir)
         {
-            var perp = relPos - vDir * Mx.Dot(relPos, vDir);
+            var perp = relPos - vDir * Dot(relPos, vDir);
             if (perp.Lsq() > 1.0)
-                return Mx.Nrm(perp);
+                return Nrm(perp);
 
             // Head-on tie-break: pick the OBB axis most perpendicular to vDir with the smallest half-extent
             if (_bcnHasObb)
             {
-                var r = Mx.Crs(_bcnObbF, _bcnObbU);
+                var r = Crs(_bcnObbF, _bcnObbU);
                 var bestAxis = _bcnObbU;
-                var bestScore = Mx.DMax;
+                var bestScore = DMax;
                 for (var k = 0; k < 3; k++)
                 {
                     var ax = (k == 0) ? r : (k == 1 ? _bcnObbU : _bcnObbF);
                     var h = (k == 0) ? _bcnObbH.X : (k == 1 ? _bcnObbH.Y : _bcnObbH.Z);
-                    var p = ax - vDir * Mx.Dot(ax, vDir);
+                    var p = ax - vDir * Dot(ax, vDir);
                     if (p.Lsq() < 0.04) continue;
                     var sc = h / Math.Sqrt(p.Lsq());
-                    if (sc < bestScore) { bestScore = sc; bestAxis = Mx.Nrm(p); }
+                    if (sc < bestScore) { bestScore = sc; bestAxis = Nrm(p); }
                 }
                 return bestAxis;
             }
 
-            var fb = Mx.Crs(vDir, Vector3D.Up);
-            if (fb.Lsq() < 0.04) fb = Mx.Crs(vDir, Vector3D.Right);
-            return Mx.Nrm(fb);
+            var fb = Crs(vDir, Vector3D.Up);
+            if (fb.Lsq() < 0.04) fb = Crs(vDir, Vector3D.Right);
+            return Nrm(fb);
         }
 
         void ResetMotherDetour()
@@ -444,28 +444,28 @@ namespace IngameScript
         {
             isDetour = false;
             if (!hasObb) { ResetMotherDetour(); return goal; }
-            var hOuter = h + Mx.V3(HullInflate());
-            var inOuter = FlightMath.IsInsideBox(pos, center, f, u, hOuter) || FlightMath.IsInsideBox(goal, center, f, u, hOuter);
+            var hOuter = h + V3(HullInflate());
+            var inOuter = IsInsideBox(pos, center, f, u, hOuter) || IsInsideBox(goal, center, f, u, hOuter);
             if (_motherTightTier)
             {
-                var hHold = hOuter + Mx.V3(MotherTierMargin);
-                if (!FlightMath.IsInsideBox(pos, center, f, u, hHold) && !FlightMath.IsInsideBox(goal, center, f, u, hHold))
+                var hHold = hOuter + V3(MotherTierMargin);
+                if (!IsInsideBox(pos, center, f, u, hHold) && !IsInsideBox(goal, center, f, u, hHold))
                     _motherTightTier = false;
             }
             else if (inOuter)
                 _motherTightTier = true;
             if (_hasMotherDetourWp && _motherDetourWpTight != _motherTightTier) _hasMotherDetourWp = false;
 
-            var hBox = _motherTightTier ? h + Mx.V3(TightHullInflate()) : hOuter;
-            var push = (_motherTightTier && _vein.HasPlan && _hasAsteroidPos && Mx.Dist(pos, _asteroidPos) < _cfg.AsteroidClearDist) ? _vein.DigDir : Mx.Zero;
+            var hBox = _motherTightTier ? h + V3(TightHullInflate()) : hOuter;
+            var push = (_motherTightTier && _vein.HasPlan && _hasAsteroidPos && Dist(pos, _asteroidPos) < _cfg.AsteroidClearDist) ? _vein.DigDir : Zero;
 
-            var blockedBase = FlightMath.SegmentHitsBox(pos, goal, center, f, u, hBox);
-            var hExit = hBox + Mx.V3(MotherDetourExitMargin);
-            var goalInsideExit = FlightMath.IsInsideBox(goal, center, f, u, hExit);
+            var blockedBase = SegmentHitsBox(pos, goal, center, f, u, hBox);
+            var hExit = hBox + V3(MotherDetourExitMargin);
+            var goalInsideExit = IsInsideBox(goal, center, f, u, hExit);
             if (_motherDetourActive)
             {
                 // If the goal itself lies inside the exit band, fall back to the plain box test so the detour can still end.
-                if (!blockedBase && (goalInsideExit || !FlightMath.SegmentHitsBox(pos, goal, center, f, u, hExit)))
+                if (!blockedBase && (goalInsideExit || !SegmentHitsBox(pos, goal, center, f, u, hExit)))
                 {
                     _motherDetourActive = false;
                     _hasMotherDetourWp = false;
@@ -481,8 +481,8 @@ namespace IngameScript
             var prevLocal = _motherDetourWpLocal;
             if (_hasMotherDetourWp)
             {
-                var wp = FlightMath.FromBoxLocal(_motherDetourWpLocal, center, f, u);
-                if (Mx.Dist(pos, wp) <= MotherDetourReach)
+                var wp = FromBoxLocal(_motherDetourWpLocal, center, f, u);
+                if (Dist(pos, wp) <= MotherDetourReach)
                 {
                     if (!blockedBase)
                     {
@@ -496,10 +496,10 @@ namespace IngameScript
                 }
                 else
                 {
-                    var posInside = FlightMath.IsInsideBox(pos, center, f, u, hBox);
-                    var legClear = posInside || !FlightMath.SegmentHitsBox(pos, wp, center, f, u, hBox);
-                    var goalInsideBase = FlightMath.IsInsideBox(goal, center, f, u, hBox);
-                    var outClear = goalInsideBase || !FlightMath.SegmentHitsBox(wp, goal, center, f, u, hBox);
+                    var posInside = IsInsideBox(pos, center, f, u, hBox);
+                    var legClear = posInside || !SegmentHitsBox(pos, wp, center, f, u, hBox);
+                    var goalInsideBase = IsInsideBox(goal, center, f, u, hBox);
+                    var outClear = goalInsideBase || !SegmentHitsBox(wp, goal, center, f, u, hBox);
                     if (legClear && outClear) return wp;
                     _hasMotherDetourWp = false;
                 }
@@ -508,11 +508,11 @@ namespace IngameScript
             bool dummy;
             Vector3D chosen;
             if (blockedBase)
-                chosen = FlightMath.ComputeBoxAvoidWaypoint(pos, goal, center, f, u, hBox, out dummy, push, MotherDetourPad, hasPrev, prevLocal);
+                chosen = ComputeBoxAvoidWaypoint(pos, goal, center, f, u, hBox, out dummy, push, MotherDetourPad, hasPrev, prevLocal);
             else
                 // Held by the exit margin only: the plain box is clear, so route around the exit box to get a waypoint beyond it.
-                chosen = FlightMath.ComputeBoxAvoidWaypoint(pos, goal, center, f, u, hExit, out dummy, push, MotherDetourPad - MotherDetourExitMargin + 1.0, hasPrev, prevLocal);
-            _motherDetourWpLocal = FlightMath.ToBoxLocal(chosen, center, f, u);
+                chosen = ComputeBoxAvoidWaypoint(pos, goal, center, f, u, hExit, out dummy, push, MotherDetourPad - MotherDetourExitMargin + 1.0, hasPrev, prevLocal);
+            _motherDetourWpLocal = ToBoxLocal(chosen, center, f, u);
             _motherDetourWpTight = _motherTightTier;
             _hasMotherDetourWp = true;
             return chosen;
@@ -550,7 +550,7 @@ namespace IngameScript
             var cleared = _hasBeacon && (_tick - _bcnTick) < 180 && _bcnReady != 0;
             if (cleared) SetReturnTransit(true);
             else TickHoldHover();
-            if (_blocks.Controller != null && TickDockPathHold(false, EstimateMotherConnPos() - _blocks.Controller.Pos(), Mx.Dist(EstimateMotherConnPos(), _blocks.Controller.Pos()) + _blocks.MinerRadius)) return;
+            if (_blocks.Controller != null && TickDockPathHold(false, EstimateMotherConnPos() - _blocks.Controller.Pos(), Dist(EstimateMotherConnPos(), _blocks.Controller.Pos()) + _blocks.MinerRadius)) return;
         }
 
         void TickTransitToMother()
@@ -584,13 +584,13 @@ namespace IngameScript
 
             var toNav = navTarget - pos;
             var navDist = toNav.Len();
-            var goalDist = Mx.Dist(pos, highApproach);
+            var goalDist = Dist(pos, highApproach);
             var travelDir = navDist > 0.5 ? (toNav / navDist) : -_bcnFwd;
 
             if (_avoid.TickAvoid(_blocks, _flight, _blocks.Controller.Pos(), travelDir, safeSpeed,
                 Me.CubeGrid.EntityId, _motherGridId,
                 estCenter, _bcnHasMotherBounds ? _bcnMotherRadius : 0.0,
-                Mx.Zero, false))
+                Zero, false))
             {
                 if (_avoid.LastThreatIsAsteroid) _lastClusterRockTick = _tick;
                 NoteTransitAsteroid(_blocks.Controller.Pos());
@@ -598,7 +598,7 @@ namespace IngameScript
                 return;
             }
 
-            if (TickDockPathHold(true, travelDir, Mx.DMax)) return;
+            if (TickDockPathHold(true, travelDir, DMax)) return;
 
             _dockNote = isDetour ? "Routing around mother" : "To high approach";
 
@@ -657,12 +657,12 @@ namespace IngameScript
             {
                 // Chasing a moving mother: travel box along the direction to the nav target
                 var toNav = navTarget - ctrlPos;
-                var travelDir = toNav.Lsq() > 0.25 ? Mx.Nrm(toNav) : _blocks.Controller.Wm().Forward;
+                var travelDir = toNav.Lsq() > 0.25 ? Nrm(toNav) : _blocks.Controller.Wm().Forward;
                 var safeSpd = _flight.ComputeSafeTransitSpeed(_blocks, _cfg);
                 if (_avoid.TickAvoid(_blocks, _flight, _blocks.Controller.Pos(), travelDir, safeSpd,
                     Me.CubeGrid.EntityId, _motherGridId,
                     estCenter, _bcnHasMotherBounds ? _bcnMotherRadius : 0.0,
-                    Mx.Zero, false))
+                    Zero, false))
                 {
                     if (_avoid.LastThreatIsAsteroid)
                     {
@@ -677,17 +677,17 @@ namespace IngameScript
 
             // Approach, shadowing and hover: voxels, grids and players ahead along the direction of travel
             var approachTravel = navTarget - ctrlPos;
-            if (TickDockPathHold(true, approachTravel.Lsq() > 0.25 ? approachTravel : estConn - ctrlPos, Mx.Dist(estConn, ctrlPos) + _blocks.MinerRadius))
+            if (TickDockPathHold(true, approachTravel.Lsq() > 0.25 ? approachTravel : estConn - ctrlPos, Dist(estConn, ctrlPos) + _blocks.MinerRadius))
             {
                 _dockStableTicks = 0;
                 return;
             }
 
-            var maxSpd = Mx.Max(8.0, _bcnVel.Len() + 8.0);
+            var maxSpd = Max(8.0, _bcnVel.Len() + 8.0);
             if (InClusterRockCooldown())
-                maxSpd = Mx.Min(maxSpd, _flight.ComputeSafeTransitSpeed(_blocks, _cfg));
+                maxSpd = Min(maxSpd, _flight.ComputeSafeTransitSpeed(_blocks, _cfg));
             if (IsInsideMotherObb(connPos, estCenter, _bcnHasObb, _bcnObbF, _bcnObbU, _bcnObbH))
-                maxSpd = Mx.Min(maxSpd, _cfg.InsideObbMaxSpeed);
+                maxSpd = Min(maxSpd, _cfg.InsideObbMaxSpeed);
 
             // While clearing the mother hull fly the controller to the detour waypoint; otherwise fly the connector to the hover point.
             _flight.FlyPointTo(_blocks, isDetour ? ctrlPos : connPos, navTarget, _bcnVel, maxSpd,
@@ -708,7 +708,7 @@ namespace IngameScript
                 return;
             }
 
-            var distErr = Mx.Dist(connPos, goalPoint);
+            var distErr = Dist(connPos, goalPoint);
             var relVel = (_blocks.Controller.GetShipVelocities().LinearVelocity - _bcnVel).Len();
 
             if (distErr < 2.2 && _flight.LastAlignErrRad < 0.08 && relVel < 1.2)
@@ -731,14 +731,14 @@ namespace IngameScript
         // Dock corridor blocked by rock: hold station relative to the mother, or gently back 2 m away from the rock hit if known.
         void HoldClearOfDockRock(Vector3D connPos)
         {
-            var away = Mx.Zero;
+            var away = Zero;
             for (var i = 0; i < _rockBuf.Cnt(); i++)
             {
                 var e = _rockBuf[i];
                 if (e.Type != MyDetectedEntityType.Asteroid && e.Type != MyDetectedEntityType.Planet) continue;
                 if (!e.HitPosition.HasValue) continue;
                 var d = connPos - e.HitPosition.Value;
-                if (d.Lsq() > 0.25) { away = Mx.Nrm(d); break; }
+                if (d.Lsq() > 0.25) { away = Nrm(d); break; }
             }
             if (away.Lsq() > 0.5)
                 _flight.FlyPointTo(_blocks, connPos, connPos + away * 2.0, _bcnVel, 1.5,
@@ -781,7 +781,7 @@ namespace IngameScript
             var connPos = _blocks.DockConnector.Pos();
 
             // Final descent: voxels, grids and players between the worker and the mother
-            if (TickDockPathHold(true, estConn - connPos, Mx.Dist(estConn, connPos) + _blocks.MinerRadius))
+            if (TickDockPathHold(true, estConn - connPos, Dist(estConn, connPos) + _blocks.MinerRadius))
             {
                 _dockStableTicks = 0;
                 // Back to the approach phase (not shadowing), which keeps holding while the obstacle is there
@@ -790,7 +790,7 @@ namespace IngameScript
             }
 
             var rel = connPos - estConn;
-            var along = Mx.Dot(rel, _bcnFwd);
+            var along = Dot(rel, _bcnFwd);
             var latVec = rel - _bcnFwd * along;
 
             if (latVec.Len() > 3.5 || along < -1.0)
@@ -803,7 +803,7 @@ namespace IngameScript
 
             var closeSpeed = along > 18.0 ? 5.5 : (along > 6.0 ? 2.5 : (along > 1.8 ? 1.0 : 0.45));
             if (IsInsideMotherObb(connPos, estCenter, _bcnHasObb, _bcnObbF, _bcnObbU, _bcnObbH))
-                closeSpeed = Mx.Min(closeSpeed, _cfg.InsideObbMaxSpeed);
+                closeSpeed = Min(closeSpeed, _cfg.InsideObbMaxSpeed);
 
             var target = estConn - _bcnFwd * 0.05;
 
@@ -847,13 +847,13 @@ namespace IngameScript
             if (sn == null || sn.Cls() || !sn.IsWorking || !sn.IsActive) return null;
             if (_tick < _sensorSettleUntil || _blocks.Controller == null) return null;
             if (travelDir.Lsq() < 0.01) travelDir = _blocks.Controller.Wm().Forward;
-            else travelDir = Mx.Nrm(travelDir);
+            else travelDir = Nrm(travelDir);
             var pos = _blocks.Controller.Pos();
             var corridor = _blocks.MinerRadius + 3.0;
             _rockBuf.Clear();
             sn.DetectedEntities(_rockBuf);
             string found = null;
-            var bestAlong = Mx.DMax;
+            var bestAlong = DMax;
             for (var i = 0; i < _rockBuf.Cnt(); i++)
             {
                 var e = _rockBuf[i];
@@ -869,9 +869,9 @@ namespace IngameScript
                     if (_motherGridId != 0 && e.EntityId == _motherGridId) continue;
                 }
                 var pt = DetectionPoint(e, pos);
-                if (kind == "player" && Mx.Dist(pt, pos) <= _blocks.MinerRadius) continue;
+                if (kind == "player" && Dist(pt, pos) <= _blocks.MinerRadius) continue;
                 var rel = pt - pos;
-                var along = Mx.Dot(rel, travelDir);
+                var along = Dot(rel, travelDir);
                 if (along < 0.5 || along > maxAlong) continue;
                 var lat = (rel - travelDir * along).Len();
                 var allow = kind == "voxel" ? _blocks.MinerRadius + 1.5 : corridor;
@@ -890,7 +890,7 @@ namespace IngameScript
         bool TickDockPathHold(bool holdFlight, Vector3D travelDir, double maxAlong)
         {
             if (_blocks.Controller == null) return false;
-            ArmTravelSensor(travelDir, Mx.Min(50.0, maxAlong));
+            ArmTravelSensor(travelDir, Min(50.0, maxAlong));
             if (!_hasBeacon || (_tick - _bcnTick) >= 180) return false;
             var kind = FindTravelObstacle(travelDir, maxAlong);
             if (kind == null)
@@ -913,8 +913,8 @@ namespace IngameScript
         // Outbound transit: a player ahead along travel stops the worker until the player is gone.
         bool TickPlayerAhead(Vector3D travelDir)
         {
-            if (FindTravelObstacle(travelDir, Mx.DMax) != "player") return false;
-            _flight.FlyVelocity(_blocks, Mx.Zero, _blocks.Controller.Wm(), travelDir, _blocks.Controller.Wm().Up, false, 2.5);
+            if (FindTravelObstacle(travelDir, DMax) != "player") return false;
+            _flight.FlyVelocity(_blocks, Zero, _blocks.Controller.Wm(), travelDir, _blocks.Controller.Wm().Up, false, 2.5);
             if (_dockNote != "Path blocked (player)") { _dockNote = "Path blocked (player)"; _displayDirty = true; }
             return true;
         }

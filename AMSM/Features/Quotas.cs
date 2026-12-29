@@ -36,11 +36,11 @@ namespace IngameScript
         int _quotaPrevTick = -1;
         int _nextQuotaTick;
 
-        readonly double[] _have = new double[AmsProtocol.OreCount];
-        readonly double[] _rate = new double[AmsProtocol.OreCount];
-        readonly double[] _prevHave = new double[AmsProtocol.OreCount];
-        readonly double[] _oreAmt = new double[AmsProtocol.OreCount];
-        readonly double[] _ingAmt = new double[AmsProtocol.OreCount];
+        readonly double[] _have = new double[OreCount];
+        readonly double[] _rate = new double[OreCount];
+        readonly double[] _prevHave = new double[OreCount];
+        readonly double[] _oreAmt = new double[OreCount];
+        readonly double[] _ingAmt = new double[OreCount];
         readonly List<VeinMark> _veins = new List<VeinMark>(VeinCap);
         readonly List<IMyTerminalBlock> _invBlocks = new List<IMyTerminalBlock>(256);
         readonly List<MyInventoryItem> _invItems = new List<MyInventoryItem>(64);
@@ -71,14 +71,14 @@ namespace IngameScript
             _jobEta = "";
             _jobLimit = -1;
             _oreArmTick = _tick + 60;
-            for (var i = 0; i < AmsProtocol.OreCount; i++)
+            for (var i = 0; i < OreCount; i++)
                 _rate[i] = 0;
         }
 
         void PrimeQuotas()
         {
             SampleInventories();
-            for (var i = 0; i < AmsProtocol.OreCount; i++)
+            for (var i = 0; i < OreCount; i++)
                 _prevHave[i] = _have[i];
             _quotaPrevTick = _tick;
             _quotaHavePrev = true;
@@ -98,7 +98,7 @@ namespace IngameScript
 
         void SampleInventories()
         {
-            for (var i = 0; i < AmsProtocol.OreCount; i++)
+            for (var i = 0; i < OreCount; i++)
             {
                 _oreAmt[i] = 0;
                 _ingAmt[i] = 0;
@@ -121,7 +121,7 @@ namespace IngameScript
                     for (var t = 0; t < _invItems.Cnt(); t++)
                     {
                         var type = _invItems[t].Type;
-                        var idx = AmsProtocol.OreIndex(type.SubtypeId.ToString());
+                        var idx = OreIndex(type.SubtypeId.ToString());
                         if (idx < 0) continue;
                         var amt = (double)_invItems[t].Amount;
                         if (type.TypeId == "MyObjectBuilder_Ore")
@@ -131,7 +131,7 @@ namespace IngameScript
                     }
                 }
             }
-            for (var i = 0; i < AmsProtocol.OreCount; i++)
+            for (var i = 0; i < OreCount; i++)
                 _have[i] = _ingAmt[i] + _oreAmt[i] * YieldOf(i);
             _have[1] += _oreAmt[0] * 0.03;
             _have[2] += _oreAmt[0] * 0.0024;
@@ -142,7 +142,7 @@ namespace IngameScript
         {
             if (!_quotaHavePrev)
             {
-                for (var i = 0; i < AmsProtocol.OreCount; i++)
+                for (var i = 0; i < OreCount; i++)
                     _prevHave[i] = _have[i];
                 _quotaPrevTick = _tick;
                 _quotaHavePrev = true;
@@ -152,11 +152,11 @@ namespace IngameScript
             _quotaPrevTick = _tick;
             if (dtMin < 0.03 || dtMin > 2.0)
             {
-                for (var i = 0; i < AmsProtocol.OreCount; i++)
+                for (var i = 0; i < OreCount; i++)
                     _prevHave[i] = _have[i];
                 return;
             }
-            for (var i = 0; i < AmsProtocol.OreCount; i++)
+            for (var i = 0; i < OreCount; i++)
             {
                 var inst = (_have[i] - _prevHave[i]) / dtMin;
                 if (inst < 0) inst = 0;
@@ -177,7 +177,7 @@ namespace IngameScript
             var unmet = false;
             var unknown = false;
             var limit = -1;
-            for (var i = 0; i < AmsProtocol.OreCount; i++)
+            for (var i = 0; i < OreCount; i++)
             {
                 if ((_jobOreMask & (1 << i)) == 0) continue;
                 var quota = _cfg.Quota[i];
@@ -216,7 +216,7 @@ namespace IngameScript
         {
             if (_jobOreMask == 0) return false;
             var any = false;
-            for (var i = 0; i < AmsProtocol.OreCount; i++)
+            for (var i = 0; i < OreCount; i++)
             {
                 if ((_jobOreMask & (1 << i)) == 0) continue;
                 var quota = _cfg.Quota[i];
@@ -263,7 +263,7 @@ namespace IngameScript
         // Returns true when the catalog changed (new cluster or new ore bit in a cluster).
         bool CatalogReport(int cleanMask, WorkerEntry w)
         {
-            cleanMask &= ((1 << AmsProtocol.OreCount) - 1) & ~StoneBit;
+            cleanMask &= ((1 << OreCount) - 1) & ~StoneBit;
             if (cleanMask == 0) return false;
             var pos = VeinMarkPos(w);
             var changed = AddCatalog(cleanMask, pos.X, pos.Y, pos.Z, false);
@@ -327,19 +327,19 @@ namespace IngameScript
             double y;
             double z;
             if (p.Length < k + 3) return;
-            if (!AmsProtocol.TryParseInt(p[k - 1], out ore)) return;
-            if (!AmsProtocol.TryParseDouble(p[k], out x)) return;
-            if (!AmsProtocol.TryParseDouble(p[k + 1], out y)) return;
-            if (!AmsProtocol.TryParseDouble(p[k + 2], out z)) return;
+            if (!TryParseInt(p[k - 1], out ore)) return;
+            if (!TryParseDouble(p[k], out x)) return;
+            if (!TryParseDouble(p[k + 1], out y)) return;
+            if (!TryParseDouble(p[k + 2], out z)) return;
             int mask;
             if (modern) mask = ore;
             else
             {
-                if (ore < 0 || ore >= AmsProtocol.OreCount) return;
+                if (ore < 0 || ore >= OreCount) return;
                 mask = 1 << ore;
             }
             // Strip Stone; Stone-only entries disappear. Old nearby marks fold into 5 km clusters.
-            mask &= ((1 << AmsProtocol.OreCount) - 1) & ~StoneBit;
+            mask &= ((1 << OreCount) - 1) & ~StoneBit;
             if (mask == 0) return;
             // Old saves without the sent flag count as sent, so a reload never re-broadcasts them.
             var sent = p.Length < k + 4 || p[k + 3] != "0";
@@ -363,9 +363,9 @@ namespace IngameScript
             {
                 var v = _veins[i];
                 sb.Ap("G|M|").Ap(v.OreMask).Ap('|')
-                  .Ap(AmsProtocol.FmtD(v.X)).Ap('|')
-                  .Ap(AmsProtocol.FmtD(v.Y)).Ap('|')
-                  .Ap(AmsProtocol.FmtD(v.Z)).Ap('|').Ap(v.Sent ? '1' : '0').Ap('\n');
+                  .Ap(FmtD(v.X)).Ap('|')
+                  .Ap(FmtD(v.Y)).Ap('|')
+                  .Ap(FmtD(v.Z)).Ap('|').Ap(v.Sent ? '1' : '0').Ap('\n');
             }
         }
 
@@ -495,7 +495,7 @@ namespace IngameScript
             var sb = new StringBuilder(24);
             sb.Ap("AMS");
             var mask = _veins[index].OreMask;
-            for (var i = 1; i < AmsProtocol.OreCount; i++)
+            for (var i = 1; i < OreCount; i++)
             {
                 if ((mask & (1 << i)) == 0) continue;
                 sb.Ap(' ').Ap(OreSymbol(i));
@@ -531,9 +531,9 @@ namespace IngameScript
         string BuildQuotaText()
         {
             _qsb.Clear();
-            for (var i = 0; i < AmsProtocol.OreCount; i++)
+            for (var i = 0; i < OreCount; i++)
             {
-                _qsb.Ap(AmsProtocol.OreName(i)).Ap("  ").Ap(FormatQty(_have[i])).Ap(" / ");
+                _qsb.Ap(OreName(i)).Ap("  ").Ap(FormatQty(_have[i])).Ap(" / ");
                 if (_cfg.Quota[i] <= 0) _qsb.Ap("--");
                 else _qsb.Ap(FormatQty(_cfg.Quota[i]));
                 _qsb.Ap('\n');

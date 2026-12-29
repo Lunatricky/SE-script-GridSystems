@@ -8,22 +8,22 @@ namespace IngameScript
         // Neighbour depth stagger. Shafts are spaced by the drill cut, so a neighbour's hull can reach into this worker's
         // wide (rear) section. The mother sends LIM limits on the drill-center depth along DigDir (measured from the job
         // plane): maxDepth (do not advance past it, reverse back to it when it moves out) and minDepth (do not back out past it).
-        double _limMax = Mx.DMax, _limMin = Mx.DMin;
+        double _limMax = DMax, _limMin = DMin;
         int _limTick = -9999, _nbHoldTick = -9999;
 
         void NbReset()
         {
-            _limMax = Mx.DMax;
-            _limMin = Mx.DMin;
+            _limMax = DMax;
+            _limMin = DMin;
         }
 
         void TakeLimits(string[] p)
         {
             double mx, mn;
-            if (p.Length < 4 || !AmsProtocol.TryParseDouble(p[2], out mx) || !AmsProtocol.TryParseDouble(p[3], out mn)) return;
+            if (p.Length < 4 || !TryParseDouble(p[2], out mx) || !TryParseDouble(p[3], out mn)) return;
             if (_state < MinerState.TransitToStandoff || _state > MinerState.BackingOut) return;
-            _limMax = mx >= AmsProtocol.LimNone ? Mx.DMax : mx;
-            _limMin = mn <= -AmsProtocol.LimNone ? Mx.DMin : mn;
+            _limMax = mx >= LimNone ? DMax : mx;
+            _limMin = mn <= -LimNone ? DMin : mn;
             _limTick = _tick;
         }
 
@@ -35,7 +35,7 @@ namespace IngameScript
 
         double StandoffDepth()
         {
-            return -Mx.Max(_vein.SafeStandoff, _vein.StandoffDist);
+            return -Max(_vein.SafeStandoff, _vein.StandoffDist);
         }
 
         // True while a neighbour keeps this worker short of its standoff point.
@@ -64,24 +64,24 @@ namespace IngameScript
         {
             if (sign > 0)
             {
-                if (_limMax >= Mx.DMax) return;
-                var a = Mx.Max(0.4, _flight.ShaftBrakeAccel(_blocks, _cfg) * 0.85);
+                if (_limMax >= DMax) return;
+                var a = Max(0.4, _flight.ShaftBrakeAccel(_blocks, _cfg) * 0.85);
                 var room = _limMax - depth;
                 if (room < -0.3)
                 {
                     sign = -1;
-                    v = Mx.Min(_cfg.BackoutSpeed, Math.Sqrt(2.0 * a * -room));
+                    v = Min(_cfg.BackoutSpeed, Math.Sqrt(2.0 * a * -room));
                     NbHold("Neighbor: yielding");
                     return;
                 }
-                var cap = Math.Sqrt(2.0 * a * Mx.Max(0.0, room - 0.1));
+                var cap = Math.Sqrt(2.0 * a * Max(0.0, room - 0.1));
                 if (cap < v) { v = cap < 0.05 ? 0.0 : cap; if (v == 0.0) NbHold("Neighbor: hold"); }
             }
             else
             {
-                if (_limMin <= Mx.DMin) return;
-                var a = Mx.Max(0.4, _flight.ShaftBrakeAccel(_blocks, _cfg, 5) * 0.85);
-                var cap = Math.Sqrt(2.0 * a * Mx.Max(0.0, depth - _limMin - 0.1));
+                if (_limMin <= DMin) return;
+                var a = Max(0.4, _flight.ShaftBrakeAccel(_blocks, _cfg, 5) * 0.85);
+                var cap = Math.Sqrt(2.0 * a * Max(0.0, depth - _limMin - 0.1));
                 if (cap < v) { v = cap < 0.05 ? 0.0 : cap; if (v == 0.0) NbHold("Neighbor: hold backout"); }
             }
         }

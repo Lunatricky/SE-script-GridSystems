@@ -320,18 +320,18 @@ namespace IngameScript
         static double ComputeDynamicLook(double v, double safeDecel, double reactionSec, double minClearance, double minLook, double maxLook)
         {
             var spd = v > 0.0 ? v : 0.0;
-            return FlightMath.Clamp((spd * spd) / (2.0 * safeDecel) + spd * reactionSec + minClearance, minLook, maxLook);
+            return Clamp((spd * spd) / (2.0 * safeDecel) + spd * reactionSec + minClearance, minLook, maxLook);
         }
 
         double StepDynamicSpeed(double curSpeed, double minSpeed, double maxSpeed, double safeDecel, double reactionSec, double minClearance, double minLook, double maxLook, bool rockActive, out double lookOut)
         {
             var cSpd = curSpeed > 0.0 ? curSpeed : 0.0;
-            if (_regSpeed < 0.0) _regSpeed = FlightMath.Clamp(cSpd, minSpeed, maxSpeed);
+            if (_regSpeed < 0.0) _regSpeed = Clamp(cSpd, minSpeed, maxSpeed);
             if (rockActive)
-                _regSpeed = Mx.Max(minSpeed, Mx.Min(_regSpeed, cSpd) - safeDecel * (1.25 / 60.0));
+                _regSpeed = Max(minSpeed, Min(_regSpeed, cSpd) - safeDecel * (1.25 / 60.0));
             else
-                _regSpeed = Mx.Min(maxSpeed, Mx.Max(_regSpeed, cSpd) + safeDecel * (0.85 / 60.0));
-            var vEnv = Mx.Max(cSpd, _regSpeed);
+                _regSpeed = Min(maxSpeed, Max(_regSpeed, cSpd) + safeDecel * (0.85 / 60.0));
+            var vEnv = Max(cSpd, _regSpeed);
             lookOut = ComputeDynamicLook(vEnv, safeDecel, reactionSec, minClearance, minLook, maxLook);
             return _regSpeed;
         }
@@ -350,7 +350,7 @@ namespace IngameScript
             _lastSkipTick = _tick;
             _flight.SetDrills(_blocks, false);
             _rtb = RtbReason.None;
-            var d = Mx.Dot(_blocks.GetDrillCenterWorld() - _vein.CurrentEntryPos(), _vein.DigDir);
+            var d = Dot(_blocks.GetDrillCenterWorld() - _vein.CurrentEntryPos(), _vein.DigDir);
             _currentDepth = d;
             if (_shaftFoundOre) _vein.NoteOreDepth(_lastOreDepth);
             ResetShaftRecovery(d);
@@ -370,7 +370,7 @@ namespace IngameScript
                 return true;
             if (!_vein.HasPlan || _blocks.Controller == null) return false;
             if (SensorDetectsAsteroid(_blocks.AvoidSensor, _rockBuf)) return true;
-            return Mx.Dist(_blocks.GetDrillCenterWorld(), _vein.CurrentEntryPos()) < 45.0;
+            return Dist(_blocks.GetDrillCenterWorld(), _vein.CurrentEntryPos()) < 45.0;
         }
 
         static bool SensorDetectsAsteroid(IMySensorBlock sn, List<MyDetectedEntityInfo> buf)
@@ -428,7 +428,7 @@ namespace IngameScript
         double DrillDepthNow()
         {
             if (_blocks.Controller == null || !_vein.HasPlan) return _currentDepth;
-            return Mx.Dot(_blocks.GetDrillCenterWorld() - _vein.CurrentEntryPos(), _vein.DigDir);
+            return Dot(_blocks.GetDrillCenterWorld() - _vein.CurrentEntryPos(), _vein.DigDir);
         }
 
         // True while any part of the hull is still past the shaft entry plane.
@@ -523,7 +523,7 @@ namespace IngameScript
             if (safeStandoff > _vein.SafeStandoff) _vein.SafeStandoff = safeStandoff;
 
             var savedHadOre = sameCell && (_shaftFoundOre || _resumeShaftHadOre);
-            var savedDepth = sameCell ? Mx.Max(_currentDepth, _resumeShaftDepth) : 0;
+            var savedDepth = sameCell ? Max(_currentDepth, _resumeShaftDepth) : 0;
             if (savedDepth < 0) savedDepth = 0;
             var savedOreDepth = sameCell && _lastOreDepth > 0 ? _lastOreDepth : (savedHadOre ? savedDepth : 0);
 
@@ -567,7 +567,7 @@ namespace IngameScript
             var drillPos = _blocks.GetDrillCenterWorld();
             var entry = _vein.CurrentEntryPos();
             var rel = drillPos - entry;
-            var depth = Mx.Dot(rel, _vein.DigDir);
+            var depth = Dot(rel, _vein.DigDir);
             var latDist = (rel - _vein.DigDir * depth).Len();
 
             if (depth > 0.5 && latDist < 2.5)
@@ -621,7 +621,7 @@ namespace IngameScript
             {
                 var drill = _blocks.GetDrillCenterWorld();
                 var entry = _vein.CurrentEntryPos();
-                var depth = Mx.Dot(drill - entry, _vein.DigDir);
+                var depth = Dot(drill - entry, _vein.DigDir);
                 var lat = (drill - entry - _vein.DigDir * depth).Len();
                 var spacing = _vein.SpacingX > _vein.SpacingY ? _vein.SpacingX : _vein.SpacingY;
                 close = lat < spacing && depth > -_vein.SafeStandoff - 8.0 && depth < 2.0;
@@ -764,7 +764,7 @@ namespace IngameScript
             }
 
             // Straight out along the connector axis to the hover point (HoverDist, default 50 m)
-            _undockTargetDist = Mx.Max(_cfg.UndockDist,
+            _undockTargetDist = Max(_cfg.UndockDist,
                 ComputeHoverDist(_undockStartPos, _undockAxis, _jobMotherCenter, _hasJobObb, _jobObbF, _jobObbU, _jobObbH));
 
             BeginUndockTrack();
@@ -784,13 +784,13 @@ namespace IngameScript
             if (_hasWorkerDockFrame && UndockDockConnected(wc))
             {
                 var mc = wc.OtherConnector;
-                up = AmsProtocol.GetCardinalAxis(mc.Wm(), AmsProtocol.SnapToPerpCardinalAxis(mc.Wm(), GetWorkerDockAlignMatrix().Up, AmsProtocol.SnapToCardinalAxis(mc.Wm(), _undockAxis)));
+                up = GetCardinalAxis(mc.Wm(), SnapToPerpCardinalAxis(mc.Wm(), GetWorkerDockAlignMatrix().Up, SnapToCardinalAxis(mc.Wm(), _undockAxis)));
             }
-            up = up - _undockAxis * Mx.Dot(up, _undockAxis);
-            if (up.Lsq() < 1e-4) up = _undockFwd - _undockAxis * Mx.Dot(_undockFwd, _undockAxis);
-            if (up.Lsq() < 1e-4) up = Mx.Crs(_undockAxis, Vector3D.Right);
-            if (up.Lsq() < 1e-4) up = Mx.Crs(_undockAxis, Vector3D.Up);
-            return Mx.Nrm(up);
+            up = up - _undockAxis * Dot(up, _undockAxis);
+            if (up.Lsq() < 1e-4) up = _undockFwd - _undockAxis * Dot(_undockFwd, _undockAxis);
+            if (up.Lsq() < 1e-4) up = Crs(_undockAxis, Vector3D.Right);
+            if (up.Lsq() < 1e-4) up = Crs(_undockAxis, Vector3D.Up);
+            return Nrm(up);
         }
 
         void BeginUndockTrack()
@@ -798,10 +798,10 @@ namespace IngameScript
             _undockTrack = true;
             _uoBcnTick = _tick;
             _uoTick = _tick;
-            _uoVel = Mx.Zero;
-            _uoAng = Mx.Zero;
+            _uoVel = Zero;
+            _uoAng = Zero;
             _uoHasCenter = false;
-            _uoCenter = Mx.Zero;
+            _uoCenter = Zero;
             var ctrl = _blocks.Controller;
             if (ctrl != null && !ctrl.Cls())
             {
@@ -888,12 +888,12 @@ namespace IngameScript
             if (dt > 0.0)
             {
                 var anchorVel = _uoVel;
-                if (_uoHasCenter) anchorVel += Mx.Crs(_uoAng, _uoAnchor - _uoCenter);
+                if (_uoHasCenter) anchorVel += Crs(_uoAng, _uoAnchor - _uoCenter);
                 _uoAnchor += anchorVel * dt;
                 if (_uoHasCenter) _uoCenter += _uoVel * dt;
-                _undockAxis = Mx.Nrm(RotateByAngVel(_undockAxis, _uoAng, dt));
+                _undockAxis = Nrm(RotateByAngVel(_undockAxis, _uoAng, dt));
                 _uoMUp = RotateByAngVel(_uoMUp, _uoAng, dt);
-                _uoMUp = Mx.Nrm(_uoMUp - _undockAxis * Mx.Dot(_uoMUp, _undockAxis));
+                _uoMUp = Nrm(_uoMUp - _undockAxis * Dot(_uoMUp, _undockAxis));
                 _uoTick = _tick;
                 RebuildUndockWorld();
             }
@@ -901,7 +901,7 @@ namespace IngameScript
             if (_hasBeacon && _bcnTick > _uoBcnTick && (_tick - _bcnTick) < 180)
             {
                 _uoBcnTick = _bcnTick;
-                var age = FlightMath.Clamp((_tick - _bcnTick) / 60.0, 0.0, 2.5);
+                var age = Clamp((_tick - _bcnTick) / 60.0, 0.0, 2.5);
                 var anc = EstimateMotherConnPos();
                 if (_bcnHasMotherBounds)
                 {
@@ -912,18 +912,18 @@ namespace IngameScript
                 }
                 // Only a beacon for the dock just left may move the path. The mother may already offer another connector
                 // (e.g. overflow docks off again); its frame would send the worker out along that connector's axis instead.
-                var sameDock = Mx.Dist(anc, _uoAnchor) < 4.0 && Mx.Dot(_bcnFwd, _undockAxis) > 0.9;
+                var sameDock = Dist(anc, _uoAnchor) < 4.0 && Dot(_bcnFwd, _undockAxis) > 0.9;
                 if (sameDock) _uoAnchor = anc;
                 _uoVel = _bcnVel;
-                if (_bcnAngSpeed < 1e-3) _uoAng = Mx.Zero;
-                else if (_uoAng.Len() > 1e-4) _uoAng = Mx.Nrm(_uoAng) * _bcnAngSpeed;
+                if (_bcnAngSpeed < 1e-3) _uoAng = Zero;
+                else if (_uoAng.Len() > 1e-4) _uoAng = Nrm(_uoAng) * _bcnAngSpeed;
                 if (sameDock && _bcnFwd.Lsq() > 0.5 && _bcnUp.Lsq() > 0.5)
                 {
-                    var nf = Mx.Nrm(_bcnFwd);
-                    var nu = _bcnUp - nf * Mx.Dot(_bcnUp, nf);
+                    var nf = Nrm(_bcnFwd);
+                    var nu = _bcnUp - nf * Dot(_bcnUp, nf);
                     if (nu.Lsq() > 1e-4)
                     {
-                        nu = Mx.Nrm(nu);
+                        nu = Nrm(nu);
                         // Local offsets are stored in the mother's dock frame, so only the frame itself changes.
                         _undockAxis = nf;
                         _uoMUp = nu;
@@ -937,17 +937,17 @@ namespace IngameScript
         {
             var basis = MatrixD.CreateWorld(Vector3D.Zero, _undockAxis, _uoMUp);
             _undockStartPos = _uoAnchor + Vector3D.TransformNormal(_uoStart, basis);
-            _undockAxis = Mx.Nrm(Vector3D.TransformNormal(_uoAxis, basis));
-            _undockFwd = Mx.Nrm(Vector3D.TransformNormal(_uoFwd, basis));
-            _undockUp = Mx.Nrm(Vector3D.TransformNormal(_uoUp, basis));
+            _undockAxis = Nrm(Vector3D.TransformNormal(_uoAxis, basis));
+            _undockFwd = Nrm(Vector3D.TransformNormal(_uoFwd, basis));
+            _undockUp = Nrm(Vector3D.TransformNormal(_uoUp, basis));
         }
 
         // Velocity of a point fixed to the mother at world position p.
         Vector3D UndockMotherVelAt(Vector3D p)
         {
-            if (!_undockTrack) return Mx.Zero;
+            if (!_undockTrack) return Zero;
             var v = _uoVel;
-            if (_uoHasCenter) v += Mx.Crs(_uoAng, p - _uoCenter);
+            if (_uoHasCenter) v += Crs(_uoAng, p - _uoCenter);
             return v;
         }
 
@@ -967,12 +967,12 @@ namespace IngameScript
 
             var target = _undockStartPos + _undockAxis * _undockTargetDist;
             var pos = _blocks.Controller.Pos();
-            var backedOut = Mx.Dot(pos - _undockStartPos, _undockAxis);
+            var backedOut = Dot(pos - _undockStartPos, _undockAxis);
 
             // Travel box points along the undock axis, away from the mother: voxels, other grids and players ahead.
             // Own grid and the bound mother grid are ignored by EntityId.
-            var undockCap = Mx.Dist(pos, target) + _blocks.MinerRadius;
-            ArmTravelSensor(_undockAxis, Mx.Min(50.0, undockCap));
+            var undockCap = Dist(pos, target) + _blocks.MinerRadius;
+            ArmTravelSensor(_undockAxis, Min(50.0, undockCap));
             var undockBlock = FindTravelObstacle(_undockAxis, undockCap);
             if (undockBlock != null)
             {
@@ -1001,11 +1001,11 @@ namespace IngameScript
             var undockSpeed = backedOut > 6.0 ? 6.5 : _cfg.InsideObbMaxSpeed;
             var obbCenter = _uoHasCenter && _undockTrack ? _uoCenter : _jobMotherCenter;
             if (IsInsideMotherObb(pos, obbCenter, _hasJobObb, _jobObbF, _jobObbU, _jobObbH))
-                undockSpeed = Mx.Min(undockSpeed, _cfg.InsideObbMaxSpeed);
+                undockSpeed = Min(undockSpeed, _cfg.InsideObbMaxSpeed);
             _flight.FlyPointTo(_blocks, pos, target, UndockMotherVelAt(target), undockSpeed,
                 _blocks.Controller.Wm(), _undockFwd, _undockUp, true, 1.0, 2.0);
 
-            if (Mx.Dist(pos, target) < 2.0)
+            if (Dist(pos, target) < 2.0)
             {
                 if (!_didPostUndockReload)
                 {
@@ -1033,7 +1033,7 @@ namespace IngameScript
                 _shaftFoundOre = true;
                 _lastOreDepth = _resumeShaftDepth;
             }
-            var startDepth = Mx.Dot(_blocks.GetDrillCenterWorld() - _vein.CurrentEntryPos(), _vein.DigDir);
+            var startDepth = Dot(_blocks.GetDrillCenterWorld() - _vein.CurrentEntryPos(), _vein.DigDir);
             _stuckRefDepth = startDepth;
             _stuckTicks = 0;
             ResetShaftRecovery(startDepth);
@@ -1051,8 +1051,8 @@ namespace IngameScript
             var ctrlMat = _blocks.Controller.Wm();
             var drillPos = _blocks.GetDrillCenterWorld();
             var newEntry = _vein.CurrentEntryPos();
-            var curDepth = Mx.Dot(drillPos - newEntry, _vein.DigDir);
-            var linePoint = newEntry + _vein.DigDir * Mx.Min(curDepth, _limMax);
+            var curDepth = Dot(drillPos - newEntry, _vein.DigDir);
+            var linePoint = newEntry + _vein.DigDir * Min(curDepth, _limMax);
             var target = _blocks.ControllerTargetForDrillPoint(linePoint, _vein.DigDir, _vein.UpAxis);
             var pos = _blocks.Controller.Pos();
 
@@ -1076,7 +1076,7 @@ namespace IngameScript
             }
 
             SetShaftNote("Hop: to shaft #" + _vein.ShaftIndex);
-            _flight.FlyPointTo(_blocks, pos, target, Mx.Zero, 4.0, ctrlMat, _vein.DigDir, _vein.UpAxis, true, 1.2, 2.2, capPct, capAccel);
+            _flight.FlyPointTo(_blocks, pos, target, Zero, 4.0, ctrlMat, _vein.DigDir, _vein.UpAxis, true, 1.2, 2.2, capPct, capAccel);
             var latDist = (linePoint - drillPos).Len();
             var speed = _blocks.Controller.GetShipVelocities().LinearVelocity.Len();
             if (latDist < 0.45 && _flight.LastFwdErrRad < ShaftFwdClearRad && _flight.LastRollErrRad < ShaftRollClearRad && speed < 0.5 && !EntryHeld())
@@ -1098,9 +1098,9 @@ namespace IngameScript
             var viaLane = false;
             if (_hasLane)
             {
-                var toLane = Mx.Dist(pos, _lanePos);
-                var toShaft = Mx.Dist(pos, shaftWorld);
-                var laneToShaft = Mx.Dist(_lanePos, shaftWorld);
+                var toLane = Dist(pos, _lanePos);
+                var toShaft = Dist(pos, shaftWorld);
+                var laneToShaft = Dist(_lanePos, shaftWorld);
                 if (toLane > 22.0 && toLane + laneToShaft < toShaft + 35.0)
                     viaLane = true;
             }
@@ -1118,22 +1118,22 @@ namespace IngameScript
 
             var toNav = navTarget - pos;
             var navDist = toNav.Len();
-            var goalDist = Mx.Dist(pos, target);
+            var goalDist = Dist(pos, target);
             var travelDir = navDist > 0.5 ? (toNav / navDist) : _vein.DigDir;
 
             // Cap transit speed near target asteroid so stopping distance always stays strictly inside the 50m sensor range
-            var fullBrakeA = Mx.Max(0.8, _flight.ForwardBrakeAccel(_blocks) * 0.70);
-            var distToEntry = Mx.Dist(_blocks.GetDrillCenterWorld(), _vein.CurrentEntryPos());
+            var fullBrakeA = Max(0.8, _flight.ForwardBrakeAccel(_blocks) * 0.70);
+            var distToEntry = Dist(_blocks.GetDrillCenterWorld(), _vein.CurrentEntryPos());
             if (!isDetour && distToEntry < 180.0)
             {
                 var sensorSafeV = Math.Sqrt(2.0 * fullBrakeA * 30.0);
-                maxTransitSpd = Mx.Min(maxTransitSpd, Mx.Min(_cfg.CruiseSpeed, sensorSafeV));
+                maxTransitSpd = Min(maxTransitSpd, Min(_cfg.CruiseSpeed, sensorSafeV));
                 if (distToEntry < 80.0)
-                    maxTransitSpd = Mx.Min(maxTransitSpd, Mx.Min(12.0, sensorSafeV));
+                    maxTransitSpd = Min(maxTransitSpd, Min(12.0, sensorSafeV));
             }
 
             // Dynamic-sensor closed-loop speed regulator (L always uses actual speed + fullBrakeA, never capped during emergency brake)
-            var curFwd = Mx.Max(0.0, Mx.Dot(_blocks.Controller.GetShipVelocities().LinearVelocity, travelDir));
+            var curFwd = Max(0.0, Dot(_blocks.Controller.GetShipVelocities().LinearVelocity, travelDir));
             var rockNow = _tick >= _sensorSettleUntil && SensorDetectsAsteroid(_blocks.AvoidSensor, _rockBuf);
             if (rockNow) _rockSeenTick = _tick;
             var rockActive = (_tick - _rockSeenTick) <= 8;
@@ -1144,7 +1144,7 @@ namespace IngameScript
             _lastApproachLook = look;
             _lastApproachTargetSpeed = rockActive ? 0.0 : regSpd;
             if (!_isLateralHop)
-                ArmTravelSensor(travelDir, FlightMath.Clamp(_blocks.SensorNoseOffset + look, 10.0, 50.0));
+                ArmTravelSensor(travelDir, Clamp(_blocks.SensorNoseOffset + look, 10.0, 50.0));
 
             if (TickPlayerAhead(travelDir)) return;
 
@@ -1172,25 +1172,25 @@ namespace IngameScript
                 {
                     // Full uncapped braking thrust to stop cleanly BEFORE touching the asteroid
                     _regSpeed = 0.0;
-                    _flight.FlyVelocity(_blocks, Mx.Zero, _blocks.Controller.Wm(), fwd, _vein.UpAxis, matchRoll, 2.5, 1.0, 0.0);
+                    _flight.FlyVelocity(_blocks, Zero, _blocks.Controller.Wm(), fwd, _vein.UpAxis, matchRoll, 2.5, 1.0, 0.0);
                     return;
                 }
                 // Stopped in front of rock (or against rock): never keep pushing forward into an unreachable point
                 var drillPos = _blocks.GetDrillCenterWorld();
                 var entry = _vein.CurrentEntryPos();
-                var drillDepth = Mx.Dot(drillPos - entry, _vein.DigDir);
+                var drillDepth = Dot(drillPos - entry, _vein.DigDir);
                 var latDistToLine = ((entry + _vein.DigDir * drillDepth) - drillPos).Len();
-                var alignDot = Mx.Dot(travelDir, _vein.DigDir);
+                var alignDot = Dot(travelDir, _vein.DigDir);
                 if (latDistToLine < 6.0 && alignDot > 0.25)
                 {
                     // On the shaft side: pull standoff back to verified open space and hand off to AlignDigVector -> inset shaft controller
-                    if (_vein.ExpandSafeStandoff(Mx.Max(0.0, -drillDepth) + 4.0)) Save();
+                    if (_vein.ExpandSafeStandoff(Max(0.0, -drillDepth) + 4.0)) Save();
                     _aligned = false;
                     SetState(MinerState.Digging);
                     return;
                 }
                 // Off-axis / blocked by asteroid while routing to shaft side: sidestep around instead of ramming
-                if (_avoid.TickAvoid(_blocks, _flight, pos, travelDir, Mx.Min(maxTransitSpd, 6.0),
+                if (_avoid.TickAvoid(_blocks, _flight, pos, travelDir, Min(maxTransitSpd, 6.0),
                     Me.CubeGrid.EntityId, _motherGridId,
                     _jobMotherCenter, _hasJobMotherBounds ? _jobMotherRadius : 0.0,
                     entry, false))
@@ -1203,10 +1203,10 @@ namespace IngameScript
                 return;
             }
 
-            var cmdSpd = !isDetour ? Mx.Min(maxTransitSpd, regSpd) : maxTransitSpd;
+            var cmdSpd = !isDetour ? Min(maxTransitSpd, regSpd) : maxTransitSpd;
             var useCapPct = (!isDetour && goalDist < 20.0 && speed < 3.0) ? (_cfg.ShaftThrustCapPct / 100.0) : 1.0;
             var useCapAccel = (!isDetour && goalDist < 20.0 && speed < 3.0) ? _cfg.ShaftMaxAccel : 0.0;
-            _flight.FlyPointTo(_blocks, pos, navTarget, Mx.Zero, cmdSpd,
+            _flight.FlyPointTo(_blocks, pos, navTarget, Zero, cmdSpd,
                 _blocks.Controller.Wm(), GuardPostBackoutTurn(fwd), _vein.UpAxis, matchRoll, 0.9, 1.8, useCapPct, useCapAccel);
 
             if (!isDetour && goalDist < 1.5 && speed < 0.6)
@@ -1224,10 +1224,10 @@ namespace IngameScript
             var capAccel = _cfg.ShaftMaxAccel;
             var target = _blocks.ControllerTargetForDrillPoint(HeldStandoffPos(), _vein.DigDir, _vein.UpAxis);
             var pos = _blocks.Controller.Pos();
-            _flight.FlyPointTo(_blocks, pos, target, Mx.Zero, 4.0,
+            _flight.FlyPointTo(_blocks, pos, target, Zero, 4.0,
                 _blocks.Controller.Wm(), _vein.DigDir, _vein.UpAxis, true, 1.2, 2.2, capPct, capAccel);
 
-            var distToStandoff = Mx.Dist(pos, target);
+            var distToStandoff = Dist(pos, target);
             if (_sensorMode != 2 && _blocks.SensorOk())
             {
                 _blocks.SetSensorApproachBox(0, 1.0);
@@ -1275,7 +1275,7 @@ namespace IngameScript
             var pos = _blocks.GetDrillCenterWorld();
             var entry = _vein.CurrentEntryPos();
             var rel = pos - entry;
-            _currentDepth = Mx.Dot(rel, _vein.DigDir);
+            _currentDepth = Dot(rel, _vein.DigDir);
 
             // Track non-stone ore and stone intake over a 3s rolling window (accurate even with active stone ejectors)
             double oreNow, shipStoneNow, ejectStoneNow;
@@ -1401,7 +1401,7 @@ namespace IngameScript
                 var dryPastVeinStart = _vein.HasOreStartDepth
                     && _digActive
                     && !_anyOre
-                    && _currentDepth >= Mx.Max(_vein.MinOreStartDepth, _rockDepth) + Mx.Max(_cfg.StoneOnlyDist, EffectiveClearMargin());
+                    && _currentDepth >= Max(_vein.MinOreStartDepth, _rockDepth) + Max(_cfg.StoneOnlyDist, EffectiveClearMargin());
                 if (fringeSkip || dryPastVeinStart || _currentDepth >= searchDepth)
                 {
                     // No rich ore found in this shaft (dry or > MaxStonePct fringe)
@@ -1417,7 +1417,7 @@ namespace IngameScript
                 var sinceOre = _currentDepth - _lastOreDepth;
                 // Ends the shaft as soon as every drill at the rock reads >= MaxStonePct stone in its latest harvest.
                 var stoneOnlyExit = _digActive && AllDrillsStone();
-                var sanityCap = Mx.Max(150.0, searchDepth + 100.0);
+                var sanityCap = Max(150.0, searchDepth + 100.0);
                 if (stoneOnlyExit || sinceOre >= _cfg.DepleteDist || _currentDepth >= sanityCap)
                 {
                     NoteExit(stoneOnlyExit ? "stone" : sinceOre >= _cfg.DepleteDist ? "no ore" : "cap");
@@ -1434,7 +1434,7 @@ namespace IngameScript
             if (_blocks.HasStoneEjector && _digActive && !_clearingOverburden)
             {
                 _inv.TickEjectorState(_blocks);
-                var miningStallLimit = Mx.Max(_cfg.StoneStallTicks * 2, 360); // >= 6s sustained stall
+                var miningStallLimit = Max(_cfg.StoneStallTicks * 2, 360); // >= 6s sustained stall
                 if (_inv.EjectorStallTicks >= miningStallLimit && _tick >= _ejectShuffleCooldownUntil)
                 {
                     _inv.ResetEjectorCounters();
@@ -1498,7 +1498,7 @@ namespace IngameScript
             var latDist = latErr.Len();
 
             double fwdErr, rollErr;
-            FlightMath.ComputeAlignmentErrors(ctrlMat, _vein.DigDir, _vein.UpAxis, true, out fwdErr, out rollErr);
+            ComputeAlignmentErrors(ctrlMat, _vein.DigDir, _vein.UpAxis, true, out fwdErr, out rollErr);
 
             // Track axial progress (< 0.05 m/s over 2s = < 0.10 m) when trying to advance axially
             var axialProgress = (depth - _stallRefDepth) * axialSign;
@@ -1575,7 +1575,7 @@ namespace IngameScript
 
             if (_shaftAligning || _recoverStage == 1)
             {
-                var desVel = Mx.Zero;
+                var desVel = Zero;
                 var angOff = fwdErr > (2.0 * Math.PI / 180.0) || rollErr > (2.5 * Math.PI / 180.0);
                 if (angOff)
                 {
@@ -1649,7 +1649,7 @@ namespace IngameScript
             if (lMag > 1.2) latVel *= (1.2 / lMag);
             // Backing out: no sideways pull toward the centerline, which can pin a grazing hull against the wall. Pure axial reverse.
             // Forward digging inside the shaft (drills past the entry plane): axial only too.
-            if (!isForwardDig || depth > 0.0) latVel = Mx.Zero;
+            if (!isForwardDig || depth > 0.0) latVel = Zero;
             var normalVel = _vein.DigDir * (desiredAxialSpeed * axialSign) + latVel;
             _flight.FlyVelocity(_blocks, normalVel, ctrlMat, _vein.DigDir, _vein.UpAxis, true, 2.2, capPct, capAccel);
         }
@@ -1676,7 +1676,7 @@ namespace IngameScript
             SwitchSensorMode(2);
 
             var vMax = _cfg.RockApproachSpeed;
-            var safeA = Mx.Max(0.4, _flight.ShaftBrakeAccel(_blocks, _cfg) * 0.85);
+            var safeA = Max(0.4, _flight.ShaftBrakeAccel(_blocks, _cfg) * 0.85);
             double reactionSec;
             int holdTicks;
             var boxIdx = ApproachBoxTiming(out reactionSec, out holdTicks);
@@ -1698,7 +1698,7 @@ namespace IngameScript
             var digLook = ComputeDynamicLook(digSpeed, safeA, reactionSec, 0.5, 0.8, 28.0);
             var atFace = (rockAhead && look <= digLook + 0.5) || activePickup;
             if (atFace != _digActive) { _digActive = atFace; _displayDirty = true; }
-            var drillsOn = atFace || (rockAhead && look <= Mx.Max(2.5, digLook + 1.0));
+            var drillsOn = atFace || (rockAhead && look <= Max(2.5, digLook + 1.0));
             var clearNow = drillsOn && canClear;
             if (clearNow != _clearingOverburden) { _clearingOverburden = clearNow; _displayDirty = true; }
 
@@ -1722,7 +1722,7 @@ namespace IngameScript
         // Speed along DigDir (sign 1) or -DigDir (sign -1), m/s, never negative.
         double AxialSpeed(double sign)
         {
-            return Mx.Max(0.0, sign * Mx.Dot(_blocks.Controller.GetShipVelocities().LinearVelocity, _vein.DigDir));
+            return Max(0.0, sign * Dot(_blocks.Controller.GetShipVelocities().LinearVelocity, _vein.DigDir));
         }
 
         // Backout speed from the rear-looking sensor (mode 5): the inset drill-footprint box of StepForwardShaftControl, mirrored
@@ -1733,10 +1733,10 @@ namespace IngameScript
         // (stopping distance + 3 m) and near BackoutExitDepth() the speed drops to BackoutSpeed.
         double StepReverseShaftControl(double depth, double vMax)
         {
-            var safeA = Mx.Max(0.4, _flight.ShaftBrakeAccel(_blocks, _cfg, 5) * 0.85);
+            var safeA = Max(0.4, _flight.ShaftBrakeAccel(_blocks, _cfg, 5) * 0.85);
             var bk = _cfg.BackoutSpeed;
             var cur = AxialSpeed(-1.0);
-            vMax = Mx.Min(Mx.Min(vMax, Math.Sqrt(safeA * 40.0)), Mx.Max(bk, Math.Sqrt(2.0 * safeA * Mx.Max(0.0, depth - BackoutExitDepth()))));
+            vMax = Min(Min(vMax, Math.Sqrt(safeA * 40.0)), Max(bk, Math.Sqrt(2.0 * safeA * Max(0.0, depth - BackoutExitDepth()))));
             if (BackoutWouldHitMother(3.0 + cur * cur / (2.0 * safeA))) vMax = bk;
             var sn = _blocks.AvoidSensor;
             if (!sn.Enabled) sn.Enabled = true;
@@ -1746,7 +1746,7 @@ namespace IngameScript
             var boxIdx = ApproachBoxTiming(out reactionSec, out holdTicks);
             var back = -_vein.DigDir;
             var rear = _blocks.GetDrillCenterWorld() + back * _blocks.HullRearExtent;
-            var gap = Mx.DMax;
+            var gap = DMax;
             if (_tick >= _sensorSettleUntil && sn.IsWorking && sn.IsActive)
             {
                 _rockBuf.Clear();
@@ -1758,16 +1758,16 @@ namespace IngameScript
                     else if (IsPlayerType(e.Type) || (IsGridType(e.Type) && e.EntityId != Me.CubeGrid.EntityId && e.EntityId != _motherGridId))
                     {
                         // Gap from the hull rear to the nearest point of its box; own subgrids sit at or ahead of the rear.
-                        var g = Mx.Dot(Vector3D.Clamp(rear, e.BoundingBox.Min, e.BoundingBox.Max) - rear, back);
+                        var g = Dot(Vector3D.Clamp(rear, e.BoundingBox.Min, e.BoundingBox.Max) - rear, back);
                         if (g > 0.5 && g < gap) gap = g;
                     }
                 }
             }
             double look;
-            var v = StepDynamicSpeed(cur, Mx.Min(1.5, bk), vMax, safeA, reactionSec, 0.5, 0.8, 28.0, (_tick - _rockSeenTick) <= holdTicks, out look);
+            var v = StepDynamicSpeed(cur, Min(1.5, bk), vMax, safeA, reactionSec, 0.5, 0.8, 28.0, (_tick - _rockSeenTick) <= holdTicks, out look);
             _blocks.SetSensorApproachBox(boxIdx, look, true);
-            if (gap < Mx.DMax) v = Mx.Min(v, Math.Sqrt(2.0 * safeA * Mx.Max(0.0, gap - 1.5)));
-            SetShaftNote(gap < Mx.DMax ? "Blocked behind" : "Backing out");
+            if (gap < DMax) v = Min(v, Math.Sqrt(2.0 * safeA * Max(0.0, gap - 1.5)));
+            SetShaftNote(gap < DMax ? "Blocked behind" : "Backing out");
             return v;
         }
 
@@ -1776,17 +1776,17 @@ namespace IngameScript
         // Voxel behind: crawl at 1.5 m/s. Other grid or player behind (within the side margin): stop 1.5 m short.
         double StepBackoutTravelControl(double depth, double vMax)
         {
-            var safeA = Mx.Max(0.4, _flight.ShaftBrakeAccel(_blocks, _cfg, 5) * 0.85);
+            var safeA = Max(0.4, _flight.ShaftBrakeAccel(_blocks, _cfg, 5) * 0.85);
             var bk = _cfg.BackoutSpeed;
             var cur = AxialSpeed(-1.0);
-            vMax = Mx.Min(Mx.Min(vMax, Math.Sqrt(safeA * 40.0)), Mx.Max(bk, Math.Sqrt(2.0 * safeA * Mx.Max(0.0, depth - BackoutExitDepth()))));
+            vMax = Min(Min(vMax, Math.Sqrt(safeA * 40.0)), Max(bk, Math.Sqrt(2.0 * safeA * Max(0.0, depth - BackoutExitDepth()))));
             if (BackoutWouldHitMother(3.0 + cur * cur / (2.0 * safeA))) vMax = bk;
             ArmTravelSensor(-_vein.DigDir, 50.0);
             var sn = _blocks.AvoidSensor;
             var back = -_vein.DigDir;
             var rear = _blocks.GetDrillCenterWorld() + back * _blocks.HullRearExtent;
             var side = _blocks.MinerRadius + _cfg.SensorMargin;
-            var gap = Mx.DMax;
+            var gap = DMax;
             var rock = false;
             if (_tick >= _sensorSettleUntil && sn.IsWorking && sn.IsActive)
             {
@@ -1800,7 +1800,7 @@ namespace IngameScript
                     var other = IsPlayerType(e.Type) || (IsGridType(e.Type) && e.EntityId != Me.CubeGrid.EntityId && e.EntityId != _motherGridId);
                     if (!voxel && !other) continue;
                     var rel = DetectionPoint(e, rear) - rear;
-                    var along = Mx.Dot(rel, back);
+                    var along = Dot(rel, back);
                     if (along <= 0.5) continue;
                     if ((rel - back * along).Len() > side) continue;
                     if (voxel) rock = true;
@@ -1808,9 +1808,9 @@ namespace IngameScript
                 }
             }
             double look;
-            var v = StepDynamicSpeed(cur, Mx.Min(1.5, bk), vMax, safeA, 0.25, 0.5, 0.8, 28.0, rock, out look);
-            if (gap < Mx.DMax) v = Mx.Min(v, Math.Sqrt(2.0 * safeA * Mx.Max(0.0, gap - 1.5)));
-            SetShaftNote(gap < Mx.DMax ? "Blocked behind" : "Backing out");
+            var v = StepDynamicSpeed(cur, Min(1.5, bk), vMax, safeA, 0.25, 0.5, 0.8, 28.0, rock, out look);
+            if (gap < DMax) v = Min(v, Math.Sqrt(2.0 * safeA * Max(0.0, gap - 1.5)));
+            SetShaftNote(gap < DMax ? "Blocked behind" : "Backing out");
             return v;
         }
 
@@ -1848,7 +1848,7 @@ namespace IngameScript
                     if (e.EntityId == Me.CubeGrid.EntityId || (_motherGridId != 0 && e.EntityId == _motherGridId)) continue;
                 }
                 else if (!IsPlayerType(e.Type)) continue;
-                if (Mx.Dist(DetectionPoint(e, pos), pos) <= lim) return true;
+                if (Dist(DetectionPoint(e, pos), pos) <= lim) return true;
             }
             return false;
         }
@@ -1858,7 +1858,7 @@ namespace IngameScript
         {
             if (!_turnWatch || _blocks.Controller == null) return desiredFwd;
             var pos = _blocks.Controller.Pos();
-            if (Mx.Dist(pos, _turnWatchPos) > Mx.Max(20.0, 3.0 * _blocks.MinerRadius) || (_state == MinerState.DockApproach && !_hoverHold))
+            if (Dist(pos, _turnWatchPos) > Max(20.0, 3.0 * _blocks.MinerRadius) || (_state == MinerState.DockApproach && !_hoverHold))
             {
                 _turnWatch = false;
                 return desiredFwd;
@@ -1866,7 +1866,7 @@ namespace IngameScript
             if (_blocks.SensorOk()) ArmTravelSensor(_backoutOutDir, 50.0);
             if (desiredFwd.Lsq() < 0.01) return desiredFwd;
             var cur = _blocks.Controller.Wm().Forward;
-            if (Mx.Dot(cur, Mx.Nrm(desiredFwd)) >= 0.978) return desiredFwd; // within ~12 deg: not turning
+            if (Dot(cur, Nrm(desiredFwd)) >= 0.978) return desiredFwd; // within ~12 deg: not turning
             if (!NeighborInHullSweep()) return desiredFwd;
             if (_dockNote != "Waiting to turn (miner near)") { _dockNote = "Waiting to turn (miner near)"; _displayDirty = true; }
             return cur;
@@ -1883,7 +1883,7 @@ namespace IngameScript
             var capAccel = _cfg.ShaftMaxAccel;
             var pos = _blocks.GetDrillCenterWorld();
             var entry = _vein.CurrentEntryPos();
-            var d = Mx.Dot(pos - entry, _vein.DigDir);
+            var d = Dot(pos - entry, _vein.DigDir);
             _currentDepth = d;
 
             _inv.TickEjectorState(_blocks);
@@ -1908,11 +1908,11 @@ namespace IngameScript
                         : _ejectShuffleAnchorDepth;
                     // Axial only: keep the current lateral offset instead of steering back to the centerline.
                     var targetPos = pos + _vein.DigDir * (targetDepth - d);
-                    _flight.FlyPointTo(_blocks, pos, targetPos, Mx.Zero, EjectShuffleSpeed,
+                    _flight.FlyPointTo(_blocks, pos, targetPos, Zero, EjectShuffleSpeed,
                         _blocks.Controller.Wm(), _vein.DigDir, _vein.UpAxis, true, 1.2, 2.5, capPct, capAccel);
 
                     _ejectShufflePhaseTicks++;
-                    var legDone = (_ejectShufflePhaseTicks >= EjectShuffleMinLegTicks && Mx.Abs(d - targetDepth) < 0.25)
+                    var legDone = (_ejectShufflePhaseTicks >= EjectShuffleMinLegTicks && Abs(d - targetDepth) < 0.25)
                         || (_ejectShufflePhaseTicks >= EjectShuffleMaxLegTicks);
                     if (legDone)
                     {
@@ -1954,7 +1954,7 @@ namespace IngameScript
 
             // Hold position without sideways centering while inside the shaft, under low thrust cap
             var holdPos = pos;
-            _flight.FlyPointTo(_blocks, pos, holdPos, Mx.Zero, 1.5,
+            _flight.FlyPointTo(_blocks, pos, holdPos, Zero, 1.5,
                 _blocks.Controller.Wm(), _vein.DigDir, _vein.UpAxis, true, 1.2, 2.5, capPct, capAccel);
 
             var stalled = _inv.EjectorStallTicks >= _cfg.StoneStallTicks;
@@ -1995,9 +1995,9 @@ namespace IngameScript
             var c = fresh ? EstimateMotherCenter() : _jobMotherCenter;
             var f = fresh ? _bcnObbF : _jobObbF;
             var u = fresh ? _bcnObbU : _jobObbU;
-            var ht = (fresh ? _bcnObbH : _jobObbH) + Mx.V3(_blocks.MinerRadius + 2.0);
+            var ht = (fresh ? _bcnObbH : _jobObbH) + V3(_blocks.MinerRadius + 2.0);
             var cp = _blocks.Controller.Pos();
-            return FlightMath.IsInsideBox(cp, c, f, u, ht) || FlightMath.IsInsideBox(cp - _vein.DigDir * probe, c, f, u, ht);
+            return IsInsideBox(cp, c, f, u, ht) || IsInsideBox(cp - _vein.DigDir * probe, c, f, u, ht);
         }
 
         // Asteroid spike seen by transit avoidance near the mining area and protruding in front of the hit plane:
@@ -2005,8 +2005,8 @@ namespace IngameScript
         void NoteTransitAsteroid(Vector3D pos)
         {
             if (!_avoid.LastThreatIsAsteroid || !_vein.HasPlan || IsClearOfAsteroid(pos)) return;
-            var td = Mx.Dot(_avoid.LastThreatPos - _vein.OriginHit, _vein.DigDir);
-            var pd = Mx.Dot(pos - _vein.OriginHit, _vein.DigDir);
+            var td = Dot(_avoid.LastThreatPos - _vein.OriginHit, _vein.DigDir);
+            var pd = Dot(pos - _vein.OriginHit, _vein.DigDir);
             if (td >= 0.0 && pd < td) td = pd;
             if (td < 0.0 && _vein.ExpandSafeStandoff(-td + _blocks.MinerRadius + 4.0)) Save();
         }
@@ -2023,14 +2023,14 @@ namespace IngameScript
 
             var pos = _blocks.GetDrillCenterWorld();
             var entry = _vein.CurrentEntryPos();
-            var depth = Mx.Dot(pos - entry, _vein.DigDir);
+            var depth = Dot(pos - entry, _vein.DigDir);
             _currentDepth = depth;
 
             // Straight reverse along -DigDir. While the hull is still inside the shaft, speed comes from the rear-looking sensor
             // (StepReverseShaftControl). Once the hull is out: hull sensor clear plus max(1.5 m, MinerRadius) and 12 clear ticks
             // (latched in _backoutHullOk), then sensor-driven reverse again until depth <= BackoutExitDepth() (3 hull lengths outside).
             var exitDepth = BackoutExitDepth();
-            var maxBackoutDepth = Mx.Min(-150.0, Mx.Min(exitDepth - 10.0, _backoutStartDepth - 150.0));
+            var maxBackoutDepth = Min(-150.0, Min(exitDepth - 10.0, _backoutStartDepth - 150.0));
             var sensorDone = true;
             var motherGuardOk = false;
             if (depth > maxBackoutDepth)
@@ -2047,7 +2047,7 @@ namespace IngameScript
                     if (_tick < _sensorSettleUntil)
                     {
                         SetShaftNote("Checking exit");
-                        TickShaftMotion(pos, depth, Mx.Min(_cfg.BackoutSpeed, AxialSpeed(-1.0)));
+                        TickShaftMotion(pos, depth, Min(_cfg.BackoutSpeed, AxialSpeed(-1.0)));
                         return;
                     }
                     if (SensorDetectsAsteroid(_blocks.AvoidSensor, _rockBuf))
@@ -2062,7 +2062,7 @@ namespace IngameScript
                     {
                         _backoutMarginSet = true;
                         _backoutClearDepth = depth;
-                        _backoutMarginDepth = depth - Mx.Max(1.5, _blocks.MinerRadius);
+                        _backoutMarginDepth = depth - Max(1.5, _blocks.MinerRadius);
                     }
                     _backoutClearTicks++;
                     motherGuardOk = _backoutClearDepth - depth >= 1.5;
@@ -2080,7 +2080,7 @@ namespace IngameScript
                     if (!sensorDone && depth > _backoutMarginDepth)
                     {
                         SetShaftNote("Exit margin");
-                        TickShaftMotion(pos, depth, Mx.Min(_cfg.BackoutSpeed, 2.0));
+                        TickShaftMotion(pos, depth, Min(_cfg.BackoutSpeed, 2.0));
                     }
                     else if (!sensorDone)
                     {

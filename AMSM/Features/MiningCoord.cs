@@ -66,12 +66,12 @@ namespace IngameScript
         {
             if (w == null || !w.HoverCommanded) return;
             var s = w.StateCode;
-            if (s == AmsProtocol.StUndocking || AmsProtocol.IsShadowPhase(s, w.ShadowPhase))
+            if (s == StUndocking || IsShadowPhase(s, w.ShadowPhase))
             {
                 w.HoverLatched = true;
                 return;
             }
-            var left = w.HoverLatched || (s != prevState && (AmsProtocol.IsParkedState(s) || AmsProtocol.IsDockingState(s)));
+            var left = w.HoverLatched || (s != prevState && (IsParkedState(s) || IsDockingState(s)));
             if (!left) return;
             w.HoverCommanded = false;
             w.HoverLatched = false;
@@ -135,8 +135,8 @@ namespace IngameScript
                 if (!w.HexHead) hex = false;
                 any = true;
                 double wl = HullExt(w, 0), wr = HullExt(w, 1), wd = HullExt(w, 2), wu = HullExt(w, 3);
-                if (w.SpacingX >= wl + wr - 0.05) { hl = Mx.Max(hl, wl); hr = Mx.Max(hr, wr); }
-                if (w.SpacingY * (w.HexHead ? 0.8660254 : 1.0) >= wd + wu - 0.05) { hd = Mx.Max(hd, wd); hu = Mx.Max(hu, wu); }
+                if (w.SpacingX >= wl + wr - 0.05) { hl = Max(hl, wl); hr = Max(hr, wr); }
+                if (w.SpacingY * (w.HexHead ? 0.8660254 : 1.0) >= wd + wu - 0.05) { hd = Max(hd, wd); hu = Max(hu, wu); }
             }
             if (!any)
             {
@@ -145,10 +145,10 @@ namespace IngameScript
             }
             // Hex lattices space rows SpacingY * 0.866 apart, so row-pitch terms are divided by that factor.
             var rowF = hex ? 0.8660254 : 1.0;
-            sx = Mx.Max(sx, hl + hr);
-            sy = Mx.Max(sy, (hd + hu) / rowF);
-            sx = Mx.Max(1.6, sx + _cfg.GapHorizontal);
-            sy = Mx.Max(1.6 / rowF, sy + _cfg.GapVertical / rowF);
+            sx = Max(sx, hl + hr);
+            sy = Max(sy, (hd + hu) / rowF);
+            sx = Max(1.6, sx + _cfg.GapHorizontal);
+            sy = Max(1.6 / rowF, sy + _cfg.GapVertical / rowF);
             return true;
         }
 
@@ -309,8 +309,8 @@ namespace IngameScript
             r = 0;
             if (!_plan.TryGetOwner(o.WorkerPbId, out q, out r, out idx)) return false;
             var s = o.StateCode;
-            if (s == AmsProtocol.StReturning || s == AmsProtocol.StFinalDock) return false;
-            if (s == AmsProtocol.StDockApproach && !o.ShadowPhase) return false;
+            if (s == StReturning || s == StFinalDock) return false;
+            if (s == StDockApproach && !o.ShadowPhase) return false;
             return true;
         }
 
@@ -328,7 +328,7 @@ namespace IngameScript
             _plan.CellOffset(q, r, out x, out y);
             for (var i = 0; i < _blkOwner.Cnt(); i++)
             {
-                if (_blkOwner[i] == o.WorkerPbId && Mx.Abs(_blkX[i] - x) < 0.01 && Mx.Abs(_blkY[i] - y) < 0.01) return;
+                if (_blkOwner[i] == o.WorkerPbId && Abs(_blkX[i] - x) < 0.01 && Abs(_blkY[i] - y) < 0.01) return;
             }
             _blkX.Add(x);
             _blkY.Add(y);
@@ -347,12 +347,12 @@ namespace IngameScript
             {
                 var o = _registry.Workers[i];
                 if (o == self) continue;
-                if (!AmsProtocol.IsShaftState(o.StateCode)) o.HasPrevHold = false;
+                if (!IsShaftState(o.StateCode)) o.HasPrevHold = false;
                 int oq, orr;
                 if (OwnsShaftForWork(o, out oq, out orr))
                     AddBlocker(o, oq, orr);
                 // Still inside or backing out of the last shaft it was given, even if its result already released it.
-                if (AmsProtocol.IsShaftState(o.StateCode))
+                if (IsShaftState(o.StateCode))
                 {
                     if (o.HoldQ != -999) AddBlocker(o, o.HoldQ, o.HoldR);
                     if (o.HasPrevHold) AddBlocker(o, o.PrevHoldQ, o.PrevHoldR);
@@ -452,7 +452,7 @@ namespace IngameScript
                     double x, y;
                     _plan.CellOffset(q, r, out x, out y);
                     for (var b = 0; b < _blkX.Cnt() && !taken; b++)
-                        if (Mx.Abs(_blkX[b] - x) < 0.01 && Mx.Abs(_blkY[b] - y) < 0.01) taken = true;
+                        if (Abs(_blkX[b] - x) < 0.01 && Abs(_blkY[b] - y) < 0.01) taken = true;
                     _shaftAllowed[k] = !taken && !ConflictsWithBlockers(w, q, r);
                 }
                 int best;
@@ -484,22 +484,22 @@ namespace IngameScript
 
         bool ReadyForLaunch(WorkerEntry w)
         {
-            if (!w.HasHead || w.HeadExcluded || !Seen(w) || AmsProtocol.IsHelp(w.StateCode, w.RtbCode)) return false;
+            if (!w.HasHead || w.HeadExcluded || !Seen(w) || IsHelp(w.StateCode, w.RtbCode)) return false;
             if (w.HoverCommanded && !w.WantsDock)
             {
                 var hs = w.StateCode;
-                if (AmsProtocol.IsParkedState(hs) || hs == AmsProtocol.StUndocking || AmsProtocol.IsShadowPhase(hs, w.ShadowPhase)) return true;
+                if (IsParkedState(hs) || hs == StUndocking || IsShadowPhase(hs, w.ShadowPhase)) return true;
             }
             // Any connector on the construct counts, including off/emergency docks and subgrid connectors.
             var docked = _blocks.FindConstructConnector(w.WorkerGridId) != null
                 || _blocks.FindConnectorForGrid(w.WorkerGridId) != null;
-            if (!docked) return w.StateCode == AmsProtocol.StIdle || w.StateCode == AmsProtocol.StStopped;
-            return AmsProtocol.IsParkedState(w.StateCode);
+            if (!docked) return w.StateCode == StIdle || w.StateCode == StStopped;
+            return IsParkedState(w.StateCode);
         }
 
         void RememberSent(WorkerEntry w, int q, int r, int idx)
         {
-            if (w.HoldQ != -999 && (w.HoldQ != q || w.HoldR != r) && AmsProtocol.IsShaftState(w.StateCode))
+            if (w.HoldQ != -999 && (w.HoldQ != q || w.HoldR != r) && IsShaftState(w.StateCode))
             {
                 w.PrevHoldQ = w.HoldQ;
                 w.PrevHoldR = w.HoldR;
@@ -548,7 +548,7 @@ namespace IngameScript
             for (var i = 0; i < _registry.Workers.Cnt(); i++)
             {
                 var s = _registry.Workers[i].StateCode;
-                if (Seen(_registry.Workers[i]) && AmsProtocol.IsShaftState(s)) return true;
+                if (Seen(_registry.Workers[i]) && IsShaftState(s)) return true;
             }
             return false;
         }
@@ -558,7 +558,7 @@ namespace IngameScript
             for (var i = 0; i < _registry.Workers.Cnt(); i++)
             {
                 var w = _registry.Workers[i];
-                if (!Seen(w) || !w.HasHead || w.HeadExcluded || w.HoverCommanded || AmsProtocol.IsHelp(w.StateCode, w.RtbCode)) continue;
+                if (!Seen(w) || !w.HasHead || w.HeadExcluded || w.HoverCommanded || IsHelp(w.StateCode, w.RtbCode)) continue;
                 int q, r, idx;
                 var has = _plan.TryGetOwner(w.WorkerPbId, out q, out r, out idx);
                 if (!has)
@@ -569,7 +569,7 @@ namespace IngameScript
                 if (w.SentJob == _plan.JobId && w.SentQ == q && w.SentR == r) continue;
                 if (!ShouldDeliver(w)) continue;
                 // JOB carries the dig frame. Airborne workers already have it and only accept SHF.
-                var parked = AmsProtocol.IsParkedState(w.StateCode);
+                var parked = IsParkedState(w.StateCode);
                 if (w.SentJob != _plan.JobId && parked)
                     SendJob(w, true, q, r, idx);
                 else
@@ -581,15 +581,15 @@ namespace IngameScript
         static bool CanTakeShaft(WorkerEntry w)
         {
             var s = w.StateCode;
-            return AmsProtocol.IsParkedState(s) || s == AmsProtocol.StTransit || AmsProtocol.IsShadowPhase(s, w.ShadowPhase);
+            return IsParkedState(s) || s == StTransit || IsShadowPhase(s, w.ShadowPhase);
         }
 
         static bool ShouldDeliver(WorkerEntry w)
         {
             var s = w.StateCode;
-            if (s >= AmsProtocol.StDigging && s <= AmsProtocol.StBackingOut) return false;
-            if (s == AmsProtocol.StUndocking || s == AmsProtocol.StReturning || s == AmsProtocol.StFinalDock) return false;
-            if (s == AmsProtocol.StDockApproach && !w.ShadowPhase) return false;
+            if (s >= StDigging && s <= StBackingOut) return false;
+            if (s == StUndocking || s == StReturning || s == StFinalDock) return false;
+            if (s == StDockApproach && !w.ShadowPhase) return false;
             return true;
         }
 
@@ -604,7 +604,7 @@ namespace IngameScript
                 var w = _registry.Workers[i];
                 if (!Seen(w) || w.HoverCommanded) continue;
                 var seq = _tx.NextSeq();
-                var payload = AmsProtocol.EncodeEnd(seq, jobId, 1);
+                var payload = EncodeEnd(seq, jobId, 1);
                 _tx.EnqueueUnicast("END_" + w.WorkerPbId, w.WorkerPbId, _cfg.ChannelTag, payload, _cfg.TxTicks);
                 w.SentJob = 0;
                 w.SentQ = -999;
@@ -654,16 +654,16 @@ namespace IngameScript
             {
                 Vector3D dockPos, approachFwd, approachUp;
                 ResolveMotherDockPose(w, conn, out dockPos, out approachFwd, out approachUp);
-                clearDist = AmsProtocol.ComputeClearApproachDist(Me.CubeGrid, motherCenter, halfExt, dockPos, approachFwd, _cfg.MotherClearanceMargin);
+                clearDist = ComputeClearApproachDist(Me.CubeGrid, motherCenter, halfExt, dockPos, approachFwd, _cfg.MotherClearanceMargin);
             }
 
             var seq = _tx.NextSeq();
             var share = ShareConnectors() ? 1 : 0;
-            var payload = AmsProtocol.EncodeJob(
+            var payload = EncodeJob(
                 seq, _plan.JobId, Me.EntityId, _plan.Origin, _plan.DigDir, _plan.MaxDepth, _plan.Standoff,
                 w.MotherConnId, motherCenter, motherRadius, clearDist, Me.CubeGrid.EntityId,
                 Me.CubeGrid.Wm(), halfExt, _plan.UpHint)
-                + AmsProtocol.EncodeJobTail(
+                + EncodeJobTail(
                     _plan.SpacingX, _plan.SpacingY, _plan.Hex ? 1 : 0, hasShaft ? 1 : 0, hasShaft ? idx : 0,
                     q, r, _plan.MinOreStart, _plan.MaxOreEnd, _plan.SafeStandoff,
                     w.HovR, w.HovU, w.HovB, w.Lane.X, w.Lane.Y, w.Lane.Z, share,
@@ -676,7 +676,7 @@ namespace IngameScript
         void SendShaft(WorkerEntry w, int q, int r, int idx)
         {
             var seq = _tx.NextSeq();
-            var payload = AmsProtocol.EncodeShaft(seq, _plan.JobId, idx, q, r, _plan.MinOreStart, _plan.MaxOreEnd, _plan.SafeStandoff, _plan.MaxDepth, 0);
+            var payload = EncodeShaft(seq, _plan.JobId, idx, q, r, _plan.MinOreStart, _plan.MaxOreEnd, _plan.SafeStandoff, _plan.MaxDepth, 0);
             _tx.EnqueueUnicast("SHF_" + w.WorkerPbId, w.WorkerPbId, _cfg.ChannelTag, payload, _cfg.TxTicks);
             SendHover(w, false);
         }
@@ -688,14 +688,14 @@ namespace IngameScript
                 var w = _registry.Workers[i];
                 if (w.HoverSlot < 0 || !Seen(w)) continue;
                 var s = w.StateCode;
-                var reinforce = w.HoverCommanded && !w.WantsDock && (AmsProtocol.IsParkedState(s) || AmsProtocol.IsShadowPhase(s, w.ShadowPhase));
+                var reinforce = w.HoverCommanded && !w.WantsDock && (IsParkedState(s) || IsShadowPhase(s, w.ShadowPhase));
                 // Waiting for a dock with none cleared: hold at the hover slot until a dock is granted.
-                var dockWait = w.WantsDock && !w.DockCleared && AmsProtocol.IsDockingState(s);
+                var dockWait = w.WantsDock && !w.DockCleared && IsDockingState(s);
                 if (dockWait) reinforce = true;
                 if (!reinforce)
                 {
-                    if (!AmsProtocol.IsAirborneState(s)) continue;
-                    if (s >= AmsProtocol.StDigging && s <= AmsProtocol.StEjecting) continue;
+                    if (!IsAirborneState(s)) continue;
+                    if (s >= StDigging && s <= StEjecting) continue;
                 }
                 if (_tick - w.LastHoverTick < _cfg.BeaconIntervalTicks) continue;
                 SendHover(w, reinforce);
@@ -711,7 +711,7 @@ namespace IngameScript
             var wm = Me.CubeGrid.Wm();
             var seq = _tx.NextSeq();
             var share = ShareConnectors() ? 1 : 0;
-            var payload = AmsProtocol.EncodeHover(
+            var payload = EncodeHover(
                 seq, w.HovR, w.HovU, w.HovB, w.Lane.X, w.Lane.Y, w.Lane.Z, share,
                 hold ? 1 : 0, center, wm.Forward, wm.Up, half);
             _tx.EnqueueUnicast("HVR_" + w.WorkerPbId, w.WorkerPbId, _cfg.ChannelTag, payload, _cfg.TxTicks);
@@ -733,7 +733,7 @@ namespace IngameScript
                 fbU = _blocks.Controller.Wm().Up;
             }
             Vector3D fwd, up, right;
-            AmsProtocol.BuildPlanFrame(dig, upHint, fbF, fbU, out fwd, out up, out right);
+            BuildPlanFrame(dig, upHint, fbF, fbU, out fwd, out up, out right);
 
             var slot = w.HoverSlot < 0 ? 0 : w.HoverSlot;
             var side = (slot % 2 == 0) ? 1 : -1;
@@ -748,9 +748,9 @@ namespace IngameScript
             double rad;
             _blocks.ComputeMotherBounds(Me.CubeGrid, out center, out half, out rad);
             var wm = Me.CubeGrid.Wm();
-            var support = Mx.Abs(Mx.Dot(wm.Right, dir)) * half.X
-                + Mx.Abs(Mx.Dot(wm.Up, dir)) * half.Y
-                + Mx.Abs(Mx.Dot(wm.Backward, dir)) * half.Z;
+            var support = Abs(Dot(wm.Right, dir)) * half.X
+                + Abs(Dot(wm.Up, dir)) * half.Y
+                + Abs(Dot(wm.Backward, dir)) * half.Z;
             var minerR = w.ReportedRadius > 0.5 ? w.ReportedRadius : 8.0;
             // HoverDistance (default 200 m) is measured from the mother's bounds centre.
             // Never closer than just outside the hull.
@@ -760,12 +760,12 @@ namespace IngameScript
             var spot = center + dir * dist;
 
             double lx, ly, lz;
-            AmsProtocol.ToGridLocal(spot - center, wm.Forward, wm.Up, out lx, out ly, out lz);
+            ToGridLocal(spot - center, wm.Forward, wm.Up, out lx, out ly, out lz);
             w.HovR = lx;
             w.HovU = ly;
             w.HovB = lz;
 
-            var lateral = spot - center - fwd * Mx.Dot(spot - center, fwd);
+            var lateral = spot - center - fwd * Dot(spot - center, fwd);
             var latLen = lateral.Length();
             var keep = minerR + _cfg.MotherClearanceMargin;
             if (latLen * 0.45 > keep) keep = latLen * 0.45;
@@ -777,7 +777,7 @@ namespace IngameScript
             Vector3D dockLat;
             if (TryDockLaneDir(w, center, fwd, out dockLat))
             {
-                var fanAxis = Mx.Crs(fwd, dockLat);
+                var fanAxis = Crs(fwd, dockLat);
                 var step = (slot + 1) / 2;
                 var sgn = slot == 0 ? 0.0 : ((slot & 1) == 1 ? 1.0 : -1.0);
                 var laneOut = keep;
@@ -809,9 +809,9 @@ namespace IngameScript
                     sum += c.Pos() - center + ConnectorApproach(c, null) * 40.0;
                 }
             }
-            sum -= fwd * Mx.Dot(sum, fwd);
+            sum -= fwd * Dot(sum, fwd);
             if (sum.Lsq() < 4.0) return false;
-            dockLat = Mx.Nrm(sum);
+            dockLat = Nrm(sum);
             return true;
         }
         void NudgeOffConnectors(ref Vector3D dir)
@@ -820,10 +820,10 @@ namespace IngameScript
             {
                 var c = _blocks.AllConnectors[i];
                 if (c == null || c.Cls() || !c.IsWorking || c.ThrowOut) continue;
-                var app = AmsProtocol.GetCardinalAxis(c.Wm(), AmsProtocol.GuessDefaultConnectorAxis(c));
+                var app = GetCardinalAxis(c.Wm(), GuessDefaultConnectorAxis(c));
                 if (dir.Lsq() < 1e-6) return;
-                if (Mx.Dot(Mx.Nrm(dir), app) > 0.5)
-                    dir = dir - app * Mx.Dot(dir, app);
+                if (Dot(Nrm(dir), app) > 0.5)
+                    dir = dir - app * Dot(dir, app);
             }
         }
 
@@ -832,7 +832,7 @@ namespace IngameScript
             for (var i = 0; i < _registry.Workers.Cnt(); i++)
             {
                 var w = _registry.Workers[i];
-                var docking = w.WantsDock && AmsProtocol.IsDockingState(w.StateCode);
+                var docking = w.WantsDock && IsDockingState(w.StateCode);
                 if (!docking)
                 {
                     w.DockCleared = false;
@@ -859,7 +859,7 @@ namespace IngameScript
                 {
                     var w = _registry.Workers[i];
                     if (!w.WantsDock || w.DockCleared || w.DockQueueTick < 0) continue;
-                    if (!AmsProtocol.IsDockingState(w.StateCode)) continue;
+                    if (!IsDockingState(w.StateCode)) continue;
                     if (best == null || w.DockQueueTick < best.DockQueueTick) best = w;
                 }
                 if (best == null) return;
@@ -918,7 +918,7 @@ namespace IngameScript
             Vector3D mc, mh;
             double mr;
             _blocks.ComputeMotherBounds(Me.CubeGrid, out mc, out mh, out mr);
-            var clearDist = AmsProtocol.ComputeClearApproachDist(Me.CubeGrid, mc, mh, connPos, dir, _cfg.MotherClearanceMargin);
+            var clearDist = ComputeClearApproachDist(Me.CubeGrid, mc, mh, connPos, dir, _cfg.MotherClearanceMargin);
             var hc = incoming.HoverClearance >= 5.0 ? incoming.HoverClearance : 25.0;
             var length = clearDist + inR + hc + 5.0;
             for (var i = 0; i < _registry.Workers.Cnt(); i++)
@@ -926,11 +926,11 @@ namespace IngameScript
                 var o = _registry.Workers[i];
                 if (o == incoming || o.WorkerGridId == incoming.WorkerGridId) continue;
                 if (!o.HasTelemetry || (_tick - o.TelemetryTick) > 240) continue;
-                if (o.StateCode == AmsProtocol.StDocked) continue;
-                var age = Mx.Min(Mx.Max((_tick - o.TelemetryTick) / 60.0, 0.0), 2.5);
+                if (o.StateCode == StDocked) continue;
+                var age = Min(Max((_tick - o.TelemetryTick) / 60.0, 0.0), 2.5);
                 var rel = o.Pos + o.Vel * age - connPos;
                 var oR = WorkerRadius(o);
-                var along = Mx.Dot(rel, dir);
+                var along = Dot(rel, dir);
                 if (along < -(oR + 2.0) || along > length + oR) continue;
                 var lat = (rel - dir * along).Length();
                 if (lat < inR + oR + 3.0) return true;
@@ -960,15 +960,15 @@ namespace IngameScript
                 var o = _blocks.FindConnectorById(w.MotherConnId);
                 if (o == null) continue;
                 if (o.EntityId == c.EntityId) return true;
-                if (Mx.Dot(dir, ConnectorApproach(o, w)) > 0.72) return true;
+                if (Dot(dir, ConnectorApproach(o, w)) > 0.72) return true;
             }
             return false;
         }
 
         static Vector3D ConnectorApproach(IMyShipConnector c, WorkerEntry w)
         {
-            var axis = (w != null && w.HasDockFrame) ? w.LocalApproachAxis : AmsProtocol.GuessDefaultConnectorAxis(c);
-            return AmsProtocol.GetCardinalAxis(c.Wm(), axis);
+            var axis = (w != null && w.HasDockFrame) ? w.LocalApproachAxis : GuessDefaultConnectorAxis(c);
+            return GetCardinalAxis(c.Wm(), axis);
         }
 
         // Shaft work (2..6) and an approach already in progress (7..9, except a shadow-phase hover hold) are left alone.
@@ -991,8 +991,8 @@ namespace IngameScript
                 if (!Seen(w)) continue;
                 matched++;
                 var s = w.StateCode;
-                if (AmsProtocol.IsShaftState(s)) { shaft++; continue; }
-                if (AmsProtocol.IsDockingState(s) && (!AmsProtocol.IsShadowPhase(s, w.ShadowPhase) || w.WantsDock)) { docking++; continue; }
+                if (IsShaftState(s)) { shaft++; continue; }
+                if (IsDockingState(s) && (!IsShadowPhase(s, w.ShadowPhase) || w.WantsDock)) { docking++; continue; }
 
                 var c = _blocks.FindConstructConnector(w.WorkerGridId);
                 if (c != null && _blocks.IsRegularDock(c) && !ShareConnectors())
@@ -1031,7 +1031,7 @@ namespace IngameScript
             _emergency = true;
             CancelJob();
             var seq = _tx.NextSeq();
-            var payload = AmsProtocol.EncodeCmd(AmsProtocol.MsgRecall, seq, 0);
+            var payload = EncodeCmd(MsgRecall, seq, 0);
             _tx.EnqueueBroadcast("RCL", _cfg.ChannelTag, payload, _cfg.TxTicks);
             Save();
             _lastAction = "Recall: workers returning, overflow docks on";

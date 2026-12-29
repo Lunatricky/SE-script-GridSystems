@@ -32,7 +32,7 @@ namespace IngameScript
             }
             var pos = c.Pos();
             // Turning in place (alignment gate, nose turns) is progress; net movement resets the window.
-            if (!_stkHas || Mx.Dist(pos, _stkRef) >= StuckMoveM || c.GetShipVelocities().AngularVelocity.Lsq() > 0.01)
+            if (!_stkHas || Dist(pos, _stkRef) >= StuckMoveM || c.GetShipVelocities().AngularVelocity.Lsq() > 0.01)
             {
                 _stkHas = true;
                 _stkRef = pos;
@@ -57,8 +57,8 @@ namespace IngameScript
         {
             _stuckAlarm = true;
             _stkTick = _tick;
-            _stuckGps = "GPS:" + Me.CubeGrid.CustomName.Replace(':', ' ') + " STUCK:" + AmsProtocol.FmtD(Math.Round(pos.X, 1)) + ":"
-                + AmsProtocol.FmtD(Math.Round(pos.Y, 1)) + ":" + AmsProtocol.FmtD(Math.Round(pos.Z, 1)) + ":";
+            _stuckGps = "GPS:" + Me.CubeGrid.CustomName.Replace(':', ' ') + " STUCK:" + FmtD(Math.Round(pos.X, 1)) + ":"
+                + FmtD(Math.Round(pos.Y, 1)) + ":" + FmtD(Math.Round(pos.Z, 1)) + ":";
             _rtb = RtbReason.Help;
             _flight.StopAllMotion(_blocks);
             SetState(MinerState.Stopped);
@@ -117,14 +117,14 @@ namespace IngameScript
         bool StuckTakesOrder(string kind, string[] p)
         {
             if (!_stuckAlarm) return true;
-            if (kind == AmsProtocol.MsgRecall || kind == AmsProtocol.MsgStop || kind == AmsProtocol.MsgSkip)
+            if (kind == MsgRecall || kind == MsgStop || kind == MsgSkip)
             {
                 long target;
-                AmsProtocol.TryParseLong(p[2], out target);
+                TryParseLong(p[2], out target);
                 if (target == 0 || target == Me.EntityId) ClearStuckAlarm();
                 return true;
             }
-            return kind != AmsProtocol.MsgJob && kind != AmsProtocol.MsgShaft && kind != AmsProtocol.MsgEnd && kind != AmsProtocol.MsgHover;
+            return kind != MsgJob && kind != MsgShaft && kind != MsgEnd && kind != MsgHover;
         }
 
         void AppendStuck(System.Text.StringBuilder sb)

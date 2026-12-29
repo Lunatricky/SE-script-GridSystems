@@ -41,7 +41,7 @@ namespace IngameScript
                 for (var i = 0; i < _registry.Workers.Cnt(); i++)
                 {
                     var w = _registry.Workers[i];
-                    if (!AmsProtocol.IsAirborneState(w.StateCode)) continue;
+                    if (!IsAirborneState(w.StateCode)) continue;
                     if (!w.HasTelemetry || (_tick - w.TelemetryTick) > 240) continue;
 
                     var age = (_tick - w.TelemetryTick) / 60.0;
@@ -58,11 +58,11 @@ namespace IngameScript
                     var relSpdSq = relVel.Lsq();
                     if (relSpdSq < 4.0) continue; // < 2 m/s relative speed
 
-                    var vClose = Mx.Dot(relVel, relPos) / centerDist;
+                    var vClose = Dot(relVel, relPos) / centerDist;
                     if (vClose <= 2.0) continue;
 
                     // Closest point of approach check: only warn if closing corridor actually threatens worker
-                    var tCpa = Mx.Dot(relPos, relVel) / relSpdSq;
+                    var tCpa = Dot(relPos, relVel) / relSpdSq;
                     if (tCpa <= 0.0) continue;
                     var cpaPos = wPos - relVel * tCpa;
                     var cpaClearance = DistanceToObb(cpaPos, mCenter, mWm, mHalf);
@@ -77,7 +77,7 @@ namespace IngameScript
                     var brakeDir = -(relVel / Math.Sqrt(relSpdSq));
                     var aMother = ComputeMotherBrakeAccel(ctrlWm, mass, brakeDir);
                     var stopDist = (vClose * vClose) / (2.0 * aMother);
-                    var dist = Mx.Max(0.0, DistanceToObb(wPos, mCenter, mWm, mHalf) - wRad);
+                    var dist = Max(0.0, DistanceToObb(wPos, mCenter, mWm, mHalf) - wRad);
 
                     var level = 0;
                     if (dist < 2.0 * stopDist)
@@ -148,10 +148,10 @@ namespace IngameScript
                 double f = t.MaxEffectiveThrust;
                 if (f <= 0) continue;
                 var push = -t.Wm().Forward;
-                var r = Mx.Dot(push, refMat.Right);
-                var u = Mx.Dot(push, refMat.Up);
-                var b = Mx.Dot(push, refMat.Backward);
-                double ar = Mx.Abs(r), au = Mx.Abs(u), ab = Mx.Abs(b);
+                var r = Dot(push, refMat.Right);
+                var u = Dot(push, refMat.Up);
+                var b = Dot(push, refMat.Backward);
+                double ar = Abs(r), au = Abs(u), ab = Abs(b);
                 if (ar >= au && ar >= ab) ax[r > 0 ? 0 : 1] += f;
                 else if (au >= ar && au >= ab) ax[u > 0 ? 2 : 3] += f;
                 else ax[b > 0 ? 4 : 5] += f;
@@ -161,9 +161,9 @@ namespace IngameScript
         double ComputeMotherBrakeAccel(MatrixD refMat, double mass, Vector3D brakeDir)
         {
             var ax = _blocks.AxisForce;
-            var dr = Mx.Dot(brakeDir, refMat.Right);
-            var du = Mx.Dot(brakeDir, refMat.Up);
-            var db = Mx.Dot(brakeDir, refMat.Backward);
+            var dr = Dot(brakeDir, refMat.Right);
+            var du = Dot(brakeDir, refMat.Up);
+            var db = Dot(brakeDir, refMat.Backward);
 
             double force = 0;
             if (dr > 0) force += dr * ax[0]; else if (dr < 0) force += (-dr) * ax[1];
@@ -179,12 +179,12 @@ namespace IngameScript
         static double DistanceToObb(Vector3D pos, Vector3D center, MatrixD wm, Vector3D half)
         {
             var d = pos - center;
-            var lx = Mx.Abs(Mx.Dot(d, wm.Right));
-            var ly = Mx.Abs(Mx.Dot(d, wm.Up));
-            var lz = Mx.Abs(Mx.Dot(d, wm.Backward));
-            var dx = Mx.Max(0.0, lx - half.X);
-            var dy = Mx.Max(0.0, ly - half.Y);
-            var dz = Mx.Max(0.0, lz - half.Z);
+            var lx = Abs(Dot(d, wm.Right));
+            var ly = Abs(Dot(d, wm.Up));
+            var lz = Abs(Dot(d, wm.Backward));
+            var dx = Max(0.0, lx - half.X);
+            var dy = Max(0.0, ly - half.Y);
+            var dz = Max(0.0, lz - half.Z);
             return Math.Sqrt(dx * dx + dy * dy + dz * dz);
         }
     }

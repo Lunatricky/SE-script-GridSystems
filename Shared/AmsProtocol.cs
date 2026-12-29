@@ -6,7 +6,7 @@ using VRageMath;
 
 namespace IngameScript
 {
-    static class AmsProtocol
+    partial class Program
     {
         public const string DefaultTag = "AMS_V1";
 

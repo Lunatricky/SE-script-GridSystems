@@ -52,7 +52,7 @@ namespace IngameScript
                     return;
                 }
                 double r = 0;
-                if (parts.Length >= 2) AmsProtocol.TryParseDouble(parts[1], out r);
+                if (parts.Length >= 2) TryParseDouble(parts[1], out r);
                 _lidar.Scan(_blocks, _cfg, r);
                 _lastAction = _lidar.LastScanStatus;
                 Save();
@@ -68,7 +68,7 @@ namespace IngameScript
                 double depth = 0;
                 if (parts.Length >= 2)
                 {
-                    if (!AmsProtocol.TryParseDouble(parts[1], out depth) || depth < 5.0 || depth > 500.0)
+                    if (!TryParseDouble(parts[1], out depth) || depth < 5.0 || depth > 500.0)
                     {
                         _lastAction = "Invalid depth. Usage: mine [depth]";
                         _displayDirty = true;
@@ -85,7 +85,7 @@ namespace IngameScript
             {
                 ClearEmergencyForNewOrder();
                 var seq = _tx.NextSeq();
-                var payload = AmsProtocol.EncodeCmd(AmsProtocol.MsgRecall, seq, 0);
+                var payload = EncodeCmd(MsgRecall, seq, 0);
                 _tx.EnqueueBroadcast("RCL", _cfg.ChannelTag, payload, _cfg.TxTicks);
                 CancelJob();
                 Save();
@@ -97,7 +97,7 @@ namespace IngameScript
             if (cmd == "stop")
             {
                 var seq = _tx.NextSeq();
-                var payload = AmsProtocol.EncodeCmd(AmsProtocol.MsgStop, seq, 0);
+                var payload = EncodeCmd(MsgStop, seq, 0);
                 _tx.EnqueueBroadcast("STP", _cfg.ChannelTag, payload, _cfg.TxTicks);
                 CancelJob();
                 Save();
@@ -135,10 +135,10 @@ namespace IngameScript
                     if (filter.Length > 0 && w.Name.IxI(filter) < 0)
                         continue;
                     if (filter.Length > 0 && nameMatch == null) nameMatch = w;
-                    if (w.StateCode >= AmsProtocol.StTransit && w.StateCode <= AmsProtocol.StEjecting)
+                    if (w.StateCode >= StTransit && w.StateCode <= StEjecting)
                     {
                         var seq = _tx.NextSeq();
-                        var payload = AmsProtocol.EncodeCmd(AmsProtocol.MsgSkip, seq, w.WorkerPbId);
+                        var payload = EncodeCmd(MsgSkip, seq, w.WorkerPbId);
                         _tx.EnqueueUnicast("SKP_" + w.WorkerPbId, w.WorkerPbId, _cfg.ChannelTag, payload, _cfg.TxTicks);
                         sent++;
                         lastName = w.Name;
@@ -146,7 +146,7 @@ namespace IngameScript
                 }
                 if (sent == 1) _lastAction = "Skip sent to " + lastName;
                 else if (sent > 1) _lastAction = "Skip sent to " + sent + " workers";
-                else if (filter.Length > 0 && nameMatch != null) _lastAction = nameMatch.Name + " not mining (" + AmsProtocol.StateCodeLabel(nameMatch.StateCode) + ")";
+                else if (filter.Length > 0 && nameMatch != null) _lastAction = nameMatch.Name + " not mining (" + StateCodeLabel(nameMatch.StateCode) + ")";
                 else if (filter.Length > 0) _lastAction = "Worker not found: " + filter;
                 else _lastAction = "No active mining worker to skip";
                 _displayDirty = true;

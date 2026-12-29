@@ -10,21 +10,14 @@ namespace IngameScript
 {
     // Thin wrappers around external API calls. MDK minify renames them to 1-char names,
     // which shortens the many call sites. Each one forwards to the original call unchanged.
+    // Extension wrappers stay in this top-level static class (C# needs that for extension methods).
     static class Mx
     {
         public static StringBuilder Ap(this StringBuilder sb, string s) { return sb.Append(s); }
         public static StringBuilder Ap(this StringBuilder sb, char c) { return sb.Append(c); }
         public static StringBuilder Ap(this StringBuilder sb, long v) { return sb.Append(v); }
-
-        public static bool EqI(string a, string b) { return string.Equals(a, b, StringComparison.OrdinalIgnoreCase); }
         public static int IxI(this string s, string v) { return s.IndexOf(v, StringComparison.OrdinalIgnoreCase); }
-        public static bool IsE(string s) { return string.IsNullOrEmpty(s); }
-
-        public static double Dot(Vector3D a, Vector3D b) { return Vector3D.Dot(a, b); }
-        public static Vector3D Crs(Vector3D a, Vector3D b) { return Vector3D.Cross(a, b); }
-        public static Vector3D Nrm(Vector3D v) { return Vector3D.Normalize(v); }
         public static double Lsq(this Vector3D v) { return v.LengthSquared(); }
-
         public static MatrixD Wm(this IMyTerminalBlock e) { return e.WorldMatrix; }
         public static MatrixD Wm(this IMyCubeGrid e) { return e.WorldMatrix; }
         public static bool Cls(this IMyTerminalBlock e) { return e.Closed; }
@@ -32,7 +25,16 @@ namespace IngameScript
         public static bool IsConn(this IMyShipConnector c) { return c.Status == MyShipConnectorStatus.Connected; }
         public static bool NotConn(this IMyShipConnector c) { return c.Status != MyShipConnectorStatus.Connected; }
         public static int Cnt<T>(this ICollection<T> c) { return c.Count; }
+    }
 
+    // Plain static wrappers live on Program, so Program and its nested classes call them without a class prefix.
+    partial class Program
+    {
+        public static bool EqI(string a, string b) { return string.Equals(a, b, StringComparison.OrdinalIgnoreCase); }
+        public static bool IsE(string s) { return string.IsNullOrEmpty(s); }
+        public static double Dot(Vector3D a, Vector3D b) { return Vector3D.Dot(a, b); }
+        public static Vector3D Crs(Vector3D a, Vector3D b) { return Vector3D.Cross(a, b); }
+        public static Vector3D Nrm(Vector3D v) { return Vector3D.Normalize(v); }
         public static double Abs(double v) { return Math.Abs(v); }
         public static float Abs(float v) { return Math.Abs(v); }
         public static int Abs(int v) { return Math.Abs(v); }
@@ -43,11 +45,9 @@ namespace IngameScript
         public static double Min(double a, double b) { return Math.Min(a, b); }
         public static float Min(float a, float b) { return Math.Min(a, b); }
         public static int Min(int a, int b) { return Math.Min(a, b); }
-
         public static Color Col(int r, int g, int b) { return new Color(r, g, b); }
         public static Color Col(int r, int g, int b, int a) { return new Color(r, g, b, a); }
         public static Vector2 V2(float x, float y) { return new Vector2(x, y); }
-
         public static string IniS(MyIni ini, string sec, string key) { return ini.Get(sec, key).ToString("").Trim(); }
     }
 }

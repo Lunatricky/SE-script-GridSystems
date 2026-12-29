@@ -68,17 +68,17 @@ namespace IngameScript
         // Bound workers take orders only from that mother. BND is the only rebind, and only while docked there.
         bool AcceptOrder(string kind, long sender)
         {
-            var order = kind == AmsProtocol.MsgJob || kind == AmsProtocol.MsgShaft || kind == AmsProtocol.MsgEnd
-                || kind == AmsProtocol.MsgHover || kind == AmsProtocol.MsgDockBcn
-                || kind == AmsProtocol.MsgRecall || kind == AmsProtocol.MsgStop || kind == AmsProtocol.MsgSkip || kind == AmsProtocol.MsgLim;
+            var order = kind == MsgJob || kind == MsgShaft || kind == MsgEnd
+                || kind == MsgHover || kind == MsgDockBcn
+                || kind == MsgRecall || kind == MsgStop || kind == MsgSkip || kind == MsgLim;
             if (!order) return true;
             if (_motherPbId != 0) return sender == _motherPbId;
-            if (kind == AmsProtocol.MsgRecall || kind == AmsProtocol.MsgStop || kind == AmsProtocol.MsgSkip || kind == AmsProtocol.MsgLim) return false;
+            if (kind == MsgRecall || kind == MsgStop || kind == MsgSkip || kind == MsgLim) return false;
             if (DockedOther() != null
-                && kind != AmsProtocol.MsgJob && kind != AmsProtocol.MsgHover && kind != AmsProtocol.MsgDockBcn
-                && kind != AmsProtocol.MsgShaft && kind != AmsProtocol.MsgEnd)
+                && kind != MsgJob && kind != MsgHover && kind != MsgDockBcn
+                && kind != MsgShaft && kind != MsgEnd)
                 return false;
-            if (kind == AmsProtocol.MsgJob || kind == AmsProtocol.MsgHover || kind == AmsProtocol.MsgDockBcn)
+            if (kind == MsgJob || kind == MsgHover || kind == MsgDockBcn)
                 Bind(sender, 0);
             return true;
         }
@@ -87,9 +87,9 @@ namespace IngameScript
         {
             if (p.Length < 5) return;
             long pbId, gridId, connId;
-            if (!AmsProtocol.TryParseLong(p[2], out pbId)) return;
-            if (!AmsProtocol.TryParseLong(p[3], out gridId)) return;
-            if (!AmsProtocol.TryParseLong(p[4], out connId)) return;
+            if (!TryParseLong(p[2], out pbId)) return;
+            if (!TryParseLong(p[3], out gridId)) return;
+            if (!TryParseLong(p[4], out connId)) return;
             var other = DockedOther();
             if (other == null) return;
             var connOk = connId != 0 && connId == other.EntityId;
@@ -108,14 +108,14 @@ namespace IngameScript
             _hovU = hu;
             _hovB = hb;
             _hasHover = true;
-            _lanePos = Mx.V3(lx, ly, lz);
+            _lanePos = V3(lx, ly, lz);
             _hasLane = true;
             _shareConnectors = share != 0;
             if (hasFrame && half.X > 0.1 && fwd.Lsq() > 0.25 && up.Lsq() > 0.25)
             {
                 _hovCenter = center;
-                _hovFrameF = Mx.Nrm(fwd);
-                _hovFrameU = Mx.Nrm(up);
+                _hovFrameF = Nrm(fwd);
+                _hovFrameU = Nrm(up);
                 _hovFrameH = half;
                 _hasHoverFrame = true;
             }
@@ -207,16 +207,16 @@ namespace IngameScript
         void HandleIgcMessage(MyIGCMessage msg)
         {
             var data = msg.Data as string;
-            if (Mx.IsE(data)) return;
+            if (IsE(data)) return;
             var p = data.Split('|');
             if (p.Length < 3) return;
 
             var kind = p[0];
             int seq;
-            if (!AmsProtocol.TryParseInt(p[1], out seq)) return;
+            if (!TryParseInt(p[1], out seq)) return;
             if (_dedup.IsDuplicate(msg.Source, kind, seq)) return;
 
-            if (kind == AmsProtocol.MsgBind)
+            if (kind == MsgBind)
             {
                 TakeBind(msg.Source, p);
                 return;
@@ -224,22 +224,22 @@ namespace IngameScript
             if (!AcceptOrder(kind, msg.Source)) return;
             if (!StuckTakesOrder(kind, p)) return;
 
-            if (kind == AmsProtocol.MsgJob && p.Length >= 13)
+            if (kind == MsgJob && p.Length >= 13)
             {
                 int jobId;
                 long motherId, motherConnId;
                 double hx, hy, hz, dx, dy, dz, maxDepth, standoff;
-                if (!AmsProtocol.TryParseInt(p[2], out jobId)) return;
-                if (!AmsProtocol.TryParseLong(p[3], out motherId)) return;
-                if (!AmsProtocol.TryParseDouble(p[4], out hx)) return;
-                if (!AmsProtocol.TryParseDouble(p[5], out hy)) return;
-                if (!AmsProtocol.TryParseDouble(p[6], out hz)) return;
-                if (!AmsProtocol.TryParseDouble(p[7], out dx)) return;
-                if (!AmsProtocol.TryParseDouble(p[8], out dy)) return;
-                if (!AmsProtocol.TryParseDouble(p[9], out dz)) return;
-                if (!AmsProtocol.TryParseDouble(p[10], out maxDepth)) return;
-                if (!AmsProtocol.TryParseDouble(p[11], out standoff)) return;
-                AmsProtocol.TryParseLong(p[12], out motherConnId);
+                if (!TryParseInt(p[2], out jobId)) return;
+                if (!TryParseLong(p[3], out motherId)) return;
+                if (!TryParseDouble(p[4], out hx)) return;
+                if (!TryParseDouble(p[5], out hy)) return;
+                if (!TryParseDouble(p[6], out hz)) return;
+                if (!TryParseDouble(p[7], out dx)) return;
+                if (!TryParseDouble(p[8], out dy)) return;
+                if (!TryParseDouble(p[9], out dz)) return;
+                if (!TryParseDouble(p[10], out maxDepth)) return;
+                if (!TryParseDouble(p[11], out standoff)) return;
+                TryParseLong(p[12], out motherConnId);
 
                 if (_state != MinerState.Docked && _state != MinerState.Idle && _state != MinerState.Stopped)
                 {
@@ -253,41 +253,41 @@ namespace IngameScript
                 _motherConnId = motherConnId;
                 _activeJobId = jobId;
 
-                var hit = Mx.V3(hx, hy, hz);
-                var dir = Mx.V3(dx, dy, dz);
+                var hit = V3(hx, hy, hz);
+                var dir = V3(dx, dy, dz);
                 if (dir.Lsq() < 0.01) return;
 
                 var hasBounds = false;
-                var mCenter = Mx.Zero;
+                var mCenter = Zero;
                 var mRadius = 0.0;
                 var mClear = _cfg.UndockDist;
                 if (p.Length >= 19)
                 {
                     double mcx, mcy, mcz, mRad, clr;
                     long mGid;
-                    if (AmsProtocol.TryParseDouble(p[13], out mcx)
-                        && AmsProtocol.TryParseDouble(p[14], out mcy)
-                        && AmsProtocol.TryParseDouble(p[15], out mcz)
-                        && AmsProtocol.TryParseDouble(p[16], out mRad)
-                        && AmsProtocol.TryParseDouble(p[17], out clr))
+                    if (TryParseDouble(p[13], out mcx)
+                        && TryParseDouble(p[14], out mcy)
+                        && TryParseDouble(p[15], out mcz)
+                        && TryParseDouble(p[16], out mRad)
+                        && TryParseDouble(p[17], out clr))
                     {
-                        mCenter = Mx.V3(mcx, mcy, mcz);
+                        mCenter = V3(mcx, mcy, mcz);
                         mRadius = mRad;
                         mClear = clr;
                         hasBounds = mRad > 0.5;
-                        if (AmsProtocol.TryParseLong(p[18], out mGid) && mGid != 0
+                        if (TryParseLong(p[18], out mGid) && mGid != 0
                             && (_motherPbId == 0 || msg.Source == _motherPbId))
                             Bind(msg.Source != 0 ? msg.Source : motherId, mGid);
                     }
                 }
-                Vector3D oF = Mx.Zero, oU = oF, oH = oF;
-                var hasObb = hasBounds && AmsProtocol.TryParseObb(p, 19, out oF, out oU, out oH);
+                Vector3D oF = Zero, oU = oF, oH = oF;
+                var hasObb = hasBounds && TryParseObb(p, 19, out oF, out oU, out oH);
                 SetJobMotherBounds(hasBounds, mCenter, mRadius, mClear, hasObb, oF, oU, oH);
                 if (!_blocks.SensorOk()) { Echo("Need Sensor: JOB refused"); _displayDirty = true; return; }
-                var motherUp = Mx.Zero;
+                var motherUp = Zero;
                 double mux, muy, muz;
-                if (p.Length >= 31 && AmsProtocol.TryParseDouble(p[28], out mux) && AmsProtocol.TryParseDouble(p[29], out muy) && AmsProtocol.TryParseDouble(p[30], out muz))
-                    motherUp = Mx.V3(mux, muy, muz);
+                if (p.Length >= 31 && TryParseDouble(p[28], out mux) && TryParseDouble(p[29], out muy) && TryParseDouble(p[30], out muz))
+                    motherUp = V3(mux, muy, muz);
                 var hasShaft = true;
                 var shaftIdx = 1;
                 var sq = 0;
@@ -304,54 +304,54 @@ namespace IngameScript
                 if (p.Length >= 48)
                 {
                     int hexI, hasI;
-                    if (AmsProtocol.TryParseDouble(p[31], out spX)
-                        && AmsProtocol.TryParseDouble(p[32], out spY)
-                        && AmsProtocol.TryParseInt(p[33], out hexI)
-                        && AmsProtocol.TryParseInt(p[34], out hasI)
-                        && AmsProtocol.TryParseInt(p[35], out shaftIdx)
-                        && AmsProtocol.TryParseInt(p[36], out sq)
-                        && AmsProtocol.TryParseInt(p[37], out sr))
+                    if (TryParseDouble(p[31], out spX)
+                        && TryParseDouble(p[32], out spY)
+                        && TryParseInt(p[33], out hexI)
+                        && TryParseInt(p[34], out hasI)
+                        && TryParseInt(p[35], out shaftIdx)
+                        && TryParseInt(p[36], out sq)
+                        && TryParseInt(p[37], out sr))
                     {
                         hex = hexI != 0;
                         hasShaft = hasI != 0;
-                        AmsProtocol.TryParseDouble(p[38], out oreStart);
-                        AmsProtocol.TryParseDouble(p[39], out oreEnd);
-                        AmsProtocol.TryParseDouble(p[40], out safe);
-                        if (AmsProtocol.TryParseDouble(p[41], out hr) && AmsProtocol.TryParseDouble(p[42], out hu) && AmsProtocol.TryParseDouble(p[43], out hb)
-                            && AmsProtocol.TryParseDouble(p[44], out lx) && AmsProtocol.TryParseDouble(p[45], out ly) && AmsProtocol.TryParseDouble(p[46], out lz))
+                        TryParseDouble(p[38], out oreStart);
+                        TryParseDouble(p[39], out oreEnd);
+                        TryParseDouble(p[40], out safe);
+                        if (TryParseDouble(p[41], out hr) && TryParseDouble(p[42], out hu) && TryParseDouble(p[43], out hb)
+                            && TryParseDouble(p[44], out lx) && TryParseDouble(p[45], out ly) && TryParseDouble(p[46], out lz))
                             haveHover = true;
                         int shareI;
-                        if (p.Length >= 48 && AmsProtocol.TryParseInt(p[47], out shareI)) share = shareI;
+                        if (p.Length >= 48 && TryParseInt(p[47], out shareI)) share = shareI;
                         double rs, cs;
-                        if (p.Length >= 50 && AmsProtocol.TryParseDouble(p[48], out rs) && AmsProtocol.TryParseDouble(p[49], out cs)) { _vein.RowShiftX = rs; _vein.ColShiftY = cs; }
+                        if (p.Length >= 50 && TryParseDouble(p[48], out rs) && TryParseDouble(p[49], out cs)) { _vein.RowShiftX = rs; _vein.ColShiftY = cs; }
 
                     }
                 }
                 _shareConnectors = share != 0;
                 NoteMotherRx();
                 BeginJob(hit, dir, standoff, maxDepth, motherUp, hasShaft, shaftIdx, sq, sr, spX, spY, hex, oreStart, oreEnd, safe);
-                if (haveHover) ApplyHover(hr, hu, hb, lx, ly, lz, share, 0, false, Mx.Zero, Vector3D.Forward, Vector3D.Up, Mx.Zero);
+                if (haveHover) ApplyHover(hr, hu, hb, lx, ly, lz, share, 0, false, Zero, Vector3D.Forward, Vector3D.Up, Zero);
                 SendAck();
                 Save();
                 return;
             }
 
-            if (kind == AmsProtocol.MsgShaft && p.Length >= 10)
+            if (kind == MsgShaft && p.Length >= 10)
             {
                 NoteMotherRx();
                 if (_state == MinerState.Stopped || _endStayDock >= 0) return;
                 int jobId, idx, q, r;
                 double oreStart, oreEnd, safe, maxD;
-                if (!AmsProtocol.TryParseInt(p[2], out jobId)) return;
+                if (!TryParseInt(p[2], out jobId)) return;
                 if (jobId != 0 && _activeJobId != 0 && jobId != _activeJobId) return;
                 if (_hoverCommand) return;
-                if (!AmsProtocol.TryParseInt(p[3], out idx)) return;
-                if (!AmsProtocol.TryParseInt(p[4], out q)) return;
-                if (!AmsProtocol.TryParseInt(p[5], out r)) return;
-                if (!AmsProtocol.TryParseDouble(p[6], out oreStart)) return;
-                if (!AmsProtocol.TryParseDouble(p[7], out oreEnd)) return;
-                if (!AmsProtocol.TryParseDouble(p[8], out safe)) return;
-                if (!AmsProtocol.TryParseDouble(p[9], out maxD)) return;
+                if (!TryParseInt(p[3], out idx)) return;
+                if (!TryParseInt(p[4], out q)) return;
+                if (!TryParseInt(p[5], out r)) return;
+                if (!TryParseDouble(p[6], out oreStart)) return;
+                if (!TryParseDouble(p[7], out oreEnd)) return;
+                if (!TryParseDouble(p[8], out safe)) return;
+                if (!TryParseDouble(p[9], out maxD)) return;
 
                 if (!_blocks.SensorOk()) { Echo("Need Sensor: shaft refused"); _displayDirty = true; return; }
                 var reportedOld = false;
@@ -401,119 +401,119 @@ namespace IngameScript
                 return;
             }
 
-            if (kind == AmsProtocol.MsgEnd && p.Length >= 4)
+            if (kind == MsgEnd && p.Length >= 4)
             {
                 int jobId, stay;
-                if (!AmsProtocol.TryParseInt(p[2], out jobId)) return;
-                if (!AmsProtocol.TryParseInt(p[3], out stay)) return;
+                if (!TryParseInt(p[2], out jobId)) return;
+                if (!TryParseInt(p[3], out stay)) return;
                 if (jobId != 0 && _activeJobId != 0 && jobId != _activeJobId) return;
                 OnJobEnd(stay);
                 return;
             }
 
-            if (kind == AmsProtocol.MsgLim)
+            if (kind == MsgLim)
             {
                 NoteMotherRx();
                 TakeLimits(p);
                 return;
             }
 
-            if (kind == AmsProtocol.MsgHover && p.Length >= 9)
+            if (kind == MsgHover && p.Length >= 9)
             {
                 NoteMotherRx();
                 double hr, hu, hb, lx, ly, lz;
                 int share;
-                if (!AmsProtocol.TryParseDouble(p[2], out hr)) return;
-                if (!AmsProtocol.TryParseDouble(p[3], out hu)) return;
-                if (!AmsProtocol.TryParseDouble(p[4], out hb)) return;
-                if (!AmsProtocol.TryParseDouble(p[5], out lx)) return;
-                if (!AmsProtocol.TryParseDouble(p[6], out ly)) return;
-                if (!AmsProtocol.TryParseDouble(p[7], out lz)) return;
-                if (!AmsProtocol.TryParseInt(p[8], out share)) share = 0;
+                if (!TryParseDouble(p[2], out hr)) return;
+                if (!TryParseDouble(p[3], out hu)) return;
+                if (!TryParseDouble(p[4], out hb)) return;
+                if (!TryParseDouble(p[5], out lx)) return;
+                if (!TryParseDouble(p[6], out ly)) return;
+                if (!TryParseDouble(p[7], out lz)) return;
+                if (!TryParseInt(p[8], out share)) share = 0;
                 var hold = 0;
-                if (p.Length >= 10) AmsProtocol.TryParseInt(p[9], out hold);
+                if (p.Length >= 10) TryParseInt(p[9], out hold);
                 var hasFrame = false;
-                var center = Mx.Zero;
+                var center = Zero;
                 var fwd = Vector3D.Forward;
                 var up = Vector3D.Up;
-                var half = Mx.Zero;
+                var half = Zero;
                 double cx, cy, cz, fx, fy, fz, ux, uy, uz, hx, hy, hz;
                 if (p.Length >= 22
-                    && AmsProtocol.TryParseDouble(p[10], out cx)
-                    && AmsProtocol.TryParseDouble(p[11], out cy)
-                    && AmsProtocol.TryParseDouble(p[12], out cz)
-                    && AmsProtocol.TryParseDouble(p[13], out fx)
-                    && AmsProtocol.TryParseDouble(p[14], out fy)
-                    && AmsProtocol.TryParseDouble(p[15], out fz)
-                    && AmsProtocol.TryParseDouble(p[16], out ux)
-                    && AmsProtocol.TryParseDouble(p[17], out uy)
-                    && AmsProtocol.TryParseDouble(p[18], out uz)
-                    && AmsProtocol.TryParseDouble(p[19], out hx)
-                    && AmsProtocol.TryParseDouble(p[20], out hy)
-                    && AmsProtocol.TryParseDouble(p[21], out hz))
+                    && TryParseDouble(p[10], out cx)
+                    && TryParseDouble(p[11], out cy)
+                    && TryParseDouble(p[12], out cz)
+                    && TryParseDouble(p[13], out fx)
+                    && TryParseDouble(p[14], out fy)
+                    && TryParseDouble(p[15], out fz)
+                    && TryParseDouble(p[16], out ux)
+                    && TryParseDouble(p[17], out uy)
+                    && TryParseDouble(p[18], out uz)
+                    && TryParseDouble(p[19], out hx)
+                    && TryParseDouble(p[20], out hy)
+                    && TryParseDouble(p[21], out hz))
                 {
-                    center = Mx.V3(cx, cy, cz);
-                    fwd = Mx.V3(fx, fy, fz);
-                    up = Mx.V3(ux, uy, uz);
-                    half = Mx.V3(hx, hy, hz);
+                    center = V3(cx, cy, cz);
+                    fwd = V3(fx, fy, fz);
+                    up = V3(ux, uy, uz);
+                    half = V3(hx, hy, hz);
                     hasFrame = true;
                 }
                 ApplyHover(hr, hu, hb, lx, ly, lz, share, hold, hasFrame, center, fwd, up, half);
                 return;
             }
 
-            if (kind == AmsProtocol.MsgDockBcn && p.Length >= 16)
+            if (kind == MsgDockBcn && p.Length >= 16)
             {
                 double px, py, pz, fx, fy, fz, ux, uy, uz, vx, vy, vz, ang;
                 int ready;
-                if (!AmsProtocol.TryParseDouble(p[2], out px)) return;
-                if (!AmsProtocol.TryParseDouble(p[3], out py)) return;
-                if (!AmsProtocol.TryParseDouble(p[4], out pz)) return;
-                if (!AmsProtocol.TryParseDouble(p[5], out fx)) return;
-                if (!AmsProtocol.TryParseDouble(p[6], out fy)) return;
-                if (!AmsProtocol.TryParseDouble(p[7], out fz)) return;
-                if (!AmsProtocol.TryParseDouble(p[8], out ux)) return;
-                if (!AmsProtocol.TryParseDouble(p[9], out uy)) return;
-                if (!AmsProtocol.TryParseDouble(p[10], out uz)) return;
-                if (!AmsProtocol.TryParseDouble(p[11], out vx)) return;
-                if (!AmsProtocol.TryParseDouble(p[12], out vy)) return;
-                if (!AmsProtocol.TryParseDouble(p[13], out vz)) return;
-                if (!AmsProtocol.TryParseDouble(p[14], out ang)) return;
-                AmsProtocol.TryParseInt(p[15], out ready);
+                if (!TryParseDouble(p[2], out px)) return;
+                if (!TryParseDouble(p[3], out py)) return;
+                if (!TryParseDouble(p[4], out pz)) return;
+                if (!TryParseDouble(p[5], out fx)) return;
+                if (!TryParseDouble(p[6], out fy)) return;
+                if (!TryParseDouble(p[7], out fz)) return;
+                if (!TryParseDouble(p[8], out ux)) return;
+                if (!TryParseDouble(p[9], out uy)) return;
+                if (!TryParseDouble(p[10], out uz)) return;
+                if (!TryParseDouble(p[11], out vx)) return;
+                if (!TryParseDouble(p[12], out vy)) return;
+                if (!TryParseDouble(p[13], out vz)) return;
+                if (!TryParseDouble(p[14], out ang)) return;
+                TryParseInt(p[15], out ready);
 
                 var hasBounds = false;
-                var mCenter = Mx.V3(px, py, pz);
+                var mCenter = V3(px, py, pz);
                 var mRadius = 0.0;
                 var mClear = _cfg.ApproachDist;
                 if (p.Length >= 22)
                 {
                     double mcx, mcy, mcz, mRad, clr;
                     long mGid;
-                    if (AmsProtocol.TryParseDouble(p[16], out mcx)
-                        && AmsProtocol.TryParseDouble(p[17], out mcy)
-                        && AmsProtocol.TryParseDouble(p[18], out mcz)
-                        && AmsProtocol.TryParseDouble(p[19], out mRad)
-                        && AmsProtocol.TryParseDouble(p[20], out clr))
+                    if (TryParseDouble(p[16], out mcx)
+                        && TryParseDouble(p[17], out mcy)
+                        && TryParseDouble(p[18], out mcz)
+                        && TryParseDouble(p[19], out mRad)
+                        && TryParseDouble(p[20], out clr))
                     {
-                        mCenter = Mx.V3(mcx, mcy, mcz);
+                        mCenter = V3(mcx, mcy, mcz);
                         mRadius = mRad;
                         mClear = clr;
                         hasBounds = mRad > 0.5;
-                        if (AmsProtocol.TryParseLong(p[21], out mGid) && mGid != 0
+                        if (TryParseLong(p[21], out mGid) && mGid != 0
                             && (_motherPbId == 0 || msg.Source == _motherPbId))
                             Bind(msg.Source, mGid);
                     }
                 }
-                Vector3D bF = Mx.Zero, bU = bF, bH = bF;
-                var bObb = hasBounds && AmsProtocol.TryParseObb(p, 22, out bF, out bU, out bH);
+                Vector3D bF = Zero, bU = bF, bH = bF;
+                var bObb = hasBounds && TryParseObb(p, 22, out bF, out bU, out bH);
                 if (_motherPbId != 0 && msg.Source != _motherPbId) return;
                 if (_motherPbId == 0) Bind(msg.Source, 0);
                 NoteMotherRx();
                 OnDockBeaconReceived(
-                    Mx.V3(px, py, pz),
-                    Mx.V3(fx, fy, fz),
-                    Mx.V3(ux, uy, uz),
-                    Mx.V3(vx, vy, vz),
+                    V3(px, py, pz),
+                    V3(fx, fy, fz),
+                    V3(ux, uy, uz),
+                    V3(vx, vy, vz),
                     ang,
                     ready,
                     hasBounds,
@@ -524,10 +524,10 @@ namespace IngameScript
                 return;
             }
 
-            if (kind == AmsProtocol.MsgRecall && p.Length >= 3)
+            if (kind == MsgRecall && p.Length >= 3)
             {
                 long target;
-                AmsProtocol.TryParseLong(p[2], out target);
+                TryParseLong(p[2], out target);
                 if (target != 0 && target != Me.EntityId) return;
 
                 NoteMotherRx();
@@ -537,10 +537,10 @@ namespace IngameScript
                 return;
             }
 
-            if (kind == AmsProtocol.MsgSkip && p.Length >= 3)
+            if (kind == MsgSkip && p.Length >= 3)
             {
                 long target;
-                AmsProtocol.TryParseLong(p[2], out target);
+                TryParseLong(p[2], out target);
                 if (target != 0 && target != Me.EntityId) return;
 
                 NoteMotherRx();
@@ -548,10 +548,10 @@ namespace IngameScript
                 return;
             }
 
-            if (kind == AmsProtocol.MsgStop && p.Length >= 3)
+            if (kind == MsgStop && p.Length >= 3)
             {
                 long target;
-                AmsProtocol.TryParseLong(p[2], out target);
+                TryParseLong(p[2], out target);
                 if (target != 0 && target != Me.EntityId) return;
 
                 NoteMotherRx();
@@ -620,7 +620,7 @@ namespace IngameScript
         {
             if (_motherPbId == 0) return;
             var seq = _tx.NextSeq();
-            var payload = AmsProtocol.EncodeResult(seq, _activeJobId, _sresIdx, _sresQ, _sresR, _sresExpand, _sresStart, _sresEnd, _sresSafe, _motherPbId);
+            var payload = EncodeResult(seq, _activeJobId, _sresIdx, _sresQ, _sresR, _sresExpand, _sresStart, _sresEnd, _sresSafe, _motherPbId);
             _tx.EnqueueUnicast("SRES", _motherPbId, _cfg.ChannelTag, payload, _cfg.TxTicks);
             _lastSresTick = _tick;
         }
@@ -646,14 +646,14 @@ namespace IngameScript
             var drill = (int)(_inv.GetDrillFillRatio(_blocks) * 100.0);
             var seq = _tx.NextSeq();
             var docked = DockedOther() != null ? 1 : 0;
-            var payload = AmsProtocol.EncodeReg(
+            var payload = EncodeReg(
                 seq, Me.EntityId, Me.CubeGrid.EntityId, dockId, (int)_state, batt, h2, drill, Me.CubeGrid.CustomName,
                 _blocks.AutoSpacingX, _blocks.AutoSpacingY, _blocks.IsHexDrillHead ? 1 : 0, _cfg.HoverClearance, _blocks.MinerRadius,
                 _motherPbId, docked, _blocks.HullW, _blocks.HullH,
                 _blocks.HullLeft, _blocks.HullRight, _blocks.HullDown, _blocks.HullUp, _blocks.RowShiftX, _blocks.ColShiftY);
             // Without the profile the in-shaft reach is the full hull and there is no wide section (mother keeps full-hull spacing).
             var b = _blocks;
-            payload += AmsProtocol.EncodeRegCut(b.HasInShaft ? b.InL : b.HullLeft, b.HasInShaft ? b.InR : b.HullRight,
+            payload += EncodeRegCut(b.HasInShaft ? b.InL : b.HullLeft, b.HasInShaft ? b.InR : b.HullRight,
                 b.HasInShaft ? b.InD : b.HullDown, b.HasInShaft ? b.InU : b.HullUp, b.HullFwd, b.HullRearExtent,
                 b.HasInShaft ? b.WideF : 0.0, b.HasInShaft ? b.WideB : 0.0, b.Gap);
             _tx.EnqueueBroadcast("REG", _cfg.ChannelTag, payload, _cfg.TxTicks);
@@ -664,7 +664,7 @@ namespace IngameScript
         {
             if (_motherPbId == 0) return;
             var seq = _tx.NextSeq();
-            var payload = AmsProtocol.EncodeAck(seq, _activeJobId, Me.CubeGrid.EntityId, (int)_state, _motherPbId, _shadowPhase ? 1 : 0);
+            var payload = EncodeAck(seq, _activeJobId, Me.CubeGrid.EntityId, (int)_state, _motherPbId, _shadowPhase ? 1 : 0);
             _tx.EnqueueUnicast("ACK", _motherPbId, _cfg.ChannelTag, payload, _cfg.TxTicks);
         }
 
@@ -676,13 +676,13 @@ namespace IngameScript
             var drill = (int)(_inv.GetDrillFillRatio(_blocks) * 100.0);
             var seq = _tx.NextSeq();
             var wPos = _blocks.Controller != null && !_blocks.Controller.Cls() ? _blocks.Controller.Pos() : Me.Pos();
-            var wVel = _blocks.Controller != null && !_blocks.Controller.Cls() ? _blocks.Controller.GetShipVelocities().LinearVelocity : Mx.Zero;
+            var wVel = _blocks.Controller != null && !_blocks.Controller.Cls() ? _blocks.Controller.GetShipVelocities().LinearVelocity : Zero;
             var ores = _inv.NoteFoundOre(_blocks);
             var docked = DockedOther() != null ? 1 : 0;
-            var payload = AmsProtocol.EncodeStat(
+            var payload = EncodeStat(
                 seq, Me.CubeGrid.EntityId, (int)_state, (int)_rtb, _vein.ShaftIndex, _currentDepth, drill, batt, h2,
                 wPos, wVel, _blocks.MinerRadius, _wantDock ? 1 : 0, ores, _motherPbId, docked, _shadowPhase ? 1 : 0,
-                _vein.HasPlan && _blocks.Controller != null ? DrillDepthNow() : -AmsProtocol.LimNone);
+                _vein.HasPlan && _blocks.Controller != null ? DrillDepthNow() : -LimNone);
             _tx.EnqueueUnicast("STAT", _motherPbId, _cfg.ChannelTag, payload, _cfg.TxTicks);
             _lastStatTick = _tick;
         }
@@ -690,7 +690,7 @@ namespace IngameScript
         void SendDockRequest()
         {
             var seq = _tx.NextSeq();
-            var payload = AmsProtocol.EncodeDockReq(seq, Me.CubeGrid.EntityId, (int)_rtb, _motherPbId, DockedOther() != null ? 1 : 0);
+            var payload = EncodeDockReq(seq, Me.CubeGrid.EntityId, (int)_rtb, _motherPbId, DockedOther() != null ? 1 : 0);
             if (_motherPbId != 0)
                 _tx.EnqueueUnicast("DREQ", _motherPbId, _cfg.ChannelTag, payload, _cfg.TxTicks);
             else

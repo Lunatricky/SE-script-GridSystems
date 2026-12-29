@@ -91,7 +91,7 @@ namespace IngameScript
                 _backoutMarginSet = false;
                 _backoutHullOk = false;
                 _regSpeed = -1.0;
-                _backoutStartDepth = _blocks.Controller != null ? Mx.Dot(_blocks.GetDrillCenterWorld() - _vein.CurrentEntryPos(), _vein.DigDir) : _currentDepth;
+                _backoutStartDepth = _blocks.Controller != null ? Dot(_blocks.GetDrillCenterWorld() - _vein.CurrentEntryPos(), _vein.DigDir) : _currentDepth;
                 ArmHullClearanceSensor();
             }
             else if (next == MinerState.Digging || next == MinerState.EjectingStone)
@@ -153,28 +153,28 @@ namespace IngameScript
 
         void LoadStorage()
         {
-            if (Mx.IsE(Storage)) return;
+            if (IsE(Storage)) return;
             var lines = Storage.Split('\n');
-            var savedMotherUp = Mx.Zero;
+            var savedMotherUp = Zero;
             for (var i = 0; i < lines.Length; i++)
             {
                 var line = lines[i].Trim();
                 if (line.StartsWith("C|"))
                 {
                     long id;
-                    if (AmsProtocol.TryParseLong(line.Substring(2), out id))
+                    if (TryParseLong(line.Substring(2), out id))
                         _blocks.SavedDockConnId = id;
                 }
                 else if (line.StartsWith("M|"))
                 {
                     long id;
-                    if (AmsProtocol.TryParseLong(line.Substring(2), out id))
+                    if (TryParseLong(line.Substring(2), out id))
                         _motherPbId = id;
                 }
                 else if (line.StartsWith("G|"))
                 {
                     long id;
-                    if (AmsProtocol.TryParseLong(line.Substring(2), out id))
+                    if (TryParseLong(line.Substring(2), out id))
                         _motherGridId = id;
                 }
                 else if (line.StartsWith("F|"))
@@ -182,9 +182,9 @@ namespace IngameScript
                     var fp = line.Split('|');
                     int hasF, wAxis, wUp;
                     if (fp.Length >= 4
-                        && AmsProtocol.TryParseInt(fp[1], out hasF)
-                        && AmsProtocol.TryParseInt(fp[2], out wAxis)
-                        && AmsProtocol.TryParseInt(fp[3], out wUp))
+                        && TryParseInt(fp[1], out hasF)
+                        && TryParseInt(fp[2], out wAxis)
+                        && TryParseInt(fp[3], out wUp))
                     {
                         _hasWorkerDockFrame = (hasF != 0);
                         _workerDockAxis = (wAxis >= 0 && wAxis <= 5) ? wAxis : 0;
@@ -197,13 +197,13 @@ namespace IngameScript
                     int hasA;
                     double ax, ay, az;
                     if (ap.Length >= 5
-                        && AmsProtocol.TryParseInt(ap[1], out hasA) && hasA != 0
-                        && AmsProtocol.TryParseDouble(ap[2], out ax)
-                        && AmsProtocol.TryParseDouble(ap[3], out ay)
-                        && AmsProtocol.TryParseDouble(ap[4], out az))
+                        && TryParseInt(ap[1], out hasA) && hasA != 0
+                        && TryParseDouble(ap[2], out ax)
+                        && TryParseDouble(ap[3], out ay)
+                        && TryParseDouble(ap[4], out az))
                     {
                         _hasAsteroidPos = true;
-                        _asteroidPos = Mx.V3(ax, ay, az);
+                        _asteroidPos = V3(ax, ay, az);
                     }
                 }
                 else if (line.StartsWith("J|"))
@@ -212,9 +212,9 @@ namespace IngameScript
                     double sDepth, sOreDepth;
                     int sOre;
                     if (jp.Length >= 4
-                        && AmsProtocol.TryParseDouble(jp[1], out sDepth)
-                        && AmsProtocol.TryParseInt(jp[2], out sOre)
-                        && AmsProtocol.TryParseDouble(jp[3], out sOreDepth))
+                        && TryParseDouble(jp[1], out sDepth)
+                        && TryParseInt(jp[2], out sOre)
+                        && TryParseDouble(jp[3], out sOreDepth))
                     {
                         _resumeShaftDepth = sDepth > 0 ? sDepth : 0;
                         _resumeShaftHadOre = (sOre != 0);
@@ -222,8 +222,8 @@ namespace IngameScript
                         _shaftFoundOre = _resumeShaftHadOre;
                         _lastOreDepth = sOreDepth > 0 ? sOreDepth : 0;
                         double mux, muy, muz;
-                        if (jp.Length >= 7 && AmsProtocol.TryParseDouble(jp[4], out mux) && AmsProtocol.TryParseDouble(jp[5], out muy) && AmsProtocol.TryParseDouble(jp[6], out muz))
-                            savedMotherUp = Mx.V3(mux, muy, muz);
+                        if (jp.Length >= 7 && TryParseDouble(jp[4], out mux) && TryParseDouble(jp[5], out muy) && TryParseDouble(jp[6], out muz))
+                            savedMotherUp = V3(mux, muy, muz);
                     }
                 }
                 else if (line.StartsWith("H|"))
@@ -245,14 +245,14 @@ namespace IngameScript
                     int job, idx, q, r, exp;
                     double oreStart, oreEnd, safe;
                     if (rp.Length >= 9
-                        && AmsProtocol.TryParseInt(rp[1], out job)
-                        && AmsProtocol.TryParseInt(rp[2], out idx)
-                        && AmsProtocol.TryParseInt(rp[3], out q)
-                        && AmsProtocol.TryParseInt(rp[4], out r)
-                        && AmsProtocol.TryParseInt(rp[5], out exp)
-                        && AmsProtocol.TryParseDouble(rp[6], out oreStart)
-                        && AmsProtocol.TryParseDouble(rp[7], out oreEnd)
-                        && AmsProtocol.TryParseDouble(rp[8], out safe))
+                        && TryParseInt(rp[1], out job)
+                        && TryParseInt(rp[2], out idx)
+                        && TryParseInt(rp[3], out q)
+                        && TryParseInt(rp[4], out r)
+                        && TryParseInt(rp[5], out exp)
+                        && TryParseDouble(rp[6], out oreStart)
+                        && TryParseDouble(rp[7], out oreEnd)
+                        && TryParseDouble(rp[8], out safe))
                     {
                         _activeJobId = job;
                         _sresIdx = idx;
@@ -289,21 +289,21 @@ namespace IngameScript
               .Ap(_workerDockAxis).Ap('|')
               .Ap(_workerDockUpAxis).Ap('\n');
             if (_hasAsteroidPos)
-                sb.Ap("A|1|").Ap(AmsProtocol.FmtD(_asteroidPos.X)).Ap('|')
-                  .Ap(AmsProtocol.FmtD(_asteroidPos.Y)).Ap('|')
-                  .Ap(AmsProtocol.FmtD(_asteroidPos.Z)).Ap('\n');
+                sb.Ap("A|1|").Ap(FmtD(_asteroidPos.X)).Ap('|')
+                  .Ap(FmtD(_asteroidPos.Y)).Ap('|')
+                  .Ap(FmtD(_asteroidPos.Z)).Ap('\n');
             if (_vein.HasPlan)
             {
-                var savedDepth = Mx.Max(_currentDepth, _resumeShaftDepth);
+                var savedDepth = Max(_currentDepth, _resumeShaftDepth);
                 if (savedDepth < 0) savedDepth = 0;
                 var savedOre = _shaftFoundOre || _resumeShaftHadOre;
                 var savedOreDepth = _lastOreDepth > 0 ? _lastOreDepth : (savedOre ? savedDepth : 0);
-                sb.Ap("J|").Ap(AmsProtocol.FmtD(savedDepth)).Ap('|')
+                sb.Ap("J|").Ap(FmtD(savedDepth)).Ap('|')
                   .Ap(savedOre ? 1 : 0).Ap('|')
-                  .Ap(AmsProtocol.FmtD(savedOreDepth)).Ap('|')
-                  .Ap(AmsProtocol.FmtD(_vein.MotherUp.X)).Ap('|')
-                  .Ap(AmsProtocol.FmtD(_vein.MotherUp.Y)).Ap('|')
-                  .Ap(AmsProtocol.FmtD(_vein.MotherUp.Z)).Ap('\n');
+                  .Ap(FmtD(savedOreDepth)).Ap('|')
+                  .Ap(FmtD(_vein.MotherUp.X)).Ap('|')
+                  .Ap(FmtD(_vein.MotherUp.Y)).Ap('|')
+                  .Ap(FmtD(_vein.MotherUp.Z)).Ap('\n');
                 _vein.Serialize(sb);
             }
             if (_sresPending)
@@ -311,9 +311,9 @@ namespace IngameScript
                 sb.Ap("R|").Ap(_activeJobId).Ap('|')
                   .Ap(_sresIdx).Ap('|').Ap(_sresQ).Ap('|').Ap(_sresR).Ap('|')
                   .Ap(_sresExpand).Ap('|')
-                  .Ap(AmsProtocol.FmtD(_sresStart)).Ap('|')
-                  .Ap(AmsProtocol.FmtD(_sresEnd)).Ap('|')
-                  .Ap(AmsProtocol.FmtD(_sresSafe)).Ap('\n');
+                  .Ap(FmtD(_sresStart)).Ap('|')
+                  .Ap(FmtD(_sresEnd)).Ap('|')
+                  .Ap(FmtD(_sresSafe)).Ap('\n');
             }
             SaveStuck(sb);
             Storage = sb.ToString();
@@ -322,7 +322,7 @@ namespace IngameScript
         public void Main(string argument, UpdateType updateSource)
         {
             if (_blocks.ContinueTrim(Me, _cfg)) { SendRegistration(); _displayDirty = true; }
-            if ((updateSource & (UpdateType.Terminal | UpdateType.Trigger | UpdateType.Script)) != 0 && !Mx.IsE(argument))
+            if ((updateSource & (UpdateType.Terminal | UpdateType.Trigger | UpdateType.Script)) != 0 && !IsE(argument))
                 HandleCommand(argument);
 
             if ((updateSource & UpdateType.IGC) != 0)
@@ -359,7 +359,7 @@ namespace IngameScript
                 _displayDirty = false;
                 UpdateDisplay();
             }
-            else if (!Mx.IsE(_lastText))
+            else if (!IsE(_lastText))
             {
                 Echo(_lastText);
             }

@@ -58,7 +58,7 @@ namespace IngameScript
 
         void LoadStorage()
         {
-            if (Mx.IsE(Storage)) return;
+            if (IsE(Storage)) return;
             var lines = Storage.Split('\n');
             for (var i = 0; i < lines.Length; i++)
             {
@@ -67,7 +67,7 @@ namespace IngameScript
                 if (line.StartsWith("D|"))
                 {
                     double d;
-                    if (AmsProtocol.TryParseDouble(line.Substring(2), out d) && d >= 5.0 && d <= 500.0)
+                    if (TryParseDouble(line.Substring(2), out d) && d >= 5.0 && d <= 500.0)
                         _cfg.MaxDepth = d;
                 }
                 else if (line.StartsWith("T|"))
@@ -81,8 +81,8 @@ namespace IngameScript
                 else if (line.StartsWith("O|"))
                 {
                     int mask;
-                    if (AmsProtocol.TryParseInt(line.Substring(2), out mask) && mask > 0)
-                        _jobOreMask = mask & ((1 << AmsProtocol.OreCount) - 1);
+                    if (TryParseInt(line.Substring(2), out mask) && mask > 0)
+                        _jobOreMask = mask & ((1 << OreCount) - 1);
                 }
                 else if (line.StartsWith("G|"))
                     LoadVeinLine(line);
@@ -99,7 +99,7 @@ namespace IngameScript
         public void Save()
         {
             var sb = new StringBuilder(2048);
-            sb.Ap("D|").Ap(AmsProtocol.FmtD(_cfg.MaxDepth)).Ap('\n');
+            sb.Ap("D|").Ap(FmtD(_cfg.MaxDepth)).Ap('\n');
             _lidar.Serialize(sb);
             _registry.Serialize(sb);
             _plan.Serialize(sb);
@@ -113,7 +113,7 @@ namespace IngameScript
 
         public void Main(string argument, UpdateType updateSource)
         {
-            if ((updateSource & (UpdateType.Terminal | UpdateType.Trigger | UpdateType.Script)) != 0 && !Mx.IsE(argument))
+            if ((updateSource & (UpdateType.Terminal | UpdateType.Trigger | UpdateType.Script)) != 0 && !IsE(argument))
                 HandleCommand(argument);
 
             if ((updateSource & UpdateType.IGC) != 0)
@@ -153,7 +153,7 @@ namespace IngameScript
                 _displayDirty = false;
                 UpdateDisplay();
             }
-            else if (!Mx.IsE(_lastText))
+            else if (!IsE(_lastText))
             {
                 Echo(_lastText);
             }

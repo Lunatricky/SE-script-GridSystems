@@ -26,8 +26,8 @@ namespace IngameScript
         // Hull-to-hull clearance of a and b with drill centers dx, dy apart (a minus b), full hulls or in-shaft parts only.
         double PairClear(WorkerEntry a, WorkerEntry b, double dx, double dy, bool inShaft)
         {
-            var cx = Mx.Abs(dx) - (dx >= 0 ? Ext(a, 0, inShaft) + Ext(b, 1, inShaft) : Ext(a, 1, inShaft) + Ext(b, 0, inShaft));
-            var cy = Mx.Abs(dy) - (dy >= 0 ? Ext(a, 2, inShaft) + Ext(b, 3, inShaft) : Ext(a, 3, inShaft) + Ext(b, 2, inShaft));
+            var cx = Abs(dx) - (dx >= 0 ? Ext(a, 0, inShaft) + Ext(b, 1, inShaft) : Ext(a, 1, inShaft) + Ext(b, 0, inShaft));
+            var cy = Abs(dy) - (dy >= 0 ? Ext(a, 2, inShaft) + Ext(b, 3, inShaft) : Ext(a, 3, inShaft) + Ext(b, 2, inShaft));
             return cx > cy ? cx : cy;
         }
 
@@ -45,13 +45,13 @@ namespace IngameScript
             var g = double.MinValue;
             if (HasWide(s)) g = d.HullBack - s.WideF;
             if (HasWide(d) && s.HullFwd + d.WideB > g) g = s.HullFwd + d.WideB;
-            return Mx.Max(0.0, g) + Mx.Max(Mx.Max(s.Gap, d.Gap), 0.25) + 0.5;
+            return Max(0.0, g) + Max(Max(s.Gap, d.Gap), 0.25) + 0.5;
         }
 
         // Shaft beside o's whose full hulls overlap: allowed only while o digs deep enough that w can wait at its standoff.
         bool EntryStaggerOk(WorkerEntry w, WorkerEntry o)
         {
-            if (o == null || o.PlaneTick < 0 || o.StateCode < AmsProtocol.StDigging || o.StateCode > AmsProtocol.StEjecting) return false;
+            if (o == null || o.PlaneTick < 0 || o.StateCode < StDigging || o.StateCode > StEjecting) return false;
             var g = Stagger(w, o);
             return g >= 0.0 && o.PlaneDepth - g >= -_plan.SafeStandoff;
         }
@@ -61,8 +61,8 @@ namespace IngameScript
         {
             q = w.HoldQ;
             r = w.HoldR;
-            if (w.StateCode == AmsProtocol.StBackingOut && w.HasPrevHold) { q = w.PrevHoldQ; r = w.PrevHoldR; }
-            return q != -999 && w.PlaneTick >= 0 && Seen(w) && w.StateCode >= AmsProtocol.StTransit && w.StateCode <= AmsProtocol.StBackingOut;
+            if (w.StateCode == StBackingOut && w.HasPrevHold) { q = w.PrevHoldQ; r = w.PrevHoldR; }
+            return q != -999 && w.PlaneTick >= 0 && Seen(w) && w.StateCode >= StTransit && w.StateCode <= StBackingOut;
         }
 
         void TickNeighborLimits()
@@ -71,8 +71,8 @@ namespace IngameScript
             for (var i = 0; i < n; i++)
             {
                 var w = _registry.Workers[i];
-                w.NbMax = AmsProtocol.LimNone;
-                w.NbMin = -AmsProtocol.LimNone;
+                w.NbMax = LimNone;
+                w.NbMin = -LimNone;
             }
             if (_plan.HasFrame)
             {
@@ -94,7 +94,7 @@ namespace IngameScript
                         WorkerEntry d = aDeep ? a : b, s = aDeep ? b : a;
                         var g = Stagger(s, d);
                         if (g < 0.0) continue;
-                        var lim = d.PlaneDepth - g - (d.StateCode == AmsProtocol.StBackingOut ? 2.0 : 0.0);
+                        var lim = d.PlaneDepth - g - (d.StateCode == StBackingOut ? 2.0 : 0.0);
                         if (lim < s.NbMax) s.NbMax = lim;
                         if (s.PlaneDepth + g > d.NbMin) d.NbMin = s.PlaneDepth + g;
                     }
@@ -106,15 +106,15 @@ namespace IngameScript
         // Sent on a change of 0.25 m and every second while a limit is set; the release keeps going out for 5 s.
         void SendLimits(WorkerEntry w)
         {
-            var act = w.NbMax < AmsProtocol.LimNone || w.NbMin > -AmsProtocol.LimNone;
+            var act = w.NbMax < LimNone || w.NbMin > -LimNone;
             if (act) w.NbActiveTick = _tick;
             else if (_tick - w.NbActiveTick > 300) return;
-            var changed = Mx.Abs(w.NbMax - w.SentNbMax) > 0.25 || Mx.Abs(w.NbMin - w.SentNbMin) > 0.25;
+            var changed = Abs(w.NbMax - w.SentNbMax) > 0.25 || Abs(w.NbMin - w.SentNbMin) > 0.25;
             if (!changed && _tick - w.NbSentTick < 60) return;
             w.SentNbMax = w.NbMax;
             w.SentNbMin = w.NbMin;
             w.NbSentTick = _tick;
-            var payload = AmsProtocol.EncodeLim(_tx.NextSeq(), w.NbMax, w.NbMin);
+            var payload = EncodeLim(_tx.NextSeq(), w.NbMax, w.NbMin);
             _tx.EnqueueUnicast("LIM_" + w.WorkerPbId, w.WorkerPbId, _cfg.ChannelTag, payload, _cfg.TxTicks);
         }
     }

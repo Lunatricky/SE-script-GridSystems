@@ -5,7 +5,7 @@ using VRageMath;
 
 namespace IngameScript
 {
-    static class FlightMath
+    partial class Program
     {
         public static double Clamp(double v, double lo, double hi)
         {
