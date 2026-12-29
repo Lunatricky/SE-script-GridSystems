@@ -67,8 +67,8 @@
   <ItemGroup>
     <AdditionalFiles Include="thumb.png" />
   </ItemGroup>
-  <!-- After the MDK deploy: drop the safe line breaks MDK minify inserts, in script.cs only (see strip-deploy-newlines.ps1). -->
+  <!-- After the MDK deploy: drop the safe line breaks MDK minify inserts, in the deployed script.cs only (see Shared\strip-deploy-newlines.ps1). -->
   <Target Name="StripDeployedNewlines" AfterTargets="MdkPack" Condition="'$(Configuration)' == 'Release'">
-    <Exec Command="powershell -NoProfile -ExecutionPolicy Bypass -File &quot;$(MSBuildProjectDirectory)\strip-deploy-newlines.ps1&quot;" />
+    <Exec Command="powershell -NoProfile -ExecutionPolicy Bypass -File &quot;$(MSBuildProjectDirectory)\..\Shared\strip-deploy-newlines.ps1&quot; -DeployedScript &quot;$(APPDATA)\SpaceEngineers\IngameScripts\local\Flight Systems\script.cs&quot;" />
   </Target>
 </Project>

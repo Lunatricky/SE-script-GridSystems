@@ -1,8 +1,9 @@
 # Removes safe line breaks that MDK2 minify inserts (it wraps the deployed script at about 175 characters).
-# Runs after the MDK deploy. Only script.cs in the deployed folder is changed.
+# Runs after the MDK deploy (Flight Systems, AMSW, AMSM). Only the deployed script.cs passed in -DeployedScript is changed.
 # A newline is removed only when it is outside every string, char, verbatim and interpolated literal
-# and outside comments, and it is not the only separator between two identifier characters.
-param([string]$DeployedScript = (Join-Path $env:APPDATA 'SpaceEngineers\IngameScripts\local\Flight Systems\script.cs'))
+# and outside comments, and it is not the only separator between two identifier characters or two operator
+# characters (so tokens such as '- -', '+ +' or '/ /' never merge).
+param([Parameter(Mandatory = $true)][string]$DeployedScript)
 $ErrorActionPreference = 'Stop'
 if (-not (Test-Path -LiteralPath $DeployedScript)) { throw "Deployed script not found: $DeployedScript" }
 
@@ -12,6 +13,7 @@ $s = [IO.File]::ReadAllText($DeployedScript)
 $n = $s.Length
 
 function IsId([char]$c) { return [char]::IsLetterOrDigit($c) -or $c -eq '_' -or [int]$c -gt 127 }
+function IsOp([char]$c) { return '+-*/%<>=!&|^?:.'.IndexOf($c) -ge 0 }
 
 # Pass 1: mark every character that is code (not inside a literal or comment).
 $code = New-Object bool[] $n
@@ -80,7 +82,7 @@ while ($i -lt $n) {
 }
 if ($mode -ne 'code' -or $stack.Count -gt 0) { throw "strip-deploy-newlines: lexer did not end in code (mode=$mode). script.cs left unchanged." }
 
-# Pass 2: drop code newlines unless both neighbours are identifier characters.
+# Pass 2: drop code newlines unless both neighbours are identifier characters or both are operator characters.
 $sb = New-Object System.Text.StringBuilder $n
 $removed = 0; $kept = 0
 for ($k = 0; $k -lt $n; $k++) {
@@ -90,7 +92,7 @@ for ($k = 0; $k -lt $n; $k++) {
         if ($c -eq "`n" -and $p -eq "`r") { $p = if ($k -gt 1) { $s[$k - 2] } else { [char]0 } }
         $q = if ($k + 1 -lt $n) { $s[$k + 1] } else { [char]0 }
         if ($c -eq "`r" -and $q -eq "`n") { $q = if ($k + 2 -lt $n) { $s[$k + 2] } else { [char]0 } }
-        if ((IsId $p) -and (IsId $q)) { [void]$sb.Append($c); $kept++ } else { $removed++ }
+        if (((IsId $p) -and (IsId $q)) -or ((IsOp $p) -and (IsOp $q))) { [void]$sb.Append($c); $kept++ } else { $removed++ }
         continue
     }
     [void]$sb.Append($c)
@@ -98,3 +100,4 @@ for ($k = 0; $k -lt $n; $k++) {
 $out = $sb.ToString()
 [IO.File]::WriteAllText($DeployedScript, $out, (New-Object System.Text.UTF8Encoding($bom)))
 Write-Host ("strip-deploy-newlines: removed $removed, kept $kept separator newlines; " + $s.Length + " -> " + $out.Length + " chars")
+
