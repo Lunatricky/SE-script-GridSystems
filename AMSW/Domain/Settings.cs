@@ -65,6 +65,9 @@ namespace IngameScript
         public double ResumeBattPct = 80.0;
         public double ResumeH2Pct = 80.0;
         public double ShaftSpacingOverride = 0.0;
+        // Full hull width / height the shaft pitch uses instead of the measured hull (0 = measured, ladders ignored).
+        public double HullWidthOverride = 0.0;
+        public double HullHeightOverride = 0.0;
 
         // Moving-mothership docking safety thresholds
         public double MaxDockMotherSpeed = 12.0;
@@ -119,6 +122,8 @@ namespace IngameScript
             ResumeBattPct = 80.0;
             ResumeH2Pct = 80.0;
             ShaftSpacingOverride = 0.0;
+            HullWidthOverride = 0.0;
+            HullHeightOverride = 0.0;
 
             MaxDockMotherSpeed = 12.0;
             MaxDockMotherAngSpeed = 0.06;
@@ -256,7 +261,11 @@ namespace IngameScript
             double msp = Mx.IniD(_ini, sec, "MaxStonePct", MaxStonePct);
             if (msp >= 30 && msp <= 100) MaxStonePct = msp;
             double sp = Mx.IniD(_ini, sec, "ShaftSpacing", ShaftSpacingOverride);
-            if (sp >= 1.5 && sp <= 20) ShaftSpacingOverride = sp;
+            if (sp == 0.0 || (sp >= 1.5 && sp <= 20)) ShaftSpacingOverride = sp;
+            double hw = Mx.IniD(_ini, sec, "HullWidth", HullWidthOverride);
+            if (hw == 0.0 || (hw >= 1.0 && hw <= 60)) HullWidthOverride = hw;
+            double hh = Mx.IniD(_ini, sec, "HullHeight", HullHeightOverride);
+            if (hh == 0.0 || (hh >= 1.0 && hh <= 60)) HullHeightOverride = hh;
             double ss = Mx.IniD(_ini, sec, "StuckSec", StuckSec);
             if (ss >= 5 && ss <= 120) StuckSec = ss;
         }
@@ -338,6 +347,11 @@ namespace IngameScript
             SetKept(SecMining, "StoneOnlyDist", AmsProtocol.FmtD(StoneOnlyDist), hasSnap, leg);
             SetKept(SecMining, "MaxStonePct", AmsProtocol.FmtD(MaxStonePct), hasSnap, leg);
             SetKept(SecMining, "StuckSec", AmsProtocol.FmtD(StuckSec), hasSnap, leg);
+            SetKept(SecMining, "HullWidth", AmsProtocol.FmtD(HullWidthOverride), hasSnap, leg);
+            _ini.SetComment(SecMining, "HullWidth", "0 = measured (ladders ignored). Hull width/height in m for shaft spacing");
+            SetKept(SecMining, "HullHeight", AmsProtocol.FmtD(HullHeightOverride), hasSnap, leg);
+            SetKept(SecMining, "ShaftSpacing", AmsProtocol.FmtD(ShaftSpacingOverride), hasSnap, leg);
+            _ini.SetComment(SecMining, "ShaftSpacing", "0 = auto. Fixed pitch in m for both axes");
 
             SetKept(SecSafety, "DrillFullPct", AmsProtocol.FmtD(DrillFullPct), hasSnap, leg);
             SetKept(SecSafety, "LowBattPct", AmsProtocol.FmtD(LowBattPct), hasSnap, leg);

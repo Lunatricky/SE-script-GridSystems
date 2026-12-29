@@ -94,6 +94,8 @@ namespace IngameScript
                    .Ap(" dug ").Ap(_plan.VisitedCount)
                    .Ap(" open ").Ap(_plan.OpenCount)
                    .Ap(ShareConnectors() ? " dock:shared\n" : " dock:keep\n");
+                _sb.Ap("Spacing ").Ap(_plan.SpacingX.ToString("0.0#")).Ap("x").Ap(PlanRowPitch().ToString("0.0#"))
+                   .Ap("m gap H").Ap(_plan.GapX.ToString("+0.0#;-0.0#;0")).Ap(" V").Ap(_plan.GapY.ToString("+0.0#;-0.0#;0")).Ap('\n');
             }
             else if (_jobClosing)
                 _sb.Ap("Job: finishing\n");

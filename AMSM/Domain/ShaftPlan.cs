@@ -35,6 +35,8 @@ namespace IngameScript
         public bool Hex = true;
         // Every other row is shifted sideways by RowShiftX, every other column vertically by ColShiftY.
         public double RowShiftX, ColShiftY;
+        // Mother gaps (GapHorizontal / GapVertical) included in SpacingX and the row pitch when the job was locked.
+        public double GapX, GapY;
         public double Standoff = 16.0;
         public double SafeStandoff = 16.0;
         public double MaxDepth = 10.0;
@@ -415,6 +417,7 @@ namespace IngameScript
               .Ap(NextIndex).Ap('|')
               .Ap(AmsProtocol.FmtD(UpHint.X)).Ap('|').Ap(AmsProtocol.FmtD(UpHint.Y)).Ap('|').Ap(AmsProtocol.FmtD(UpHint.Z))
               .Ap('|').Ap(AmsProtocol.FmtD(RowShiftX)).Ap('|').Ap(AmsProtocol.FmtD(ColShiftY))
+              .Ap('|').Ap(AmsProtocol.FmtD(GapX)).Ap('|').Ap(AmsProtocol.FmtD(GapY))
               .Ap('\n');
             sb.Ap("F|");
             AppendQr(sb, _frontier);
@@ -515,6 +518,8 @@ namespace IngameScript
             double rs, cs;
             RowShiftX = p.Length >= 23 && AmsProtocol.TryParseDouble(p[21], out rs) ? rs : 0.0;
             ColShiftY = p.Length >= 23 && AmsProtocol.TryParseDouble(p[22], out cs) ? cs : 0.0;
+            GapX = p.Length >= 25 && AmsProtocol.TryParseDouble(p[23], out rs) ? rs : 0.0;
+            GapY = p.Length >= 25 && AmsProtocol.TryParseDouble(p[24], out cs) ? cs : 0.0;
             _frontier.Clear();
             _assigned.Clear();
             _visited.Clear();

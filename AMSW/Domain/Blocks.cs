@@ -525,7 +525,7 @@ namespace IngameScript
                         Vector3I p = a == 0 ? new Vector3I(_pK, i, j) : a == 1 ? new Vector3I(i, _pK, j) : new Vector3I(i, j, _pK);
                         if (!g.CubeExists(p)) continue;
                         IMySlimBlock s = g.GetCubeBlock(p);
-                        if (s != null && s.BlockDefinition.SubtypeName.Contains("Ladder")) continue;
+                        if (IsLadder(s)) continue;
                         if (i < mnB) mnB = i;
                         if (i > mxB) mxB = i;
                         if (j < mnD) mnD = j;
@@ -674,6 +674,15 @@ namespace IngameScript
             return _prof[i + 3] + c > dx - eL && _prof[i + 2] - c < dx + eR && _prof[i + 5] + c > dy - eD && _prof[i + 4] - c < dy + eU;
         }
 
+        // Ladder cells (not terminal blocks, so only found by probing grid cells) are left out of the hull size.
+        // Checks the type id as well as the subtype: the subtype test alone did not match ladders in game.
+        static bool IsLadder(IMySlimBlock s)
+        {
+            if (s == null) return false;
+            var id = s.BlockDefinition;
+            return (id.SubtypeName ?? "").IxI("Ladder") >= 0 || (id.TypeIdString ?? "").IxI("Ladder") >= 0;
+        }
+
         // True when the cell layer at coordinate c on axis a holds no block other than ladders.
         bool LadderOnly(IMyCubeGrid g, int a, int c)
         {
@@ -686,7 +695,7 @@ namespace IngameScript
                     Vector3I p = a == 0 ? new Vector3I(c, i, j) : a == 1 ? new Vector3I(i, c, j) : new Vector3I(i, j, c);
                     if (!g.CubeExists(p)) continue;
                     IMySlimBlock s = g.GetCubeBlock(p);
-                    if (s == null || !s.BlockDefinition.SubtypeName.Contains("Ladder")) return false;
+                    if (!IsLadder(s)) return false;
                 }
             }
             return true;
@@ -715,8 +724,34 @@ namespace IngameScript
             HullH = hullH > 0.5 ? hullH : AutoSpacingY;
         }
 
+        // Hull reach from the drill center (left, right, down, up) from the per-layer cell profile: ladder cells are skipped
+        // one by one and subgrids add their cell box. Without a finished profile the construct box is used (set in
+        // ComputeBoundsAndSensor). HullWidth / HullHeight in Custom Data replace the measured size, centred on the drills.
+        bool _hullFixW, _hullFixH;
+        void ApplyProfileHull(WorkerSettings cfg)
+        {
+            if (HasInShaft && _prof.Cnt() > 0)
+            {
+                double l = 0.0, r = 0.0, d = 0.0, u = 0.0;
+                for (int i = 0; i < _prof.Cnt(); i += 6)
+                {
+                    l = Mx.Max(l, -_prof[i + 2]);
+                    r = Mx.Max(r, _prof[i + 3]);
+                    d = Mx.Max(d, -_prof[i + 4]);
+                    u = Mx.Max(u, _prof[i + 5]);
+                }
+                HullLeft = l; HullRight = r; HullDown = d; HullUp = u;
+                _hullFixW = _hullFixH = true;
+            }
+            if (cfg.HullWidthOverride > 0.5) { HullLeft = HullRight = cfg.HullWidthOverride * 0.5; _hullFixW = true; }
+            if (cfg.HullHeightOverride > 0.5) { HullDown = HullUp = cfg.HullHeightOverride * 0.5; _hullFixH = true; }
+            if (_hullFixW) HullW = HullLeft + HullRight;
+            if (_hullFixH) HullH = HullDown + HullUp;
+        }
+
         void ComputeDrillSpacing(WorkerSettings cfg)
         {
+            _hullFixW = _hullFixH = false;
             ComputeDrillCenter();
             IsHexDrillHead = false;
             RowShiftX = 0.0;
@@ -806,6 +841,7 @@ namespace IngameScript
             double cutR = cutDiam * 0.5;
             HasInShaft = ComputeInShaft(DrillCenterLocal.X - minR + cutR, maxR + cutR - DrillCenterLocal.X,
                 DrillCenterLocal.Y - minU + cutR, maxU + cutR - DrillCenterLocal.Y);
+            ApplyProfileHull(cfg);
             if (cfg.ShaftSpacingOverride > 0.5)
             {
                 AutoShaftSpacing = cfg.ShaftSpacingOverride;
@@ -814,12 +850,10 @@ namespace IngameScript
             }
             else
             {
-                // Sideways pitch: full hull width plus RowGap (0 = same-row neighbours one hull width apart, side by side).
-                // Vertical pitch stays drill-cut based: the in-shaft height plus half a block (0.25 m small, 1.25 m large).
-                // Until the profile scan has finished the vertical pitch is full hull height plus half a block.
-                const double RowGap = 0.0;
-                double spX = Mx.Max(spanR, HullW) + RowGap;
-                double spY = HasInShaft ? Mx.Max(spanU, InD + InU + gap) : Mx.Max(spanU, HullH) + gap;
+                // Pitch = the larger of the drill cut and the full hull (ladders ignored), so neighbouring hulls just touch.
+                // The mother adds its GapHorizontal / GapVertical to this when it locks a job.
+                double spX = Mx.Max(spanR, HullW);
+                double spY = Mx.Max(spanU, HullH);
                 // Hex rows are 0.8660254 * SpacingY apart vertically.
                 if (IsHexDrillHead) spY = spY / 0.8660254;
                 AutoSpacingX = FlightMath.Clamp(spX, 2.2, 60.0);
@@ -956,10 +990,16 @@ namespace IngameScript
             HullRearExtent = Mx.Max(0.5, _hullMax.Z + DrillCenterLocal.Z);
             HullLength = Mx.Max(0.0, _hullMax.Z - _hullMin.Z);
             HullFwd = Mx.Max(0.1, -_hullMin.Z - DrillCenterLocal.Z);
-            HullLeft = Mx.Max(0.1, DrillCenterLocal.X - _hullMin.X);
-            HullRight = Mx.Max(0.1, _hullMax.X - DrillCenterLocal.X);
-            HullDown = Mx.Max(0.1, DrillCenterLocal.Y - _hullMin.Y);
-            HullUp = Mx.Max(0.1, _hullMax.Y - DrillCenterLocal.Y);
+            if (!_hullFixW)
+            {
+                HullLeft = Mx.Max(0.1, DrillCenterLocal.X - _hullMin.X);
+                HullRight = Mx.Max(0.1, _hullMax.X - DrillCenterLocal.X);
+            }
+            if (!_hullFixH)
+            {
+                HullDown = Mx.Max(0.1, DrillCenterLocal.Y - _hullMin.Y);
+                HullUp = Mx.Max(0.1, _hullMax.Y - DrillCenterLocal.Y);
+            }
             SensorNoseOffset = 2.0;
             SensorDrillTipOffset = 2.0;
 

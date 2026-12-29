@@ -36,6 +36,9 @@ namespace IngameScript
         public double MaxChargeDist = 5000.0;
         public double MaxDepth = 10.0;
         public double StandoffDist = 16.0;
+        // Added to the hull-based shaft pitch when a job is locked: sideways between shafts in a row / between rows (m).
+        public double GapHorizontal = 0.0;
+        public double GapVertical = 0.0;
         public int TxTicks = 12;
         public int BeaconIntervalTicks = 75;
         public double MotherClearanceMargin = 18.0;
@@ -61,6 +64,8 @@ namespace IngameScript
             MaxChargeDist = 5000.0;
             MaxDepth = 10.0;
             StandoffDist = 16.0;
+            GapHorizontal = 0.0;
+            GapVertical = 0.0;
             TxTicks = 12;
             BeaconIntervalTicks = 75;
             MotherClearanceMargin = 18.0;
@@ -175,6 +180,10 @@ namespace IngameScript
             if (md >= 5 && md <= 500) MaxDepth = md;
             double sd = _ini.Get(sec, "StandoffDist").ToDouble(StandoffDist);
             if (sd >= 6 && sd <= 80) StandoffDist = sd;
+            double gh = _ini.Get(sec, "GapHorizontal").ToDouble(GapHorizontal);
+            if (gh >= -10 && gh <= 20) GapHorizontal = gh;
+            double gv = _ini.Get(sec, "GapVertical").ToDouble(GapVertical);
+            if (gv >= -10 && gv <= 20) GapVertical = gv;
         }
 
         void ReadDockSection(string sec)
@@ -235,6 +244,9 @@ namespace IngameScript
             SetKept(SecScan, "MaxChargeDist", AmsProtocol.FmtD(MaxChargeDist), hasSnap, migrateLegacy ? LegacySec : null);
             SetKept(SecScan, "MaxDepth", AmsProtocol.FmtD(MaxDepth), hasSnap, migrateLegacy ? LegacySec : null);
             SetKept(SecScan, "StandoffDist", AmsProtocol.FmtD(StandoffDist), hasSnap, migrateLegacy ? LegacySec : null);
+            SetKept(SecScan, "GapHorizontal", AmsProtocol.FmtD(GapHorizontal), hasSnap, null);
+            _ini.SetComment(SecScan, "GapHorizontal", "m added to shaft pitch on next mine: sideways in a row / between rows (+/-)");
+            SetKept(SecScan, "GapVertical", AmsProtocol.FmtD(GapVertical), hasSnap, null);
 
             SetKept(SecDock, "MotherClearanceMargin", AmsProtocol.FmtD(MotherClearanceMargin), hasSnap, migrateLegacy ? LegacySec : null);
             SetKept(SecDock, "HoverDistance", AmsProtocol.FmtD(HoverDistance), hasSnap, null);
