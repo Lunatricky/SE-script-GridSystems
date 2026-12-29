@@ -25,6 +25,11 @@ namespace IngameScript
                 return;
             }
             var c = _blocks.Controller;
+            if (_unPh > 0)
+            {
+                if (c != null && !c.Cls()) { TickUnstuck(c); return; }
+                UnEnd();
+            }
             if (c == null || c.Cls() || _state < MinerState.Undocking || _state > MinerState.FinalDocking || StuckExempt())
             {
                 _stkHas = No;
@@ -34,12 +39,15 @@ namespace IngameScript
             // Turning in place (alignment gate, nose turns) is progress; net movement resets the window.
             if (!_stkHas || Dist(pos, _stkRef) >= StuckMoveM || c.GetShipVelocities().AngularVelocity.Lsq() > 0.01)
             {
+                if (Dist(pos, _unPos) > 3.0) _unTry = 0;
                 _stkHas = Yes;
                 _stkRef = pos;
                 _stkTick = _tick;
                 return;
             }
-            if (_tick - _stkTick >= StuckAlarmTicks) RaiseStuckAlarm(pos);
+            if (_tick - _stkTick < StuckAlarmTicks) return;
+            if (_unTry < 3 && _blocks.SensorOk()) UnBegin(c, pos);
+            else RaiseStuckAlarm(pos);
         }
 
         // Intentional holds are waiting, not stuck.
@@ -77,6 +85,86 @@ namespace IngameScript
             SendStatus();
         }
 
+        // Stuck recovery (before HELP, up to 3 tries per stuck event): hold position and probe with the sensor, one face
+        // at a time (sides first) from 0.5 m inside the hull out to 1.5 m past it in 0.25 m steps, 12 ticks per step,
+        // asteroids only. The first face that sees voxel is the snag side: nudge away from it (<= 0.75 m, <= half the
+        // shaft gap on that axis; front/back = back off/advance), keep a side offset on the shaft line while in the shaft,
+        // then resume the same state. Nothing seen: HELP at once. The sensor's previous extents are restored afterwards.
+        int _unPh, _unTry, _unN, _unT, _unF;
+        Vector3D _unPos, _unTo, _unOff;
+        MatrixD _unM;
+        readonly float[] _unExt = new float[6];
+
+        void UnBegin(IMyShipController c, Vector3D pos)
+        {
+            var s = _blocks.AvoidSensor;
+            _unTry++;
+            _unPh = 1;
+            _unN = 0;
+            _unPos = pos;
+            _unM = c.Wm();
+            _unExt[0] = s.FrontExtend; _unExt[1] = s.BackExtend; _unExt[2] = s.LeftExtend;
+            _unExt[3] = s.RightExtend; _unExt[4] = s.TopExtend; _unExt[5] = s.BottomExtend;
+            if (!s.Enabled) s.Enabled = Yes;
+            UnProbe();
+        }
+
+        // Probe step n: g = -0.5 + 0.25 * (n / 6), face order L R U D F B (front skipped while digging: that is the cut face).
+        void UnProbe()
+        {
+            _unF = (_unN % 6 + 2) % 6;
+            if (_unF == 0 && _state == MinerState.Digging) _unF = -1;
+            else _blocks.SetSensorProbe(_unF, _unN / 6 * 0.25 - 0.5);
+            _unT = _tick;
+            _displayDirty = Yes;
+        }
+
+        void TickUnstuck(IMyShipController c)
+        {
+            var pos = c.Pos();
+            _flight.FlyPointTo(_blocks, pos, _unPh < 2 ? _unPos : _unTo, V3(0), 0.5, c.Wm(), _unM.Forward, _unM.Up, Yes, 1.0, 2.0);
+            if (_unPh > 1)
+            {
+                if (Dist(pos, _unTo) < 0.1 || _tick - _unT > 300) UnEnd();
+                return;
+            }
+            if (_tick - _unT < 12 && _unF >= 0) return;
+            if (_unF >= 0 && SensorDetectsAsteroid(_blocks.AvoidSensor, _rockBuf))
+            {
+                var d = -_unM.GetDirectionVector((Base6Directions.Direction)_unF);
+                var m = 0.75;
+                if (_unF > 1 && _vein.HasPlan) m = Clamp((_unF < 4 ? _vein.SpacingX - _blocks.HullW : _vein.SpacingY - _blocks.HullH) * 0.5, 0.25, 0.75);
+                _unTo = pos + d * m;
+                if (_unF > 1 && _state >= MinerState.Digging && _state <= MinerState.BackingOut)
+                {
+                    _unOff += d * m;
+                    if (_unOff.Len() > 0.75) _unOff = Nrm(_unOff) * 0.75;
+                }
+                _unPh = 2;
+                _unT = _tick;
+                _displayDirty = Yes;
+                return;
+            }
+            if (++_unN < 54) { UnProbe(); return; }
+            UnEnd();
+            RaiseStuckAlarm(pos);
+        }
+
+        void UnEnd()
+        {
+            var s = _blocks.AvoidSensor;
+            if (s != null && !s.Cls())
+            {
+                s.FrontExtend = _unExt[0]; s.BackExtend = _unExt[1]; s.LeftExtend = _unExt[2];
+                s.RightExtend = _unExt[3]; s.TopExtend = _unExt[4]; s.BottomExtend = _unExt[5];
+            }
+            _unPh = 0;
+            _stkHas = No;
+            _sensorSettleUntil = _tick + 12;
+            _rockSeenTick = -9999;
+            _displayDirty = Yes;
+        }
+
         void PulseAntenna()
         {
             var a = _blocks.Antenna;
@@ -91,6 +179,8 @@ namespace IngameScript
         void ClearStuckAlarm()
         {
             _stkHas = No;
+            if (_unPh > 0) UnEnd();
+            _unTry = 0;
             if (!_stuckAlarm) return;
             _stuckAlarm = No;
             if (_rtb == RtbReason.Help) _rtb = RtbReason.None;
@@ -129,6 +219,7 @@ namespace IngameScript
 
         void AppendStuck(System.Text.StringBuilder sb)
         {
+            if (_unPh > 0) sb.Ap(_unPh < 2 ? "Unstuck: probing\n" : "Unstuck: nudge " + "FBLRUD"[_unF] + "\n");
             if (!_stuckAlarm) return;
             sb.Ap("!! ").Ap(StuckNote).Ap(" !!\n").Ap(_stuckGps).Ap("\nAny PB arg or mother dock/recall/stop/skip clears\n");
         }

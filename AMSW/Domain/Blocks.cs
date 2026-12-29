@@ -1096,6 +1096,17 @@ namespace IngameScript
             }
 
             double _sB, _sL, _sR, _sU, _sD;
+            readonly double[] _pe = new double[6];
+
+            // Stuck probe box (controller frame, faces in Base6Directions order F B L R U D): face f at hull + g, its
+            // opposite face at the sensor (0.1 m), the other four 0.5 m inside the hull, so only that side can see voxel.
+            public void SetSensorProbe(int f, double g)
+            {
+                if (AvoidSensor == null || AvoidSensor.Cls() || Controller == null || Controller.Cls()) return;
+                _pe[0] = SensorNoseOffset; _pe[1] = _sB; _pe[2] = _sL; _pe[3] = _sR; _pe[4] = _sU; _pe[5] = _sD;
+                for (var i = 0; i < 6; i++) _pe[i] = Clamp(i == f ? _pe[i] + g : i == (f ^ 1) ? 0.1 : _pe[i] - 0.5, 0.1, 50.0);
+                ApplySensorBox(AvoidSensor.Wm(), Controller.Wm(), (float)_pe[0], (float)_pe[1], (float)_pe[2], (float)_pe[3], (float)_pe[4], (float)_pe[5], 0.05f);
+            }
 
             // Sensor is required for jobs; docked power-down may switch it off, so check functional, not working
             public bool SensorOk()

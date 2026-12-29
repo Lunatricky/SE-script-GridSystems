@@ -1493,7 +1493,7 @@ namespace IngameScript
             var ctrlMat = _blocks.Controller.Wm();
 
             var entry = _vein.CurrentEntryPos();
-            var nearestOnLine = entry + _vein.DigDir * depth;
+            var nearestOnLine = entry + _vein.DigDir * depth + _unOff;
             var latErr = nearestOnLine - drillPos;
             var latDist = latErr.Len();
 

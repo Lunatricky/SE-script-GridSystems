@@ -115,7 +115,7 @@ namespace IngameScript
                 _lastApproachLook = 0;
                 _regSpeed = -1.0;
             }
-            if (next < MinerState.Digging || next > MinerState.BackingOut) { _backoutWedged = No; _shaftNote = ""; }
+            if (next < MinerState.Digging || next > MinerState.BackingOut) { _backoutWedged = No; _shaftNote = ""; _unOff = V3(0); }
             if (next < MinerState.TransitToStandoff || next > MinerState.BackingOut) NbReset();
             if (next == MinerState.Idle) { _flight.StopAllMotion(_blocks); _flight.EnableStoneEjector(_blocks, No); }
             _displayDirty = Yes;
@@ -335,7 +335,7 @@ namespace IngameScript
             {
                 _tick++;
                 _tx.Tick(IGC);
-                StepStateMachine();
+                if (_unPh == 0) StepStateMachine();
                 TickStuck();
                 UpdateSensorPlayerDetection();
                 TickDockedResume();
