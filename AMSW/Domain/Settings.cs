@@ -183,7 +183,7 @@ namespace IngameScript
                 if (raw != written) me.CustomData = written;
             }
 
-            static bool MentionsOwnedSection(string raw)
+            bool MentionsOwnedSection(string raw)
             {
                 return raw.IxI("[" + LegacySec + "]") >= 0
                     || raw.IxI("[" + SecComms + "]") >= 0
@@ -404,7 +404,7 @@ namespace IngameScript
                 _ini.Set(section, key, fallback);
             }
 
-            static bool IsOwnedSection(string sec)
+            bool IsOwnedSection(string sec)
             {
                 return EqI(sec, LegacySec)
                     || EqI(sec, SecComms)
@@ -416,7 +416,7 @@ namespace IngameScript
                     || sec.StartsWith(HeaderPrefix, StringComparison.OrdinalIgnoreCase);
             }
 
-            static bool IsOwnedLegacyTagKey(string key)
+            bool IsOwnedLegacyTagKey(string key)
             {
                 return EqI(key, "Reference")
                     || EqI(key, "Sensor")

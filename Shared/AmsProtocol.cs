@@ -92,7 +92,7 @@ namespace IngameScript
             return -1;
         }
 
-        public static bool TryVec(string[] p, int i, out Vector3D v)
+        public bool TryVec(string[] p, int i, out Vector3D v)
         {
             v = Zero;
             double x, y, z;
@@ -105,7 +105,7 @@ namespace IngameScript
         }
 
         // Shared so a grid-local hover offset round-trips through the OBB forward/up pair.
-        public static void GridAxes(Vector3D gridF, Vector3D gridU, out Vector3D right, out Vector3D up, out Vector3D back)
+        public void GridAxes(Vector3D gridF, Vector3D gridU, out Vector3D right, out Vector3D up, out Vector3D back)
         {
             var f = gridF.Lsq() > 0.25 ? Nrm(gridF) : Vector3D.Forward;
             var u0 = gridU.Lsq() > 0.25 ? Nrm(gridU) : VUp;
@@ -121,14 +121,14 @@ namespace IngameScript
             back = -f;
         }
 
-        public static Vector3D FromGridLocal(Vector3D origin, Vector3D gridF, Vector3D gridU, double x, double y, double z)
+        public Vector3D FromGridLocal(Vector3D origin, Vector3D gridF, Vector3D gridU, double x, double y, double z)
         {
             Vector3D right, up, back;
             GridAxes(gridF, gridU, out right, out up, out back);
             return origin + right * x + up * y + back * z;
         }
 
-        public static void ToGridLocal(Vector3D worldDelta, Vector3D gridF, Vector3D gridU, out double x, out double y, out double z)
+        public void ToGridLocal(Vector3D worldDelta, Vector3D gridF, Vector3D gridU, out double x, out double y, out double z)
         {
             Vector3D right, up, back;
             GridAxes(gridF, gridU, out right, out up, out back);
@@ -138,7 +138,7 @@ namespace IngameScript
         }
 
         // Dig-aligned when digDir is set; otherwise the mother's controller axes.
-        public static void BuildPlanFrame(Vector3D digDir, Vector3D upHint, Vector3D fallbackFwd, Vector3D fallbackUp, out Vector3D fwd, out Vector3D up, out Vector3D right)
+        public void BuildPlanFrame(Vector3D digDir, Vector3D upHint, Vector3D fallbackFwd, Vector3D fallbackUp, out Vector3D fwd, out Vector3D up, out Vector3D right)
         {
             var f = digDir;
             if (f.Lsq() < 0.25) f = fallbackFwd;
@@ -280,7 +280,7 @@ namespace IngameScript
 
         // Snaps a world direction to the nearest cardinal local axis of wm:
         // 0=Forward, 1=Backward, 2=Up, 3=Down, 4=Right, 5=Left
-        public static int SnapToCardinalAxis(MatrixD wm, Vector3D worldDir)
+        public int SnapToCardinalAxis(MatrixD wm, Vector3D worldDir)
         {
             if (worldDir.Lsq() < 1e-6) return 0;
             var d = Nrm(worldDir);
@@ -294,7 +294,7 @@ namespace IngameScript
             return bestAxis;
         }
 
-        public static Vector3D GetCardinalAxis(MatrixD wm, int axis)
+        public Vector3D GetCardinalAxis(MatrixD wm, int axis)
         {
             switch (axis)
             {
@@ -307,7 +307,7 @@ namespace IngameScript
             }
         }
 
-        public static int OppositeCardinalAxis(int axis)
+        public int OppositeCardinalAxis(int axis)
         {
             switch (axis)
             {
@@ -321,12 +321,12 @@ namespace IngameScript
             }
         }
 
-        public static int GetPerpCardinalAxisIndex(int axis)
+        public int GetPerpCardinalAxisIndex(int axis)
         {
             return (axis == 2 || axis == 3) ? 0 : 2;
         }
 
-        public static int SnapToPerpCardinalAxis(MatrixD wm, Vector3D worldDir, int excludeAxis)
+        public int SnapToPerpCardinalAxis(MatrixD wm, Vector3D worldDir, int excludeAxis)
         {
             var opp = OppositeCardinalAxis(excludeAxis);
             if (worldDir.Lsq() < 1e-6) return GetPerpCardinalAxisIndex(excludeAxis);
@@ -342,7 +342,7 @@ namespace IngameScript
             return bestAxis;
         }
 
-        public static MatrixD BuildAlignedMatrix(MatrixD wm, int fwdAxis, int upAxis)
+        public MatrixD BuildAlignedMatrix(MatrixD wm, int fwdAxis, int upAxis)
         {
             if (upAxis == fwdAxis || upAxis == OppositeCardinalAxis(fwdAxis))
                 upAxis = GetPerpCardinalAxisIndex(fwdAxis);
@@ -352,7 +352,7 @@ namespace IngameScript
         }
 
         // Heuristic fallback when a connector has never had a docked grid captured yet.
-        public static int GuessDefaultConnectorAxis(IMyCubeBlock conn)
+        public int GuessDefaultConnectorAxis(IMyCubeBlock conn)
         {
             if (conn != null)
             {
@@ -368,7 +368,7 @@ namespace IngameScript
         }
 
         // Distance along connector's outward approachFwd from connPos to clear the grid's bounding box + safetyMargin.
-        public static double ComputeClearApproachDist(IMyCubeGrid grid, Vector3D connPos, Vector3D approachFwd, double safetyMargin)
+        public double ComputeClearApproachDist(IMyCubeGrid grid, Vector3D connPos, Vector3D approachFwd, double safetyMargin)
         {
             Vector3D center, half;
             double rad;
@@ -377,12 +377,12 @@ namespace IngameScript
         }
 
         // Clear approach distance using a precomputed construct box (main grid + mechanical subgrids) in grid's axes.
-        public static double ComputeClearApproachDist(IMyCubeGrid grid, Vector3D center, Vector3D half, Vector3D connPos, Vector3D approachFwd, double safetyMargin)
+        public double ComputeClearApproachDist(IMyCubeGrid grid, Vector3D center, Vector3D half, Vector3D connPos, Vector3D approachFwd, double safetyMargin)
         {
             return ClearApproachFromBox(grid, center, half, connPos, approachFwd, safetyMargin);
         }
 
-        static double ClearApproachFromBox(IMyCubeGrid grid, Vector3D center, Vector3D half, Vector3D connPos, Vector3D approachFwd, double safetyMargin)
+        double ClearApproachFromBox(IMyCubeGrid grid, Vector3D center, Vector3D half, Vector3D connPos, Vector3D approachFwd, double safetyMargin)
         {
             var fwd = approachFwd.Lsq() > 0.01 ? Nrm(approachFwd) : VUp;
             var wm = grid.WorldMatrix;
@@ -397,7 +397,7 @@ namespace IngameScript
         // boundPb and docked are trailing. Older receivers keep the earlier indexes and treat a missing tail as 0.
         // hullW/hullH (full hull size on the worker's Right/Up) are trailing after docked. Older receivers ignore them;
         // newer receivers treat a missing tail as unknown and fall back to the reported spacing or radius.
-        public static string EncodeReg(int seq, long workerPbId, long workerGridId, long dockConnId, int stateCode, int battPct, int h2Pct, int drillPct, string name, double spacingX, double spacingY, int hex, double hoverClear, double radius, long boundPb, int docked, double hullW, double hullH, double hullLeft, double hullRight, double hullDown, double hullUp, double rowShift, double colShift)
+        public string EncodeReg(int seq, long workerPbId, long workerGridId, long dockConnId, int stateCode, int battPct, int h2Pct, int drillPct, string name, double spacingX, double spacingY, int hex, double hoverClear, double radius, long boundPb, int docked, double hullW, double hullH, double hullLeft, double hullRight, double hullDown, double hullUp, double rowShift, double colShift)
         {
             return MsgReg + Bar + seq + Bar + workerPbId + Bar + workerGridId + Bar + dockConnId + Bar + stateCode + Bar + battPct + Bar + h2Pct + Bar + drillPct + Bar + SanitizeName(name)
                 + Bar + FmtD(spacingX) + Bar + FmtD(spacingY) + Bar + hex + Bar + FmtD(hoverClear) + Bar + FmtD(radius)
@@ -409,19 +409,19 @@ namespace IngameScript
 
         // Appended to EncodeReg (indices 25-33): in-shaft reach from the drill center (left, right, down, up), hull front and
         // rear reach along the dig axis, wide section [wideF, wideB] behind the drill center (none when wideB <= wideF), clearance.
-        public static string EncodeRegCut(double inL, double inR, double inD, double inU, double fwd, double back, double wideF, double wideB, double gap)
+        public string EncodeRegCut(double inL, double inR, double inD, double inU, double fwd, double back, double wideF, double wideB, double gap)
         {
             return Bar + FmtD(inL) + Bar + FmtD(inR) + Bar + FmtD(inD) + Bar + FmtD(inU) + Bar + FmtD(fwd) + Bar + FmtD(back)
                 + Bar + FmtD(wideF) + Bar + FmtD(wideB) + Bar + FmtD(gap);
         }
 
-        public static string EncodeLim(int seq, double maxDepth, double minDepth)
+        public string EncodeLim(int seq, double maxDepth, double minDepth)
         {
             return MsgLim + Bar + seq + Bar + FmtD(maxDepth) + Bar + FmtD(minDepth);
         }
 
         // Appended to EncodeJob. Indices start at 31 (after scan-up).
-        public static string EncodeJobTail(double spX, double spY, int hex, int hasShaft, int shaftIdx, int q, int r, double oreStart, double oreEnd, double safe, double hovR, double hovU, double hovB, double lx, double ly, double lz, int share, double rowShift, double colShift, int slow)
+        public string EncodeJobTail(double spX, double spY, int hex, int hasShaft, int shaftIdx, int q, int r, double oreStart, double oreEnd, double safe, double hovR, double hovU, double hovB, double lx, double ly, double lz, int share, double rowShift, double colShift, int slow)
         {
             return Bar + FmtD(spX) + Bar + FmtD(spY) + Bar + hex + Bar + hasShaft + Bar + shaftIdx + Bar + q + Bar + r
                 + Bar + FmtD(oreStart) + Bar + FmtD(oreEnd) + Bar + FmtD(safe)
@@ -430,26 +430,26 @@ namespace IngameScript
                 + Bar + FmtD(rowShift) + Bar + FmtD(colShift) + Bar + slow;
         }
 
-        public static string EncodeShaft(int seq, int jobId, int shaftIdx, int q, int r, double oreStart, double oreEnd, double safe, double maxDepth, int slow)
+        public string EncodeShaft(int seq, int jobId, int shaftIdx, int q, int r, double oreStart, double oreEnd, double safe, double maxDepth, int slow)
         {
             return MsgShaft + Bar + seq + Bar + jobId + Bar + shaftIdx + Bar + q + Bar + r + Bar
                 + FmtD(oreStart) + Bar + FmtD(oreEnd) + Bar + FmtD(safe) + Bar + FmtD(maxDepth) + Bar + slow;
         }
 
-        public static string EncodeResult(int seq, int jobId, int shaftIdx, int q, int r, int expand, double oreStart, double oreEnd, double safe, long boundPb)
+        public string EncodeResult(int seq, int jobId, int shaftIdx, int q, int r, int expand, double oreStart, double oreEnd, double safe, long boundPb)
         {
             return MsgResult + Bar + seq + Bar + jobId + Bar + shaftIdx + Bar + q + Bar + r + Bar + expand + Bar
                 + FmtD(oreStart) + Bar + FmtD(oreEnd) + Bar + FmtD(safe) + Bar + boundPb;
         }
 
-        public static string EncodeEnd(int seq, int jobId, int stayDock)
+        public string EncodeEnd(int seq, int jobId, int stayDock)
         {
             return MsgEnd + Bar + seq + Bar + jobId + Bar + stayDock;
         }
 
         // hold is 1 when the worker must fly the spot and stay there. The mother frame lets that work with no job.
         // Older receivers read the first nine fields and ignore the rest.
-        public static string EncodeHover(int seq, double hovR, double hovU, double hovB, double lx, double ly, double lz, int share, int hold, Vector3D center, Vector3D fwd, Vector3D up, Vector3D half)
+        public string EncodeHover(int seq, double hovR, double hovU, double hovB, double lx, double ly, double lz, int share, int hold, Vector3D center, Vector3D fwd, Vector3D up, Vector3D half)
         {
             return MsgHover + Bar + seq + Bar + FmtD(hovR) + Bar + FmtD(hovU) + Bar + FmtD(hovB) + Bar
                 + FmtD(lx) + Bar + FmtD(ly) + Bar + FmtD(lz) + Bar + share + Bar + hold + Bar
@@ -459,7 +459,7 @@ namespace IngameScript
                 + FmtD(half.X) + Bar + FmtD(half.Y) + Bar + FmtD(half.Z);
         }
 
-        public static string EncodeJob(
+        public string EncodeJob(
             int seq, int jobId, long motherPbId, Vector3D hit, Vector3D dir, double maxDepth, double standoff, long motherConnId,
             Vector3D motherCenter, double motherRadius, double clearApproachDist, long motherGridId, MatrixD gridWm, Vector3D halfExt,
             Vector3D scanUp = default(Vector3D))
@@ -474,12 +474,12 @@ namespace IngameScript
         }
 
         // shadow (trailing) is 1 while a DockApproach worker is in the shadowing phase.
-        public static string EncodeAck(int seq, int jobId, long workerGridId, int stateCode, long boundPb, int shadow)
+        public string EncodeAck(int seq, int jobId, long workerGridId, int stateCode, long boundPb, int shadow)
         {
             return MsgAck + Bar + seq + Bar + jobId + Bar + workerGridId + Bar + stateCode + Bar + boundPb + Bar + shadow;
         }
 
-        public static string EncodeStat(
+        public string EncodeStat(
             int seq, long workerGridId, int stateCode, int rtbCode, int shaftIdx, double depthM, int drillPct, int battPct, int h2Pct,
             Vector3D pos, Vector3D vel, double minerRadius, int wantDock, int oreMask, long boundPb, int docked, int shadow, double planeDepth)
         {
@@ -489,17 +489,17 @@ namespace IngameScript
                 + FmtD(minerRadius) + Bar + wantDock + Bar + oreMask + Bar + boundPb + Bar + docked + Bar + shadow + Bar + FmtD(planeDepth);
         }
 
-        public static string EncodeDockReq(int seq, long workerGridId, int rtbCode, long boundPb, int docked)
+        public string EncodeDockReq(int seq, long workerGridId, int rtbCode, long boundPb, int docked)
         {
             return MsgDockReq + Bar + seq + Bar + workerGridId + Bar + rtbCode + Bar + boundPb + Bar + docked;
         }
 
-        public static string EncodeBind(int seq, long motherPbId, long motherGridId, long motherConnId)
+        public string EncodeBind(int seq, long motherPbId, long motherGridId, long motherConnId)
         {
             return MsgBind + Bar + seq + Bar + motherPbId + Bar + motherGridId + Bar + motherConnId;
         }
 
-        public static string EncodeDockBcn(
+        public string EncodeDockBcn(
             int seq, Vector3D pos, Vector3D fwd, Vector3D up, Vector3D vel, double angSpeed, int readyFlag,
             Vector3D motherCenter, double motherRadius, double clearApproachDist, long motherGridId, MatrixD gridWm, Vector3D halfExt)
         {
@@ -514,7 +514,7 @@ namespace IngameScript
         }
 
         // Mothership OBB orientation (grid Forward, Up) + half-extents, 9 fields with leading separator.
-        static string FmtObb(MatrixD wm, Vector3D h)
+        string FmtObb(MatrixD wm, Vector3D h)
         {
             Vector3D f = wm.Forward, u = wm.Up;
             return Bar + FmtD(f.X) + Bar + FmtD(f.Y) + Bar + FmtD(f.Z) + Bar
@@ -522,7 +522,7 @@ namespace IngameScript
                 + FmtD(h.X) + Bar + FmtD(h.Y) + Bar + FmtD(h.Z);
         }
 
-        public static bool TryParseObb(string[] p, int i, out Vector3D f, out Vector3D u, out Vector3D h)
+        public bool TryParseObb(string[] p, int i, out Vector3D f, out Vector3D u, out Vector3D h)
         {
             f = Vector3D.Forward; u = VUp; h = Zero;
             if (p.Length < i + 9) return false;
@@ -537,7 +537,7 @@ namespace IngameScript
             return true;
         }
 
-        public static string EncodeCmd(string kind, int seq, long targetWorkerPbId)
+        public string EncodeCmd(string kind, int seq, long targetWorkerPbId)
         {
             return kind + Bar + seq + Bar + targetWorkerPbId;
         }
@@ -557,7 +557,7 @@ namespace IngameScript
         public const int RtbHelp = 7;
 
         // Worker stopped itself after 10 s stuck and is calling for player help.
-        public static bool IsHelp(int s, int rtb)
+        public bool IsHelp(int s, int rtb)
         {
             return s == StStopped && rtb == RtbHelp;
         }
@@ -569,25 +569,25 @@ namespace IngameScript
         }
 
         // Shaft work: undocking through backing out.
-        public static bool IsShaftState(int s)
+        public bool IsShaftState(int s)
         {
             return s >= StUndocking && s <= StBackingOut;
         }
 
         // Docking run: returning, dock approach or final docking.
-        public static bool IsDockingState(int s)
+        public bool IsDockingState(int s)
         {
             return s >= StReturning && s <= StFinalDock;
         }
 
-        public static bool IsParkedState(int s)
+        public bool IsParkedState(int s)
         {
             return s == StIdle || s == StDocked || s == StStopped;
         }
 
         // DockApproach covers the old ApproachingConnector and ShadowingMother. Only the shadowing
         // phase (shadow = true) takes new shafts, accepts hover and latches a commanded hover.
-        public static bool IsShadowPhase(int s, bool shadow)
+        public bool IsShadowPhase(int s, bool shadow)
         {
             return s == StDockApproach && shadow;
         }

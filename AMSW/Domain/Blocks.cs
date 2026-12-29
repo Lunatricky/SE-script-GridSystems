@@ -122,7 +122,7 @@ namespace IngameScript
             // Controllers facing the drill direction come first: spacing, hull size and shaft flight use the
             // controller's Right/Up, so a rotated seat (e.g. a standing cockpit) would put the hull length into
             // the shaft spacing. Within a pass: main cockpit, cockpit, remote, first.
-            static IMyShipController PickController(List<IMyShipController> list, List<IMyShipDrill> drills)
+            IMyShipController PickController(List<IMyShipController> list, List<IMyShipDrill> drills)
             {
                 var df = Zero;
                 for (var i = 0; i < drills.Cnt() && df.Lsq() < 0.5; i++)
@@ -145,7 +145,7 @@ namespace IngameScript
                 return null;
             }
 
-            static bool IsDockedManagedType(IMyFunctionalBlock fb, bool isAmsLcd)
+            bool IsDockedManagedType(IMyFunctionalBlock fb, bool isAmsLcd)
             {
                 if (fb is IMyThrust) return true;
                 if (fb is IMyGyro) return true;
@@ -410,7 +410,7 @@ namespace IngameScript
                 return drillTarget - (right * DrillCenterLocal.X + up * DrillCenterLocal.Y + shaftFwd * DrillCenterLocal.Z);
             }
 
-            static SensorSubBox MakeSubBox(double minX, double maxX, double minY, double maxY)
+            SensorSubBox MakeSubBox(double minX, double maxX, double minY, double maxY)
             {
                 SensorSubBox b;
                 b.MinX = minX;
@@ -940,7 +940,7 @@ namespace IngameScript
                 }
             }
 
-            static float MapFaceExtent(
+            float MapFaceExtent(
                 Vector3D sensorFaceDir,
                 MatrixD refMat,
                 float extFwd,

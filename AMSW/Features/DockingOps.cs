@@ -821,18 +821,18 @@ namespace IngameScript
             SwitchSensorMode(4);
         }
 
-        static bool IsPlayerType(MyDetectedEntityType t)
+        bool IsPlayerType(MyDetectedEntityType t)
         {
             return t == MyDetectedEntityType.CharacterHuman || t == MyDetectedEntityType.CharacterOther;
         }
 
-        static bool IsGridType(MyDetectedEntityType t)
+        bool IsGridType(MyDetectedEntityType t)
         {
             return t == MyDetectedEntityType.SmallGrid || t == MyDetectedEntityType.LargeGrid;
         }
 
         // Nearest point of a detection to the worker: hit position when known, else the bounding box.
-        static Vector3D DetectionPoint(MyDetectedEntityInfo e, Vector3D from)
+        Vector3D DetectionPoint(MyDetectedEntityInfo e, Vector3D from)
         {
             if (e.HitPosition.HasValue) return e.HitPosition.Value;
             return e.BoundingBox.Contains(from) == ContainmentType.Contains ? from : Vector3D.Clamp(from, e.BoundingBox.Min, e.BoundingBox.Max);

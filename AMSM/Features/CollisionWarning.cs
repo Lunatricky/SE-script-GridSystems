@@ -176,7 +176,7 @@ namespace IngameScript
             return a;
         }
 
-        static double DistanceToObb(Vector3D pos, Vector3D center, MatrixD wm, Vector3D half)
+        double DistanceToObb(Vector3D pos, Vector3D center, MatrixD wm, Vector3D half)
         {
             var d = pos - center;
             var lx = Abs(Dot(d, wm.Right));

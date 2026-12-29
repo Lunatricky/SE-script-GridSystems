@@ -317,7 +317,7 @@ namespace IngameScript
             SwitchSensorMode(3);
         }
 
-        static double ComputeDynamicLook(double v, double safeDecel, double reactionSec, double minClearance, double minLook, double maxLook)
+        double ComputeDynamicLook(double v, double safeDecel, double reactionSec, double minClearance, double minLook, double maxLook)
         {
             var spd = v > 0.0 ? v : 0.0;
             return Clamp((spd * spd) / (2.0 * safeDecel) + spd * reactionSec + minClearance, minLook, maxLook);
@@ -373,7 +373,7 @@ namespace IngameScript
             return Dist(_blocks.GetDrillCenterWorld(), _vein.CurrentEntryPos()) < 45.0;
         }
 
-        static bool SensorDetectsAsteroid(IMySensorBlock sn, List<MyDetectedEntityInfo> buf)
+        bool SensorDetectsAsteroid(IMySensorBlock sn, List<MyDetectedEntityInfo> buf)
         {
             if (sn == null || sn.Cls() || !sn.IsWorking || !sn.IsActive) return false;
             buf.Clear();
@@ -451,7 +451,7 @@ namespace IngameScript
             SetShaftNote("");
         }
 
-        static bool IsResumableRtb(RtbReason r)
+        bool IsResumableRtb(RtbReason r)
         {
             return r == RtbReason.CargoFull || r == RtbReason.LowFuel;
         }
@@ -771,7 +771,7 @@ namespace IngameScript
             SetState(MinerState.Undocking);
         }
 
-        static bool UndockDockConnected(IMyShipConnector c)
+        bool UndockDockConnected(IMyShipConnector c)
         {
             return c != null && !c.Cls() && c.IsConn() && c.OtherConnector != null;
         }
@@ -860,7 +860,7 @@ namespace IngameScript
             _uoTick = _tick;
         }
 
-        static Vector3D RotateByAngVel(Vector3D v, Vector3D angVel, double dt)
+        Vector3D RotateByAngVel(Vector3D v, Vector3D angVel, double dt)
         {
             var w = angVel.Len();
             if (w < 1e-6 || dt <= 0.0) return v;

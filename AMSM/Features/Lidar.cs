@@ -18,7 +18,7 @@ namespace IngameScript
             public string LastScanStatus = "Ready (run: scan)";
 
             // SE freezes AvailableScanRange while EnableRaycast is off (the PB setter resets the charge clock), so stop charging at the cap.
-            public static double ChargeCap(MotherSettings cfg)
+            public double ChargeCap(MotherSettings cfg)
             {
                 return cfg.MaxChargeDist > cfg.ScanRange ? cfg.MaxChargeDist : cfg.ScanRange;
             }
@@ -143,7 +143,7 @@ namespace IngameScript
                 LastScanStatus = "Restored " + HitLabel + " @ " + sd.F1() + "m";
             }
 
-            static string DetectedTypeLabel(MyDetectedEntityType t)
+            string DetectedTypeLabel(MyDetectedEntityType t)
             {
                 switch (t)
                 {

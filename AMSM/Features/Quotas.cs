@@ -46,7 +46,7 @@ namespace IngameScript
         readonly List<MyInventoryItem> _invItems = new List<MyInventoryItem>(64);
         readonly StringBuilder _qsb = new StringBuilder(1024);
 
-        static double YieldOf(int index)
+        double YieldOf(int index)
         {
             switch (index)
             {
@@ -471,7 +471,7 @@ namespace IngameScript
         }
 
         // Periodic-table symbols; Uranium is Ur as Daniel writes it. Stone is never listed.
-        static string OreSymbol(int index)
+        string OreSymbol(int index)
         {
             switch (index)
             {
@@ -504,7 +504,7 @@ namespace IngameScript
         }
 
         // Catalog GPS coordinates are shown as whole meters.
-        static string GpsMeter(double v)
+        string GpsMeter(double v)
         {
             return ((long)Math.Round(v, MidpointRounding.AwayFromZero)).ToString(System.Globalization.CultureInfo.InvariantCulture);
         }
@@ -547,13 +547,13 @@ namespace IngameScript
             return _qsb.ToString();
         }
 
-        static string FormatQty(double v)
+        string FormatQty(double v)
         {
             if (v < 0) v = 0;
             return v.F0();
         }
 
-        static string FormatAmt(double v)
+        string FormatAmt(double v)
         {
             if (v < 0) v = 0;
             if (v >= 10000000) return (v / 1000000.0).F0() + "M";
@@ -562,7 +562,7 @@ namespace IngameScript
             return v.F0();
         }
 
-        static string FormatEta(double mins)
+        string FormatEta(double mins)
         {
             if (mins < 1) return "<1m";
             if (mins < 90) return mins.F0() + "m";

@@ -67,7 +67,7 @@ namespace IngameScript
                     dest.Add(all[i]);
             }
 
-            static IMyShipController PickController(List<IMyShipController> list)
+            IMyShipController PickController(List<IMyShipController> list)
             {
                 IMyShipController mainCockpit = null;
                 IMyShipController cockpit = null;
@@ -295,7 +295,7 @@ namespace IngameScript
                 return ContainsConn(Connectors, c);
             }
 
-            static bool ContainsConn(List<IMyShipConnector> list, IMyShipConnector c)
+            bool ContainsConn(List<IMyShipConnector> list, IMyShipConnector c)
             {
                 if (c == null) return false;
                 for (var i = 0; i < list.Cnt(); i++)
@@ -303,7 +303,7 @@ namespace IngameScript
                 return false;
             }
 
-            static IMyShipConnector FindId(List<IMyShipConnector> list, long id)
+            IMyShipConnector FindId(List<IMyShipConnector> list, long id)
             {
                 for (var i = 0; i < list.Cnt(); i++)
                 {
@@ -314,7 +314,7 @@ namespace IngameScript
                 return null;
             }
 
-            static IMyShipConnector FindGrid(List<IMyShipConnector> list, long otherGridId)
+            IMyShipConnector FindGrid(List<IMyShipConnector> list, long otherGridId)
             {
                 for (var i = 0; i < list.Cnt(); i++)
                 {

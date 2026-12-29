@@ -578,13 +578,13 @@ namespace IngameScript
             }
         }
 
-        static bool CanTakeShaft(WorkerEntry w)
+        bool CanTakeShaft(WorkerEntry w)
         {
             var s = w.StateCode;
             return IsParkedState(s) || s == StTransit || IsShadowPhase(s, w.ShadowPhase);
         }
 
-        static bool ShouldDeliver(WorkerEntry w)
+        bool ShouldDeliver(WorkerEntry w)
         {
             var s = w.StateCode;
             if (s >= StDigging && s <= StBackingOut) return false;
@@ -898,7 +898,7 @@ namespace IngameScript
             return ConnectorFree(c) && !ApproachBusy(c) && !ApproachPathBlocked(c, w);
         }
 
-        static double WorkerRadius(WorkerEntry w)
+        double WorkerRadius(WorkerEntry w)
         {
             var r = w.ReportedRadius > 0.5 ? w.ReportedRadius : w.MinerRadius;
             return r > 0.5 ? r : 5.0;
@@ -965,7 +965,7 @@ namespace IngameScript
             return false;
         }
 
-        static Vector3D ConnectorApproach(IMyShipConnector c, WorkerEntry w)
+        Vector3D ConnectorApproach(IMyShipConnector c, WorkerEntry w)
         {
             var axis = (w != null && w.HasDockFrame) ? w.LocalApproachAxis : GuessDefaultConnectorAxis(c);
             return GetCardinalAxis(c.Wm(), axis);

@@ -74,7 +74,7 @@ namespace IngameScript
                 max += (double)inv.MaxVolume;
             }
 
-            static void AddVol(IMyTerminalBlock b, ref double cur, ref double max)
+            void AddVol(IMyTerminalBlock b, ref double cur, ref double max)
             {
                 if (b == null || b.Cls() || !b.Fn() || b.InventoryCount == 0) return;
                 var inv = b.GetInventory(0);

@@ -31,7 +31,7 @@ namespace IngameScript
             return cx > cy ? cx : cy;
         }
 
-        static bool HasWide(WorkerEntry w)
+        bool HasWide(WorkerEntry w)
         {
             return w.WideB > w.WideF + 0.01;
         }
@@ -39,7 +39,7 @@ namespace IngameScript
         // Depth lead the deeper worker d needs over s (drill-center depths) so neither wide section is beside any part of
         // the other hull: s's wide section behind d's rear and d's wide section ahead of s's front, plus clearance
         // (half a block + 0.5 m). Negative: no wide section, no limit.
-        static double Stagger(WorkerEntry s, WorkerEntry d)
+        double Stagger(WorkerEntry s, WorkerEntry d)
         {
             if (!HasWide(s) && !HasWide(d)) return -1.0;
             var g = double.MinValue;

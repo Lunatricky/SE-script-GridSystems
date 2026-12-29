@@ -15,7 +15,7 @@ namespace IngameScript
             public double LastTransitSpeedCap;
 
             // Physical mass, else total mass, else 1000 kg (unchanged fallback order).
-            static double ShipMass(WorkerBlocks b) { var m = b.Controller.CalculateShipMass(); return m.PhysicalMass > 1.0 ? m.PhysicalMass : (m.TotalMass > 1.0 ? m.TotalMass : 1000.0); }
+            double ShipMass(WorkerBlocks b) { var m = b.Controller.CalculateShipMass(); return m.PhysicalMass > 1.0 ? m.PhysicalMass : (m.TotalMass > 1.0 ? m.TotalMass : 1000.0); }
 
             // Live reverse-thruster braking acceleration along the forward travel axis.
             public double ForwardBrakeAccel(WorkerBlocks b, int ax = 4)

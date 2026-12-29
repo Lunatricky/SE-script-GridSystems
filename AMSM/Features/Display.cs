@@ -538,7 +538,7 @@ namespace IngameScript
             DrawCard(ref frame, surf, tl, tileW, tileH, bar, a, b, c, d);
         }
 
-        static Color StateBar(WorkerEntry w)
+        Color StateBar(WorkerEntry w)
         {
             if (w != null && w.HeadExcluded) return Col(200, 60, 50);
             var s = w == null ? 0 : w.StateCode;
@@ -560,7 +560,7 @@ namespace IngameScript
             surf.ScriptBackgroundColor = Color.Black;
         }
 
-        static void Viewport(IMyTextSurface surf, out Vector2 view, out Vector2 area)
+        void Viewport(IMyTextSurface surf, out Vector2 view, out Vector2 area)
         {
             var tex = surf.TextureSize;
             area = surf.SurfaceSize;
@@ -610,7 +610,7 @@ namespace IngameScript
             return y + lineH;
         }
 
-        static Vector2 Measure(IMyTextSurface surf, string text, string font, float scale)
+        Vector2 Measure(IMyTextSurface surf, string text, string font, float scale)
         {
             var m = surf.MeasureStringInPixels(text, font, scale);
             var len = text == null ? 1 : text.Length;
@@ -620,7 +620,7 @@ namespace IngameScript
             return m;
         }
 
-        static float FitText(IMyTextSurface surf, string text, string font, float maxW, float maxH, float cap)
+        float FitText(IMyTextSurface surf, string text, string font, float maxW, float maxH, float cap)
         {
             if (IsE(text) || maxW < 1f || maxH < 1f) return 0.2f;
             var m = Measure(surf, text, font, 1f);

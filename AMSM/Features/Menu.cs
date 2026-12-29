@@ -436,7 +436,7 @@ namespace IngameScript
             return _sb.ToString();
         }
 
-        static string MenuPageName(int page)
+        string MenuPageName(int page)
         {
             switch (page)
             {
@@ -671,7 +671,7 @@ namespace IngameScript
             }
         }
 
-        static int NudgeInt(int value, int step, int min, int max, int dir)
+        int NudgeInt(int value, int step, int min, int max, int dir)
         {
             var n = (long)value + (long)step * dir;
             if (n < min) n = min;
@@ -758,7 +758,7 @@ namespace IngameScript
             return -1;
         }
 
-        static int ParseLcd1(MyIni ini, string sec, int count)
+        int ParseLcd1(MyIni ini, string sec, int count)
         {
             if (!ini.ContainsKey(sec, "LCD1")) return -1;
             var v = IniS(ini, sec, "LCD1");
@@ -878,12 +878,12 @@ namespace IngameScript
             sb.Ap("Z|").Ap(Esc(_snapText)).Ap('\n');
         }
 
-        static void AppendColor(StringBuilder sb, Color c)
+        void AppendColor(StringBuilder sb, Color c)
         {
             sb.Ap(c.R).Ap('|').Ap(c.G).Ap('|').Ap(c.B).Ap('|').Ap(c.A);
         }
 
-        static bool ParseColor(string[] p, int i, out Color c)
+        bool ParseColor(string[] p, int i, out Color c)
         {
             c = Color.Black;
             int r;
@@ -907,7 +907,7 @@ namespace IngameScript
             return true;
         }
 
-        static string Esc(string s)
+        string Esc(string s)
         {
             if (IsE(s)) return "";
             var sb = new StringBuilder(s.Length + 8);
@@ -923,7 +923,7 @@ namespace IngameScript
             return sb.ToString();
         }
 
-        static string Unesc(string s)
+        string Unesc(string s)
         {
             if (IsE(s)) return "";
             var sb = new StringBuilder(s.Length);

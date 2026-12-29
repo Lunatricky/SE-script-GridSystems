@@ -157,7 +157,7 @@ namespace IngameScript
             }
         }
 
-        public static void ComputeAlignmentErrors(
+        public void ComputeAlignmentErrors(
             MatrixD refMatrix,
             Vector3D desiredForward,
             Vector3D desiredUp,
@@ -280,40 +280,40 @@ namespace IngameScript
         }
 
         // Oriented box (center c, forward f, up u, half-extents h: X=right, Y=up, Z=forward) helpers.
-        static Vector3D ToBox(Vector3D p, Vector3D c, Vector3D f, Vector3D u)
+        Vector3D ToBox(Vector3D p, Vector3D c, Vector3D f, Vector3D u)
         {
             var d = p - c;
             return V3(Dot(d, Crs(f, u)), Dot(d, u), Dot(d, f));
         }
 
-        static Vector3D FromBox(Vector3D l, Vector3D c, Vector3D f, Vector3D u)
+        Vector3D FromBox(Vector3D l, Vector3D c, Vector3D f, Vector3D u)
         {
             return c + Crs(f, u) * l.X + u * l.Y + f * l.Z;
         }
 
-        public static bool IsInsideBox(Vector3D pos, Vector3D c, Vector3D f, Vector3D u, Vector3D h)
+        public bool IsInsideBox(Vector3D pos, Vector3D c, Vector3D f, Vector3D u, Vector3D h)
         {
             var lp = ToBox(pos, c, f, u);
             return Abs(lp.X) <= h.X && Abs(lp.Y) <= h.Y && Abs(lp.Z) <= h.Z;
         }
 
-        public static Vector3D ToBoxLocal(Vector3D p, Vector3D c, Vector3D f, Vector3D u)
+        public Vector3D ToBoxLocal(Vector3D p, Vector3D c, Vector3D f, Vector3D u)
         {
             return ToBox(p, c, f, u);
         }
 
-        public static Vector3D FromBoxLocal(Vector3D l, Vector3D c, Vector3D f, Vector3D u)
+        public Vector3D FromBoxLocal(Vector3D l, Vector3D c, Vector3D f, Vector3D u)
         {
             return FromBox(l, c, f, u);
         }
 
         // Does world segment a -> b touch the oriented box (closed box: touching counts as a hit)?
-        public static bool SegmentHitsBox(Vector3D a, Vector3D b, Vector3D c, Vector3D f, Vector3D u, Vector3D h)
+        public bool SegmentHitsBox(Vector3D a, Vector3D b, Vector3D c, Vector3D f, Vector3D u, Vector3D h)
         {
             return SegHitsLocalBox(ToBox(a, c, f, u), ToBox(b, c, f, u), h);
         }
         // Shortest distance from pos to the OBB surface (0 if inside).
-        public static double DistanceToBox(Vector3D pos, Vector3D c, Vector3D f, Vector3D u, Vector3D h)
+        public double DistanceToBox(Vector3D pos, Vector3D c, Vector3D f, Vector3D u, Vector3D h)
         {
             var lp = ToBox(pos, c, f, u);
             var dx = Max(0.0, Abs(lp.X) - h.X);
@@ -323,7 +323,7 @@ namespace IngameScript
         }
 
         // How far the box reaches past 'from' along unit 'axis' (0 if entirely behind).
-        public static double BoxExtentAlong(Vector3D from, Vector3D axis, Vector3D c, Vector3D f, Vector3D u, Vector3D h)
+        public double BoxExtentAlong(Vector3D from, Vector3D axis, Vector3D c, Vector3D f, Vector3D u, Vector3D h)
         {
             var r = Crs(f, u);
             return Max(0.0, Dot(c - from, axis)
@@ -333,7 +333,7 @@ namespace IngameScript
         }
 
         // Slab test: does local segment a -> b touch local box [-h, h]?
-        static bool SegHitsLocalBox(Vector3D a, Vector3D b, Vector3D h)
+        bool SegHitsLocalBox(Vector3D a, Vector3D b, Vector3D h)
         {
             double t0 = 0.0, t1 = 1.0;
             for (var k = 0; k < 3; k++)
@@ -361,7 +361,7 @@ namespace IngameScript
         // Waypoints sit clearPad outside the box face. When hasPrefer is set, candidates whose score is within
         // 1.5 m of the best (or exit faces within 0.75 m of the nearest) prefer the one nearest preferLocal,
         // so nearly tied detour sides do not flip back and forth.
-        public static Vector3D ComputeBoxAvoidWaypoint(Vector3D pos, Vector3D goal, Vector3D c, Vector3D f, Vector3D u, Vector3D h, out bool isDetour, Vector3D avoidPushDir = default(Vector3D), double clearPad = 3.0, bool hasPrefer = false, Vector3D preferLocal = default(Vector3D))
+        public Vector3D ComputeBoxAvoidWaypoint(Vector3D pos, Vector3D goal, Vector3D c, Vector3D f, Vector3D u, Vector3D h, out bool isDetour, Vector3D avoidPushDir = default(Vector3D), double clearPad = 3.0, bool hasPrefer = false, Vector3D preferLocal = default(Vector3D))
         {
             isDetour = false;
             var lp = ToBox(pos, c, f, u);

@@ -195,7 +195,7 @@ namespace IngameScript
                 return FallbackSideDirection(ctrlMat, travelDir, _dirIndex);
             }
 
-            static Vector3D FallbackSideDirection(MatrixD ctrlMat, Vector3D travelDir, int idx)
+            Vector3D FallbackSideDirection(MatrixD ctrlMat, Vector3D travelDir, int idx)
             {
                 Vector3D cand;
                 switch (idx & 3)

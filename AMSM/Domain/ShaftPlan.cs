@@ -436,7 +436,7 @@ namespace IngameScript
                 sb.Ap('\n');
             }
 
-            static void AppendQr(StringBuilder sb, List<Cell> list)
+            void AppendQr(StringBuilder sb, List<Cell> list)
             {
                 for (var i = 0; i < list.Cnt(); i++)
                 {
@@ -527,7 +527,7 @@ namespace IngameScript
                 _visited.Clear();
             }
 
-            static void ParseQr(string s, List<Cell> dst)
+            void ParseQr(string s, List<Cell> dst)
             {
                 if (IsE(s)) return;
                 var items = s.Split(';');

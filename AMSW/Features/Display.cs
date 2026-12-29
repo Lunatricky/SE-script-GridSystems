@@ -135,7 +135,7 @@ namespace IngameScript
             }
         }
 
-        static void WriteSurface(IMyTextSurface surf, string text)
+        void WriteSurface(IMyTextSurface surf, string text)
         {
             if (surf == null) return;
             if (surf.ContentType != ContentType.TEXT_AND_IMAGE)
