@@ -80,6 +80,7 @@ namespace IngameScript
         void ApplyStateEntry(MinerState next)
         {
             var diggingShaft = next == MinerState.Digging && _aligned;
+            _fdHold = 0;
             _avoid.Reset();
             ResetMotherDetour();
             _noseFwd = No;

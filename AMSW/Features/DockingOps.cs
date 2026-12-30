@@ -702,6 +702,17 @@ namespace IngameScript
             var distErr = Dist(connPos, goalPoint);
             var relVel = (_blocks.Controller.Lv() - _bcnVel).Len();
 
+            // Mother stable and the worker already in front of the connector inside the dock cone (InDockCone), no closer than
+            // 1 m and no farther than the hover point + 5 m, aligned, slow relative to her, path clear (checked above):
+            // descend straight from here instead of climbing to the approach point first.
+            var al = Dot(connPos - estConn, _bcnFwd);
+            if (InDockCone(connPos, estConn) && al > 1.0 && al < Dist(goalPoint, estConn) + 5.0 && relVel < 3.0 && _flight.LastAlignErrRad < 0.15)
+            {
+                _dockNote = "Direct dock";
+                SetState(MinerState.FinalDocking);
+                return;
+            }
+
             if (distErr < 2.2 && _flight.LastAlignErrRad < 0.08 && relVel < 1.2)
             {
                 _dockStableTicks++;
@@ -739,6 +750,17 @@ namespace IngameScript
                     GetWorkerDockAlignMatrix(), -_bcnFwd, _bcnUp, Yes, 1.0, 2.0);
         }
 
+        int _fdHold;
+        Vector3D _fdRel;
+
+        // Dock cone: in front of the connector, sideways error at most 3.5 m + along x tan 20 deg (0.364).
+        bool InDockCone(Vector3D connPos, Vector3D estConn)
+        {
+            var rel = connPos - estConn;
+            var a = Dot(rel, _bcnFwd);
+            return (rel - _bcnFwd * a).Len() <= 3.5 + Max(0.0, a) * 0.364;
+        }
+
         void TickFinalDocking()
         {
             if (_blocks.Controller == null || _blocks.DockConnector == null) { SetState(MinerState.Stopped); return; }
@@ -771,20 +793,26 @@ namespace IngameScript
             var estCenter = EstimateMotherCenter();
             var connPos = _blocks.DockConnector.Pos();
 
-            // Final descent: voxels, grids and players between the worker and the mother
-            if (TickDockPathHold(Yes, estConn - connPos, Dist(estConn, connPos) + _blocks.MinerRadius))
+            // Final descent: voxels, grids and players between the worker and the mother. Hold this spot relative to the
+            // mother (offset from her connector saved when the hold starts) and carry on when it clears; after 30 s blocked,
+            // fall back to the approach phase (which keeps holding while the obstacle is there).
+            TickDockPathHold(No, estConn - connPos, Dist(estConn, connPos) + _blocks.MinerRadius);
+            if (_dockNote.Sw(TxPathBlocked))
             {
                 _dockStableTicks = 0;
-                // Back to the approach phase (not shadowing), which keeps holding while the obstacle is there
-                SetDockApproach(No);
+                if (_fdHold++ == 0) _fdRel = connPos - estConn;
+                if (_fdHold > 1800) { SetDockApproach(No); return; }
+                _flight.FlyPointTo(_blocks, connPos, estConn + _fdRel, _bcnVel, 1.0,
+                    GetWorkerDockAlignMatrix(), -_bcnFwd, _bcnUp, Yes, 1.0, 2.0);
                 return;
             }
+            _fdHold = 0;
 
             var rel = connPos - estConn;
             var along = Dot(rel, _bcnFwd);
-            var latVec = rel - _bcnFwd * along;
+            var lat = (rel - _bcnFwd * along).Len();
 
-            if (latVec.Len() > 3.5 || along < -1.0)
+            if (!InDockCone(connPos, estConn) || along < -1.0)
             {
                 _dockStableTicks = 0;
                 _dockNote = "Aborted -> Shadowing (offset)";
@@ -796,7 +824,9 @@ namespace IngameScript
             if (IsInsideMotherObb(connPos, estCenter, _bcnHasObb, _bcnObbF, _bcnObbU, _bcnObbH))
                 closeSpeed = Min(closeSpeed, _cfg.InsideObbMaxSpeed);
 
-            var target = estConn - _bcnFwd * 0.05;
+            // Aim at the connector axis about 2.75 x the sideways error out (inside the 20 deg cone), so an off-axis start
+            // (direct dock) slides onto the axis while closing; on the axis this is the connector itself.
+            var target = estConn + _bcnFwd * (Min(Max(0.0, along), lat * 2.75) - 0.05);
 
             _flight.FlyPointTo(_blocks, connPos, target, _bcnVel, closeSpeed,
                 GetWorkerDockAlignMatrix(), -_bcnFwd, _bcnUp, Yes, 1.3, 2.6);
@@ -858,6 +888,10 @@ namespace IngameScript
                 {
                     if (e.EntityId == Me.Gid()) continue;
                     if (_motherGridId != 0 && e.EntityId == _motherGridId) continue;
+                    // Mother subgrids and workers docked on her: box centre inside her hull box (+ this worker's radius) and
+                    // moving with her (< 2 m/s relative). A ship crossing the path moves relative to her and still counts.
+                    if (_bcnHasObb && IsInsideBox(e.BoundingBox.Center, EstimateMotherCenter(), _bcnObbF, _bcnObbU, _bcnObbH + V3(_blocks.MinerRadius))
+                        && (new Vector3D(e.Velocity) - _bcnVel).Lsq() < 4.0) continue;
                 }
                 var pt = DetectionPoint(e, pos);
                 if (kind == "player" && Dist(pt, pos) <= _blocks.MinerRadius) continue;
