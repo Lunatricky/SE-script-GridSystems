@@ -1445,11 +1445,13 @@ namespace IngameScript
         }
 
         // Parallel lidar-line shaft flight with low thrust cap, alignment-first recovery, and last-resort wiggle.
+        bool _freeThrust;
+
         void TickShaftMotion(Vector3D drillPos, double depth, double desiredAxialSpeed, int axialSign = -1, bool isForwardDig = No)
         {
             NbClamp(depth, ref desiredAxialSpeed, ref axialSign);
-            var capPct = _cfg.ShaftThrustCapPct / 100.0;
-            var capAccel = _cfg.ShaftMaxAccel;
+            var capPct = _freeThrust ? 1.0 : _cfg.ShaftThrustCapPct / 100.0;
+            var capAccel = _freeThrust ? 0.0 : _cfg.ShaftMaxAccel;
             var ctrlMat = _blocks.Controller.Wm();
 
             var entry = _vein.CurrentEntryPos();
@@ -1729,12 +1731,14 @@ namespace IngameScript
         // Hull out of the shaft and exit check passed: the rest of the backout to BackoutExitDepth() uses the larger transit
         // travel box (mode 4) aimed along -DigDir, with hull + SensorMargin on the sides, so neighbouring miners are seen.
         // Voxel behind: crawl at 1.5 m/s. Other grid or player behind (within the side margin): stop 1.5 m short.
-        double StepBackoutTravelControl(double depth, double vMax)
+        double StepBackoutTravelControl(double depth)
         {
-            var safeA = Max(0.4, _flight.ShaftBrakeAccel(_blocks, _cfg, 5) * 0.85);
+            // Open space behind (hull out, exit check passed): full thrust (_freeThrust), braking from the real reverse-stop
+            // thrust x 0.7, up to CruiseSpeed but never faster than it can stop within 30 m (the box looks 50 m back).
+            var safeA = Max(0.4, _flight.ForwardBrakeAccel(_blocks, 5) * 0.7);
             var bk = _cfg.BackoutSpeed;
             var cur = AxialSpeed(-1.0);
-            vMax = Min(Min(vMax, Sqrt(safeA * 40.0)), Max(bk, Sqrt(2.0 * safeA * Max(0.0, depth - BackoutExitDepth()))));
+            var vMax = Min(Min(_cfg.CruiseSpeed, Sqrt(safeA * 60.0)), Max(bk, Sqrt(2.0 * safeA * Max(0.0, depth - BackoutExitDepth()))));
             if (BackoutWouldHitMother(3.0 + cur * cur / (2.0 * safeA))) vMax = bk;
             ArmTravelSensor(-_vein.DigDir, 50.0);
             var sn = _blocks.AvoidSensor;
@@ -1763,7 +1767,7 @@ namespace IngameScript
                 }
             }
             double look;
-            var v = StepDynamicSpeed(cur, Min(1.5, bk), vMax, safeA, 0.25, 0.5, 0.8, 28.0, rock, out look);
+            var v = StepDynamicSpeed(cur, Min(1.5, bk), vMax, safeA, 0.25, 0.5, 0.8, 45.0, rock, out look);
             if (gap < DMax) v = Min(v, Sqrt(2.0 * safeA * Max(0.0, gap - 1.5)));
             SetShaftNote(gap < DMax ? TxBlockedBehind : "Backing out");
             return v;
@@ -2044,7 +2048,7 @@ namespace IngameScript
                         SetShaftNote("Checking exit");
                         TickShaftMotion(pos, depth, 0.0);
                     }
-                    else TickShaftMotion(pos, depth, _blocks.SensorOk() ? StepBackoutTravelControl(depth, _cfg.RockApproachSpeed * 2.0) : _cfg.BackoutSpeed);
+                    else { _freeThrust = _blocks.SensorOk(); TickShaftMotion(pos, depth, _freeThrust ? StepBackoutTravelControl(depth) : _cfg.BackoutSpeed); _freeThrust = No; }
                     return;
                 }
             }
