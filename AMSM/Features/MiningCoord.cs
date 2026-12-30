@@ -116,11 +116,10 @@ namespace IngameScript
             }
         }
 
-        bool TryReadSpacing(out double sx, out double sy, out bool hex, out string why)
+        bool TryReadSpacing(out double sx, out double sy, out string why)
         {
             sx = 0;
             sy = 0;
-            hex = true;
             why = "";
             var any = false;
             // Widest reach on each side over all workers (asymmetric or mixed hulls): sideways pitch >= maxL + maxR,
@@ -132,34 +131,31 @@ namespace IngameScript
                 if (!w.HasHead || !Seen(w)) continue;
                 if (w.SpacingX > sx) sx = w.SpacingX;
                 if (w.SpacingY > sy) sy = w.SpacingY;
-                if (!w.HexHead) hex = false;
                 any = true;
                 double wl = HullExt(w, 0), wr = HullExt(w, 1), wd = HullExt(w, 2), wu = HullExt(w, 3);
                 if (w.SpacingX >= wl + wr - 0.05) { hl = Max(hl, wl); hr = Max(hr, wr); }
-                if (w.SpacingY * (w.HexHead ? 0.8660254 : 1.0) >= wd + wu - 0.05) { hd = Max(hd, wd); hu = Max(hu, wu); }
+                if (w.SpacingY >= wd + wu - 0.05) { hd = Max(hd, wd); hu = Max(hu, wu); }
             }
             if (!any)
             {
                 why = "No drill head reported yet";
                 return false;
             }
-            // Hex lattices space rows SpacingY * 0.866 apart, so row-pitch terms are divided by that factor.
-            var rowF = hex ? 0.8660254 : 1.0;
+            // Brick rows for every head: sy is the row pitch (worker's nested cut pitch, floored by the widest hull up + down).
             sx = Max(sx, hl + hr);
-            sy = Max(sy, (hd + hu) / rowF);
+            sy = Max(sy, hd + hu);
             sx = Max(1.6, sx + _cfg.GapHorizontal);
-            sy = Max(1.6 / rowF, sy + _cfg.GapVertical / rowF);
+            sy = Max(1.6, sy + _cfg.GapVertical);
             return true;
         }
 
-        // Row-to-row distance of the plan (hex lattices step rows SpacingY * 0.866 apart).
+        // Row-to-row distance of the plan.
         double PlanRowPitch()
         {
-            return _plan.SpacingY * (_plan.Hex ? 0.8660254 : 1.0);
+            return _plan.SpacingY;
         }
 
-        // Largest head sets spacing. Hex packing only when every head at lock time is hex.
-        // A later larger head, or a rectangular head on a hex job, is held off the lattice.
+        // Largest head sets spacing. A later larger head is held off the lattice.
         void MarkHeads()
         {
             if (!_plan.Active) return;
@@ -173,8 +169,7 @@ namespace IngameScript
                 }
                 // Compared against the pitch before the mother's gaps, so a negative gap never holds a worker back.
                 var bad = w.SpacingX > _plan.SpacingX - _plan.GapX + 0.05
-                    || w.SpacingY > _plan.SpacingY - _plan.GapY / (_plan.Hex ? 0.8660254 : 1.0) + 0.05
-                    || (_plan.Hex && !w.HexHead);
+                    || w.SpacingY > _plan.SpacingY - _plan.GapY + 0.05;
                 if (bad && !w.HeadExcluded)
                 {
                     w.HeadExcluded = true;
@@ -212,9 +207,8 @@ namespace IngameScript
             if (!_plan.Active)
             {
                 double sx, sy;
-                bool hex;
                 string why;
-                if (!TryReadSpacing(out sx, out sy, out hex, out why))
+                if (!TryReadSpacing(out sx, out sy, out why))
                 {
                     _lastAction = why;
                     return;
@@ -222,18 +216,10 @@ namespace IngameScript
                 _jobCounter++;
                 var up = _lidar.ScanUp.Lsq() > 0.01 ? _lidar.ScanUp : ControllerUp();
                 ClearJobOres();
-                _plan.Begin(_jobCounter, _lidar.HitPos, _lidar.DigDir, up, sx, sy, hex, _cfg.StandoffDist, _cfg.MaxDepth);
-                _plan.RowShiftX = 0.0; _plan.ColShiftY = 0.0;
+                _plan.Begin(_jobCounter, _lidar.HitPos, _lidar.DigDir, up, sx, sy, _cfg.StandoffDist, _cfg.MaxDepth);
                 _plan.GapX = _cfg.GapHorizontal; _plan.GapY = _cfg.GapVertical;
-                for (var i = 0; i < _registry.Workers.Cnt(); i++)
-                {
-                    var sw = _registry.Workers[i];
-                    if (!sw.HasHead || !Seen(sw)) continue;
-                    if (sw.RowShiftX > _plan.RowShiftX) _plan.RowShiftX = sw.RowShiftX;
-                    if (sw.ColShiftY > _plan.ColShiftY) _plan.ColShiftY = sw.ColShiftY;
-                }
-                // Brick rows shift by half the locked pitch (hull maximum and gap included), not a worker's own pitch.
-                if (_plan.RowShiftX > 0.01) _plan.RowShiftX = _plan.SpacingX * 0.5;
+                // Brick rows: every other row shifts by half the locked pitch (hull maximum and gap included).
+                _plan.RowShiftX = _plan.SpacingX * 0.5; _plan.ColShiftY = 0.0;
             }
 
             MarkHeads();
@@ -664,7 +650,7 @@ namespace IngameScript
                 w.MotherConnId, motherCenter, motherRadius, clearDist, Me.Gid(),
                 MeGrid.Wm(), halfExt, _plan.UpHint)
                 + EncodeJobTail(
-                    _plan.SpacingX, _plan.SpacingY, _plan.Hex ? 1 : 0, hasShaft ? 1 : 0, hasShaft ? idx : 0,
+                    _plan.SpacingX, _plan.SpacingY, 0, hasShaft ? 1 : 0, hasShaft ? idx : 0,
                     q, r, _plan.MinOreStart, _plan.MaxOreEnd, _plan.SafeStandoff,
                     w.HovR, w.HovU, w.HovB, w.Lane.X, w.Lane.Y, w.Lane.Z, share,
                     _plan.RowShiftX, _plan.ColShiftY, 0);

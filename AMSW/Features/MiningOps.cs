@@ -616,21 +616,25 @@ namespace IngameScript
             _wantDock = No;
             _rtb = RtbReason.None;
             _endStayDock = -1;
-            var close = No;
+            bool close = No, rowHop = No;
             if (_blocks.Controller != null && _vein.HasShaft)
             {
                 var drill = _blocks.GetDrillCenterWorld();
                 var entry = _vein.CurrentEntryPos();
                 var depth = Dot(drill - entry, _vein.DigDir);
-                var lat = (drill - entry - _vein.DigDir * depth).Len();
+                var lat = drill - entry - _vein.DigDir * depth;
                 var spacing = _vein.SpacingX > _vein.SpacingY ? _vein.SpacingX : _vein.SpacingY;
-                close = lat < spacing && depth > -_vein.SafeStandoff - 8.0 && depth < 2.0;
+                close = lat.Len() < spacing && depth > -_vein.SafeStandoff - 8.0 && depth < 2.0;
+                // Only same-row hops at the face. A row change passes the shaft both rows share (brick rows), where a neighbour
+                // may be waiting at its standoff: back out to the exit depth first, then transit.
+                rowHop = close && Abs(Dot(lat, _vein.UpAxis)) > 0.5 && depth > BackoutExitDepth() + 1.0;
+                close &= !rowHop;
             }
             _isLateralHop = close;
             var docked = _state == MinerState.Docked
                 || (_blocks.DockConnector != null && _blocks.DockConnector.IsConn());
             // Never hop or fly to another shaft while any part of the hull is still inside the shaft: back straight out first.
-            if (!docked && HullInsideShaft())
+            if (!docked && (rowHop || HullInsideShaft()))
             {
                 NoteExit("new shaft");
                 _isLateralHop = No;
@@ -2112,6 +2116,7 @@ namespace IngameScript
             StartTurnWatch();
             _backoutClearTicks = 0;
             _backoutMarginSet = No;
+            _backoutHullOk = No;
             ResetShaftRecovery(depth);
             if (_rtb != RtbReason.None)
             {

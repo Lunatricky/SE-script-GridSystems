@@ -659,9 +659,54 @@ namespace IngameScript
                 }
             }
 
+            // Brick-row pitch: the next row (shifted p / 2 sideways) drops until its cut bottom meets this row's cut top, checked on
+            // 48 columns over one pitch. Cut = discs of radius c around the drill centers (x0 = leftmost drill). Valleys between drills
+            // are filled first (a head's own uncut strips are not a reason to pack rows tighter), columns with no cut are skipped.
+            // Rectangular heads come out near the full cut height h; round or hex heads nest. Never above h.
+            double NestPitch(double p, double c, double x0, double h)
+            {
+                const int N = 48;
+                double[] t = new double[N], b = new double[N], u = new double[N], v = new double[N];
+                var st = p / N;
+                x0 -= c;
+                for (var s = 0; s < N; s++) { t[s] = DMin; b[s] = DMax; }
+                for (var i = 0; i < _drillLocalBuf.Cnt(); i++)
+                {
+                    var d = _drillLocalBuf[i];
+                    for (var s = Max(0, (int)((d.X - c - x0) / st)); s < N && s * st + x0 < d.X + c; s++)
+                    {
+                        var e = s * st + x0 - d.X;
+                        e = c * c - e * e;
+                        if (e <= 0) continue;
+                        e = Sqrt(e);
+                        t[s] = Max(t[s], d.Y + e);
+                        b[s] = Min(b[s], d.Y - e);
+                    }
+                }
+                for (var s = 0; s < N; s++)
+                {
+                    u[s] = s > 0 ? Max(t[s], u[s - 1]) : t[s];
+                    v[s] = s > 0 ? Min(b[s], v[s - 1]) : b[s];
+                }
+                double m = DMin, n = DMax;
+                for (var s = N - 1; s >= 0; s--)
+                {
+                    m = Max(m, t[s]);
+                    n = Min(n, b[s]);
+                    t[s] = Min(u[s], m);
+                    b[s] = Max(v[s], n);
+                }
+                for (var s = 0; s < N; s++)
+                {
+                    var k = (s + N / 2) % N;
+                    if (t[s] > b[s] && t[k] > b[k]) h = Min(h, t[s] - b[k]);
+                }
+                return h;
+            }
+
             bool NbTouch(int i, double eL, double eR, double eD, double eU, double c)
             {
-                double px = AutoSpacingX, hx = px * 0.5, dy = IsHexDrillHead ? AutoSpacingY * 0.8660254 : AutoSpacingY;
+                double px = AutoSpacingX, hx = px * 0.5, dy = AutoSpacingY;
                 return BoxTouch(i, px, 0.0, eL, eR, eD, eU, c) || BoxTouch(i, -px, 0.0, eL, eR, eD, eU, c)
                     || BoxTouch(i, hx, dy, eL, eR, eD, eU, c) || BoxTouch(i, -hx, dy, eL, eR, eD, eU, c)
                     || BoxTouch(i, hx, -dy, eL, eR, eD, eU, c) || BoxTouch(i, -hx, -dy, eL, eR, eD, eU, c);
@@ -853,19 +898,17 @@ namespace IngameScript
                 }
                 else
                 {
-                    // Pitch = the larger of the drill cut and the full hull (ladders ignored), so neighbouring hulls just touch.
+                    // Sideways pitch = the larger of the drill cut and the full hull (ladders ignored), so hulls in a row just touch.
+                    // Row pitch = how far the next brick row nests into this row's cut (NestPitch), floored by the hull height.
                     // The mother adds its GapHorizontal / GapVertical to this when it locks a job.
                     var spX = Max(spanR, HullW);
-                    var spY = Max(spanU, HullH);
-                    // Hex rows are 0.8660254 * SpacingY apart vertically.
-                    if (IsHexDrillHead) spY = spY / 0.8660254;
+                    var spY = Max(NestPitch(spX, cutR, minR, spanU), HullH);
                     AutoSpacingX = Clamp(spX, 2.2, 60.0);
                     AutoSpacingY = Clamp(spY, 2.2, 60.0);
                     AutoShaftSpacing = Min(AutoSpacingX, AutoSpacingY);
                 }
-                // Brick pattern: every other rect row shifts sideways by half the sideways spacing.
-                // Hex rows are already offset by 0.5 * SpacingX, so no extra shift there.
-                if (!IsHexDrillHead) RowShiftX = AutoSpacingX * 0.5;
+                // Brick (honeycomb) rows for every head: every other row shifts sideways by half the sideways pitch.
+                RowShiftX = AutoSpacingX * 0.5;
                 ComputeWide(gap);
 
                 // Build inset approach sensor box(es) strictly inside the physical drill head silhouette (0.30m/0.40m inside outer drill faces)

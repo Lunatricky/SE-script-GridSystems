@@ -209,21 +209,11 @@ namespace IngameScript
 
             public Vector3D CurrentEntryPos()
             {
-                double x, y;
-                if (HexPacking)
-                {
-                    x = SpacingX * (CurrentQ + 0.5 * CurrentR);
-                    if ((CurrentR & 1) != 0) x += RowShiftX;
-                    y = SpacingY * (0.8660254 * CurrentR);
-                    if ((CurrentQ & 1) != 0) y += ColShiftY;
-                }
-                else
-                {
-                    x = SpacingX * CurrentQ;
-                    if ((CurrentR & 1) != 0) x += RowShiftX;
-                    y = SpacingY * CurrentR;
-                    if ((CurrentQ & 1) != 0) y += ColShiftY;
-                }
+                // Brick rows (the mother always sends a rectangular lattice with RowShiftX = half the sideways pitch).
+                var x = SpacingX * CurrentQ;
+                if ((CurrentR & 1) != 0) x += RowShiftX;
+                var y = SpacingY * CurrentR;
+                if ((CurrentQ & 1) != 0) y += ColShiftY;
                 return OriginHit + RightAxis * x + UpAxis * y;
             }
 

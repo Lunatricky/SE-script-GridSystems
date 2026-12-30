@@ -18,10 +18,6 @@ namespace IngameScript
                 public int Index;
             }
 
-            static readonly int[] HexDq = { 1, 0, -1, -1, 0, 1 };
-            static readonly int[] HexDr = { 0, 1, 1, 0, -1, -1 };
-            static readonly int[] RectDq = { 1, 0, -1, 0 };
-            static readonly int[] RectDr = { 0, 1, 0, -1 };
 
             readonly List<Cell> _frontier = new List<Cell>(64);
             readonly List<Cell> _assigned = new List<Cell>(8);
@@ -34,8 +30,8 @@ namespace IngameScript
             public Vector3D UpHint;
             public double SpacingX = 3.2;
             public double SpacingY = 3.2;
-            public bool Hex = true;
-            // Every other row is shifted sideways by RowShiftX, every other column vertically by ColShiftY.
+            // Brick (honeycomb) lattice for every head: SpacingY is the row pitch and every other row is shifted sideways by
+            // RowShiftX (half of SpacingX); every other column vertically by ColShiftY (0 since brick rows).
             public double RowShiftX, ColShiftY;
             // Mother gaps (GapHorizontal / GapVertical) included in SpacingX and the row pitch when the job was locked.
             public double GapX, GapY;
@@ -55,22 +51,8 @@ namespace IngameScript
             {
                 if (DigDir.Lsq() < 0.25)
                     return Origin;
-                double x;
-                double y;
-                if (Hex)
-                {
-                    x = SpacingX * (q + 0.5 * r);
-                    if ((r & 1) != 0) x += RowShiftX;
-                    y = SpacingY * 0.8660254 * r;
-                    if ((q & 1) != 0) y += ColShiftY;
-                }
-                else
-                {
-                    x = SpacingX * q;
-                    if ((r & 1) != 0) x += RowShiftX;
-                    y = SpacingY * r;
-                    if ((q & 1) != 0) y += ColShiftY;
-                }
+                double x, y;
+                CellOffset(q, r, out x, out y);
                 var dig = Nrm(DigDir);
                 var up = UpHint;
                 if (up.Lsq() > 1e-4)
@@ -125,7 +107,7 @@ namespace IngameScript
                 return Vector3D.DistanceSquared(Origin, hit) <= 4.0 && Dot(DigDir, nd) > 0.999;
             }
 
-            public void Begin(int jobId, Vector3D hit, Vector3D digDir, Vector3D upHint, double spacingX, double spacingY, bool hex, double standoff, double maxDepth)
+            public void Begin(int jobId, Vector3D hit, Vector3D digDir, Vector3D upHint, double spacingX, double spacingY, double standoff, double maxDepth)
             {
                 _frontier.Clear();
                 _assigned.Clear();
@@ -137,7 +119,6 @@ namespace IngameScript
                 UpHint = upHint.Lsq() > 1e-4 ? Nrm(upHint) : Zero;
                 SpacingX = spacingX > 1.5 ? spacingX : 3.2;
                 SpacingY = spacingY > 1.5 ? spacingY : 3.2;
-                Hex = hex;
                 Standoff = standoff > 6.0 ? standoff : 16.0;
                 SafeStandoff = Standoff;
                 MaxDepth = maxDepth >= 5.0 ? maxDepth : 10.0;
@@ -164,24 +145,15 @@ namespace IngameScript
                 return false;
             }
 
-            // Cell offset on the shaft plane (Right, Up) in metres. Same lattice as CellWorld.
+            // Cell offset on the shaft plane (Right, Up) in metres. Same lattice as CellWorld and the worker's vein planner.
             public void CellOffset(int q, int r, out double x, out double y)
             {
-                if (Hex)
-                {
-                    x = SpacingX * (q + 0.5 * r);
-                    if ((r & 1) != 0) x += RowShiftX;
-                    y = SpacingY * 0.8660254 * r;
-                    if ((q & 1) != 0) y += ColShiftY;
-                }
-                else
-                {
-                    x = SpacingX * q;
-                    if ((r & 1) != 0) x += RowShiftX;
-                    y = SpacingY * r;
-                    if ((q & 1) != 0) y += ColShiftY;
-                }
+                x = SpacingX * q;
+                if ((r & 1) != 0) x += RowShiftX;
+                y = SpacingY * r;
+                if ((q & 1) != 0) y += ColShiftY;
             }
+            
 
             public int FrontierCount { get { return _frontier.Cnt(); } }
 
@@ -211,7 +183,7 @@ namespace IngameScript
             public bool TryPickFrontier(bool[] allowed, out int best)
             {
                 best = -1;
-                var bestScore = int.MaxValue;
+                var bestScore = double.MaxValue;
                 for (var i = 0; i < _frontier.Cnt(); i++)
                 {
                     if (allowed != null && (i >= allowed.Length || !allowed[i])) continue;
@@ -268,33 +240,15 @@ namespace IngameScript
                 }
             }
 
+            // Ring n: every cell whose shaft center lies within n x the smaller pitch of (0,0), so seeding stays center-out
+            // on brick rows with any row pitch. TryPickFrontier then takes the nearest open shaft.
             void SeedRing(int ring)
             {
-                if (Hex)
-                {
-                    // Each side starts at a ring corner and walks `ring` steps along the direction two turns on.
-                    for (var d = 0; d < 6; d++)
-                    {
-                        var q = HexDq[d] * ring;
-                        var r = HexDr[d] * ring;
-                        var nd = (d + 2) % 6;
-                        for (var step = 0; step < ring; step++)
-                        {
-                            SeedCell(q, r);
-                            q += HexDq[nd];
-                            r += HexDr[nd];
-                        }
-                    }
-                    return;
-                }
-                for (var q = -ring; q <= ring; q++)
-                {
-                    for (var r = -ring; r <= ring; r++)
-                    {
-                        if (Max(Abs(q), Abs(r)) != ring) continue;
-                        SeedCell(q, r);
-                    }
-                }
+                var rad = ring * Min(SpacingX, SpacingY) + 0.05;
+                int n = (int)(rad / SpacingX) + 1, m = (int)(rad / SpacingY) + 1;
+                for (var q = -n; q <= n; q++)
+                    for (var r = -m; r <= m; r++)
+                        if (CellDist(q, r) <= rad * rad) SeedCell(q, r);
             }
 
             void SeedCell(int q, int r)
@@ -342,12 +296,13 @@ namespace IngameScript
                 NoteSafe(safe);
                 if (!expand) return;
 
-                var dq = Hex ? HexDq : RectDq;
-                var dr = Hex ? HexDr : RectDr;
-                for (var i = 0; i < dq.Length; i++)
+                // Six brick neighbours: q +/- 1 in the same row, and two in each row above and below. Odd rows sit half a pitch
+                // right, so their neighbours in the next rows are q and q + 1; even rows q - 1 and q.
+                var o = (r & 1) != 0 ? 1 : -1;
+                for (var i = 0; i < 6; i++)
                 {
-                    var nq = q + dq[i];
-                    var nr = r + dr[i];
+                    var nq = q + (i < 2 ? 1 - 2 * i : (i & 1) != 0 ? o : 0);
+                    var nr = r + (i < 2 ? 0 : i < 4 ? 1 : -1);
                     if (IsVisited(nq, nr) || IsAssigned(nq, nr) || IsFrontier(nq, nr)) continue;
                     AddFrontier(nq, nr);
                 }
@@ -396,14 +351,12 @@ namespace IngameScript
                 return false;
             }
 
-            int CellDist(int q, int r)
+            // Squared distance of a shaft center from (0,0) on the shaft plane.
+            double CellDist(int q, int r)
             {
-                if (Hex)
-                {
-                    var s = -q - r;
-                    return Max(Abs(q), Max(Abs(r), Abs(s)));
-                }
-                return Max(Abs(q), Abs(r));
+                double x, y;
+                CellOffset(q, r, out x, out y);
+                return x * x + y * y;
             }
 
             public void Serialize(StringBuilder sb)
@@ -412,7 +365,7 @@ namespace IngameScript
                 sb.Ap("P|").Ap(Active ? 1 : 0).Ap('|').Ap(JobId).Ap('|')
                   .Ap(FmtD(Origin.X)).Ap('|').Ap(FmtD(Origin.Y)).Ap('|').Ap(FmtD(Origin.Z)).Ap('|')
                   .Ap(DigDir.X.ToString("0.#####")).Ap('|').Ap(DigDir.Y.ToString("0.#####")).Ap('|').Ap(DigDir.Z.ToString("0.#####")).Ap('|')
-                  .Ap(FmtD(SpacingX)).Ap('|').Ap(FmtD(SpacingY)).Ap('|').Ap(Hex ? 1 : 0).Ap('|')
+                  .Ap(FmtD(SpacingX)).Ap('|').Ap(FmtD(SpacingY)).Ap("|0|")
                   .Ap(FmtD(Standoff)).Ap('|').Ap(FmtD(MaxDepth)).Ap('|')
                   .Ap(FmtD(SafeStandoff)).Ap('|')
                   .Ap(FmtD(MinOreStart)).Ap('|').Ap(FmtD(MaxOreEnd)).Ap('|')
@@ -503,7 +456,6 @@ namespace IngameScript
                 DigDir = Nrm(dir);
                 SpacingX = sx > 1.5 ? sx : 3.2;
                 SpacingY = sy > 1.5 ? sy : 3.2;
-                Hex = hex != 0;
                 Standoff = standoff > 6.0 ? standoff : 16.0;
                 MaxDepth = maxDepth >= 5.0 ? maxDepth : 10.0;
                 SafeStandoff = safe > Standoff && safe <= 150.0 ? safe : Standoff;
