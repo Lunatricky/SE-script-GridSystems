@@ -3,7 +3,8 @@
     Per-script git stamp. Each MDK2 programmable-block project gets a generated
     Version.cs (gitignored) with partial class Program { const string GsStamp = "GS:..."; }.
     MDK packs Compile items only, so Version.cs is added to Compile here.
-    See README.md "Script version stamp".
+    Git is started with stdin closed, prompts disabled, and a timeout so MDK pack
+    cannot hang. See README.md "Script version stamp".
   -->
   <PropertyGroup>
     <_StampEnabled Condition="'$(RootNamespace)' == 'IngameScript'">true</_StampEnabled>
@@ -29,6 +30,7 @@
       <Using Namespace="System.Diagnostics" />
       <Using Namespace="System.IO" />
       <Using Namespace="System.Text" />
+      <Using Namespace="System.Threading" />
       <Code Type="Fragment" Language="cs"><![CDATA[
 string stamp = "GS:nogit";
 try
@@ -59,24 +61,59 @@ try
         }
     }
 
+    const int gitTimeoutMs = 10000;
+    bool gitStuck = false;
+
     Func<string, string, string> runGit = (workDir, args) =>
     {
+        if (gitStuck) return null;
         var psi = new ProcessStartInfo();
         psi.FileName = "git";
         psi.Arguments = args;
         psi.WorkingDirectory = workDir;
         psi.UseShellExecute = false;
+        psi.RedirectStandardInput = true;
         psi.RedirectStandardOutput = true;
         psi.RedirectStandardError = true;
         psi.CreateNoWindow = true;
+        psi.EnvironmentVariables["GIT_TERMINAL_PROMPT"] = "0";
+        psi.EnvironmentVariables["GCM_INTERACTIVE"] = "never";
+        psi.EnvironmentVariables["GIT_ASKPASS"] = "echo";
+        psi.EnvironmentVariables["GCM_MODAL_PROMPT"] = "false";
         var p = Process.Start(psi);
         if (p == null) return null;
         try
         {
-            string output = p.StandardOutput.ReadToEnd();
-            p.WaitForExit();
+            try { p.StandardInput.Close(); } catch { }
+
+            string output = null;
+            string err = null;
+            var outThread = new Thread(() =>
+            {
+                try { output = p.StandardOutput.ReadToEnd(); }
+                catch { output = ""; }
+            });
+            var errThread = new Thread(() =>
+            {
+                try { err = p.StandardError.ReadToEnd(); }
+                catch { err = ""; }
+            });
+            outThread.IsBackground = true;
+            errThread.IsBackground = true;
+            outThread.Start();
+            errThread.Start();
+
+            if (!p.WaitForExit(gitTimeoutMs))
+            {
+                gitStuck = true;
+                try { p.Kill(); } catch { }
+                try { p.WaitForExit(1000); } catch { }
+                return null;
+            }
+            outThread.Join(1000);
+            errThread.Join(1000);
             if (p.ExitCode != 0) return null;
-            return output.Trim();
+            return (output ?? "").TrimEnd('\r', '\n');
         }
         finally
         {
@@ -84,8 +121,61 @@ try
         }
     };
 
+    Func<string, bool> affectsPackedScript = (path) =>
+    {
+        if (string.IsNullOrEmpty(path)) return false;
+        string name = Path.GetFileName(path.Replace('\\', '/'));
+        if (string.IsNullOrEmpty(name)) return false;
+        if (name.EndsWith(".cs", StringComparison.OrdinalIgnoreCase)) return true;
+        if (name.EndsWith(".csproj", StringComparison.OrdinalIgnoreCase)) return true;
+        if (name.EndsWith(".mdk.ini", StringComparison.OrdinalIgnoreCase)
+            && !name.EndsWith(".mdk.local.ini", StringComparison.OrdinalIgnoreCase)) return true;
+        if (string.Equals(name, "Instructions.readme", StringComparison.OrdinalIgnoreCase)) return true;
+        return false;
+    };
+
+    Func<string, string> unquoteGitPath = (raw) =>
+    {
+        if (string.IsNullOrEmpty(raw)) return raw;
+        raw = raw.Trim();
+        if (raw.Length >= 2 && raw[0] == '"' && raw[raw.Length - 1] == '"')
+        {
+            raw = raw.Substring(1, raw.Length - 2);
+            raw = raw.Replace("\\\"", "\"").Replace("\\\\", "\\");
+        }
+        return raw;
+    };
+
+    Func<string, bool> statusHasPackedChange = (porcelain) =>
+    {
+        if (string.IsNullOrEmpty(porcelain)) return false;
+        string[] lines = porcelain.Replace("\r\n", "\n").Split('\n');
+        for (int i = 0; i < lines.Length; i++)
+        {
+            string line = lines[i];
+            if (line.Length < 4) continue;
+            // Porcelain is two status chars, a space, then the path. Do not trim the leading space.
+            string rest = line[2] == ' ' ? line.Substring(3) : line.Substring(2).TrimStart();
+            int arrow = rest.IndexOf(" -> ", StringComparison.Ordinal);
+            if (arrow >= 0)
+            {
+                if (affectsPackedScript(unquoteGitPath(rest.Substring(0, arrow)))) return true;
+                if (affectsPackedScript(unquoteGitPath(rest.Substring(arrow + 4)))) return true;
+            }
+            else if (affectsPackedScript(unquoteGitPath(rest)))
+            {
+                return true;
+            }
+        }
+        return false;
+    };
+
     string inside = runGit(projectDir, "rev-parse --is-inside-work-tree");
-    if (inside == "true")
+    if (gitStuck)
+    {
+        stamp = "GS:nogit";
+    }
+    else if (inside == "true")
     {
         var rel = new List<string>();
         for (int i = 0; i < folders.Count; i++)
@@ -111,15 +201,22 @@ try
         }
 
         string hash = runGit(repoRoot, "log -1 --format=%H -- " + quoted.ToString());
-        if (string.IsNullOrEmpty(hash))
+        if (string.IsNullOrEmpty(hash) && !gitStuck)
             hash = runGit(repoRoot, "rev-parse HEAD");
-        if (!string.IsNullOrEmpty(hash))
+        if (gitStuck)
+        {
+            stamp = "GS:nogit";
+        }
+        else if (!string.IsNullOrEmpty(hash))
         {
             string shortHash = runGit(repoRoot, "rev-parse --short=7 " + hash);
             if (string.IsNullOrEmpty(shortHash)) shortHash = hash.Length >= 7 ? hash.Substring(0, 7) : hash;
             stamp = "GS:" + shortHash;
             string dirty = runGit(repoRoot, "status --porcelain --untracked-files=all -- " + quoted.ToString());
-            if (!string.IsNullOrEmpty(dirty)) stamp += "*";
+            if (gitStuck)
+                stamp = "GS:nogit";
+            else if (statusHasPackedChange(dirty))
+                stamp += "*";
         }
     }
 }

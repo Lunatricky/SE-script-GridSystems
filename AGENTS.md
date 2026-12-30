@@ -26,5 +26,5 @@ Space Engineers in-game scripts (MDK2, C# 6): AMSM (mining mothership) and AMSW 
 
 ## Build gate
 - Build once at the end of a work pass, not after every edit: dotnet build GridSystems.sln -c Release (MDK2 deploys minified scripts to %APPDATA%\SpaceEngineers\IngameScripts\local\AMSM and AMSW). interactive=DoNothing in mdk ini files.
-- Each build generates gitignored Version.cs (`const string GsStamp = "GS:<short-hash>"`, optional trailing `*`, or `GS:nogit`) from the last commit that touched that script folder plus any shared folders it compiles. Keep `Echo(GsStamp);` so minify=full does not strip the stamp. Packed scripts must still stay under 100,000 characters.
+- Each build generates gitignored Version.cs (`const string GsStamp = "GS:<short-hash>"`, optional trailing `*`, or `GS:nogit`) from the last commit that touched that script folder plus any shared folders it compiles. `*` is set only by uncommitted packed-script inputs (`.cs`, `.csproj`, `.mdk.ini`, `Instructions.readme`); `blueprint-organizer.json` and `recipe.json` do not dirty the stamp. Keep `Echo(GsStamp);` so minify=full does not strip the stamp. Packed scripts must still stay under 100,000 characters.
 - A pass is done only with 0 build errors and both deployed script.cs files under 100,000 characters.
