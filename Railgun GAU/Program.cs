@@ -39,6 +39,7 @@ namespace IngameScript
 
         public void Main(string argument, UpdateType updateSource)
         {
+            Echo(GsStamp);
             if (string.IsNullOrWhiteSpace(argument))
             {
                 foreach (Gau gau in _gauList)

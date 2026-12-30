@@ -44,6 +44,7 @@ namespace IngameScript
 
         public void Main(string arg, UpdateType ut)
         {
+            Echo(GsStamp);
             if ((ut & (UpdateType.Trigger | UpdateType.Terminal | UpdateType.Script)) != 0) Command(arg ?? "");
             while (lsn.HasPendingMessage) Igc(lsn.AcceptMessage());
             while (homLsn.HasPendingMessage) Homing(homLsn.AcceptMessage());

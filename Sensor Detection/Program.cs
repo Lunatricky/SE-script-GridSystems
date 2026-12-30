@@ -35,6 +35,7 @@ namespace IngameScript
 
         public void Main(string argument, UpdateType updateSource)
         {
+            Echo(GsStamp);
             output = new StringBuilder();
             List<MyDetectedEntityInfo> entities = new List<MyDetectedEntityInfo>();
             Sensor.DetectedEntities(entities);

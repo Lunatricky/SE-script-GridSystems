@@ -106,6 +106,7 @@ namespace IngameScript
 
         public void Main(string argument)
         {
+            Echo(GsStamp);
             argument = argument.Trim().ToLowerInvariant();
             Sprites.NoteSpriteTick();
 

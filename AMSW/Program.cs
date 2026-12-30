@@ -321,6 +321,7 @@ namespace IngameScript
 
         public void Main(string argument, UpdateType updateSource)
         {
+            Echo(GsStamp);
             if (_blocks.ContinueTrim(Me, _cfg)) { SendRegistration(); _displayDirty = Yes; }
             if ((updateSource & (UpdateType.Terminal | UpdateType.Trigger | UpdateType.Script)) != 0 && !IsE(argument))
                 HandleCommand(argument);

@@ -34,6 +34,7 @@ namespace IngameScript
 
         public void Main(string argument, UpdateType updateSource)
         {
+            Echo(GsStamp);
             Echo("This script requires the custom turret controller to be on the same subgrid as the weapons");
 
             if (argument.ToLower() == "reload")

@@ -82,6 +82,7 @@ namespace IngameScript
 
         public void Main(string arg, UpdateType ut)
         {
+            Echo(GsStamp);
             t += Runtime.TimeSinceLastRun.TotalSeconds;
             // Update1-only tick during an IGC burst: resend and return (the full loop stays at Update10).
             if ((ut & ~(UpdateType.Update1 | UpdateType.Once)) == 0 && (ut & UpdateType.Update1) != 0) { TxTick(); Echo(lastEcho); return; }

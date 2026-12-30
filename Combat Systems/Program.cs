@@ -70,6 +70,7 @@ namespace IngameScript
 
         public void Main(string argument)
         {
+            Echo(GsStamp);
             foreach (IMyLargeTurretBase referenceTurret in referenceTurrets)
             {
                 Echo("HasTarget: " + referenceTurret.HasTarget);

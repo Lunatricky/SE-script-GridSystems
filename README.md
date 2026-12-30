@@ -37,9 +37,35 @@ Copied from Lunatricky/CombatSystems (master, commit 4b231d6). The old MDK1 proj
 
 Also on this branch: SmartGridAI (Hive Systems), Auto CTC Setup, IGC Radar Relay, IGCRelay, BB receiver, BB sender, BurstBroadcast, Sensor Detection, Where's Waldo, RotorSkid, and Ship manager. Each old MDK1 project is an MDK2 SDK project with minify none. Small scripts stay as Program.cs. BB receiver, BB sender and BurstBroadcast were copied from SmartGridAI branch radar_logic (cae23ad), because master no longer has their source.
 
+## Script version stamp
+
+Every build writes a git stamp into the packed programmable-block script. The stamp is the short hash of the last commit that touched that script, not a manual release number.
+
+`Directory.Build.targets` at the repo root generates `Version.cs` in the project folder before compile:
+
+```csharp
+partial class Program { const string GsStamp = "GS:a1b2c3d"; }
+```
+
+Each script calls `Echo(GsStamp);` at the start of `Main`, so the programmable block shows the stamp and MDK minify (including `full`) keeps the string. The source name is `GsStamp` because some scripts already use `V`. `Version.cs` is gitignored.
+
+Per-folder hash: the stamp uses the last commit that touched the script's own project folder, plus any shared-code folder that project compiles (today that is `Shared/` for AMSM, AMSW, Flight Systems, and TargetControl). A commit that only changes Combat Systems does not change Flight Systems' stamp.
+
+Dirty marker: if those same folders have uncommitted changes (including untracked files), the stamp ends with `*`, for example `GS:a1b2c3d*`.
+
+No git: if `git` is missing or the folder is not a git repo (zip download), the build still succeeds and stamps `GS:nogit`.
+
+Packed format: after minify the identifier `GsStamp` may be renamed, but the string literal stays. Find it with:
+
+```text
+GS:(?:[0-9a-f]{7,40}\*?|nogit)
+```
+
+SE Blueprint Organizer can later read that token from a blueprint's programmable-block code and look up the matching `recipe.json` in git history.
+
 ## Quick Start
 
-1. Build `GridSystems.sln` in `Release | x64` — MDK2 deploys minified scripts directly to Space Engineers' local IngameScripts folder (`%APPDATA%\SpaceEngineers\IngameScripts\local\AMSM` and `AMSW`).
+1. Build `GridSystems.sln` in `Release | x64` — MDK2 deploys minified scripts directly to Space Engineers' local IngameScripts folder (`%APPDATA%\SpaceEngineers\IngameScripts\local\AMSM` and `AMSW`). Each packed script includes the git stamp described above.
 2. Load **`AMSM`** into a Programmable Block on the mothership (needs a forward camera or a camera with `[AMS]` or `LIDAR` in its name, a cockpit/remote control, and at least one connector).
 3. Load **`AMSW`** into a Programmable Block on each docked small-grid miner (auto-detects cockpit/remote control, drills, cargo, connected docking connector, optional stone-ejecting sorter/connector, thrusters, gyros, batteries, and H2 tanks).
 4. Aim the mothership camera at the asteroid above an ore deposit and run:

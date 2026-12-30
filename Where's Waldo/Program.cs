@@ -31,6 +31,7 @@ namespace IngameScript
 
         public void Main(string argument, UpdateType updateSource)
         {
+            Echo(GsStamp);
             List<IMyTerminalBlock> blocks = GetAllCustomNamedBlocks();
             foreach (IMyTerminalBlock block in blocks)
             {
