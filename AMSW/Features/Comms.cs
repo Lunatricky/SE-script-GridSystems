@@ -389,7 +389,6 @@ namespace IngameScript
                 // Still inside a shaft (digging, ejecting, or hull not fully out): back straight out first, then hop.
                 if (HullInsideShaft() && (_state == MinerState.Digging || _state == MinerState.EjectingStone || _state == MinerState.TransitToStandoff))
                 {
-                    NoteExit("new shaft");
                     _shaftQueued = Yes;
                     _flight.SetDrills(_blocks, No);
                     ResetShaftRecovery(_currentDepth);

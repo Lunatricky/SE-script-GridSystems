@@ -97,22 +97,18 @@ namespace IngameScript
             else if (next == MinerState.Digging || next == MinerState.EjectingStone)
             {
                 if (_sensorMode != 2) { _blocks.SetSensorApproachBox(0, 1.0); SwitchSensorMode(2); }
-                if (!diggingShaft) { _rockAheadSlowing = No; _lastApproachLook = 0; }
+                
                 _regSpeed = -1.0;
             }
             else if (next == MinerState.TransitToStandoff && _isLateralHop)
             {
                 ArmHullClearanceSensor();
-                _rockAheadSlowing = No;
-                _lastApproachLook = 0;
                 _regSpeed = -1.0;
             }
             else
             {
                 _blocks.SetSensorBox(50, _cfg.SensorMargin);
                 SwitchSensorMode(1);
-                _rockAheadSlowing = No;
-                _lastApproachLook = 0;
                 _regSpeed = -1.0;
             }
             if (next < MinerState.Digging || next > MinerState.BackingOut) { _backoutWedged = No; _shaftNote = ""; _unOff = V3(0); }

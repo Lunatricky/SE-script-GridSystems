@@ -56,15 +56,12 @@ namespace IngameScript
         }
 
         bool _digActive;
-        bool _rockAheadSlowing;
         int _sensorMode;
         int _sensorSettleUntil;
         int _rockSeenTick = -9999;
         int _lastClusterRockTick = -99999;
         int _lastPickupTick = -9999;
         double _regSpeed = -1.0;
-        double _lastApproachLook;
-        double _lastApproachTargetSpeed;
         readonly List<MyDetectedEntityInfo> _rockBuf = new List<MyDetectedEntityInfo>(8);
 
         double _currentDepth;
@@ -79,7 +76,6 @@ namespace IngameScript
         double _lastNonStoneOre;
         double _lastShipStone;
         double _lastEjectStone;
-        double _liveStonePct = -1.0;
         int _lastStoneSeenTick = -9999;
         int _stoneOnlyTicks;
         bool _sawFringeOre;
@@ -113,9 +109,8 @@ namespace IngameScript
         // Per-drill intake over one check window. Only increases between ticks count, so stone that conveyors,
         // sorters or ejectors pull out of a drill never reads as intake (or hides a later harvest's increase).
         readonly double[] _dPrevO = new double[16], _dPrevS = new double[16], _dWinO = new double[16], _dWinS = new double[16];
-        int _dTicks, _dStoneN, _dN;
+        int _dTicks;
         bool _dWinDig, _dClearOk, _dRich;
-        string _exitWhy = "";
         // Latest harvest per drill (gains seen within DrillHarvestMergeTicks of each other count as one harvest).
         readonly double[] _dLastO = new double[16], _dLastS = new double[16];
         readonly int[] _dLastT = new int[16];
@@ -153,13 +148,12 @@ namespace IngameScript
             if (!_digActive) _dWinDig = No;
             ++_dTicks;
             if (_dTicks < DrillHarvestCycleTicks) return No;
-            int ok = 0, st = 0;
+            var st = 0;
             var ore = No;
             _dRich = No;
             for (var i = 0; i < n; i++)
             {
                 if (!_inv.DOk[i]) continue;
-                ok++;
                 double o = _dWinO[i], s = _dWinS[i];
                 if (o > 0.5)
                 {
@@ -168,9 +162,6 @@ namespace IngameScript
                 }
                 else if (s > 0.5) st++;
             }
-            if (_dN != ok || _dStoneN != st) _displayDirty = Yes;
-            _dN = ok;
-            _dStoneN = st;
             _dClearOk = _dWinDig && st > 0 && !ore;
             RestartDrillWindow();
             return Yes;
@@ -191,12 +182,6 @@ namespace IngameScript
             return eng > 0;
         }
 
-        void NoteExit(string why)
-        {
-            _exitWhy = why + " @" + _currentDepth.F1() + "m";
-            _displayDirty = Yes;
-        }
-
         void ResetIntakeTracking()
         {
             double initOre, initShipStone, initEjectStone;
@@ -205,13 +190,10 @@ namespace IngameScript
             _lastShipStone = initShipStone;
             _lastEjectStone = initEjectStone;
             for (var i = 0; i < _inv.DCnt; i++) { _dPrevO[i] = _inv.DOre[i]; _dPrevS[i] = _inv.DStone[i]; _dLastT[i] = -9999; }
-            _dN = 0;
-            _dStoneN = 0;
             _dClearOk = No;
             for (var i = 0; i < IntakeBuckets; i++) { _winOre[i] = 0.0; _winStone[i] = 0.0; }
             _winIdx = 0;
             _winBucketTicks = 0;
-            _liveStonePct = -1.0;
             _lastStoneSeenTick = -9999;
             _stoneOnlyTicks = 0;
             _sawFringeOre = No;
@@ -355,7 +337,6 @@ namespace IngameScript
             if (_shaftFoundOre) _vein.NoteOreDepth(_lastOreDepth);
             ResetShaftRecovery(d);
             SetShaftNote("Skipping shaft");
-            NoteExit("skip");
             Save();
             SetState(MinerState.BackingOut);
             SendStatus();
@@ -395,7 +376,6 @@ namespace IngameScript
         int _resumeReadyTick = -1;
         int _resumeCargo, _resumeBatt, _resumeH2 = -1;
         int _resumeBestBatt = -1, _resumeBestH2 = -1, _resumeProgTick = -1;
-        string _resumeWhy = "";
         bool _hasDockRef;
         MatrixD _dockRefMat;
 
@@ -576,7 +556,6 @@ namespace IngameScript
                 _shaftFoundOre = savedHadOre;
                 _lastOreDepth = savedHadOre ? (savedOreDepth > 0 ? savedOreDepth : depth) : 0;
                 _digActive = No;
-                _rockAheadSlowing = No;
                 _rockSeenTick = -9999;
                 _lastPickupTick = -9999;
                 _regSpeed = -1.0;
@@ -636,7 +615,6 @@ namespace IngameScript
             // Never hop or fly to another shaft while any part of the hull is still inside the shaft: back straight out first.
             if (!docked && (rowHop || HullInsideShaft()))
             {
-                NoteExit("new shaft");
                 _isLateralHop = No;
                 _shaftQueued = Yes;
                 ResetShaftRecovery(_currentDepth);
@@ -655,15 +633,6 @@ namespace IngameScript
             _resumeBestBatt = -1;
             _resumeBestH2 = -1;
             _resumeProgTick = -1;
-            _resumeWhy = "";
-            _displayDirty = Yes;
-        }
-
-        void SetResumeWhy(string why)
-        {
-            if (why == _resumeWhy) return;
-            _resumeWhy = why;
-            _displayDirty = Yes;
         }
 
         void TickShareUnpark()
@@ -681,7 +650,7 @@ namespace IngameScript
         {
             TickShareUnpark();
             if (!_resumeJobPending || _state != MinerState.Docked) return;
-            if (!_blocks.SensorOk()) { SetResumeWhy(TxNeedSensor); return; }
+            if (!_blocks.SensorOk()) return;
             if (_blocks.HasCriticalDamage() || _blocks.Controller == null) { CancelResume(); return; }
 
             // Stone is ejected at the site anyway, so leftover stone the mother won't take must not block the resume
@@ -697,22 +666,16 @@ namespace IngameScript
             }
             // Mother can't charge/fill any further: after 30 s without progress accept a level safely above the RTB thresholds
             var stalled = _tick - _resumeProgTick > 1800;
-            string why = null;
-            if (_resumeCargo > _cfg.ResumeCargoPct)
-                why = "wait Cargo " + _resumeCargo + "%>" + _cfg.ResumeCargoPct.F0() + "%";
-            else if (_resumeBatt < _cfg.ResumeBattPct && !(stalled && _resumeBatt >= _cfg.LowBattPct + 10))
-                why = "wait Batt " + _resumeBatt + "%<" + _cfg.ResumeBattPct.F0() + "%";
-            else if (_resumeH2 >= 0 && _resumeH2 < _cfg.ResumeH2Pct && !(stalled && _resumeH2 >= _cfg.LowH2Pct + 10))
-                why = "wait H2 " + _resumeH2 + "%<" + _cfg.ResumeH2Pct.F0() + "%";
-            if (why != null)
+            if (_resumeCargo > _cfg.ResumeCargoPct
+                || (_resumeBatt < _cfg.ResumeBattPct && !(stalled && _resumeBatt >= _cfg.LowBattPct + 10))
+                || (_resumeH2 >= 0 && _resumeH2 < _cfg.ResumeH2Pct && !(stalled && _resumeH2 >= _cfg.LowH2Pct + 10)))
             {
                 _resumeReadyTick = -1;
-                SetResumeWhy(why);
                 return;
             }
             if (_resumeReadyTick < 0) _resumeReadyTick = _tick;
             var left = 120 - (_tick - _resumeReadyTick); // let sorters pull the last items
-            if (left > 0) { SetResumeWhy("ready in " + ((left + 59) / 60) + "s"); return; }
+            if (left > 0) return;
 
             RefreshJobBoundsForResume();
             _resumeJobPending = No;
@@ -1026,7 +989,6 @@ namespace IngameScript
         {
             _shaftFoundOre = No;
             _digActive = No;
-            _rockAheadSlowing = No;
             _rockSeenTick = -9999;
             _lastPickupTick = -9999;
             _regSpeed = -1.0;
@@ -1141,12 +1103,9 @@ namespace IngameScript
             var rockNow = _tick >= _sensorSettleUntil && SensorDetectsAsteroid(_blocks.AvoidSensor, _rockBuf);
             if (rockNow) _rockSeenTick = _tick;
             var rockActive = (_tick - _rockSeenTick) <= 8;
-            if (rockActive != _rockAheadSlowing) { _rockAheadSlowing = rockActive; _displayDirty = Yes; }
 
             double look;
             var regSpd = StepDynamicSpeed(curFwd, 0.0, maxTransitSpd, fullBrakeA, 0.25, 4.0, 8.0, 50.0, rockActive, out look);
-            _lastApproachLook = look;
-            _lastApproachTargetSpeed = rockActive ? 0.0 : regSpd;
             if (!_isLateralHop)
                 ArmTravelSensor(travelDir, Clamp(_blocks.SensorNoseOffset + look, 10.0, 50.0));
 
@@ -1313,7 +1272,6 @@ namespace IngameScript
             var winTotal = winOre + winStone;
             var hasRatioSample = winTotal >= MinRatioSampleKg;
             var stonePct = hasRatioSample ? (winStone / winTotal) * 100.0 : -1.0;
-            _liveStonePct = stonePct;
             var highStone = hasRatioSample && (_cfg.MaxStonePct >= 99.9 ? (winOre <= 0.5) : (stonePct > _cfg.MaxStonePct));
 
             var gotOre = oreDelta > 0.5;
@@ -1409,7 +1367,6 @@ namespace IngameScript
                 if (fringeSkip || dryPastVeinStart || _currentDepth >= searchDepth)
                 {
                     // No rich ore found in this shaft (dry or > MaxStonePct fringe)
-                    NoteExit(fringeSkip ? "fringe" : dryPastVeinStart ? "dry" : "max depth");
                     _flight.SetDrills(_blocks, No);
                     ResetShaftRecovery(_currentDepth);
                     SetState(MinerState.BackingOut);
@@ -1424,7 +1381,6 @@ namespace IngameScript
                 var sanityCap = Max(150.0, searchDepth + 100.0);
                 if (stoneOnlyExit || sinceOre >= _cfg.DepleteDist || _currentDepth >= sanityCap)
                 {
-                    NoteExit(stoneOnlyExit ? "stone" : sinceOre >= _cfg.DepleteDist ? "no ore" : "cap");
                     _vein.NoteOreDepth(_lastOreDepth);
                     Save();
                     _flight.SetDrills(_blocks, No);
@@ -1670,8 +1626,6 @@ namespace IngameScript
                 _digActive = Yes;
                 if (canClear != _clearingOverburden) { _clearingOverburden = canClear; _displayDirty = Yes; }
                 _flight.SetDrills(_blocks, Yes, canClear);
-                _lastApproachLook = 0;
-                _lastApproachTargetSpeed = digSpeed;
                 return digSpeed;
             }
 
@@ -1692,12 +1646,10 @@ namespace IngameScript
 
             var rockAhead = (_tick - _rockSeenTick) <= holdTicks;
             var activePickup = (_tick - _lastPickupTick) <= 18;
-            if (rockAhead != _rockAheadSlowing) { _rockAheadSlowing = rockAhead; _displayDirty = Yes; }
 
             double look;
             var regSpd = StepDynamicSpeed(curFwd, digSpeed, vMax, safeA, reactionSec, 0.5, 0.8, 28.0, rockAhead || activePickup, out look);
             _blocks.SetSensorApproachBox(boxIdx, look);
-            _lastApproachLook = look;
 
             var digLook = ComputeDynamicLook(digSpeed, safeA, reactionSec, 0.5, 0.8, 28.0);
             var atFace = (rockAhead && look <= digLook + 0.5) || activePickup;
@@ -1709,7 +1661,6 @@ namespace IngameScript
             _flight.SetDrills(_blocks, drillsOn, clearNow);
 
             var target = atFace ? digSpeed : regSpd;
-            _lastApproachTargetSpeed = target;
             return target;
         }
 

@@ -35,7 +35,6 @@ namespace IngameScript
         // Active asteroid reference point (entry/surface hit) for open-space recall speed
         bool _hasAsteroidPos;
         Vector3D _asteroidPos;
-        string _transitSpeedNote = "";
 
         // Perpendicular dodge state when faster mothership closes on worker's corridor
         bool _motherDodgeActive;
@@ -295,16 +294,12 @@ namespace IngameScript
         {
             if (IsInsideMotherObb(pos, center, hasObb, f, u, h))
             {
-                _transitSpeedNote = "OBB";
-                _flight.LastTransitSpeedCap = _cfg.InsideObbMaxSpeed;
                 return _cfg.InsideObbMaxSpeed;
             }
 
             var nearSpeed = _flight.ComputeSafeTransitSpeed(_blocks, _cfg);
             if (InClusterRockCooldown())
             {
-                _transitSpeedNote = "CLUSTER";
-                _flight.LastTransitSpeedCap = nearSpeed;
                 return nearSpeed;
             }
             // Deep space: more than 2 km from both the asteroid GPS and the mother: full 100 m/s.
@@ -312,12 +307,8 @@ namespace IngameScript
             var motherKnown = hasObb || _hasJobMotherBounds || _hasHoverFrame || (_hasBeacon && _bcnHasMotherBounds);
             if (_hasAsteroidPos && motherKnown && Dist(pos, _asteroidPos) > 2000.0 && Dist(pos, center) > 2000.0)
             {
-                _transitSpeedNote = "DEEP";
-                _flight.LastTransitSpeedCap = 100.0;
                 return 100.0;
             }
-
-            _transitSpeedNote = "";
             return nearSpeed;
         }
 
@@ -940,7 +931,6 @@ namespace IngameScript
             ResetResumeWait();
             _motherDodgeActive = No;
             _motherDodgeNote = "";
-            _transitSpeedNote = "";
             _dockNote = "Docked";
             // Safely docked: the return reason is history now, not a live fault.
             if (_rtb != RtbReason.None) _lastRtb = _rtb;

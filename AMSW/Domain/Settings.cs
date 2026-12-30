@@ -34,7 +34,6 @@ namespace IngameScript
             public string EjectorTag = "";
             public string DrillTag = "";
             public string CargoTag = "";
-            public string LcdTag = "[AMS]";
             public string IgnoreTag = "ignore";
             public int TxTicks = 12;
 
@@ -91,7 +90,6 @@ namespace IngameScript
                 EjectorTag = "";
                 DrillTag = "";
                 CargoTag = "";
-                LcdTag = "[AMS]";
                 IgnoreTag = "ignore";
                 TxTicks = 12;
 
@@ -204,7 +202,6 @@ namespace IngameScript
                     ReadMiningSection(LegacySec);
                     ReadSafetySection(LegacySec);
                     ReadDockSection(LegacySec);
-                    if (_ini.ContainsKey(LegacySec, "LcdTag")) LcdTag = IniS(_ini, LegacySec, "LcdTag", LcdTag);
                     if (_ini.ContainsSection(LegacyTagSec)) ReadTagsSection(LegacyTagSec);
                 }
 
@@ -297,7 +294,6 @@ namespace IngameScript
                 EjectorTag = IniT(sec, "Ejector", EjectorTag);
                 DrillTag = IniT(sec, "Drill", DrillTag);
                 CargoTag = IniT(sec, "Cargo", CargoTag);
-                LcdTag = IniT(sec, "Lcd", LcdTag);
                 IgnoreTag = IniT(sec, "Ignore", IgnoreTag);
             }
 
@@ -353,7 +349,6 @@ namespace IngameScript
                 SetKept(SecTags, "Ejector", EjectorTag, hasSnap, legTag);
                 SetKept(SecTags, "Drill", DrillTag, hasSnap, legTag);
                 SetKept(SecTags, "Cargo", CargoTag, hasSnap, legTag);
-                SetKept(SecTags, "Lcd", LcdTag, hasSnap, legTag);
                 SetKept(SecTags, "Ignore", IgnoreTag, hasSnap, legTag);
             }
 
@@ -424,7 +419,6 @@ namespace IngameScript
                     || EqI(key, "Ejector")
                     || EqI(key, "Drill")
                     || EqI(key, "Cargo")
-                    || EqI(key, "Lcd")
                     || EqI(key, "Ignore");
             }
 
