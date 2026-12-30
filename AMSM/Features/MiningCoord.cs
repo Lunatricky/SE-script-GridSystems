@@ -370,9 +370,11 @@ namespace IngameScript
         bool BuildAllowedShafts(WorkerEntry w)
         {
             CollectBlockers(w);
+            MotherBox();
             var n = _plan.FrontierCount;
             if (_shaftAllowed.Length < n) _shaftAllowed = new bool[n + 16];
             var any = false;
+            var behind = false;
             // One pass: every shaft that is clear or depth-staggered is allowed, so the nearest open shaft to (0,0) wins,
             // including one right beside a busy neighbour. No preference for non-neighbouring shafts.
             for (var i = 0; i < n; i++)
@@ -380,10 +382,29 @@ namespace IngameScript
                 int q, r;
                 _plan.GetFrontierCell(i, out q, out r);
                 var ok = _blkX.Cnt() == 0 || !ConflictsWithBlockers(w, q, r);
+                if (ok && StandoffInMother(w, q, r)) { ok = false; behind = true; }
                 _shaftAllowed[i] = ok;
                 if (ok) any = true;
             }
+            if (!any && behind && _lastAction != TxBehindMother) { _lastAction = TxBehindMother; _displayDirty = true; }
             return any || n == 0;
+        }
+
+        const string TxBehindMother = "Shaft standoff inside mother: move mother";
+        Vector3D _mbC, _mbH;
+
+        void MotherBox()
+        {
+            double rad;
+            _blocks.ComputeMotherBounds(MeGrid, out _mbC, out _mbH, out rad);
+        }
+
+        // The point a worker waits at before entering (standoff in front of the shaft) lies inside the mother's hull box
+        // grown by the worker's radius + 2 m: the worker could never reach it, so that shaft is not handed out.
+        bool StandoffInMother(WorkerEntry w, int q, int r)
+        {
+            var p = _plan.CellWorld(q, r) - _plan.DigDir * Max(_plan.SafeStandoff, _plan.Standoff);
+            return DistanceToObb(p, _mbC, MeGrid.Wm(), _mbH) < Max(5.0, w.ReportedRadius) + 2.0;
         }
 
         bool TryAssignSeparated(WorkerEntry w, out int q, out int r, out int idx)
@@ -428,6 +449,7 @@ namespace IngameScript
                 int oq, orr, idx;
                 if (_plan.TryGetOwner(w.WorkerPbId, out oq, out orr, out idx)) continue;
                 if (!ReadyForLaunch(w)) continue;
+                MotherBox();
                 var n = _plan.FrontierCount;
                 if (_shaftAllowed.Length < n) _shaftAllowed = new bool[n + 16];
                 for (var k = 0; k < n; k++)
@@ -439,7 +461,7 @@ namespace IngameScript
                     _plan.CellOffset(q, r, out x, out y);
                     for (var b = 0; b < _blkX.Cnt() && !taken; b++)
                         if (Abs(_blkX[b] - x) < 0.01 && Abs(_blkY[b] - y) < 0.01) taken = true;
-                    _shaftAllowed[k] = !taken && !ConflictsWithBlockers(w, q, r);
+                    _shaftAllowed[k] = !taken && !ConflictsWithBlockers(w, q, r) && !StandoffInMother(w, q, r);
                 }
                 int best;
                 if (!_plan.TryPickFrontier(_shaftAllowed, out best)) return false;

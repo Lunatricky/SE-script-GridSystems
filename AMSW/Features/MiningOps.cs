@@ -392,11 +392,11 @@ namespace IngameScript
             return -(_blocks.HullRearExtent + 1.0);
         }
 
-        // Drill-center depth at which backout ends and transit may start: 3 hull lengths outside the entry plane.
-        // Until the hull length is measured, fall back to 3 x (rear extent + 2 m).
+        // Drill-center depth at which backout ends and transit may start: one hull length + 2 m past the standoff, so the whole
+        // hull is outside the depth band a neighbour waiting at its standoff occupies (drill at -standoff, hull behind it).
         double BackoutExitDepth()
         {
-            return -3.0 * HullLen();
+            return -(Max(_vein.SafeStandoff, _vein.StandoffDist) + HullLen() + 2.0);
         }
 
         // Measured hull length; until measured, rear extent + 2 m. Also sets the 10-length nose-forward leg threshold.
@@ -1955,14 +1955,16 @@ namespace IngameScript
             return IsInsideBox(cp, c, f, u, ht) || IsInsideBox(cp - _vein.DigDir * probe, c, f, u, ht);
         }
 
-        // Asteroid spike seen by transit avoidance near the mining area and protruding in front of the hit plane:
+        // Asteroid seen by transit avoidance near the mining area whose detected position lies in front of the hit plane:
         // raise SafeStandoff so this worker's backout and (via SRES) every other worker's standoff clear it.
+        // Sensors report a voxel map by its box centre (no hit point), which for the target asteroid lies behind the face:
+        // that is no protrusion, so it never raises the standoff (it used to fall back to the worker's own depth, which
+        // ratcheted SafeStandoff out to wherever the worker was flying, e.g. 77 m). A real spike in front of the shaft is
+        // still caught by transit stopping at rock on the shaft line (standoff = that depth + 4 m).
         void NoteTransitAsteroid(Vector3D pos)
         {
             if (!_avoid.LastThreatIsAsteroid || !_vein.HasPlan || IsClearOfAsteroid(pos)) return;
             var td = Dot(_avoid.LastThreatPos - _vein.OriginHit, _vein.DigDir);
-            var pd = Dot(pos - _vein.OriginHit, _vein.DigDir);
-            if (td >= 0.0 && pd < td) td = pd;
             if (td < 0.0 && _vein.ExpandSafeStandoff(-td + _blocks.MinerRadius + 4.0)) Save();
         }
         void TickBackingOut()
