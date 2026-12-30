@@ -153,7 +153,8 @@ namespace IngameScript
 
         void LoadStorage()
         {
-            if (IsE(Storage)) return;
+            // A pasted or projected copy starts fresh: unbound, no job (see CopiedStore).
+            if (IsE(Storage) || CopiedStore()) return;
             var lines = Storage.Split('\n');
             var savedMotherUp = Zero;
             for (var i = 0; i < lines.Length; i++)
@@ -282,6 +283,7 @@ namespace IngameScript
         public void Save()
         {
             var sb = new StringBuilder(256);
+            sb.Ap("I|").Ap(Me.EntityId).Ap('\n');
             sb.Ap("C|").Ap(_blocks.SavedDockConnId).Ap('\n');
             sb.Ap("M|").Ap(_motherPbId).Ap('\n');
             sb.Ap("G|").Ap(_motherGridId).Ap('\n');

@@ -12,6 +12,17 @@ namespace IngameScript
         const string Bar = "|";
         // Size: bool literals as consts (MDK renames them to one char; true/false cost 4-5 chars each).
         const bool Yes = true, No = false;
+
+        // Storage travels with a blueprint, paste or projection, so a copy would load another PB's binding, workers and job
+        // (block IDs change on paste). Save writes I|<this PB id> as the first line; another id there means a copy.
+        // Older Storage has no I| line: a worker's first line is then C|<dock connector id>, and an id this grid lacks means a copy.
+        bool CopiedStore()
+        {
+            var f = Storage.Split('\n')[0].Trim();
+            long id;
+            return f.StartsWith("I|") ? f != "I|" + Me.EntityId
+                : f.StartsWith("C|") && TryParseLong(f.Substring(2), out id) && id != 0 && GridTerminalSystem.GetBlockWithId(id) == null;
+        }
         public const string DefaultTag = "AMS_V1";
 
         public const string MsgReg = "REG";
