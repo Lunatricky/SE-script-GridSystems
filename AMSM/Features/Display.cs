@@ -99,6 +99,8 @@ namespace IngameScript
             }
             else if (_jobClosing)
                 _sb.Ap("Job: finishing\n");
+            else if (_plan.Paused)
+                _sb.Ap("Job #").Ap(_plan.JobId).Ap(" paused, dug ").Ap(_plan.VisitedCount).Ap(": mine resumes\n");
 
             _sb.Ap("--- Workers (").Ap(_registry.Workers.Cnt()).Ap(") ---\n");
             if (_registry.Workers.Cnt() == 0)
@@ -148,6 +150,8 @@ namespace IngameScript
             }
             else if (_jobClosing)
                 _sb2.Ap("Finishing");
+            else if (_plan.Paused)
+                _sb2.Ap("Paused");
             else
                 _sb2.Ap("Idle");
             _sb2.Ap("  ").Ap(_registry.Workers.Cnt()).Ap(" miners");

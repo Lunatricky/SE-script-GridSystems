@@ -24,6 +24,8 @@ namespace IngameScript
             readonly List<Cell> _visited = new List<Cell>(128);
 
             public bool Active;
+            // Kept after recall / dock / stop: 'mine' on the same target resumes it (dug and open shafts, ore depths, standoff).
+            public bool Paused;
             public int JobId;
             public Vector3D Origin;
             public Vector3D DigDir;
@@ -78,7 +80,7 @@ namespace IngameScript
 
             public void Clear()
             {
-                Active = false;
+                Active = Paused = false;
                 JobId = 0;
                 Origin = Zero;
                 DigDir = Zero;
@@ -95,16 +97,36 @@ namespace IngameScript
             // Drops the lattice but keeps the dig frame so hover lanes stay aligned after the job ends.
             public void Deactivate()
             {
-                Active = false;
+                Active = Paused = false;
                 _frontier.Clear();
                 _assigned.Clear();
             }
 
-            public bool SameTarget(Vector3D hit, Vector3D digDir)
+            // Shafts in progress go back to the open list (their workers left them); dug shafts stay dug.
+            public void Pause()
             {
-                if (!HasFrame || digDir.Lsq() < 0.01) return false;
-                var nd = Nrm(digDir);
-                return Vector3D.DistanceSquared(Origin, hit) <= 4.0 && Dot(DigDir, nd) > 0.999;
+                if (!Active) return;
+                for (var i = 0; i < _assigned.Cnt(); i++)
+                {
+                    var c = _assigned[i];
+                    c.Owner = 0;
+                    c.Index = 0;
+                    _frontier.Add(c);
+                }
+                _assigned.Clear();
+                Active = false;
+                Paused = true;
+            }
+
+            // A scan of the same face: dig direction within ~8 deg and the hit within 3 shaft pitches of the job origin
+            // sideways and MaxDepth + 10 m along the dig axis (a re-scan may hit inside a dug shaft or on a nearby bump).
+            public bool NearTarget(Vector3D hit, Vector3D digDir)
+            {
+                if (!HasFrame || digDir.Lsq() < 0.01 || Dot(DigDir, Nrm(digDir)) < 0.99) return false;
+                var d = hit - Origin;
+                var a = Dot(d, DigDir);
+                var m = 3.0 * Max(SpacingX, SpacingY);
+                return Abs(a) <= MaxDepth + 10.0 && (d - DigDir * a).Lsq() <= m * m;
             }
 
             public void Begin(int jobId, Vector3D hit, Vector3D digDir, Vector3D upHint, double spacingX, double spacingY, double standoff, double maxDepth)
@@ -113,6 +135,7 @@ namespace IngameScript
                 _assigned.Clear();
                 _visited.Clear();
                 Active = true;
+                Paused = false;
                 JobId = jobId;
                 Origin = hit;
                 DigDir = Nrm(digDir);
@@ -269,6 +292,8 @@ namespace IngameScript
                     return;
                 }
 
+                for (var i = _frontier.Cnt() - 1; i >= 0; i--)
+                    if (_frontier[i].Q == q && _frontier[i].R == r) _frontier.RemoveAt(i);
                 for (var i = _assigned.Cnt() - 1; i >= 0; i--)
                 {
                     if (_assigned[i].Q == q && _assigned[i].R == r)
@@ -362,7 +387,7 @@ namespace IngameScript
             public void Serialize(StringBuilder sb)
             {
                 if (!HasFrame && !Active) return;
-                sb.Ap("P|").Ap(Active ? 1 : 0).Ap('|').Ap(JobId).Ap('|')
+                sb.Ap("P|").Ap(Active ? 1 : Paused ? 2 : 0).Ap('|').Ap(JobId).Ap('|')
                   .Ap(FmtD(Origin.X)).Ap('|').Ap(FmtD(Origin.Y)).Ap('|').Ap(FmtD(Origin.Z)).Ap('|')
                   .Ap(DigDir.X.ToString("0.#####")).Ap('|').Ap(DigDir.Y.ToString("0.#####")).Ap('|').Ap(DigDir.Z.ToString("0.#####")).Ap('|')
                   .Ap(FmtD(SpacingX)).Ap('|').Ap(FmtD(SpacingY)).Ap("|0|")
@@ -450,7 +475,8 @@ namespace IngameScript
                 if (!TryParseInt(p[17], out nextIdx)) return;
                 var dir = V3(dx, dy, dz);
                 if (dir.Lsq() < 0.01) return;
-                Active = active != 0;
+                Active = active == 1;
+                Paused = active == 2;
                 JobId = jobId;
                 Origin = V3(ox, oy, oz);
                 DigDir = Nrm(dir);

@@ -44,10 +44,17 @@ namespace IngameScript
 
         void CancelJob()
         {
+            PauseJob();
             _plan.Clear();
+            ClearJobOres();
+        }
+
+        // recall / dock / stop: the job is kept (paused); 'mine' on the same target resumes it.
+        void PauseJob()
+        {
+            _plan.Pause();
             _jobClosing = false;
             _stopForQuota = false;
-            ClearJobOres();
             for (var i = 0; i < _registry.Workers.Cnt(); i++)
             {
                 var w = _registry.Workers[i];
@@ -193,7 +200,7 @@ namespace IngameScript
                 _lastAction = "Job finishing. dock or stop first.";
                 return;
             }
-            if (_plan.Active && !_plan.SameTarget(_lidar.HitPos, _lidar.DigDir))
+            if (_plan.Active && !_plan.NearTarget(_lidar.HitPos, _lidar.DigDir))
             {
                 _lastAction = TxJobRunningDockOr;
                 return;
@@ -204,6 +211,12 @@ namespace IngameScript
                 if (_plan.Active) _plan.MaxDepth = depth;
             }
 
+            var resumed = false;
+            if (!_plan.Active && _plan.Paused && _plan.NearTarget(_lidar.HitPos, _lidar.DigDir) && Vector3D.DistanceSquared(Me.Pos(), _plan.Origin) <= 25e6)
+            {
+                _plan.Active = resumed = true;
+                _plan.Paused = false;
+            }
             if (!_plan.Active)
             {
                 double sx, sy;
@@ -229,6 +242,7 @@ namespace IngameScript
                 _lastAction = "No ready worker for this job";
             else
                 _lastAction = "Launched " + sent + " workers (depth " + _cfg.MaxDepth.F0() + "m)";
+            if (resumed) _lastAction = "Resumed job #" + _plan.JobId + ": " + _lastAction;
             Save();
         }
 
@@ -628,7 +642,7 @@ namespace IngameScript
 
         void OnShaftResult(WorkerEntry w, int jobId, int q, int r, int expand, double oreStart, double oreEnd, double safe)
         {
-            if (!_plan.Active || jobId != _plan.JobId) return;
+            if (!_plan.Active && !_plan.Paused || jobId != _plan.JobId) return;
             _plan.AcceptResult(q, r, expand != 0, oreStart, oreEnd, safe);
             if (w != null && w.SentQ == q && w.SentR == r)
             {
@@ -1037,7 +1051,7 @@ namespace IngameScript
         void TryEmergency()
         {
             _emergency = true;
-            CancelJob();
+            PauseJob();
             var seq = _tx.NextSeq();
             var payload = EncodeCmd(MsgRecall, seq, 0);
             _tx.EnqueueBroadcast("RCL", _cfg.ChannelTag, payload, _cfg.TxTicks);

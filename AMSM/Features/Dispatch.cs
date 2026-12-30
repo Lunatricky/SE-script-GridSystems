@@ -87,7 +87,7 @@ namespace IngameScript
                 var seq = _tx.NextSeq();
                 var payload = EncodeCmd(MsgRecall, seq, 0);
                 _tx.EnqueueBroadcast("RCL", _cfg.ChannelTag, payload, _cfg.TxTicks);
-                CancelJob();
+                PauseJob();
                 Save();
                 _lastAction = "Dock sent to all workers";
                 _displayDirty = true;
@@ -99,7 +99,7 @@ namespace IngameScript
                 var seq = _tx.NextSeq();
                 var payload = EncodeCmd(MsgStop, seq, 0);
                 _tx.EnqueueBroadcast("STP", _cfg.ChannelTag, payload, _cfg.TxTicks);
-                CancelJob();
+                PauseJob();
                 Save();
                 _lastAction = "Stop sent to all workers";
                 _displayDirty = true;
