@@ -28,6 +28,7 @@ namespace IngameScript
         public static bool NotConn(this IMyShipConnector c) { return c.Status != MyShipConnectorStatus.Connected; }
         public static int Cnt<T>(this ICollection<T> c) { return c.Count; }
         public static Vector3D Lv(this IMyShipController c) { return c.GetShipVelocities().LinearVelocity; }
+        public static Vector3D Av(this IMyShipController c) { return c.GetShipVelocities().AngularVelocity; }
         public static long Gid(this IMyCubeBlock b) { return b.CubeGrid.EntityId; }
         public static bool Fn(this IMyCubeBlock b) { return b.IsFunctional; }
         public static string F1(this double v) { return v.ToString("0.0"); }
@@ -65,6 +66,9 @@ namespace IngameScript
         public static Vector3D Tn(Vector3D v, MatrixD m) { return Vector3D.TransformNormal(v, m); }
         public static Vector3D Tf(Vector3D v, MatrixD m) { return Vector3D.Transform(v, m); }
         public static readonly Vector3D VUp = Vector3D.Up;
+        public static readonly Vector3D VFw = Vector3D.Forward;
+        // Ratio 0..1 -> whole percent (rounded).
+        public static int Pct(double r) { return (int)Math.Round(r * 100.0); }
         IMyCubeGrid MeGrid => Me.CubeGrid;
         static bool IsVox(MyDetectedEntityType t) { return t == MyDetectedEntityType.Asteroid || t == MyDetectedEntityType.Planet; }
         // Repeated string literals (MDK cannot shorten strings; a const name is 1-2 characters).

@@ -175,7 +175,7 @@ namespace IngameScript
                     cur += b.CurrentStoredPower;
                     max += b.MaxStoredPower;
                 }
-                return max > 0.0001 ? (int)Math.Round((cur / max) * 100.0) : 0;
+                return max > 0.0001 ? Pct(cur / max) : 0;
             }
 
             public int GetH2Pct(WorkerBlocks blocks)
@@ -190,7 +190,7 @@ namespace IngameScript
                     sum += t.FilledRatio;
                     cnt++;
                 }
-                return cnt > 0 ? (int)Math.Round((sum / cnt) * 100.0) : 0;
+                return cnt > 0 ? Pct(sum / cnt) : 0;
             }
 
             // Ores mined this job. The first call after a reset only records what is already aboard.

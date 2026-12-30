@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Sandbox.ModAPI.Ingame;
 using VRageMath;
 
@@ -37,9 +38,10 @@ namespace IngameScript
             }
             var pos = c.Pos();
             // Turning in place (alignment gate, nose turns) is progress; net movement resets the window.
-            if (!_stkHas || Dist(pos, _stkRef) >= StuckMoveM || c.GetShipVelocities().AngularVelocity.Lsq() > 0.01)
+            if (!_stkHas || Dist(pos, _stkRef) >= StuckMoveM || c.Av().Lsq() > 0.01)
             {
                 if (Dist(pos, _unPos) > 3.0) _unTry = 0;
+                if (_stkHas && Dist(pos, _stkRef) >= StuckMoveM) _unDir = Nrm(pos - _stkRef);
                 _stkHas = Yes;
                 _stkRef = pos;
                 _stkTick = _tick;
@@ -87,13 +89,17 @@ namespace IngameScript
 
         // Stuck recovery (before HELP, up to 3 tries per stuck event): hold position and probe with the sensor, one face
         // at a time (sides first) from 0.5 m inside the hull out to 1.5 m past it in 0.25 m steps, 12 ticks per step,
-        // asteroids only. The first face that sees voxel is the snag side: nudge away from it (<= 0.75 m, <= half the
+        // voxel and other grids. The first face that sees voxel is the snag side: nudge away from it (<= 0.75 m, <= half the
         // shaft gap on that axis; front/back = back off/advance), keep a side offset on the shaft line while in the shaft,
-        // then resume the same state. Nothing seen: HELP at once. The sensor's previous extents are restored afterwards.
+        // then resume the same state. A face that sees another grid (never this worker's own construct or anything docked
+        // to it: every grid in this PB's terminal system is ignored) means a ship: back off up to min(hull width, 2.5 m)
+        // against the last movement (in the shaft: along the shaft axis), hold 2.5 s, then resume. Phases: 1 probe,
+        // 2 nudge, 3 ship back-off, 4 ship wait. Nothing seen: HELP at once. The sensor's previous extents are restored.
         int _unPh, _unTry, _unN, _unT, _unF;
-        Vector3D _unPos, _unTo, _unOff;
+        Vector3D _unPos, _unTo, _unOff, _unDir;
         MatrixD _unM;
         readonly float[] _unExt = new float[6];
+        readonly HashSet<long> _unOwn = new HashSet<long>();
 
         void UnBegin(IMyShipController c, Vector3D pos)
         {
@@ -106,6 +112,8 @@ namespace IngameScript
             _unExt[0] = s.FrontExtend; _unExt[1] = s.BackExtend; _unExt[2] = s.LeftExtend;
             _unExt[3] = s.RightExtend; _unExt[4] = s.TopExtend; _unExt[5] = s.BottomExtend;
             if (!s.Enabled) s.Enabled = Yes;
+            _unOwn.Clear();
+            GridTerminalSystem.GetBlocksOfType<IMyTerminalBlock>(null, x => { _unOwn.Add(x.Gid()); return No; });
             UnProbe();
         }
 
@@ -125,22 +133,34 @@ namespace IngameScript
             _flight.FlyPointTo(_blocks, pos, _unPh < 2 ? _unPos : _unTo, V3(0), 0.5, c.Wm(), _unM.Forward, _unM.Up, Yes, 1.0, 2.0);
             if (_unPh > 1)
             {
-                if (Dist(pos, _unTo) < 0.1 || _tick - _unT > 300) UnEnd();
+                if (_unPh > 3 ? _tick - _unT > 150 : Dist(pos, _unTo) < 0.1 || _tick - _unT > (_unPh < 3 ? 300 : 420))
+                {
+                    if (_unPh != 3) UnEnd();
+                    else { _unPh = 4; _unT = _tick; }
+                }
                 return;
             }
             if (_tick - _unT < 12 && _unF >= 0) return;
-            if (_unF >= 0 && SensorDetectsAsteroid(_blocks.AvoidSensor, _rockBuf))
+            var k = _unF < 0 ? 0 : UnSee();
+            if (k > 0)
             {
                 var d = -_unM.GetDirectionVector((Base6Directions.Direction)_unF);
                 var m = 0.75;
-                if (_unF > 1 && _vein.HasPlan) m = Clamp((_unF < 4 ? _vein.SpacingX - _blocks.HullW : _vein.SpacingY - _blocks.HullH) * 0.5, 0.25, 0.75);
+                var sh = _state >= MinerState.Digging && _state <= MinerState.BackingOut;
+                _unPh = k + 1;
+                if (k > 1)
+                {
+                    d = _unDir.Lsq() > 0.5 ? -_unDir : _unM.Backward;
+                    if (sh) d = Dot(_unDir, _vein.DigDir) < -0.5 ? _vein.DigDir : -_vein.DigDir;
+                    m = Min(_blocks.HullW, 2.5);
+                }
+                else if (_unF > 1 && _vein.HasPlan) m = Clamp((_unF < 4 ? _vein.SpacingX - _blocks.HullW : _vein.SpacingY - _blocks.HullH) * 0.5, 0.25, 0.75);
                 _unTo = pos + d * m;
-                if (_unF > 1 && _state >= MinerState.Digging && _state <= MinerState.BackingOut)
+                if (k < 2 && _unF > 1 && sh)
                 {
                     _unOff += d * m;
                     if (_unOff.Len() > 0.75) _unOff = Nrm(_unOff) * 0.75;
                 }
-                _unPh = 2;
                 _unT = _tick;
                 _displayDirty = Yes;
                 return;
@@ -148,6 +168,22 @@ namespace IngameScript
             if (++_unN < 54) { UnProbe(); return; }
             UnEnd();
             RaiseStuckAlarm(pos);
+        }
+
+        // Current probe face: 2 = another grid (not this worker's construct / docked), 1 = voxel, 0 = nothing.
+        int UnSee()
+        {
+            var sn = _blocks.AvoidSensor;
+            var k = 0;
+            _rockBuf.Clear();
+            if (sn != null && !sn.Cls() && sn.IsActive) sn.DetectedEntities(_rockBuf);
+            for (var i = 0; i < _rockBuf.Cnt(); i++)
+            {
+                var e = _rockBuf[i];
+                if (IsGridType(e.Type) && !_unOwn.Contains(e.EntityId)) return 2;
+                if (IsVox(e.Type)) k = 1;
+            }
+            return k;
         }
 
         void UnEnd()
@@ -219,9 +255,9 @@ namespace IngameScript
 
         void AppendStuck(System.Text.StringBuilder sb)
         {
-            if (_unPh > 0) sb.Ap(_unPh < 2 ? "Unstuck: probing\n" : "Unstuck: nudge " + "FBLRUD"[_unF] + "\n");
+            if (_unPh > 0) sb.Ap(_unPh < 2 ? "Unstuck: probing\n" : "Unstuck: " + (_unPh > 2 ? "ship " : "nudge ") + "FBLRUD"[_unF] + "\n");
             if (!_stuckAlarm) return;
-            sb.Ap("!! ").Ap(StuckNote).Ap(" !!\n").Ap(_stuckGps).Ap("\nAny PB arg or mother dock/recall/stop/skip clears\n");
+            sb.Ap("!! ").Ap(StuckNote).Ap(" !!\n").Ap(_stuckGps).Ap("\nAny cmd clears\n");
         }
 
         // Storage: antenna settings saved during an alarm, restored after a recompile.

@@ -84,7 +84,7 @@ namespace IngameScript
         Vector3D GetWorkerDockOutwardDir()
         {
             var wc = _blocks.DockConnector;
-            if (wc == null || wc.Cls()) return Vector3D.Forward;
+            if (wc == null || wc.Cls()) return VFw;
             var axis = _hasWorkerDockFrame ? _workerDockAxis : GuessDefaultConnectorAxis(wc);
             return GetCardinalAxis(wc.Wm(), axis);
         }
@@ -159,7 +159,7 @@ namespace IngameScript
             var goal = pos;
             if (_hasHover)
             {
-                var gf = f.Lsq() > 0.25 ? f : Vector3D.Forward;
+                var gf = f.Lsq() > 0.25 ? f : VFw;
                 var gu = u.Lsq() > 0.25 ? u : VUp;
                 goal = FromGridLocal(center, gf, gu, _hovR, _hovU, _hovB);
             }
@@ -206,7 +206,7 @@ namespace IngameScript
             }
 
             _bcnPos = pos;
-            _bcnFwd = fwd.Lsq() > 0.01 ? Nrm(fwd) : Vector3D.Forward;
+            _bcnFwd = fwd.Lsq() > 0.01 ? Nrm(fwd) : VFw;
             _bcnUp = up.Lsq() > 0.01 ? Nrm(up) : VUp;
             _bcnVel = vel;
             _bcnAngSpeed = angSpeed;

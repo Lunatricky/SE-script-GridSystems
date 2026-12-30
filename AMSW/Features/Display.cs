@@ -13,9 +13,9 @@ namespace IngameScript
         void UpdateDisplay()
         {
             _sb.Clear();
-            _sb.Ap("=== AMSW (Mining Worker) ===\n");
+            _sb.Ap("=== AMSW Worker ===\n");
             if (_cfg.BadCustomData)
-                _sb.Ap("WARN: Bad custom data (using last good)\n");
+                _sb.Ap("Bad CD: using last good\n");
 
             _sb.Ap("State: ").Ap(MinerLabels.StateLabel(_state)).Ap(_state == MinerState.Digging && !_aligned ? " (align)" : (!_digActive && _state == MinerState.Digging ? (_rockAheadSlowing ? " (braking)" : " (approach)") : (_clearingOverburden ? " (clearing)" : (_isLateralHop && _state == MinerState.TransitToStandoff ? " (hop)" : (_state == MinerState.Digging && _shaftFoundOre ? " (ore)" : ""))))).Ap(TxNl);
             AppendStuck(_sb);
@@ -59,9 +59,9 @@ namespace IngameScript
                    .Ap(_blocks.WideB > _blocks.WideF ? " Wide: " + _blocks.WideF.F1() + "-" + _blocks.WideB.F1() + "m back" : " Wide: none").Ap(TxNl);
             var sn = _blocks.AvoidSensor;
             if (sn == null || sn.Cls())
-                _sb.Ap("Sensor: NONE - Need Sensor\n");
+                _sb.Ap("Sensor: NONE\n");
             else if (!sn.Fn())
-                _sb.Ap("Sensor: DAMAGED - Need Sensor\n");
+                _sb.Ap("Sensor: DAMAGED\n");
             else if (!sn.Enabled)
                 _sb.Ap(_state == MinerState.Docked ? "Sensor: OFF (docked)\n" : "Sensor: OFF\n");
             else if (_state == MinerState.TransitToStandoff && _isLateralHop)
@@ -118,7 +118,7 @@ namespace IngameScript
                 _sb.Ap(")\n");
             }
             else if (_state == MinerState.Docked && IsResumableRtb(_lastRtb))
-                _sb.Ap("Resume: none (no job to resume)\n");
+                _sb.Ap("Resume: none\n");
 
             var text = _sb.ToString();
             Echo(text);

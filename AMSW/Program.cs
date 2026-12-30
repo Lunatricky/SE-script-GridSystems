@@ -159,25 +159,25 @@ namespace IngameScript
             for (var i = 0; i < lines.Length; i++)
             {
                 var line = lines[i].Trim();
-                if (line.StartsWith("C|"))
+                if (line.Sw("C|"))
                 {
                     long id;
                     if (TryParseLong(line.Substring(2), out id))
                         _blocks.SavedDockConnId = id;
                 }
-                else if (line.StartsWith("M|"))
+                else if (line.Sw("M|"))
                 {
                     long id;
                     if (TryParseLong(line.Substring(2), out id))
                         _motherPbId = id;
                 }
-                else if (line.StartsWith("G|"))
+                else if (line.Sw("G|"))
                 {
                     long id;
                     if (TryParseLong(line.Substring(2), out id))
                         _motherGridId = id;
                 }
-                else if (line.StartsWith("F|"))
+                else if (line.Sw("F|"))
                 {
                     var fp = line.Split('|');
                     int hasF, wAxis, wUp;
@@ -191,7 +191,7 @@ namespace IngameScript
                         _workerDockUpAxis = (wUp >= 0 && wUp <= 5) ? wUp : 2;
                     }
                 }
-                else if (line.StartsWith("A|"))
+                else if (line.Sw("A|"))
                 {
                     var ap = line.Split('|');
                     int hasA;
@@ -206,7 +206,7 @@ namespace IngameScript
                         _asteroidPos = V3(ax, ay, az);
                     }
                 }
-                else if (line.StartsWith("J|"))
+                else if (line.Sw("J|"))
                 {
                     var jp = line.Split('|');
                     double sDepth, sOreDepth;
@@ -226,20 +226,20 @@ namespace IngameScript
                             savedMotherUp = V3(mux, muy, muz);
                     }
                 }
-                else if (line.StartsWith("H|"))
+                else if (line.Sw("H|"))
                 {
                     LoadStuck(line);
                 }
-                else if (line.StartsWith("V|"))
+                else if (line.Sw("V|"))
                 {
                     _vein.Clear();
                 }
-                else if (line.StartsWith("S|"))
+                else if (line.Sw("S|"))
                 {
                     if (!_vein.DeserializeLine(line))
                         _vein.Clear();
                 }
-                else if (line.StartsWith("R|"))
+                else if (line.Sw("R|"))
                 {
                     var rp = line.Split('|');
                     int job, idx, q, r, exp;

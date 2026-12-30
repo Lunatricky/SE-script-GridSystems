@@ -312,7 +312,7 @@ namespace IngameScript
                 SetKeptD(SecTransit, "CruiseSpeed", CruiseSpeed);
                 SetKeptD(SecTransit, "OpenSpaceSpeed", OpenSpaceSpeed);
                 SetKeptD(SecTransit, TxAsteroidClearDist, AsteroidClearDist);
-                _ini.SetComment(SecTransit, TxAsteroidClearDist, "Distance from asteroid hit beyond which transit may use OpenSpaceSpeed");
+                _ini.SetComment(SecTransit, TxAsteroidClearDist, "Dist from rock hit for OpenSpaceSpeed");
                 SetKeptD(SecTransit, "InsideObbMaxSpeed", InsideObbMaxSpeed);
                 SetKeptD(SecTransit, "SensorMargin", SensorMargin);
                 SetKeptD(SecTransit, "HullMargin", MotherSafetyMargin);
@@ -321,7 +321,7 @@ namespace IngameScript
                 SetKeptD(SecMining, "RockApproachSpeed", RockApproachSpeed);
                 SetKeptD(SecMining, "ClearSpeed", ClearSpeed);
                 SetKeptD(SecMining, "ClearMargin", ClearMargin);
-                _ini.SetComment(SecMining, "ClearMargin", "0 = auto (4m small / 7m large)");
+                _ini.SetComment(SecMining, "ClearMargin", "0 = auto (4 sm / 7 lg)");
                 SetKeptD(SecMining, "BackoutSpeed", BackoutSpeed);
                 SetKeptD(SecMining, "ShaftThrustCapPct", ShaftThrustCapPct);
                 SetKeptD(SecMining, "ShaftMaxAccel", ShaftMaxAccel);
@@ -330,10 +330,10 @@ namespace IngameScript
                 SetKeptD(SecMining, "MaxStonePct", MaxStonePct);
                 SetKeptD(SecMining, "StuckSec", StuckSec);
                 SetKeptD(SecMining, "HullWidth", HullWidthOverride);
-                _ini.SetComment(SecMining, "HullWidth", "0 = measured (ladders ignored). Hull width/height in m for shaft spacing");
+                _ini.SetComment(SecMining, "HullWidth", "0 = measured. Hull W/H (m) for spacing");
                 SetKeptD(SecMining, "HullHeight", HullHeightOverride);
                 SetKeptD(SecMining, TxShaftSpacing, ShaftSpacingOverride);
-                _ini.SetComment(SecMining, TxShaftSpacing, "0 = auto. Fixed pitch in m for both axes");
+                _ini.SetComment(SecMining, TxShaftSpacing, "0 = auto. Fixed pitch (m)");
 
                 SetKeptD(SecSafety, "DrillFullPct", DrillFullPct);
                 SetKeptD(SecSafety, "LowBattPct", LowBattPct);

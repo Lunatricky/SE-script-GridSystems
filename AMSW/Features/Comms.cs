@@ -330,7 +330,7 @@ namespace IngameScript
                 _shareConnectors = share != 0;
                 NoteMotherRx();
                 BeginJob(hit, dir, standoff, maxDepth, motherUp, hasShaft, shaftIdx, sq, sr, spX, spY, hex, oreStart, oreEnd, safe);
-                if (haveHover) ApplyHover(hr, hu, hb, lx, ly, lz, share, 0, No, Zero, Vector3D.Forward, VUp, Zero);
+                if (haveHover) ApplyHover(hr, hu, hb, lx, ly, lz, share, 0, No, Zero, VFw, VUp, Zero);
                 SendAck();
                 Save();
                 return;
@@ -434,7 +434,7 @@ namespace IngameScript
                 if (p.Length >= 10) TryParseInt(p[9], out hold);
                 var hasFrame = No;
                 var center = Zero;
-                var fwd = Vector3D.Forward;
+                var fwd = VFw;
                 var up = VUp;
                 var half = Zero;
                 double cx, cy, cz, fx, fy, fz, ux, uy, uz, hx, hy, hz;

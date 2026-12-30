@@ -670,7 +670,7 @@ namespace IngameScript
         {
             if (!_shareConnectors || !_awaitShaft || _resumeJobPending || _state != MinerState.Docked || _vein.HasShaft) return;
             if (!_blocks.SensorOk() || !_vein.HasPlan) return;
-            var cargo = (int)Math.Round(_inv.GetResumeFillRatio(_blocks) * 100.0);
+            var cargo = Pct(_inv.GetResumeFillRatio(_blocks));
             var batt = _inv.GetBatteryPct(_blocks);
             var h2 = _blocks.HasH2 ? _inv.GetH2Pct(_blocks) : 100;
             if (cargo > _cfg.ResumeCargoPct || batt < _cfg.ResumeBattPct || h2 < _cfg.ResumeH2Pct) return;
@@ -685,7 +685,7 @@ namespace IngameScript
             if (_blocks.HasCriticalDamage() || _blocks.Controller == null) { CancelResume(); return; }
 
             // Stone is ejected at the site anyway, so leftover stone the mother won't take must not block the resume
-            _resumeCargo = (int)Math.Round(_inv.GetResumeFillRatio(_blocks) * 100.0);
+            _resumeCargo = Pct(_inv.GetResumeFillRatio(_blocks));
             _resumeBatt = _inv.GetBatteryPct(_blocks);
             _resumeH2 = _blocks.HasH2 ? _inv.GetH2Pct(_blocks) : -1;
 
@@ -753,7 +753,7 @@ namespace IngameScript
             _didPostUndockReload = No;
 
             CaptureWorkerDockFrame();
-            _undockFwd = _blocks.Controller != null ? _blocks.Controller.Wm().Forward : Vector3D.Forward;
+            _undockFwd = _blocks.Controller != null ? _blocks.Controller.Wm().Forward : VFw;
             _undockUp = _blocks.Controller != null ? _blocks.Controller.Wm().Up : VUp;
             if (_blocks.DockConnector != null && !_blocks.DockConnector.Cls())
             {
