@@ -12,7 +12,8 @@ namespace IngameScript
         void BuildStatus()
         {
             _echoSb.Clear();
-            _echoSb.Append("Combat Drone\nScaffold: no behavior yet\n");
+            _echoSb.Append("Combat Drone\nNo mission yet (dock hand-off only)\n");
+            if (_handNote.Length > 0) _echoSb.Append(_handNote).Append('\n');
             _echo = _echoSb.ToString();
         }
 
