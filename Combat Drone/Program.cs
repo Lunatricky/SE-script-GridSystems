@@ -2,8 +2,8 @@ using Sandbox.ModAPI.Ingame;
 
 namespace IngameScript
 {
-    // Escort Drones (drone PB). Scaffold only: Program wires things up; logic goes in UseCases/ and Features/.
-    // Behavior is added phase by phase after the plan (MD files Roadmaps/Escort Drones.md) is approved.
+    // Combat Drone (drone PB, multi-role; first role: Escort). Scaffold only: Program wires things up; logic goes in UseCases/ and Features/.
+    // Behavior is added phase by phase after the plan (MD files Roadmaps/Combat Drone.md) is approved.
     partial class Program : MyGridProgram
     {
         // Same bool shorthand as AMS (Shared/RepeatIgcSender.cs uses it).

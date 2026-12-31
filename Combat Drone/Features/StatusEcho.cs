@@ -12,7 +12,7 @@ namespace IngameScript
         void BuildStatus()
         {
             _echoSb.Clear();
-            _echoSb.Append("Escort Drones\nScaffold: no behavior yet\n");
+            _echoSb.Append("Combat Drone\nScaffold: no behavior yet\n");
             _echo = _echoSb.ToString();
         }
 

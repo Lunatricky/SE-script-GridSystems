@@ -56,7 +56,7 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "RotorSkid", "RotorSkid\Roto
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Ship manager", "Ship manager\Ship manager.csproj", "{A1B2C3D4-C011-4A11-9022-000000000022}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Escort Drones", "Escort Drones\Escort Drones.csproj", "{A1B2C3D4-C012-4A11-9023-000000000023}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Combat Drone", "Combat Drone\Combat Drone.csproj", "{A1B2C3D4-C012-4A11-9023-000000000023}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
