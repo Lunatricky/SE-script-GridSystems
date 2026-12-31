@@ -481,6 +481,7 @@ namespace IngameScript
             if (!matchesSaved)
             {
                 ClearSavedJob();
+                _stkRec = "";
                 _vein.Reset(hit, dir, spX > 1.5 ? spX : _blocks.AutoSpacingX, spY > 1.5 ? spY : _blocks.AutoSpacingY, hex, standoff, maxDepth, motherUp);
             }
             else

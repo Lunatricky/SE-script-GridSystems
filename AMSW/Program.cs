@@ -224,6 +224,7 @@ namespace IngameScript
                             savedMotherUp = V3(mux, muy, muz);
                     }
                 }
+                else if (line.Sw("X|")) _stkRec = line.Substring(2);
                 else if (line.Sw("H|"))
                 {
                     LoadStuck(line);

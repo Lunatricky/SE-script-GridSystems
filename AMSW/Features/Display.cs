@@ -9,6 +9,8 @@ namespace IngameScript
         string _lastText = "";
         bool _displayDirty = Yes;
 
+        string Note() { return _state >= MinerState.Digging && _state <= MinerState.BackingOut ? _shaftNote : _dockNote; }
+
         void UpdateDisplay()
         {
             _sb.Clear();
@@ -17,7 +19,7 @@ namespace IngameScript
             _sb.Ap(TxNl);
             if (_cfg.BadCustomData) _sb.Ap("Bad CD\n");
             AppendStuck(_sb);
-            var n = _state >= MinerState.Digging && _state <= MinerState.BackingOut ? _shaftNote : _dockNote;
+            var n = Note();
             if (n.Length > 0) _sb.Ap(n).Ap(TxNl);
             _lastText = _sb.ToString();
             Echo(_lastText);

@@ -17,6 +17,10 @@ namespace IngameScript
         int _stkTick;
         Vector3D _stkRef;
         string _stuckGps = "", _antHud = "";
+        // Pre-alarm record (Storage X|): "state: note|rtb|live depth|saved depth|shaft|probe tries|last probe|speed|turn".
+        string _stkRec = "";
+        int _unK;
+        string StkWhy() { return _stkRec.Split('|')[0]; }
 
         void TickStuck()
         {
@@ -66,6 +70,10 @@ namespace IngameScript
 
         void RaiseStuckAlarm(Vector3D pos)
         {
+            var c = _blocks.Controller;
+            _stkRec = MinerLabels.StateLabel(_state) + ": " + Note() + "|" + MinerLabels.RtbLabel(_rtb) + "|" + DrillDepthNow().F1()
+                + "|" + _currentDepth.F1() + "|" + _vein.ShaftIndex + "|" + _unTry + "|" + (_unK > 1 ? "ship" : _unK > 0 ? "rock" : "none")
+                + "|" + c.Lv().Len().F1() + "|" + c.Av().Len().ToString("0.00");
             _stuckAlarm = Yes;
             _stkTick = _tick;
             _stuckGps = "GPS:" + MeGrid.CustomName.Replace(':', ' ') + " STUCK:" + FmtD(Math.Round(pos.X, 1)) + ":"
@@ -142,7 +150,7 @@ namespace IngameScript
                 return;
             }
             if (_tick - _unT < 12 && _unF >= 0) return;
-            var k = _unF < 0 ? 0 : UnSee();
+            var k = _unK = _unF < 0 ? 0 : UnSee();
             if (k > 0)
             {
                 var d = -_unM.GetDirectionVector((Base6Directions.Direction)_unF);
@@ -209,7 +217,7 @@ namespace IngameScript
             if (!a.Enabled) a.Enabled = Yes;
             if (!a.EnableBroadcasting) a.EnableBroadcasting = Yes;
             _blinkOn = !_blinkOn;
-            a.HudText = _blinkOn ? "!! " + MeGrid.CustomName + " " + StuckNote + " !!" : _antHud;
+            a.HudText = _blinkOn ? "!! " + MeGrid.CustomName + " " + StuckNote + " (" + StkWhy() + ") !!" : _antHud;
         }
 
         // Any player command ends the alarm; restores the antenna and drops the HELP flag.
@@ -257,13 +265,14 @@ namespace IngameScript
         void AppendStuck(System.Text.StringBuilder sb)
         {
             if (_unPh > 0) sb.Ap(_unPh < 2 ? "Unstuck: probing\n" : "Unstuck: " + (_unPh > 2 ? "ship " : "nudge ") + "FBLRUD"[_unF] + "\n");
-            if (!_stuckAlarm) return;
-            sb.Ap("!! ").Ap(StuckNote).Ap(" !!\n").Ap(_stuckGps).Ap("\nAny cmd clears\n");
+            if (!_stuckAlarm) { if (_stkRec.Length > 0) sb.Ap("Last HELP: ").Ap(StkWhy()).Ap(TxNl); return; }
+            sb.Ap("!! ").Ap(StuckNote).Ap(" (").Ap(StkWhy()).Ap(") !!\n").Ap(_stuckGps).Ap("\nAny cmd clears\n");
         }
 
         // Storage: antenna settings saved during an alarm, restored after a recompile.
         void SaveStuck(System.Text.StringBuilder sb)
         {
+            if (_stkRec.Length > 0) sb.Ap("X|").Ap(_stkRec).Ap('\n');
             if (_antSaved) sb.Ap("H|").Ap(_antEn ? 1 : 0).Ap('|').Ap(_antBc ? 1 : 0).Ap('|').Ap(_antHud.Replace('\n', ' ')).Ap('\n');
         }
 

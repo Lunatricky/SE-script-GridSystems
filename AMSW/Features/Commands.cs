@@ -87,6 +87,7 @@ namespace IngameScript
                 var keepResult = _sresPending;
                 _flight.StopAllMotion(_blocks);
                 ClearSavedJob();
+                _stkRec = "";
                 if (keepResult) _sresPending = Yes;
                 _wantDock = No;
                 _rtb = RtbReason.None;
