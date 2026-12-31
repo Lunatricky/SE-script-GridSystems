@@ -37,8 +37,7 @@ namespace IngameScript
             }
             if (capturedAny) Save();
 
-            _bcastListener = IGC.RegisterBroadcastListener(_cfg.ChannelTag);
-            _bcastListener.SetMessageCallback(_cfg.ChannelTag);
+            Listen();
             _unicastListener = IGC.UnicastListener;
             _unicastListener.SetMessageCallback("UNI");
 
@@ -121,6 +120,7 @@ namespace IngameScript
 
         public void Main(string argument, UpdateType updateSource)
         {
+            Listen();
             if ((updateSource & (UpdateType.Terminal | UpdateType.Trigger | UpdateType.Script)) != 0 && !IsE(argument))
                 HandleCommand(argument);
 

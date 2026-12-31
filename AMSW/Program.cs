@@ -36,8 +36,7 @@ namespace IngameScript
             _blocks.Scan(GridTerminalSystem, Me, _cfg);
             RestoreAntenna();
 
-            _bcastListener = IGC.RegisterBroadcastListener(_cfg.ChannelTag);
-            _bcastListener.SetMessageCallback(_cfg.ChannelTag);
+            Listen();
             _unicastListener = IGC.UnicastListener;
             _unicastListener.SetMessageCallback("UNI");
 
@@ -169,6 +168,7 @@ namespace IngameScript
                     if (TryParseLong(line.Substring(2), out id))
                         _motherPbId = id;
                 }
+                else if (line.Sw("K|")) _bindTag = line.Substring(2);
                 else if (line.Sw("G|"))
                 {
                     long id;
@@ -284,6 +284,7 @@ namespace IngameScript
             sb.Ap("C|").Ap(_blocks.SavedDockConnId).Ap('\n');
             sb.Ap("M|").Ap(_motherPbId).Ap('\n');
             sb.Ap("G|").Ap(_motherGridId).Ap('\n');
+            if (_bindTag != null) sb.Ap("K|").Ap(_bindTag).Ap('\n');
             sb.Ap("F|").Ap(_hasWorkerDockFrame ? 1 : 0).Ap('|')
               .Ap(_workerDockAxis).Ap('|')
               .Ap(_workerDockUpAxis).Ap('\n');
@@ -320,6 +321,7 @@ namespace IngameScript
 
         public void Main(string argument, UpdateType updateSource)
         {
+            Listen();
             if (_blocks.ContinueTrim(Me, _cfg)) { SendRegistration(); _displayDirty = Yes; }
             if ((updateSource & (UpdateType.Terminal | UpdateType.Trigger | UpdateType.Script)) != 0 && !IsE(argument))
                 HandleCommand(argument);
