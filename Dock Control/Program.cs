@@ -10,6 +10,7 @@ namespace IngameScript
         readonly ScriptIni _ini = new ScriptIni("Dock Control");
         readonly DcSettings _cfg = new DcSettings();
         readonly RepeatIgcSender _tx = new RepeatIgcSender();
+        readonly RunStats _rs = new RunStats();
 
         public Program()
         {
@@ -33,6 +34,7 @@ namespace IngameScript
             if ((updateSource & (UpdateType.Terminal | UpdateType.Trigger | UpdateType.Script)) != 0) Command(argument ?? "");
             ReadIgc();
             TickTraffic(upd);
+            _rs.Tick(Runtime, "");
             Echo(_echo);
         }
     }

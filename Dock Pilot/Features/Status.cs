@@ -23,6 +23,7 @@ namespace IngameScript
             sb.Append(_blocks.Drone != null ? "Drone script: " + _cfg.Drone : "No drone script (" + _cfg.Drone + ")").Append('\n');
             sb.Append("Hull radius ").Append(_blocks.Radius.F1()).Append(" m").Append(_blocks.HullReal ? "\n" : " (box)\n");
             if (_blocks.Sensor == null) sb.Append("No sensor: path not watched\n");
+            _rs.Append(sb);
             _echo = sb.ToString();
         }
     }

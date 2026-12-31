@@ -27,6 +27,7 @@ namespace IngameScript
             else sb.Append("Look-ahead: ").Append(_cams.Count).Append(" cam, clear ").Append(_clear.F0()).Append(" m, rocks ").Append(_rocks.Count).Append('\n');
             sb.Append("Hull radius ").Append(_radius.F1()).Append(_hullReal ? " m\n" : " m (box)\n");
             if (_handNote.Length > 0) sb.Append(_handNote).Append('\n');
+            _rs.Append(sb);
             _echo = sb.ToString();
         }
 

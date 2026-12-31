@@ -12,6 +12,7 @@ namespace IngameScript
         readonly DpBlocks _blocks = new DpBlocks();
         readonly PilotFlight _flight = new PilotFlight();
         readonly RepeatIgcSender _tx = new RepeatIgcSender();
+        readonly RunStats _rs = new RunStats();
 
         public Program()
         {
@@ -36,6 +37,7 @@ namespace IngameScript
             ReadIgc();
             if (upd) TickRun();
             else Runtime.UpdateFrequency = UpdateFrequency.Update1;
+            _rs.Tick(Runtime, DockMsg.State(_st));
             Echo(_echo);
         }
     }

@@ -30,6 +30,7 @@
     <Compile Include="..\Shared\FleetMsg.cs" Link="Shared\FleetMsg.cs" />
     <Compile Include="..\Shared\GridGeom.cs" Link="Shared\GridGeom.cs" />
     <Compile Include="..\Shared\DockProtocol.cs" Link="Shared\DockProtocol.cs" />
+    <Compile Include="..\Shared\RunStats.cs" Link="Shared\RunStats.cs" />
     <Compile Include="..\Shared\FlightMath.cs" Link="Shared\FlightMath.cs" />
     <Compile Include="Program.cs" />
     <Compile Include="Domain\Settings.cs" />

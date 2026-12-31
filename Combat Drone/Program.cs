@@ -10,6 +10,7 @@ namespace IngameScript
         readonly ScriptIni _ini = new ScriptIni("Combat Drone");
         readonly CdSettings _cfg = new CdSettings();
         readonly RepeatIgcSender _tx = new RepeatIgcSender();
+        readonly RunStats _rs = new RunStats();
 
         public Program()
         {
@@ -33,6 +34,7 @@ namespace IngameScript
             ReadIgc();
             TickHandoff((updateSource & (UpdateType.Update1 | UpdateType.Update10 | UpdateType.Update100)) != 0);
             TickMission();
+            _rs.Tick(Runtime, MsName());
             EchoStatus();
         }
     }

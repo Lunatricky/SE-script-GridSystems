@@ -28,6 +28,7 @@
     <Compile Include="..\Shared\GridGeom.cs" Link="Shared\GridGeom.cs" />
     <Compile Include="..\Shared\CappedLidar.cs" Link="Shared\CappedLidar.cs" />
     <Compile Include="..\Shared\DockProtocol.cs" Link="Shared\DockProtocol.cs" />
+    <Compile Include="..\Shared\RunStats.cs" Link="Shared\RunStats.cs" />
     <Compile Include="..\Shared\EscortProtocol.cs" Link="Shared\EscortProtocol.cs" />
     <Compile Include="..\Shared\Mini.cs" Link="Shared\Mini.cs" />
     <Compile Include="..\Shared\ScriptIni.cs" Link="Shared\ScriptIni.cs" />
