@@ -71,9 +71,10 @@ namespace IngameScript
             public double HullHeightOverride = 0.0;
 
             // Moving-mothership docking safety thresholds
-            public double MaxDockMotherSpeed = 12.0;
-            public double MaxDockMotherAngSpeed = 0.06;
-            public double MaxDockMotherAccel = 1.2;
+            // Worker backs off when the mother's connector accelerates harder than this % of its own thrust accel
+            // (holds at half of it); SpeedLimit = game max speed (raise it with speed mods).
+            public double DockAccelPct = 50.0;
+            public double SpeedLimit = 100.0;
             public double MaxBeaconJump = 2.5;
             public int DockSettleTicks = 120;
             public double MotherSafetyMargin = 5.0;
@@ -125,9 +126,8 @@ namespace IngameScript
                 HullWidthOverride = 0.0;
                 HullHeightOverride = 0.0;
 
-                MaxDockMotherSpeed = 12.0;
-                MaxDockMotherAngSpeed = 0.06;
-                MaxDockMotherAccel = 1.2;
+                DockAccelPct = 50.0;
+                SpeedLimit = 100.0;
                 MaxBeaconJump = 2.5;
                 DockSettleTicks = 120;
                 MotherSafetyMargin = 5.0;
@@ -279,9 +279,8 @@ namespace IngameScript
                 ShadowMinClearance = IniR(sec, "ShadowMinClearance", ShadowMinClearance, 15, 150);
                 ShadowMaxClearance = IniR(sec, "ShadowMaxClearance", ShadowMaxClearance, ShadowMinClearance, 300);
                 UndockDist = IniR(sec, "UndockDist", UndockDist, 5, 40);
-                MaxDockMotherSpeed = IniR(sec, "MaxDockMotherSpeed", MaxDockMotherSpeed, 0.5, 40);
-                MaxDockMotherAngSpeed = IniR(sec, "MaxDockMotherAngSpeed", MaxDockMotherAngSpeed, 0.01, 0.5);
-                MaxDockMotherAccel = IniR(sec, "MaxDockMotherAccel", MaxDockMotherAccel, 0.2, 10);
+                DockAccelPct = IniR(sec, "DockAccelPct", DockAccelPct, 10, 100);
+                SpeedLimit = IniR(sec, "SpeedLimit", SpeedLimit, 50, 10000);
                 var ds = _ini.Get(sec, "DockSettleTicks").ToInt32(DockSettleTicks);
                 if (ds >= 30 && ds <= 360) DockSettleTicks = ds;
             }
@@ -341,6 +340,10 @@ namespace IngameScript
                 SetKeptD(SecDock, "HoverClearance", HoverClearance);
                 SetKeptD(SecDock, "ShadowMinClearance", ShadowMinClearance);
                 SetKeptD(SecDock, "ShadowMaxClearance", ShadowMaxClearance);
+                SetKeptD(SecDock, "DockAccelPct", DockAccelPct);
+                _ini.SetComment(SecDock, "DockAccelPct", "Back off if mother accel > % of worker's");
+                SetKeptD(SecDock, "SpeedLimit", SpeedLimit);
+                _ini.SetComment(SecDock, "SpeedLimit", "Game max speed (speed mods)");
 
                 var legTag = migrateLegacy ? LegacyTagSec : null;
                 SetKept(SecTags, "Reference", ReferenceTag, hasSnap, legTag);

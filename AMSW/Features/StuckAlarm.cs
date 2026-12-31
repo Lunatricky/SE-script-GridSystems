@@ -60,6 +60,7 @@ namespace IngameScript
             if (_state == MinerState.Returning && !_returnTransit) return Yes;
             if (_state >= MinerState.Digging && _state <= MinerState.BackingOut)
                 return _shaftNote == TxBlockedBehind || _shaftNote.Sw("Mother behind");
+            if (_dockNote.Sw("Dock hold")) return Yes;
             return _dockNote.Sw(TxPathBlocked) && (_dockNote != "Path blocked (voxel)" || _state == MinerState.FinalDocking);
         }
 
