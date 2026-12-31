@@ -6,12 +6,15 @@ namespace IngameScript
     // Dock Control (mother) <-> Dock Pilot (drone) messages, versioned through FleetMsg ("<KIND>|<version>|<seq>|fields").
     // Every send repeats back to back (RepeatIgcSender). Only the first DREQ of an unbound Dock Pilot is a broadcast on
     // the dock channel tag; everything else is unicast to one PB, so nearby fleets never read each other's traffic.
-    //   DREQ  pilot -> any/bound  [3] dock connector grid id  [4] hull radius  [5] ship name
+    //   DREQ  pilot -> any/bound  [3] dock connector grid id  [4] largest hull half-size (legacy)  [5] ship name
+    //                             [6..8] hull half-sizes in the connector frame (X width, Y height, Z length along its axis)
+    //                             [9..11] hull half-sizes in the controller frame (X right, Y up, Z forward)
     //   DGNT  control -> pilot    [3] connector id (0 = none yet)  [4] slot (-1 offer, 0 cleared to dock, n = wait in spot n)  [5..7] spot (mother box local)
     //   DBCN  control -> pilot    [3] connector id  [4..6] dock pos  [7..9] approach fwd  [10..12] up  [13..15] mother velocity
     //                             [16] angular speed  [17] ready  [18..20] box centre  [21] radius  [22] clear distance  [23] grid id
     //                             [24..26] box forward  [27..29] box up  [30..32] half extents (X right, Y up, Z forward)
-    //   DSTA  pilot -> control    [3] state  [4..6] pos  [7..9] velocity  [10] hull radius  [11] grid id  [12] name
+    //   DSTA  pilot -> control    [3] state  [4..6] pos  [7..9] velocity  [10] largest hull half-size (legacy)  [11] grid id  [12] name
+    //                             [13..15] connector-frame half-sizes  [16..18] controller-frame half-sizes  [19..21] controller forward  [22..24] up
     //   DREL  pilot -> control    [3] D docked, L launched and clear, A aborted (handed back to the drone script)
     //   DPHB  pilot -> drone PB   [3] state (heartbeat on tag PilotTag; the drone script's watchdog)
     static class DockMsg

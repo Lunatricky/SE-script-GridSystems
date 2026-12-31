@@ -32,7 +32,7 @@ namespace IngameScript
                 _note = _avoid.StatusNote;
                 return;
             }
-            if (TickDockPathHold(Yes, travel, Dist(nav, pos) + _blocks.Radius)) return;
+            if (TickDockPathHold(Yes, travel, Dist(nav, pos) + _blocks.Half(travel))) return;
             if (!far && InClusterRockCooldown()) maxSpd = Min(maxSpd, _flight.ComputeSafeTransitSpeed(_blocks, _cfg));
             if (IsInsideMotherObb(pos, c, _bcnHasObb, _bcnObbF, _bcnObbU, _bcnObbH)) maxSpd = Min(maxSpd, _cfg.InsideObbMaxSpeed);
             _flight.FlyPointTo(_blocks, pos, nav, _bcnVel, maxSpd, ctrl.Wm(), _bcnObbF, _bcnObbU, Yes, 1.1, 2.2);
@@ -71,7 +71,8 @@ namespace IngameScript
                 return;
             }
             // Voxels, grids and players ahead along the direction of travel.
-            if (TickDockPathHold(Yes, approachTravel.Lsq() > 0.25 ? approachTravel : estConn - ctrlPos, Dist(estConn, ctrlPos) + _blocks.Radius))
+            var pathDir = approachTravel.Lsq() > 0.25 ? approachTravel : estConn - ctrlPos;
+            if (TickDockPathHold(Yes, pathDir, Dist(estConn, ctrlPos) + _blocks.Half(pathDir)))
             {
                 _dockStableTicks = 0;
                 return;
@@ -132,7 +133,7 @@ namespace IngameScript
 
             // Hold relative to her: path blocked or she maneuvers -> keep the offset saved when the hold began; off the
             // cone -> slide back onto the connector axis at this distance. 30 s in holds -> approach phase.
-            TickDockPathHold(No, estConn - connPos, Dist(estConn, connPos) + _blocks.Radius);
+            TickDockPathHold(No, estConn - connPos, Dist(estConn, connPos) + _blocks.Half(estConn - connPos));
             var blocked = _note.Sw(TxPathBlocked);
             var cone = InDockCone(connPos, estConn);
             if (blocked || ms > 0 || !cone)
@@ -277,8 +278,8 @@ namespace IngameScript
             var tCpa = Dot(relPos, relVel) / relSpdSq;
             if (tCpa < 0.0 || tCpa > horizon) { _motherDodgeActive = No; return No; }
             var cpaPos = wPos - relVel * tCpa;
-            var margin = _blocks.Radius + _cfg.HullMargin + 8.0 + (_motherDodgeActive ? 6.0 : 0.0);
-            var hits = _bcnHasObb ? IsInsideBox(cpaPos, mCenter, _bcnObbF, _bcnObbU, _bcnObbH + V3(margin)) : Dist(cpaPos, mCenter) < _bcnMotherRadius + margin;
+            var pad = _cfg.HullMargin + 8.0 + (_motherDodgeActive ? 6.0 : 0.0);
+            var hits = _bcnHasObb ? IsInsideBox(cpaPos, mCenter, _bcnObbF, _bcnObbU, _bcnObbH + _blocks.Grow(_bcnObbF, _bcnObbU, pad)) : Dist(cpaPos, mCenter) < _bcnMotherRadius + _blocks.Half(cpaPos - mCenter) + pad;
             if (!hits) { _motherDodgeActive = No; return No; }
             var vDir = relVel / Sqrt(relSpdSq);
             var dodgeDir = PickPerpDodgeDir(relPos, vDir);
@@ -328,7 +329,6 @@ namespace IngameScript
             if (!_blocks.SensorOk() || !sn.IsWorking || !sn.IsActive || _tick < _sensorSettleUntil) return null;
             travelDir = travelDir.Lsq() < 0.01 ? _blocks.Controller.Wm().Forward : Nrm(travelDir);
             var pos = _blocks.Controller.Pos();
-            var corridor = _blocks.Radius + 3.0;
             _rockBuf.Clear();
             sn.DetectedEntities(_rockBuf);
             string found = null;
@@ -347,17 +347,19 @@ namespace IngameScript
                     if (e.EntityId == me || (_motherGridId != 0 && e.EntityId == _motherGridId)) continue;
                     // Her subgrids and ships docked on her: box centre inside her box (+ our radius) and moving with her
                     // (< 2 m/s relative). A ship crossing the path moves relative to her and still counts.
-                    if (_bcnHasObb && IsInsideBox(e.BoundingBox.Center, EstimateMotherCenter(), _bcnObbF, _bcnObbU, _bcnObbH + V3(_blocks.Radius))
+                    if (_bcnHasObb && IsInsideBox(e.BoundingBox.Center, EstimateMotherCenter(), _bcnObbF, _bcnObbU, _bcnObbH + _blocks.Grow(_bcnObbF, _bcnObbU, 0))
                         && (new Vector3D(e.Velocity) - _bcnVel).Lsq() < 4.0) continue;
                 }
                 var pt = e.HitPosition.HasValue ? e.HitPosition.Value
                     : (e.BoundingBox.Contains(pos) == ContainmentType.Contains ? pos : Vector3D.Clamp(pos, e.BoundingBox.Min, e.BoundingBox.Max));
-                if (kind == "player" && Dist(pt, pos) <= _blocks.Radius) continue;
+                if (kind == "player" && Dist(pt, pos) <= _blocks.Half(pt - pos)) continue;
                 var rel = pt - pos;
                 var along = Dot(rel, travelDir);
                 if (along < 0.5 || along > maxAlong) continue;
-                var lat = (rel - travelDir * along).Len();
-                if (lat > (kind == TxVoxel ? _blocks.Radius + 1.5 : corridor)) continue;
+                // Corridor per axis: our hull's half-size along the sideways offset to the contact.
+                var latV = rel - travelDir * along;
+                var lat = latV.Len();
+                if (lat > _blocks.Half(latV) + (kind == TxVoxel ? 1.5 : 3.0)) continue;
                 if (along < bestAlong) { bestAlong = along; found = kind; }
             }
             return found;
@@ -403,7 +405,7 @@ namespace IngameScript
         {
             isDetour = No;
             if (!hasObb) { _motherDetourActive = _motherTightTier = _hasMotherDetourWp = No; return goal; }
-            var hOuter = h + V3(HullInflate());
+            var hOuter = h + HullInflate(f, u);
             var inOuter = IsInsideBox(pos, center, f, u, hOuter) || IsInsideBox(goal, center, f, u, hOuter);
             if (_motherTightTier)
             {
@@ -413,7 +415,7 @@ namespace IngameScript
             else if (inOuter) _motherTightTier = Yes;
             if (_hasMotherDetourWp && _motherDetourWpTight != _motherTightTier) _hasMotherDetourWp = No;
 
-            var hBox = _motherTightTier ? h + V3(TightHullInflate()) : hOuter;
+            var hBox = _motherTightTier ? h + _blocks.Grow(f, u, 2.0) : hOuter;
             var blockedBase = SegmentHitsBox(pos, goal, center, f, u, hBox);
             var hExit = hBox + V3(MotherDetourExitMargin);
             var goalInsideExit = IsInsideBox(goal, center, f, u, hExit);

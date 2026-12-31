@@ -95,24 +95,24 @@ namespace IngameScript
             var c = EstimateMotherCenter();
             var hp = ComputeHighApproachPoint(estConn, c);
             if (al > Dist(hp, estConn) + 5.0 && _bcnHasObb
-                && SegmentHitsBox(connPos, hp, c, _bcnObbF, _bcnObbU, _bcnObbH + V3(_blocks.Radius))) return No;
+                && SegmentHitsBox(connPos, hp, c, _bcnObbF, _bcnObbU, _bcnObbH + _blocks.Grow(_bcnObbF, _bcnObbU, 0))) return No;
             _note = "Direct dock";
             SetState(DockMsg.StFinal);
             return Yes;
         }
 
-        double HullInflate() { return _blocks.Radius + _cfg.HullMargin; }
-        double TightHullInflate() { return _blocks.Radius + 2.0; }
+        // Her box grown per axis by our hull's half width/height/length along her axes, plus HullMargin.
+        Vector3D HullInflate(Vector3D f, Vector3D u) { return _blocks.Grow(f, u, _cfg.HullMargin); }
 
         bool IsInsideMotherObb(Vector3D pos, Vector3D center, bool hasObb, Vector3D f, Vector3D u, Vector3D h)
         {
-            return hasObb && IsInsideBox(pos, center, f, u, h + V3(HullInflate()));
+            return hasObb && IsInsideBox(pos, center, f, u, h + HullInflate(f, u));
         }
 
         double ComputeHoverDist(Vector3D conn, Vector3D axis, Vector3D center, bool hasObb, Vector3D f, Vector3D u, Vector3D h)
         {
-            if (hasObb) return BoxExtentAlong(conn, axis, center, f, u, h) + _blocks.Radius + _cfg.HoverClearance;
-            return Max(_cfg.ApproachDist, _blocks.Radius + 15.0);
+            if (hasObb) return BoxExtentAlong(conn, axis, center, f, u, h) + _blocks.ConnFront() + _cfg.HoverClearance;
+            return Max(_cfg.ApproachDist, _blocks.ConnFront() + 15.0);
         }
 
         Vector3D ComputeHighApproachPoint(Vector3D estConn, Vector3D estMotherCenter)
@@ -131,9 +131,9 @@ namespace IngameScript
             clearance = Clamp(_cfg.HoverClearance + stopMargin + turnMargin, _cfg.ShadowMin, _cfg.ShadowMax);
             double dist;
             if (_bcnHasObb)
-                dist = BoxExtentAlong(estConn, _bcnFwd, estMotherCenter, _bcnObbF, _bcnObbU, _bcnObbH) + _blocks.Radius + clearance;
+                dist = BoxExtentAlong(estConn, _bcnFwd, estMotherCenter, _bcnObbF, _bcnObbU, _bcnObbH) + _blocks.ConnFront() + clearance;
             else
-                dist = Max(ComputeHoverDist(estConn, _bcnFwd, estMotherCenter, No, _bcnObbF, _bcnObbU, _bcnObbH), _blocks.Radius + clearance);
+                dist = Max(ComputeHoverDist(estConn, _bcnFwd, estMotherCenter, No, _bcnObbF, _bcnObbU, _bcnObbH), _blocks.ConnFront() + clearance);
             return estConn + _bcnFwd * dist;
         }
     }

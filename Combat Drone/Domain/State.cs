@@ -54,7 +54,7 @@ namespace IngameScript
             }
             if (a == "patrol") { _recall = No; _dockRetryAt = _tick + 600; Note("Patrol"); }
             else if (a == "forget") { _mPb = 0; _mGrid = 0; _hasM = No; Note("Unbound"); }
-            else if (a == "scan") { _hullReal = No; ScanBlocks(); Note("Rescanned"); }
+            else if (a == "scan") { ScanBlocks(); Note("Rescanned"); }
             else HandoffCommand(a);
         }
 

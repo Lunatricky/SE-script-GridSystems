@@ -44,7 +44,7 @@ namespace IngameScript
             _uoHasCenter = No;
             SampleMotherBox();
             _undockDist = _cfg.UndockDist;
-            if (_uoHasCenter) _undockDist = Max(_undockDist, BoxExtentAlong(_undockStart, _undockAxis, _uoCenter, _lObbF, _lObbU, _lObbH) + _blocks.Radius + _cfg.HoverClearance);
+            if (_uoHasCenter) _undockDist = Max(_undockDist, BoxExtentAlong(_undockStart, _undockAxis, _uoCenter, _lObbF, _lObbU, _lObbH) + _blocks.ConnFront() + _cfg.HoverClearance);
             BeginUndockTrack();
             _undockWarm = 10;
             _note = "Launching";
@@ -211,7 +211,7 @@ namespace IngameScript
             var target = _undockStart + _undockAxis * _undockDist;
             var pos = ctrl.Pos();
             var backed = Dot(pos - _undockStart, _undockAxis);
-            var cap = Dist(pos, target) + _blocks.Radius;
+            var cap = Dist(pos, target) + _blocks.Half(target - pos);
             ArmTravelSensor(_undockAxis, Min(50.0, cap));
             var blk = FindTravelObstacle(_undockAxis, cap);
             if (blk != null)

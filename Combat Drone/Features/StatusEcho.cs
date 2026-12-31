@@ -25,7 +25,7 @@ namespace IngameScript
             sb.Append("Targets ").Append(_tg.Count).Append(AiDrone() ? "  (grid AI flies in combat)\n" : "  (turrets only: no combat flight)\n");
             if (_cams.Count == 0) sb.Append("No forward camera: look-ahead off\n");
             else sb.Append("Look-ahead: ").Append(_cams.Count).Append(" cam, clear ").Append(_clear.F0()).Append(" m, rocks ").Append(_rocks.Count).Append('\n');
-            sb.Append("Hull radius ").Append(_radius.F1()).Append(_hullReal ? " m\n" : " m (box)\n");
+            if (_ctl != null) { var wm = _ctl.WorldMatrix; sb.Append("Hull box ").Append((2 * Half(wm.Right)).F1()).Append(" x ").Append((2 * Half(wm.Up)).F1()).Append(" x ").Append((2 * Half(wm.Forward)).F1()).Append(" m (W x H x L)\n"); }
             if (_handNote.Length > 0) sb.Append(_handNote).Append('\n');
             _rs.Append(sb);
             _echo = sb.ToString();

@@ -25,8 +25,11 @@ namespace IngameScript
         readonly List<IMyOffensiveCombatBlock> _cbs = new List<IMyOffensiveCombatBlock>();
         readonly List<IMyFlightMovementBlock> _fbs = new List<IMyFlightMovementBlock>();
         readonly double[] _axis = new double[6];
-        double _radius = 10, _mass = 1000, _brake = 2;
-        bool _hullReal;
+        double _mass = 1000, _brake = 2;
+        // Hull = the construct's bounding box used per axis (half-extents in grid axes), never one radius.
+        Vector3D _bh = new Vector3D(5);
+
+        double Half(Vector3D d) { return GridGeom.HalfAlong(Me.CubeGrid.WorldMatrix, _bh, d); }
         int _scanAt;
 
         bool Mine(IMyTerminalBlock b) { return b.IsSameConstructAs(Me); }
@@ -58,14 +61,9 @@ namespace IngameScript
                 for (var i = 0; i < 6; i++) a = Min(a, _axis[i] / _mass);
                 _brake = Max(0.5, a);
             }
-            if (!_hullReal)
-            {
-                Vector3D c, h;
-                double r;
-                _hullReal = GridGeom.Hull(GridTerminalSystem, Me.CubeGrid, Runtime, out c, out h, out r);
-                if (!_hullReal) GridGeom.ConstructBox(GridTerminalSystem, Me.CubeGrid, Me.CubeGrid, out c, out h, out r);
-                _radius = Max(2, r);
-            }
+            Vector3D bc;
+            double br;
+            GridGeom.ConstructBox(GridTerminalSystem, Me.CubeGrid, Me.CubeGrid, out bc, out _bh, out br);
             SetupAi();
         }
 

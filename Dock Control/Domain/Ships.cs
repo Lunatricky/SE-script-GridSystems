@@ -14,10 +14,26 @@ namespace IngameScript
             public double Radius = 5, OX, OY, OZ;
             public int State, Seen = -99999, Queue = -1, Slot = -1, SentSlot = -9, LastBcn = -99999, LastGrant = -99999, Axis, LaunchAt;
             public bool Bound, Cleared, Launching, Started, WantLaunch, Frame;
-            public Vector3D Pos, Vel;
+            public Vector3D Pos, Vel, CH, KH, Fw, Up;
         }
 
         readonly List<Ship> _ships = new List<Ship>();
+
+        // Hull half-sizes per axis from the Dock Pilot (connector frame: X width, Y height, Z length along its axis;
+        // controller frame: X right, Y up, Z forward). Before the first report (or after a reload) the legacy size is used
+        // on every axis.
+        static Vector3D CH(Ship s) { return s.CH.LengthSquared() > 0 ? s.CH : new Vector3D(s.Radius); }
+        static Vector3D KH(Ship s) { return s.KH.LengthSquared() > 0 ? s.KH : new Vector3D(s.Radius); }
+
+        // Ship's half-size along a world direction, by its controller axes when reported; orientation unknown -> its largest half.
+        static double ShipHalf(Ship s, Vector3D d)
+        {
+            var k = KH(s);
+            if (s.Fw.LengthSquared() < 0.5 || d.LengthSquared() < 1e-6) return System.Math.Max(k.X, System.Math.Max(k.Y, k.Z));
+            var n = Vector3D.Normalize(d);
+            var r = Vector3D.Cross(s.Fw, s.Up);
+            return k.X * System.Math.Abs(Vector3D.Dot(n, r)) + k.Y * System.Math.Abs(Vector3D.Dot(n, s.Up)) + k.Z * System.Math.Abs(Vector3D.Dot(n, s.Fw));
+        }
 
         Ship FindShip(long pb)
         {

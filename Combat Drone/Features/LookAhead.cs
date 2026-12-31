@@ -9,8 +9,8 @@ namespace IngameScript
     {
         // Asteroid look-ahead (plan B.11) with forward cameras, one raycast per tick at most:
         //   straight path (heading steady within 3 degrees): long scans at ScanRange on a rotating golden-angle cone
-        //   (hull radius + 10 m, widening 1 % with distance); a miss confirms the path clear to that distance;
-        //   curving path: short fanned scans (200-800 m, 4 directions); every 5th ray is a hull-edge ray (radius ring, 600 m).
+        //   (our hull's half-size along each ray's offset + 10 m, widening 1 % with distance); a miss confirms the path clear to that distance;
+        //   curving path: short fanned scans (200-800 m, 4 directions); every 5th ray is a hull-edge ray (hull half-size ring, 600 m).
         // The confirmed clear distance shrinks as we fly. A hit voxel is kept as a rock (its bounding box, avoided whole);
         // a hit grid only shortens the clear distance. Speed is capped (safety net) only when the clear distance is shorter
         // than the stopping distance + 50 m, i.e. the scans fell behind. Camera charge capped just above ScanRange.
@@ -53,21 +53,22 @@ namespace IngameScript
             var u = Nrm(Crs(dir, Math.Abs(dir.Y) < 0.9 ? VUp : Vector3D.Right));
             var w = Crs(dir, u);
             _k++;
-            var ring = _radius + 10;
             double d;
             Vector3D off;
-            if (_k % 5 == 0) { d = 600; off = (u * Math.Cos(_k) + w * Math.Sin(_k)) * ring; }
+            if (_k % 5 == 0) { d = 600; off = u * Math.Cos(_k) + w * Math.Sin(_k); off *= Half(off) + 10; }
             else if (straight)
             {
                 d = _cfg.ScanRange;
                 var th = _k * 2.39996322972865;
-                off = (u * Math.Cos(th) + w * Math.Sin(th)) * (ring + d * 0.01) * Sqrt(((_k % 13) + 0.5) / 13.0);
+                off = u * Math.Cos(th) + w * Math.Sin(th);
+                off *= (Half(off) + 10 + d * 0.01) * Sqrt(((_k % 13) + 0.5) / 13.0);
             }
             else
             {
                 d = Max(200, Min(800, spd * 6));
                 var th = (_k % 4) * Math.PI / 2;
-                off = (u * Math.Cos(th) + w * Math.Sin(th)) * (ring + d * 0.17);
+                off = u * Math.Cos(th) + w * Math.Sin(th);
+                off *= Half(off) + 10 + d * 0.17;
             }
             var pt = pos + dir * d + off;
             IMyCameraBlock cam = null;
@@ -106,7 +107,7 @@ namespace IngameScript
             {
                 var rel = r.C - pos;
                 var along = Dot(rel, dir);
-                var pad = r.R + _radius + 30;
+                var pad = r.R + Half(rel) + 30;
                 if (along < -pad || along > len + pad) continue;
                 var perp = rel - dir * along;
                 if (perp.Length() > pad) continue;

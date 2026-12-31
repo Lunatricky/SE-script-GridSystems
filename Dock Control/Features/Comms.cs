@@ -46,6 +46,7 @@ namespace IngameScript
                 s.Grid = DockMsg.L(p, 3);
                 s.Radius = Clamp(DockMsg.D(p, 4), 1, 200);
                 s.Name = p[5];
+                if (p.Length >= 12) { s.CH = DockMsg.V(p, 6); s.KH = DockMsg.V(p, 9); }
                 s.Seen = _tick;
                 if (uni) s.Bound = Yes;
                 if (s.State < DockMsg.StRequest || s.State > DockMsg.StFinal) s.State = DockMsg.StRequest;
@@ -64,6 +65,7 @@ namespace IngameScript
                 s.Radius = Clamp(DockMsg.D(p, 10), 1, 200);
                 s.Grid = DockMsg.L(p, 11);
                 s.Name = p[12];
+                if (p.Length >= 25) { s.CH = DockMsg.V(p, 13); s.KH = DockMsg.V(p, 16); s.Fw = DockMsg.V(p, 19); s.Up = DockMsg.V(p, 22); }
                 s.Seen = _tick;
                 if (!s.Bound) { s.Bound = Yes; s.LastGrant = -99999; }
             }
@@ -109,13 +111,17 @@ namespace IngameScript
             if (slot > 0)
             {
                 MotherBox();
-                var maxR = 0.0;
-                foreach (var o in _ships) if (o.Radius > maxR) maxR = o.Radius;
-                var k = (slot + 1) / 2 * (slot % 2 == 1 ? 1 : -1) * (2 * maxR + 5);
+                // Waiting ships hold her forward/up, so their controller-frame half-sizes line up with her box axes:
+                // spacing uses the largest half along the sideways axis, the distance off the face the half along it.
                 var d = SpotDir();
                 var lat = d.Y != 0 || d.Z != 0 ? new Vector3D(1, 0, 0) : new Vector3D(0, 0, 1);
+                var maxLat = 0.0;
+                foreach (var o in _ships) maxLat = Math.Max(maxLat, lat.X != 0 ? KH(o).X : KH(o).Z);
+                var k = (slot + 1) / 2 * (slot % 2 == 1 ? 1 : -1) * (2 * maxLat + 5);
+                var kh = KH(s);
+                var offFace = d.Y != 0 ? kh.Y : (d.X != 0 ? kh.X : kh.Z);
                 var along = Math.Abs(d.X) * _boxH.X + Math.Abs(d.Y) * _boxH.Y + Math.Abs(d.Z) * _boxH.Z;
-                spot = d * (along + s.Radius + _cfg.Hover) + lat * k;
+                spot = d * (along + offFace + _cfg.Hover) + lat * k;
             }
             var sb = DockMsg.Start(DockMsg.Grant, _tx.NextSeq());
             DockMsg.Add(sb, conn);

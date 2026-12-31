@@ -71,8 +71,11 @@ namespace IngameScript
             if (_dcId != 0 && _tick - _lastGrant > 600 && _tick - _reqStart > 600) _dcId = 0;
             var sb = DockMsg.Start(DockMsg.Req, _tx.NextSeq());
             DockMsg.Add(sb, GridId());
-            DockMsg.Add(sb, _blocks.Radius);
+            var ch = _blocks.ConnHalf();
+            DockMsg.Add(sb, Max(ch.X, Max(ch.Y, ch.Z)));
             DockMsg.Add(sb, Me.CubeGrid.CustomName);
+            DockMsg.Add(sb, ch);
+            DockMsg.Add(sb, _blocks.CtrlHalf());
             if (_dcId == 0) _tx.EnqueueBroadcast("R", _cfg.Tag, sb.ToString(), _cfg.TxTicks);
             else _tx.EnqueueUnicast("R", _dcId, _cfg.Tag, sb.ToString(), _cfg.TxTicks);
         }
@@ -89,9 +92,14 @@ namespace IngameScript
                 DockMsg.Add(sb, (long)_st);
                 DockMsg.Add(sb, ok ? ctrl.Pos() : Me.Pos());
                 DockMsg.Add(sb, ok ? ctrl.Lv() : Zero);
-                DockMsg.Add(sb, _blocks.Radius);
+                var ch = _blocks.ConnHalf();
+                DockMsg.Add(sb, Max(ch.X, Max(ch.Y, ch.Z)));
                 DockMsg.Add(sb, GridId());
                 DockMsg.Add(sb, Me.CubeGrid.CustomName);
+                DockMsg.Add(sb, ch);
+                DockMsg.Add(sb, _blocks.CtrlHalf());
+                DockMsg.Add(sb, ok ? ctrl.Wm().Forward : Zero);
+                DockMsg.Add(sb, ok ? ctrl.Wm().Up : Zero);
                 _tx.EnqueueUnicast("S", _dcId, _cfg.Tag, sb.ToString(), _cfg.TxTicks);
             }
             var drone = _blocks.Drone;

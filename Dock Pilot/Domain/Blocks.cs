@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Sandbox.ModAPI.Ingame;
+using VRage.Game.ModAPI.Ingame;
 using VRageMath;
 
 namespace IngameScript
@@ -18,13 +19,12 @@ namespace IngameScript
             public readonly List<IMyBatteryBlock> Batteries = new List<IMyBatteryBlock>();
             public readonly List<IMyGasTank> Tanks = new List<IMyGasTank>();
             public readonly double[] AxisForce = new double[6];
-            // Hull from real blocks (Shared/GridGeom.Hull, ladders trimmed): radius around the hull centre, extents in the
-            // controller frame (X Right, Y Up, Z Backward), length along the controller's forward.
-            public double Radius = 4, HullLength = 4;
-            public bool HullReal;
-            public int HullTries;
-            Vector3I _gMin, _gMax;
-            Vector3D _hullMin = new Vector3D(-2), _hullMax = new Vector3D(2);
+            // Hull = the construct's bounding box (GridGeom.ConstructBox, mechanical subgrids included) used per axis:
+            // width, height and length along any direction (Half / Reach / Grow), never collapsed into one radius.
+            // _bc = box centre in grid-local coordinates, _bh = half-extents in grid axes; _hullMin/_hullMax = the box in
+            // the controller frame (X Right, Y Up, Z Backward) for the sensor path box.
+            IMyCubeGrid _g;
+            Vector3D _bc, _bh = new Vector3D(2), _hullMin = new Vector3D(-2), _hullMax = new Vector3D(2);
             public string Missing = "";
             readonly List<IMyShipController> _cs = new List<IMyShipController>();
             readonly List<IMyShipConnector> _cn = new List<IMyShipConnector>();
@@ -57,25 +57,18 @@ namespace IngameScript
                 Missing = (Controller == null ? "controller " : "") + (DockConnector == null ? "connector " : "")
                     + (Thrusters.Count == 0 ? "thrusters " : "") + (Gyros.Count == 0 ? "gyros " : "");
                 _cs.Clear(); _cn.Clear(); _sn.Clear(); _pb.Clear();
-                // The cell scan only reruns when the grid's bounds changed.
-                if (HullReal && me.CubeGrid.Min == _gMin && me.CubeGrid.Max == _gMax) return;
-                HullReal = No;
-                HullTries = 0;
-                ScanHull(gts, me, rt);
+                ScanBox(gts, me);
             }
 
-            // Real-block hull; while the budget is short the plain construct box is used and up to 3 more runs retry.
-            public void ScanHull(IMyGridTerminalSystem gts, IMyProgrammableBlock me, IMyGridProgramRuntimeInfo rt)
+            void ScanBox(IMyGridTerminalSystem gts, IMyProgrammableBlock me)
             {
                 Vector3D c, h;
                 double r;
-                HullTries++;
-                _gMin = me.CubeGrid.Min;
-                _gMax = me.CubeGrid.Max;
-                HullReal = GridGeom.Hull(gts, me.CubeGrid, rt, out c, out h, out r);
-                if (!HullReal) GridGeom.ConstructBox(gts, me.CubeGrid, me.CubeGrid, out c, out h, out r);
-                Radius = Max(2.5, r);
-                var gm = me.CubeGrid.WorldMatrix;
+                _g = me.CubeGrid;
+                GridGeom.ConstructBox(gts, _g, _g, out c, out h, out r);
+                var gm = _g.WorldMatrix;
+                _bc = Vector3D.Transform(c, MatrixD.Invert(gm));
+                _bh = h;
                 var m = Controller != null ? Controller.Wm() : me.Wm();
                 _hullMin = new Vector3D(DMax);
                 _hullMax = new Vector3D(-DMax);
@@ -87,8 +80,46 @@ namespace IngameScript
                     _hullMin = Vector3D.Min(_hullMin, p);
                     _hullMax = Vector3D.Max(_hullMax, p);
                 }
-                HullLength = Max(1.0, _hullMax.Z - _hullMin.Z);
             }
+
+            // Half-size of the hull box along a world direction (per axis).
+            public double Half(Vector3D d) { return _g == null ? 2.5 : GridGeom.HalfAlong(_g.WorldMatrix, _bh, d); }
+
+            Vector3D Centre() { return _g == null ? Zero : Vector3D.Transform(_bc, _g.WorldMatrix); }
+
+            // How far the hull reaches from 'from' along d (box centre offset + half-size).
+            public double Reach(Vector3D from, Vector3D d)
+            {
+                var l = d.Len();
+                return l < 1e-6 ? 0 : Dot(Centre() - from, d / l) + Half(d);
+            }
+
+            // Per-axis grow of a box with axes f (forward) and u (up), half-extents X right, Y up, Z forward: our hull's half
+            // width/height/length along each of its axes, plus pad.
+            public Vector3D Grow(Vector3D f, Vector3D u, double pad) { return new Vector3D(Half(Crs(f, u)) + pad, Half(u) + pad, Half(f) + pad); }
+
+            // Hull ahead of the connector face along its axis (toward the carrier when docked), at least 0.
+            public double ConnFront()
+            {
+                if (DockConnector == null || DockConnector.Cls()) return Half(Controller != null ? Controller.Wm().Forward : VFw);
+                return Max(0.0, Reach(DockConnector.Pos(), DockConnector.Wm().Forward));
+            }
+
+            // Sizes in the connector frame (X width along its right, Y height along its up, Z length along its axis) and in
+            // the controller frame (X right, Y up, Z forward); half-sizes.
+            public Vector3D ConnHalf()
+            {
+                var m = DockConnector != null && !DockConnector.Cls() ? DockConnector.Wm() : (Controller != null ? Controller.Wm() : MatrixD.Identity);
+                return new Vector3D(Half(m.Right), Half(m.Up), Half(m.Forward));
+            }
+
+            public Vector3D CtrlHalf()
+            {
+                var m = Controller != null && !Controller.Cls() ? Controller.Wm() : MatrixD.Identity;
+                return new Vector3D(Half(m.Right), Half(m.Up), Half(m.Forward));
+            }
+
+            public double HullLength { get { return Max(1.0, _hullMax.Z - _hullMin.Z); } }
 
             public bool SensorOk() { return Sensor != null && !Sensor.Cls() && Sensor.Fn(); }
 

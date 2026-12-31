@@ -43,7 +43,6 @@ namespace IngameScript
         void TickRun()
         {
             if (_tick >= _scanAt) { _blocks.Scan(GridTerminalSystem, Me, _cfg, Runtime); _scanAt = _tick + 600; }
-            if (!_blocks.HullReal && _blocks.HullTries < 4) _blocks.ScanHull(GridTerminalSystem, Me, Runtime);
             var lost = _blocks.Controller == null || _blocks.Controller.Cls() || _blocks.DockConnector == null || _blocks.DockConnector.Cls();
             if (Active() && _st != DockMsg.StLaunch && lost) { _note = "Missing: " + _blocks.Missing; HandBack("dockfail", "A"); }
             switch (_st)

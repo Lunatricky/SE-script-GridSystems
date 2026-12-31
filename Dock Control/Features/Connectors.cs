@@ -78,15 +78,25 @@ namespace IngameScript
             var dir = Approach(c, null);
             var connPos = c.Pos();
             MotherBox();
-            var length = GridGeom.ClearAlong(_wm, _boxC, _boxH, connPos, dir, _cfg.Margin) + incoming.Radius + _cfg.Hover + 5.0;
+            // Per axis: the incoming ship's full length along the connector axis, its width/height across the lane (roll
+            // matched to the connector's up), and each other ship's half-size toward/along the lane.
+            var ch = CH(incoming);
+            var length = GridGeom.ClearAlong(_wm, _boxC, _boxH, connPos, dir, _cfg.Margin) + 2 * ch.Z + _cfg.Hover + 5.0;
+            Vector3D dp, df, du;
+            ResolvePose(incoming, c, out dp, out df, out du);
+            var lr = Vector3D.Cross(dir, du);
             foreach (var o in _ships)
             {
                 if (o == incoming || o.Grid == incoming.Grid || o.State == DockMsg.StDocked || _tick - o.Seen > 240) continue;
                 var age = Math.Min(Math.Max((_tick - o.Seen) / 60.0, 0.0), 2.5);
                 var rel = o.Pos + o.Vel * age - connPos;
                 var along = Dot(rel, dir);
-                if (along < -(o.Radius + 2.0) || along > length + o.Radius) continue;
-                if ((rel - dir * along).Len() < incoming.Radius + o.Radius + 3.0) return Yes;
+                var oh = ShipHalf(o, dir);
+                if (along < -(oh + 2.0) || along > length + oh) continue;
+                var lv = rel - dir * along;
+                var ll = lv.Len();
+                var inc = ll > 0.01 ? ch.X * Math.Abs(Dot(lv / ll, lr)) + ch.Y * Math.Abs(Dot(lv / ll, du)) : Math.Max(ch.X, ch.Y);
+                if (ll < inc + ShipHalf(o, lv) + 3.0) return Yes;
             }
             return No;
         }
