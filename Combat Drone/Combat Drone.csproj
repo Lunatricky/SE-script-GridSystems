@@ -21,7 +21,12 @@
     <PackageReference Include="Mal.Mdk2.References" Version="2.2.9" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="..\Shared\Common.cs" Link="Shared\Common.cs" />
     <Compile Include="..\Shared\RepeatIgcSender.cs" Link="Shared\RepeatIgcSender.cs" />
+    <Compile Include="..\Shared\CopyStamp.cs" Link="Shared\CopyStamp.cs" />
+    <Compile Include="..\Shared\FleetMsg.cs" Link="Shared\FleetMsg.cs" />
+    <Compile Include="..\Shared\GridGeom.cs" Link="Shared\GridGeom.cs" />
+    <Compile Include="..\Shared\CappedLidar.cs" Link="Shared\CappedLidar.cs" />
     <Compile Include="Program.cs" />
     <Compile Include="UseCases\EscortMission.cs" />
     <Compile Include="Features\StatusEcho.cs" />
