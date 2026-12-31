@@ -56,6 +56,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "RotorSkid", "RotorSkid\Roto
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Ship manager", "Ship manager\Ship manager.csproj", "{A1B2C3D4-C011-4A11-9022-000000000022}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Escort Drones", "Escort Drones\Escort Drones.csproj", "{A1B2C3D4-C012-4A11-9023-000000000023}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|x64 = Debug|x64
@@ -142,6 +144,10 @@ Global
 		{A1B2C3D4-C011-4A11-9022-000000000022}.Debug|x64.Build.0 = Debug|x64
 		{A1B2C3D4-C011-4A11-9022-000000000022}.Release|x64.ActiveCfg = Release|x64
 		{A1B2C3D4-C011-4A11-9022-000000000022}.Release|x64.Build.0 = Release|x64
+		{A1B2C3D4-C012-4A11-9023-000000000023}.Debug|x64.ActiveCfg = Debug|x64
+		{A1B2C3D4-C012-4A11-9023-000000000023}.Debug|x64.Build.0 = Debug|x64
+		{A1B2C3D4-C012-4A11-9023-000000000023}.Release|x64.ActiveCfg = Release|x64
+		{A1B2C3D4-C012-4A11-9023-000000000023}.Release|x64.Build.0 = Release|x64
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
