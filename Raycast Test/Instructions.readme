@@ -1,0 +1,2 @@
+Raycast Test - camera raycast range test (Grid Systems). Aim a camera at an asteroid, then run: scan, scan <m>, stop, clear.
+Results: PB Detailed Info and the [Raycast Test Results] section in Custom Data. How-to: MD files docs/Grid Systems/Raycast Test.md

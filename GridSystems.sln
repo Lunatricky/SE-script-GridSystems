@@ -58,6 +58,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Ship manager", "Ship manage
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Combat Drone", "Combat Drone\Combat Drone.csproj", "{A1B2C3D4-C012-4A11-9023-000000000023}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Raycast Test", "Raycast Test\Raycast Test.csproj", "{A1B2C3D4-C013-4A11-9024-000000000024}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|x64 = Debug|x64
@@ -148,6 +150,10 @@ Global
 		{A1B2C3D4-C012-4A11-9023-000000000023}.Debug|x64.Build.0 = Debug|x64
 		{A1B2C3D4-C012-4A11-9023-000000000023}.Release|x64.ActiveCfg = Release|x64
 		{A1B2C3D4-C012-4A11-9023-000000000023}.Release|x64.Build.0 = Release|x64
+		{A1B2C3D4-C013-4A11-9024-000000000024}.Debug|x64.ActiveCfg = Debug|x64
+		{A1B2C3D4-C013-4A11-9024-000000000024}.Debug|x64.Build.0 = Debug|x64
+		{A1B2C3D4-C013-4A11-9024-000000000024}.Release|x64.ActiveCfg = Release|x64
+		{A1B2C3D4-C013-4A11-9024-000000000024}.Release|x64.Build.0 = Release|x64
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
