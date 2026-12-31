@@ -7,7 +7,7 @@ namespace IngameScript
             public string Tag = "DOCK", Controller = "", Connector = "", Sensor = "", Drone = "Combat Drone";
             public int TxTicks = 12, SettleTicks = 120;
             public double DockTimeout = 60, DockAccelPct = 50, SpeedLimit = 100, MaxBeaconJump = 2.5, HoverClearance = 25, ApproachDist = 50,
-                ShadowMin = 40, ShadowMax = 150, UndockDist = 14, HullMargin = 5, InsideObbMaxSpeed = 3.5, SensorMargin = 4;
+                ShadowMin = 40, CruiseSpeed = 20, DeepSpaceSpeed = 100, ShadowMax = 150, UndockDist = 14, HullMargin = 5, InsideObbMaxSpeed = 3.5, SensorMargin = 4;
         }
 
         // Custom Data: "[Dock Pilot: <PB id> ]" header, sections by topic (defaults from AMSW). Read on compile.
@@ -33,6 +33,8 @@ namespace IngameScript
             _cfg.ShadowMax = _ini.Num("Docking", "ShadowMaxClearance", 150, _cfg.ShadowMin, 300, "Retreat (shadow) distance, maximum.");
             _cfg.InsideObbMaxSpeed = _ini.Num("Docking", "InsideObbMaxSpeed", 3.5, 1, 10, "Speed cap inside the carrier's box.");
             _cfg.HullMargin = _ini.Num("Docking", "HullMargin", 5, 2, 50, "Metres kept from the carrier's box when routing around her.");
+            _cfg.CruiseSpeed = _ini.Num("Transit", "CruiseSpeed", 20, 3, 80, "Way in near the carrier or rocks: speed cap (the sensor's stopping distance can lower it).");
+            _cfg.DeepSpaceSpeed = _ini.Num("Transit", "DeepSpaceSpeed", 100, 20, 10000, "Way in more than 2 km from the carrier with no rock seen for 20 s.");
             _cfg.UndockDist = _ini.Num("Launch", "UndockDist", 14, 5, 40, "Least distance backed out along the connector axis before the hand-back.");
             var text = _ini.End(Me.EntityId, Me.CustomData);
             if (text != null) Me.CustomData = text;

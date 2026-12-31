@@ -25,6 +25,36 @@ namespace IngameScript
                 return Clamp(minF / mass, 0.5, 25.0);
             }
 
+            // Reverse thrust along the controller's forward / mass (AMSW ForwardBrakeAccel).
+            public double ForwardBrakeAccel(DpBlocks b)
+            {
+                if (b.Controller == null) return 2.0;
+                var mass = ShipMass(b);
+                SumThrustAxes(b.Thrusters, b.Controller.Wm(), b.AxisForce);
+                var revForce = b.AxisForce[4];
+                if (revForce <= 1.0) return 0.5;
+                return Clamp(revForce / mass, 0.5, 25.0);
+            }
+
+            // Speed that still stops inside the sensor's forward reach (AMSW ComputeSafeTransitSpeed); 10 m/s without a sensor.
+            public double ComputeSafeTransitSpeed(DpBlocks b, DpSettings cfg)
+            {
+                if (!b.SensorOk() || !b.Sensor.IsWorking) return Min(cfg.CruiseSpeed, 10.0);
+                var usable = Max(10.0, b.SensorForwardExtend() - 4.0);
+                var vSafe = Sqrt(2.0 * ForwardBrakeAccel(b) * 0.65 * usable);
+                return Clamp(vSafe, Min(8.0, cfg.CruiseSpeed), cfg.CruiseSpeed);
+            }
+
+            public void FlyVelocity(DpBlocks b, Vector3D desiredWorldVel, MatrixD alignRefMatrix, Vector3D desiredFwd, Vector3D desiredUp, bool matchRoll, double velGain)
+            {
+                if (b.Controller == null || b.Controller.Cls()) return;
+                b.Controller.DampOn();
+                var mass = ShipMass(b);
+                SumThrustAxes(b.Thrusters, b.Controller.Wm(), b.AxisForce);
+                ApplyVelocityControl(b.Thrusters, b.Controller.Wm(), mass, b.Controller.Lv(), desiredWorldVel, b.Controller.GetNaturalGravity(), b.AxisForce, velGain, 1.0, 0.0);
+                LastAlignErrRad = ApplyGyroAlignment(b.Gyros, alignRefMatrix, desiredFwd, desiredUp, matchRoll, 2.2, 15.0, b.Controller.Av(), out LastFwdErrRad, out LastRollErrRad);
+            }
+
             public void FlyPointTo(DpBlocks b, Vector3D refPos, Vector3D targetPos, Vector3D targetVel, double maxSpeed,
                 MatrixD alignRefMatrix, Vector3D desiredFwd, Vector3D desiredUp, bool matchRoll, double posGain, double velGain)
             {

@@ -18,7 +18,7 @@ namespace IngameScript
             LoadState();
             SyncSettings();
             Listen();
-            _blocks.Scan(GridTerminalSystem, Me, _cfg);
+            _blocks.Scan(GridTerminalSystem, Me, _cfg, Runtime);
             BuildEcho();
             Runtime.UpdateFrequency = Active() ? UpdateFrequency.Update1 : UpdateFrequency.None;
         }

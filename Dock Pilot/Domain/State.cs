@@ -23,8 +23,12 @@ namespace IngameScript
         // Own connector frame, final descent, detour around the carrier, launch
         bool _hasDockFrame, _motherDetourActive, _motherTightTier, _hasMotherDetourWp, _motherDetourWpTight;
         int _dockAxis, _dockUpAxis, _fdHold, _dockStableTicks, _undockWarm, _sensorSettleUntil;
-        Vector3D _fdRel, _motherDetourWpLocal, _undockStart, _undockAxis, _undockFwd = VFw, _undockUp = VUp, _uoVel;
+        Vector3D _fdRel, _motherDetourWpLocal, _undockStart, _undockAxis, _undockFwd = VFw, _undockUp = VUp, _motherDodgeDir;
         double _undockDist;
+        // Way in (AMSW transit to mother), mother dodge, rock cooldown
+        bool _transit, _noseFwd, _motherDodgeActive;
+        int _lastClusterRockTick = -99999;
+        readonly TransitAvoidance _avoid = new TransitAvoidance();
         readonly List<MyDetectedEntityInfo> _rockBuf = new List<MyDetectedEntityInfo>();
 
         bool Active() { return _st != DockMsg.StIdle && _st != DockMsg.StDocked; }

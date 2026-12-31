@@ -38,6 +38,7 @@
     <Compile Include="Features\Flight.cs" />
     <Compile Include="Features\Beacon.cs" />
     <Compile Include="Features\Approach.cs" />
+    <Compile Include="Features\Avoidance.cs" />
     <Compile Include="Features\Launch.cs" />
     <Compile Include="Features\Comms.cs" />
     <Compile Include="Features\Handoff.cs" />

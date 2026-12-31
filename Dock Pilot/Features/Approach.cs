@@ -16,13 +16,24 @@ namespace IngameScript
         {
             var ctrl = _blocks.Controller;
             if (!BeaconFresh(240)) { _flight.StopAllMotion(_blocks); _note = "Waiting for beacon"; return; }
+            if (TickMotherDodge()) return;
             var c = EstimateMotherCenter();
             var pos = ctrl.Pos();
             var goal = FromBoxLocal(_spot, c, _bcnObbF, _bcnObbU);
             bool det;
             var nav = RouteAroundMother(pos, goal, c, _bcnHasObb, _bcnObbF, _bcnObbU, _bcnObbH, out det);
-            if (TickDockPathHold(Yes, nav - pos, Dist(nav, pos) + _blocks.Radius)) return;
-            var maxSpd = Max(8.0, _bcnVel.Len() + 8.0);
+            // Far from the spot: the way-in speed and transit avoidance, as on the way to the hover point.
+            var far = Dist(pos, goal) > 60.0;
+            var travel = nav - pos;
+            var maxSpd = far ? ComputeTransitSpeed(pos, c) : Max(8.0, _bcnVel.Len() + 8.0);
+            if (far && _avoid.TickAvoid(_blocks, _flight, pos, travel, maxSpd, Me.CubeGrid.EntityId, _motherGridId, c, _bcnMotherRadius))
+            {
+                if (_avoid.LastThreatIsAsteroid) _lastClusterRockTick = _tick;
+                _note = _avoid.StatusNote;
+                return;
+            }
+            if (TickDockPathHold(Yes, travel, Dist(nav, pos) + _blocks.Radius)) return;
+            if (!far && InClusterRockCooldown()) maxSpd = Min(maxSpd, _flight.ComputeSafeTransitSpeed(_blocks, _cfg));
             if (IsInsideMotherObb(pos, c, _bcnHasObb, _bcnObbF, _bcnObbU, _bcnObbH)) maxSpd = Min(maxSpd, _cfg.InsideObbMaxSpeed);
             _flight.FlyPointTo(_blocks, pos, nav, _bcnVel, maxSpd, ctrl.Wm(), _bcnObbF, _bcnObbU, Yes, 1.1, 2.2);
             _note = det ? "Clearing mother hull" : "Waiting in spot " + _slot;
@@ -32,6 +43,8 @@ namespace IngameScript
         {
             var ctrl = _blocks.Controller;
             if (!BeaconFresh(240)) { _flight.StopAllMotion(_blocks); _note = "Waiting for beacon"; _dockStableTicks = 0; return; }
+            if (TickMotherDodge()) { _dockStableTicks = 0; return; }
+            if (_transit) { TickTransit(); return; }
             var estConn = EstimateMotherConnPos();
             var estCenter = EstimateMotherCenter();
             var connPos = _blocks.DockConnector.Pos();
@@ -47,8 +60,17 @@ namespace IngameScript
             bool isDetour;
             var navTarget = RouteAroundMother(ctrlPos, goalPoint, estCenter, _bcnHasObb, _bcnObbF, _bcnObbU, _bcnObbH, out isDetour);
 
-            // Voxels, grids and players ahead along the direction of travel.
+            // Shadowing (chasing her): transit avoidance along the direction to the nav target.
             var approachTravel = navTarget - ctrlPos;
+            if (!stable && _avoid.TickAvoid(_blocks, _flight, ctrlPos, approachTravel.Lsq() > 0.25 ? approachTravel : ctrl.Wm().Forward,
+                _flight.ComputeSafeTransitSpeed(_blocks, _cfg), Me.CubeGrid.EntityId, _motherGridId, estCenter, _bcnMotherRadius))
+            {
+                if (_avoid.LastThreatIsAsteroid) _lastClusterRockTick = _tick;
+                _dockStableTicks = 0;
+                _note = _avoid.StatusNote;
+                return;
+            }
+            // Voxels, grids and players ahead along the direction of travel.
             if (TickDockPathHold(Yes, approachTravel.Lsq() > 0.25 ? approachTravel : estConn - ctrlPos, Dist(estConn, ctrlPos) + _blocks.Radius))
             {
                 _dockStableTicks = 0;
@@ -56,6 +78,7 @@ namespace IngameScript
             }
 
             var maxSpd = Max(8.0, _bcnVel.Len() + 8.0);
+            if (InClusterRockCooldown()) maxSpd = Min(maxSpd, _flight.ComputeSafeTransitSpeed(_blocks, _cfg));
             if (IsInsideMotherObb(connPos, estCenter, _bcnHasObb, _bcnObbF, _bcnObbU, _bcnObbH)) maxSpd = Min(maxSpd, _cfg.InsideObbMaxSpeed);
 
             // Clearing her hull: fly the controller to the detour waypoint; otherwise fly the connector to the hover point.
@@ -157,11 +180,140 @@ namespace IngameScript
                 if (_note.Sw(TxPathBlocked)) _note = "";
                 return No;
             }
+            if (kind == TxVoxel) _lastClusterRockTick = _tick;
             _note = TxPathBlocked + kind + ")";
             if (!holdFlight) return No;
             var connPos = _blocks.DockConnector != null ? _blocks.DockConnector.Pos() : _blocks.Controller.Pos();
-            _flight.FlyPointTo(_blocks, connPos, connPos, _bcnVel, 1.0, GetDockAlignMatrix(), -_bcnFwd, _bcnUp, Yes, 1.0, 2.0);
+            if (kind == TxVoxel) HoldClearOfDockRock(connPos);
+            else _flight.FlyPointTo(_blocks, connPos, connPos, _bcnVel, 1.0, GetDockAlignMatrix(), -_bcnFwd, _bcnUp, Yes, 1.0, 2.0);
             return Yes;
+        }
+
+        // Asteroid near the dock (AMSW HoldClearOfDockRock): step 2 m straight away from the rock surface the sensor hit,
+        // moving with her; no hit point -> hold this spot relative to her. A rock seen also starts a 20 s slow-down
+        // (InClusterRockCooldown) so the way in near rocks stays within the sensor's stopping distance.
+        void HoldClearOfDockRock(Vector3D connPos)
+        {
+            var away = Zero;
+            foreach (var e in _rockBuf)
+            {
+                if (!IsVox(e.Type) || !e.HitPosition.HasValue) continue;
+                var d = connPos - e.HitPosition.Value;
+                if (d.Lsq() > 0.25) { away = Nrm(d); break; }
+            }
+            if (away.Lsq() > 0.5)
+                _flight.FlyPointTo(_blocks, connPos, connPos + away * 2.0, _bcnVel, 1.5, GetDockAlignMatrix(), -_bcnFwd, _bcnUp, Yes, 1.0, 2.0);
+            else
+                _flight.FlyPointTo(_blocks, connPos, connPos, _bcnVel, 1.0, GetDockAlignMatrix(), -_bcnFwd, _bcnUp, Yes, 1.0, 2.0);
+        }
+
+        bool InClusterRockCooldown() { return (_tick - _lastClusterRockTick) < 1200; }
+
+        // Way-in speed (AMSW ComputeTransitSpeed): inside her box InsideObbMaxSpeed; near rocks or her, the sensor's
+        // stopping speed (<= CruiseSpeed); more than 2 km from her with no rock for 20 s, DeepSpaceSpeed.
+        double ComputeTransitSpeed(Vector3D pos, Vector3D center)
+        {
+            if (IsInsideMotherObb(pos, center, _bcnHasObb, _bcnObbF, _bcnObbU, _bcnObbH)) return _cfg.InsideObbMaxSpeed;
+            if (!InClusterRockCooldown() && Dist(pos, center) > 2000.0) return Min(_cfg.DeepSpaceSpeed, _cfg.SpeedLimit);
+            return _flight.ComputeSafeTransitSpeed(_blocks, _cfg);
+        }
+
+        // Nose-forward only on a leg longer than 10 hull lengths, kept until 3 m out (AMSW NoseFwdLeg).
+        bool NoseFwdLeg(double dist)
+        {
+            _noseFwd = dist > 10.0 * _blocks.HullLength || (_noseFwd && dist > 3.0);
+            return _noseFwd;
+        }
+
+        // Way in (AMSW TickTransitToMother): straight from wherever we are to the hover point at the way-in speed, bent
+        // only by the route around her box and transit avoidance; direct dock when the cone allows; within 6 m of the
+        // hover point -> the dock approach (settle, then final descent).
+        void TickTransit()
+        {
+            var ctrl = _blocks.Controller;
+            if (_bcnReady == 0) { _transit = No; return; }
+            var estConn = EstimateMotherConnPos();
+            var estCenter = EstimateMotherCenter();
+            var highApproach = ComputeHighApproachPoint(estConn, estCenter);
+            var pos = ctrl.Pos();
+            var safeSpeed = ComputeTransitSpeed(pos, estCenter);
+            bool isDetour;
+            var navTarget = RouteAroundMother(pos, highApproach, estCenter, _bcnHasObb, _bcnObbF, _bcnObbU, _bcnObbH, out isDetour);
+            var toNav = navTarget - pos;
+            var navDist = toNav.Len();
+            var goalDist = Dist(pos, highApproach);
+            var travelDir = navDist > 0.5 ? toNav / navDist : -_bcnFwd;
+            if (_avoid.TickAvoid(_blocks, _flight, pos, travelDir, safeSpeed, Me.CubeGrid.EntityId, _motherGridId, estCenter, _bcnMotherRadius))
+            {
+                if (_avoid.LastThreatIsAsteroid) _lastClusterRockTick = _tick;
+                _note = _avoid.StatusNote;
+                return;
+            }
+            if (TickDockPathHold(Yes, travelDir, DMax)) return;
+            string why;
+            if (!isDetour && MotherDockState(out why) == 0 && TryDirectDock(_blocks.DockConnector.Pos(), estConn)) return;
+            _note = isDetour ? "Routing around mother" : "To high approach " + goalDist.F0() + " m";
+            _flight.FlyPointTo(_blocks, pos, navTarget, _bcnVel, safeSpeed, ctrl.Wm(), NoseFwdLeg(goalDist) ? travelDir : ctrl.Wm().Forward, _bcnUp, No, 0.85, 1.8);
+            if (!isDetour && goalDist < 6.0) { _transit = No; _dockStableTicks = 0; }
+        }
+
+        // Mother dodge (AMSW TickMotherDodge): she closes on us faster than 3 m/s (1.5 while dodging) and her box (+ radius,
+        // HullMargin, 8 m) would reach our spot within the brake horizon -> burn sideways away from her path at
+        // 18-45 m/s, keeping the same side while clearing.
+        bool TickMotherDodge()
+        {
+            if (!BeaconFresh(181) || _blocks.Controller == null || _blocks.Controller.Cls()) { _motherDodgeActive = No; return No; }
+            var wPos = _blocks.Controller.Pos();
+            var mCenter = EstimateMotherCenter();
+            var relPos = wPos - mCenter;
+            var dist = relPos.Len();
+            var relVel = _bcnVel - _blocks.Controller.Lv();
+            var relSpdSq = relVel.Lsq();
+            if (dist < 0.1 || relSpdSq < 2.25) { _motherDodgeActive = No; return No; }
+            var closingSpeed = Dot(relVel, relPos) / dist;
+            if (closingSpeed <= (_motherDodgeActive ? 1.5 : 3.0)) { _motherDodgeActive = No; return No; }
+            var aMin = Max(0.5, _flight.SafeBrakeAccel(_blocks));
+            var horizon = Clamp(closingSpeed / aMin + 3.0, 2.5, 12.0) + (_motherDodgeActive ? 2.0 : 0.0);
+            var tCpa = Dot(relPos, relVel) / relSpdSq;
+            if (tCpa < 0.0 || tCpa > horizon) { _motherDodgeActive = No; return No; }
+            var cpaPos = wPos - relVel * tCpa;
+            var margin = _blocks.Radius + _cfg.HullMargin + 8.0 + (_motherDodgeActive ? 6.0 : 0.0);
+            var hits = _bcnHasObb ? IsInsideBox(cpaPos, mCenter, _bcnObbF, _bcnObbU, _bcnObbH + V3(margin)) : Dist(cpaPos, mCenter) < _bcnMotherRadius + margin;
+            if (!hits) { _motherDodgeActive = No; return No; }
+            var vDir = relVel / Sqrt(relSpdSq);
+            var dodgeDir = PickPerpDodgeDir(relPos, vDir);
+            if (_motherDodgeActive && Dot(dodgeDir, _motherDodgeDir) < -0.25) dodgeDir = _motherDodgeDir;
+            _motherDodgeActive = Yes;
+            _motherDodgeDir = dodgeDir;
+            _flight.FlyVelocity(_blocks, dodgeDir * Clamp(closingSpeed * 1.25, 18.0, 45.0), _blocks.Controller.Wm(), _blocks.Controller.Wm().Forward, _blocks.Controller.Wm().Up, No, 3.0);
+            _note = "Dodge mother (" + closingSpeed.F0() + "m/s)";
+            return Yes;
+        }
+
+        Vector3D PickPerpDodgeDir(Vector3D relPos, Vector3D vDir)
+        {
+            var perp = relPos - vDir * Dot(relPos, vDir);
+            if (perp.Lsq() > 1.0) return Nrm(perp);
+            // Head-on: the box axis most perpendicular to her path with the smallest half-extent.
+            if (_bcnHasObb)
+            {
+                var r = Crs(_bcnObbF, _bcnObbU);
+                var bestAxis = _bcnObbU;
+                var bestScore = DMax;
+                for (var k = 0; k < 3; k++)
+                {
+                    var ax = k == 0 ? r : (k == 1 ? _bcnObbU : _bcnObbF);
+                    var h = k == 0 ? _bcnObbH.X : (k == 1 ? _bcnObbH.Y : _bcnObbH.Z);
+                    var p = ax - vDir * Dot(ax, vDir);
+                    if (p.Lsq() < 0.04) continue;
+                    var sc = h / Sqrt(p.Lsq());
+                    if (sc < bestScore) { bestScore = sc; bestAxis = Nrm(p); }
+                }
+                return bestAxis;
+            }
+            var fb = Crs(vDir, VUp);
+            if (fb.Lsq() < 0.04) fb = Crs(vDir, Vector3D.Right);
+            return Nrm(fb);
         }
 
         void ArmTravelSensor(Vector3D travelDir, double reach)
@@ -208,7 +360,6 @@ namespace IngameScript
                 if (lat > (kind == TxVoxel ? _blocks.Radius + 1.5 : corridor)) continue;
                 if (along < bestAlong) { bestAlong = along; found = kind; }
             }
-            _rockBuf.Clear();
             return found;
         }
 

@@ -46,7 +46,7 @@ namespace IngameScript
             }
             _slot = slot;
             if (slot > 0) { if (_st != DockMsg.StWait) SetState(DockMsg.StWait); }
-            else if (_st == DockMsg.StRequest || _st == DockMsg.StWait) SetState(DockMsg.StApproach);
+            else if (_st == DockMsg.StRequest || _st == DockMsg.StWait) { _transit = Yes; _avoid.Reset(); SetState(DockMsg.StApproach); }
         }
 
         void OnBeacon(long src, string[] p)
