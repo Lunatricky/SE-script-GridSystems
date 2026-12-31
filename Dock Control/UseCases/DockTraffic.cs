@@ -34,11 +34,12 @@ namespace IngameScript
             TickLaunches();
             TickShare();
             TickBeacons();
+            TickEscorts();
             if (upd) _tx.Tick(IGC);
             if (_tick >= _echoAt) BuildEcho();
             var busy = _tx.HasActive;
             foreach (var s in _ships) if (Docking(s) || s.Launching || s.WantLaunch) busy = Yes;
-            Runtime.UpdateFrequency = busy ? UpdateFrequency.Update1 : UpdateFrequency.None;
+            Runtime.UpdateFrequency = busy ? UpdateFrequency.Update1 : (_esc.Count > 0 ? UpdateFrequency.Update10 : UpdateFrequency.None);
         }
 
         // Connector state is the truth for docked ships (also catches a dock by hand or a Dock Pilot that went quiet).

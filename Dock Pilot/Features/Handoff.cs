@@ -12,7 +12,8 @@ namespace IngameScript
             SendRelease(release);
             var d = _blocks.Drone;
             if (d != null && !d.Closed && !d.Enabled) d.Enabled = Yes;
-            _handArg = d != null ? arg : null;
+            // "launched <Dock Control PB id>": the drone script binds to this carrier.
+            _handArg = d != null ? (arg == "launched" && _dcId != 0 ? arg + " " + _dcId : arg) : null;
             _handTries = 0;
             _note = arg == "launched" ? "Launched: handed back" : "Handed back (" + arg + ")";
             SetState(DockMsg.StIdle);

@@ -39,6 +39,7 @@ namespace IngameScript
                 if (s.Launching || s.WantLaunch) continue;
                 s.State = DockMsg.StDocked;
                 s.WantLaunch = Yes;
+                EscortLaunched(s.Grid);
                 n++;
             }
             _note = n > 0 ? "Launch: " + n + " ship(s)" : (_note.Length > 0 ? _note : "Nothing to launch");

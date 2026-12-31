@@ -4,17 +4,30 @@ namespace IngameScript
 {
     partial class Program
     {
-        // Cached Echo: the text is rebuilt only when the status changes and echoed on every run,
-        // so the PB's Detailed Info does not jump.
+        // Cached Echo: rebuilt once a second, echoed on every run, so the PB's Detailed Info does not jump.
         readonly StringBuilder _echoSb = new StringBuilder();
         string _echo = "";
 
         void BuildStatus()
         {
-            _echoSb.Clear();
-            _echoSb.Append("Combat Drone\nNo mission yet (dock hand-off only)\n");
-            if (_handNote.Length > 0) _echoSb.Append(_handNote).Append('\n');
-            _echo = _echoSb.ToString();
+            var sb = _echoSb;
+            sb.Clear();
+            sb.Append("Combat Drone (Escort)\nState: ").Append(MsName()).Append(_ms == MsPatrol && _onStation ? " (on station, coasting)" : "").Append('\n');
+            if (_mPb == 0) sb.Append("Carrier: none (waiting for a call)\n");
+            else
+            {
+                sb.Append("Carrier: ").Append(_mPb);
+                if (_hasM && _ctl != null) sb.Append(", ").Append(Dist(_ctl.GetPosition(), _mPos).F0()).Append(" m, slot ").Append(_slot + 1).Append('/').Append(_slots);
+                if (_recall) sb.Append(" (recall)");
+                sb.Append('\n');
+            }
+            sb.Append("Fuel ").Append(_fuel.F0()).Append("%  Ammo ").Append(_hasAmmo ? _ammo.F0() + "%" : "n/a").Append('\n');
+            sb.Append("Targets ").Append(_tg.Count).Append(AiDrone() ? "  (grid AI flies in combat)\n" : "  (turrets only: no combat flight)\n");
+            if (_cams.Count == 0) sb.Append("No forward camera: look-ahead off\n");
+            else sb.Append("Look-ahead: ").Append(_cams.Count).Append(" cam, clear ").Append(_clear.F0()).Append(" m, rocks ").Append(_rocks.Count).Append('\n');
+            sb.Append("Hull radius ").Append(_radius.F1()).Append(_hullReal ? " m\n" : " m (box)\n");
+            if (_handNote.Length > 0) sb.Append(_handNote).Append('\n');
+            _echo = sb.ToString();
         }
 
         void EchoStatus()

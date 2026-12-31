@@ -6,7 +6,8 @@ namespace IngameScript
 {
     partial class Program
     {
-        // IGC: broadcast listener only for the first request of an unbound Dock Pilot; everything else is unicast.
+        // IGC: broadcast listener for the first request of an unbound Dock Pilot and the escorts' fleet status (ESTA, kept only
+        // when it names this PB); everything else is unicast.
         IMyBroadcastListener _bl;
         readonly IgcDedup _dedup = new IgcDedup(64);
 
@@ -38,6 +39,7 @@ namespace IngameScript
         {
             var p = d.Split(FleetMsg.Sep);
             if (p.Length < 4 || _dedup.IsDuplicate(src, p[0], FleetMsg.Seq(p))) return;
+            if (FleetMsg.Is(p, EscMsg.Status, EscMsg.StatusFields)) { OnEscortStatus(src, p); return; }
             if (FleetMsg.Is(p, DockMsg.Req, 6))
             {
                 var s = GetShip(src);

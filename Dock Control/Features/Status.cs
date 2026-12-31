@@ -25,6 +25,7 @@ namespace IngameScript
                 if (s.WantLaunch) sb.Append(" (launch queued)");
                 sb.Append('\n');
             }
+            foreach (var e in _esc) sb.Append("* ").Append(e.Name).Append(": ").Append(e.Intent).Append(e.Recall ? " (recall)" : "").Append(" fuel ").Append(e.Fuel.F0()).Append("% ammo ").Append(e.Ammo.F0()).Append("%\n");
             if (_note.Length > 0) sb.Append(_note).Append('\n');
             _echo = sb.ToString();
         }
@@ -34,6 +35,9 @@ namespace IngameScript
             var a = arg.Trim();
             var lo = a.ToLowerInvariant();
             if (lo == "launch" || lo.StartsWith("launch ")) CmdLaunch(a.Length > 7 ? a.Substring(7).Trim() : "");
+            else if (lo == "call") CmdCall();
+            else if (lo == "recall" || lo.StartsWith("recall ")) CmdEscorts(a.Length > 7 ? a.Substring(7).Trim() : "", Yes);
+            else if (lo == "patrol" || lo.StartsWith("patrol ")) CmdEscorts(a.Length > 7 ? a.Substring(7).Trim() : "", No);
             else if (lo == "scan") { ScanBlocks(); _note = "Rescanned"; }
             else if (lo == "forget") { _ships.RemoveAll(s => s.State != DockMsg.StDocked && !s.Launching); _note = "Forgot ships not docked"; }
             _echoAt = 0;

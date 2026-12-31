@@ -30,6 +30,7 @@
     <Compile Include="..\Shared\FleetMsg.cs" Link="Shared\FleetMsg.cs" />
     <Compile Include="..\Shared\GridGeom.cs" Link="Shared\GridGeom.cs" />
     <Compile Include="..\Shared\DockProtocol.cs" Link="Shared\DockProtocol.cs" />
+    <Compile Include="..\Shared\EscortProtocol.cs" Link="Shared\EscortProtocol.cs" />
     <Compile Include="Program.cs" />
     <Compile Include="Domain\Settings.cs" />
     <Compile Include="Domain\Ships.cs" />
@@ -38,6 +39,7 @@
     <Compile Include="Features\Beacons.cs" />
     <Compile Include="Features\Launch.cs" />
     <Compile Include="Features\Status.cs" />
+    <Compile Include="Features\Escorts.cs" />
     <Compile Include="UseCases\DockTraffic.cs" />
   </ItemGroup>
   <ItemGroup>

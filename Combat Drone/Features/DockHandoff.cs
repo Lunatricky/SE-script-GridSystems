@@ -42,27 +42,21 @@ namespace IngameScript
                 _quiet = 0;
                 Note("Docking: Dock Pilot flies");
             }
-            else if (a == "launched") { _handed = false; Note("Launched: back in control"); }
+            else if (a.StartsWith("launched")) { _handed = false; Note("Launched: back in control"); }
             else if (a == "dockfail") { _handed = false; Note("Dock failed: back in control"); }
         }
 
         void TickHandoff(bool timed)
         {
-            var u = IGC.UnicastListener;
-            while (u.HasPendingMessage)
-            {
-                var m = u.AcceptMessage();
-                var d = m.Data as string;
-                if (d == null || m.Tag != DockMsg.PilotTag || (_pilot != null && m.Source != _pilot.EntityId)) continue;
-                if (FleetMsg.Is(d.Split(FleetMsg.Sep), DockMsg.Heart, 4)) { _quiet = 0; _started = true; }
-            }
-            if (!_handed) { Runtime.UpdateFrequency = UpdateFrequency.Update100; return; }
-            Runtime.UpdateFrequency = UpdateFrequency.Update10;
+            if (!_handed) return;
             if (!_started && _pilot != null && !_pilot.Closed && _pilot.Enabled && _pilot.TryRun("dock")) _started = true;
             // Capped: after this PB was off (docked), the first run must not count the whole off time.
             if (timed) _quiet += System.Math.Min(Runtime.TimeSinceLastRun.TotalSeconds, 2.0);
             if (_quiet > PilotQuietSec || _pilot == null || _pilot.Closed) TakeBack();
         }
+
+        // Dock Pilot heartbeat (DPHB unicast, read in Comms).
+        void PilotHeard() { _quiet = 0; _started = true; }
 
         void TakeBack()
         {
@@ -81,7 +75,6 @@ namespace IngameScript
         void Note(string s)
         {
             _handNote = s;
-            BuildStatus();
         }
     }
 }
