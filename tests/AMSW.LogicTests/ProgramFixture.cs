@@ -99,6 +99,9 @@ namespace IngameScript
                 Set(fx.Program, "_avoid", fx.Avoid);
                 fx.Program._unicastListener = fx.Unicast;
                 fx.Program._stkRec = "";
+                Set(fx.Program, "_workerDockUpAxis", 2);
+                Set(fx.Program, "_dockNote", "");
+                Set(fx.Program, "_shaftNote", "");
                 return fx;
             }
 

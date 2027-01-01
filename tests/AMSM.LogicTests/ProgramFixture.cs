@@ -108,6 +108,8 @@ namespace IngameScript
                 fx.Program._shaftAllowed = new bool[0];
                 fx.Program._unicastListener = fx.Unicast;
                 fx.Program._lastAction = "Ready";
+                Set(fx.Program, "_jobCounter", 1);
+                Set(fx.Program, "_rate", new double[Program.OreCount]);
                 return fx;
             }
 

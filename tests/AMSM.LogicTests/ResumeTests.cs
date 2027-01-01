@@ -6,6 +6,7 @@ namespace IngameScript
 {
     partial class Program
     {
+        [InvariantCulture]
         public class ResumeTests
         {
             [Fact]
@@ -113,6 +114,25 @@ namespace IngameScript
                 Assert.False(fx.Program._lastAction.StartsWith("Resumed job #"));
             }
 
+            [Fact]
+            public void TryMine_new_job_gets_id_2_when_counter_starts_at_1()
+            {
+                ProgramFixture fx = ProgramFixture.Create(111, "");
+                fx.Lidar.HasTarget = true;
+                fx.Lidar.HitPos = Vector3D.Zero;
+                fx.Lidar.DigDir = new Vector3D(0, 0, 1);
+                WorkerEntry worker = new WorkerEntry();
+                worker.WorkerPbId = 222;
+                worker.HasHead = true;
+                worker.LastSeenTick = 0;
+                worker.SpacingX = 3.2;
+                worker.SpacingY = 3.2;
+                worker.StateCode = 4;
+                fx.Registry.Workers.Add(worker);
+                fx.Program.TryMine(false, 0);
+                Assert.Equal(2, fx.Plan.JobId);
+            }
+
             static ShaftPlan Frame()
             {
                 ShaftPlan plan = new ShaftPlan();
@@ -149,6 +169,7 @@ namespace IngameScript
         }
     }
 
+    [InvariantCulture]
     public class ResumeDiscoveryTests
     {
         readonly Program.ResumeTests _inner = new Program.ResumeTests();
@@ -165,5 +186,6 @@ namespace IngameScript
         [Fact] public void TryMine_resumes_when_mother_within_5000m() { _inner.TryMine_resumes_when_mother_within_5000m(); }
         [Fact] public void TryMine_does_not_resume_when_mother_just_over_5000m() { _inner.TryMine_does_not_resume_when_mother_just_over_5000m(); }
         [Fact] public void TryMine_does_not_resume_when_not_paused() { _inner.TryMine_does_not_resume_when_not_paused(); }
+        [Fact] public void TryMine_new_job_gets_id_2_when_counter_starts_at_1() { _inner.TryMine_new_job_gets_id_2_when_counter_starts_at_1(); }
     }
 }
