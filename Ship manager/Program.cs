@@ -75,6 +75,7 @@ namespace IngameScript
         // ================= MAIN =================
         public void Main(string arg, UpdateType src)
         {
+            Echo(GsStamp);
             if ((src & UpdateType.Update100) != 0)
             {
                 tick += 100;

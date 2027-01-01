@@ -60,6 +60,7 @@ namespace IngameScript
 
         public void Main(string argument, UpdateType updateSource)
         {
+            Echo(GsStamp);
             if (argument.Equals("reload", StringComparison.OrdinalIgnoreCase))
             {
                 LoadIni();

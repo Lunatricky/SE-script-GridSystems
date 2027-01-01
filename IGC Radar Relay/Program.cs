@@ -73,6 +73,7 @@ namespace IngameScript
 
         public void Main(string arg, UpdateType updateSource)
         {
+            Echo(GsStamp);
             // 2) Handle incoming HOME updates from swarm
             if ((updateSource & UpdateType.IGC) != 0)
             {

@@ -1,0 +1,264 @@
+<Project>
+  <!--
+    Per-script git stamp. Each MDK2 programmable-block project gets a generated
+    Version.cs (gitignored) with partial class Program { const string GsStamp = "GS:..."; }.
+    MDK packs Compile items only, so Version.cs is added to Compile here.
+    Git is started with stdin closed, prompts disabled, and a timeout so MDK pack
+    cannot hang. See README.md "Script version stamp".
+  -->
+  <PropertyGroup>
+    <_StampEnabled Condition="'$(RootNamespace)' == 'IngameScript'">true</_StampEnabled>
+    <_StampFile>$(MSBuildProjectDirectory)\Version.cs</_StampFile>
+    <_StampRepoRoot>$([MSBuild]::NormalizeDirectory('$(MSBuildThisFileDirectory)'))</_StampRepoRoot>
+  </PropertyGroup>
+
+  <!-- Pack and later builds see Version.cs once it exists on disk. -->
+  <ItemGroup Condition="'$(_StampEnabled)' == 'true' AND Exists('$(_StampFile)')">
+    <Compile Include="Version.cs" />
+  </ItemGroup>
+
+  <UsingTask TaskName="GenerateProgramVersionStamp" TaskFactory="RoslynCodeTaskFactory" AssemblyFile="$(MSBuildToolsPath)\Microsoft.Build.Tasks.Core.dll">
+    <ParameterGroup>
+      <ProjectDir ParameterType="System.String" Required="true" />
+      <RepoRoot ParameterType="System.String" Required="true" />
+      <OutputFile ParameterType="System.String" Required="true" />
+      <CompileFiles ParameterType="Microsoft.Build.Framework.ITaskItem[]" Required="false" />
+    </ParameterGroup>
+    <Task>
+      <Using Namespace="System" />
+      <Using Namespace="System.Collections.Generic" />
+      <Using Namespace="System.Diagnostics" />
+      <Using Namespace="System.IO" />
+      <Using Namespace="System.Text" />
+      <Using Namespace="System.Threading" />
+      <Code Type="Fragment" Language="cs"><![CDATA[
+string stamp = "GS:nogit";
+try
+{
+    string projectDir = Path.GetFullPath(ProjectDir);
+    string repoRoot = Path.GetFullPath(RepoRoot);
+    var folders = new List<string>();
+    folders.Add(projectDir);
+
+    if (CompileFiles != null)
+    {
+        for (int i = 0; i < CompileFiles.Length; i++)
+        {
+            string full = CompileFiles[i].GetMetadata("FullPath");
+            if (string.IsNullOrEmpty(full)) continue;
+            full = Path.GetFullPath(full);
+            if (full.StartsWith(projectDir.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(full, projectDir, StringComparison.OrdinalIgnoreCase))
+                continue;
+            string dir = Path.GetDirectoryName(full);
+            if (string.IsNullOrEmpty(dir)) continue;
+            bool seen = false;
+            for (int j = 0; j < folders.Count; j++)
+            {
+                if (string.Equals(folders[j], dir, StringComparison.OrdinalIgnoreCase)) { seen = true; break; }
+            }
+            if (!seen) folders.Add(dir);
+        }
+    }
+
+    const int gitTimeoutMs = 10000;
+    bool gitStuck = false;
+
+    Func<string, string, string> runGit = (workDir, args) =>
+    {
+        if (gitStuck) return null;
+        var psi = new ProcessStartInfo();
+        psi.FileName = "git";
+        psi.Arguments = args;
+        psi.WorkingDirectory = workDir;
+        psi.UseShellExecute = false;
+        psi.RedirectStandardInput = true;
+        psi.RedirectStandardOutput = true;
+        psi.RedirectStandardError = true;
+        psi.CreateNoWindow = true;
+        psi.EnvironmentVariables["GIT_TERMINAL_PROMPT"] = "0";
+        psi.EnvironmentVariables["GCM_INTERACTIVE"] = "never";
+        psi.EnvironmentVariables["GIT_ASKPASS"] = "echo";
+        psi.EnvironmentVariables["GCM_MODAL_PROMPT"] = "false";
+        var p = Process.Start(psi);
+        if (p == null) return null;
+        try
+        {
+            try { p.StandardInput.Close(); } catch { }
+
+            string output = null;
+            string err = null;
+            var outThread = new Thread(() =>
+            {
+                try { output = p.StandardOutput.ReadToEnd(); }
+                catch { output = ""; }
+            });
+            var errThread = new Thread(() =>
+            {
+                try { err = p.StandardError.ReadToEnd(); }
+                catch { err = ""; }
+            });
+            outThread.IsBackground = true;
+            errThread.IsBackground = true;
+            outThread.Start();
+            errThread.Start();
+
+            if (!p.WaitForExit(gitTimeoutMs))
+            {
+                gitStuck = true;
+                try { p.Kill(); } catch { }
+                try { p.WaitForExit(1000); } catch { }
+                return null;
+            }
+            outThread.Join(1000);
+            errThread.Join(1000);
+            if (p.ExitCode != 0) return null;
+            return (output ?? "").TrimEnd('\r', '\n');
+        }
+        finally
+        {
+            p.Dispose();
+        }
+    };
+
+    Func<string, bool> affectsPackedScript = (path) =>
+    {
+        if (string.IsNullOrEmpty(path)) return false;
+        string name = Path.GetFileName(path.Replace('\\', '/'));
+        if (string.IsNullOrEmpty(name)) return false;
+        if (name.EndsWith(".cs", StringComparison.OrdinalIgnoreCase)) return true;
+        if (name.EndsWith(".csproj", StringComparison.OrdinalIgnoreCase)) return true;
+        if (name.EndsWith(".mdk.ini", StringComparison.OrdinalIgnoreCase)
+            && !name.EndsWith(".mdk.local.ini", StringComparison.OrdinalIgnoreCase)) return true;
+        if (string.Equals(name, "Instructions.readme", StringComparison.OrdinalIgnoreCase)) return true;
+        return false;
+    };
+
+    Func<string, string> unquoteGitPath = (raw) =>
+    {
+        if (string.IsNullOrEmpty(raw)) return raw;
+        raw = raw.Trim();
+        if (raw.Length >= 2 && raw[0] == '"' && raw[raw.Length - 1] == '"')
+        {
+            raw = raw.Substring(1, raw.Length - 2);
+            raw = raw.Replace("\\\"", "\"").Replace("\\\\", "\\");
+        }
+        return raw;
+    };
+
+    Func<string, bool> statusHasPackedChange = (porcelain) =>
+    {
+        if (string.IsNullOrEmpty(porcelain)) return false;
+        string[] lines = porcelain.Replace("\r\n", "\n").Split('\n');
+        for (int i = 0; i < lines.Length; i++)
+        {
+            string line = lines[i];
+            if (line.Length < 4) continue;
+            // Porcelain is two status chars, a space, then the path. Do not trim the leading space.
+            string rest = line[2] == ' ' ? line.Substring(3) : line.Substring(2).TrimStart();
+            int arrow = rest.IndexOf(" -> ", StringComparison.Ordinal);
+            if (arrow >= 0)
+            {
+                if (affectsPackedScript(unquoteGitPath(rest.Substring(0, arrow)))) return true;
+                if (affectsPackedScript(unquoteGitPath(rest.Substring(arrow + 4)))) return true;
+            }
+            else if (affectsPackedScript(unquoteGitPath(rest)))
+            {
+                return true;
+            }
+        }
+        return false;
+    };
+
+    string inside = runGit(projectDir, "rev-parse --is-inside-work-tree");
+    if (gitStuck)
+    {
+        stamp = "GS:nogit";
+    }
+    else if (inside == "true")
+    {
+        var rel = new List<string>();
+        for (int i = 0; i < folders.Count; i++)
+        {
+            string folder = folders[i];
+            string relative;
+            if (folder.StartsWith(repoRoot, StringComparison.OrdinalIgnoreCase))
+                relative = folder.Substring(repoRoot.Length).TrimStart(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            else
+                relative = folder;
+            if (string.IsNullOrEmpty(relative)) relative = ".";
+            relative = relative.Replace('\\', '/');
+            rel.Add(relative);
+        }
+
+        var quoted = new StringBuilder();
+        for (int i = 0; i < rel.Count; i++)
+        {
+            if (i > 0) quoted.Append(' ');
+            quoted.Append('"');
+            quoted.Append(rel[i].Replace("\"", ""));
+            quoted.Append('"');
+        }
+
+        string hash = runGit(repoRoot, "log -1 --format=%H -- " + quoted.ToString());
+        if (string.IsNullOrEmpty(hash) && !gitStuck)
+            hash = runGit(repoRoot, "rev-parse HEAD");
+        if (gitStuck)
+        {
+            stamp = "GS:nogit";
+        }
+        else if (!string.IsNullOrEmpty(hash))
+        {
+            string shortHash = runGit(repoRoot, "rev-parse --short=7 " + hash);
+            if (string.IsNullOrEmpty(shortHash)) shortHash = hash.Length >= 7 ? hash.Substring(0, 7) : hash;
+            stamp = "GS:" + shortHash;
+            string dirty = runGit(repoRoot, "status --porcelain --untracked-files=all -- " + quoted.ToString());
+            if (gitStuck)
+                stamp = "GS:nogit";
+            else if (statusHasPackedChange(dirty))
+                stamp += "*";
+        }
+    }
+}
+catch
+{
+    stamp = "GS:nogit";
+}
+
+string body =
+    "namespace IngameScript" + Environment.NewLine +
+    "{" + Environment.NewLine +
+    "    partial class Program" + Environment.NewLine +
+    "    {" + Environment.NewLine +
+    "        const string GsStamp = \"" + stamp + "\";" + Environment.NewLine +
+    "    }" + Environment.NewLine +
+    "}" + Environment.NewLine;
+
+try
+{
+    string existing = File.Exists(OutputFile) ? File.ReadAllText(OutputFile) : null;
+    if (!string.Equals(existing, body, StringComparison.Ordinal))
+        File.WriteAllText(OutputFile, body, new UTF8Encoding(false));
+}
+catch (Exception ex)
+{
+    Log.LogError("Could not write version stamp file '{0}': {1}", OutputFile, ex.Message);
+}
+]]></Code>
+    </Task>
+  </UsingTask>
+
+  <Target Name="GenerateProgramVersionStamp"
+          BeforeTargets="CoreCompile"
+          Condition="'$(_StampEnabled)' == 'true'">
+    <GenerateProgramVersionStamp ProjectDir="$(MSBuildProjectDirectory)"
+                                 RepoRoot="$(_StampRepoRoot)"
+                                 OutputFile="$(_StampFile)"
+                                 CompileFiles="@(Compile)" />
+    <!-- First clean build: Version.cs did not exist at evaluation, so add it now. -->
+    <ItemGroup>
+      <Compile Remove="Version.cs" />
+      <Compile Include="Version.cs" />
+    </ItemGroup>
+  </Target>
+</Project>

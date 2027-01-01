@@ -100,3 +100,6 @@ StyleCopReport.xml
 
 # MDK2 local settings
 *.mdk.local.ini
+
+# Generated per-script git stamp (Directory.Build.targets)
+Version.cs

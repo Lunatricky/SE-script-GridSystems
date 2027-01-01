@@ -30,6 +30,7 @@ namespace IngameScript
 
         public void Main(string arg, UpdateType updateSource)
         {
+            Echo(GsStamp);
             if ((updateSource & UpdateType.IGC) != 0)
             {
                 ProcessRelayMessages();

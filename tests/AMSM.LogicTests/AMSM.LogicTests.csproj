@@ -54,6 +54,8 @@
     <Compile Include="..\..\Shared\RepeatIgcSender.cs" Link="Shared\RepeatIgcSender.cs" />
     <Compile Include="..\..\Shared\SeatHold.cs" Link="Shared\SeatHold.cs" />
     <Compile Include="..\..\AMSM\Program.cs" Link="Program.cs" />
+    <!-- Generated AMSM/Version.cs is not part of this compile. GsStamp.cs supplies the test stamp. -->
+    <Compile Remove="..\..\AMSM\Version.cs" />
     <Compile Include="..\..\AMSM\Enums\Kinds.cs" Link="Enums\Kinds.cs" />
     <Compile Include="..\..\AMSM\Domain\Settings.cs" Link="Domain\Settings.cs" />
     <Compile Include="..\..\AMSM\Domain\Blocks.cs" Link="Domain\Blocks.cs" />

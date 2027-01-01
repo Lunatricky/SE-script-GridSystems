@@ -31,6 +31,7 @@ namespace IngameScript
 
         public void Main(string arg, UpdateType updateSource)
         {
+            Echo(GsStamp);
             _frameCounter++;
 
             // Time to send a new burst?

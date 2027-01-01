@@ -42,6 +42,7 @@ namespace IngameScript
 
         public void Main(string arg, UpdateType ut)
         {
+            Echo(GsStamp);
             t += Runtime.TimeSinceLastRun.TotalSeconds;
             if ((ut & (UpdateType.Trigger | UpdateType.Terminal | UpdateType.Script)) != 0) Command((arg ?? "").Trim());
             ReadHits();

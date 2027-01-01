@@ -44,6 +44,7 @@ namespace IngameScript
 
         public void Main(string arg, UpdateType updateSource)
         {                        
+            Echo(GsStamp);
             double dt = Runtime.TimeSinceLastRun.TotalSeconds;
 
             _timeSinceLastSend += dt;

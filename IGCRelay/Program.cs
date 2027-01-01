@@ -102,6 +102,7 @@ namespace IngameScript
 
         public void Main()
         {
+            Echo(GsStamp);
 
             Echo($"== {SCRIPT_NAME} v{SCRIPT_VER} ==\nBroadcasting grid information{NextTransmitAnimationStage()}");
             var gridRadius = Me.CubeGrid.WorldVolume.Radius;

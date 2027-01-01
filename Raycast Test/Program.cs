@@ -24,6 +24,7 @@ namespace IngameScript
 
         public void Main(string argument, UpdateType updateSource)
         {
+            Echo(GsStamp);
             if ((updateSource & (UpdateType.Terminal | UpdateType.Trigger | UpdateType.Script)) != 0) Command(argument ?? "");
             if ((updateSource & UpdateType.Update1) != 0) TickTest();
             Echo(_echo);

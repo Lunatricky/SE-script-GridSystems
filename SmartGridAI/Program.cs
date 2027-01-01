@@ -108,6 +108,7 @@ namespace IngameScript
 
         public void Main(string argument, UpdateType updateSource)
         {
+            Echo(GsStamp);
             Echo("=== DRONE AI TICK ===");
 
             EnableAIOffense(); // enable AI offense block if present
