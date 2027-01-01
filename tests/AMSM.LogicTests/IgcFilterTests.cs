@@ -5,6 +5,7 @@ namespace IngameScript
 {
     partial class Program
     {
+        [InvariantCulture]
         public class IgcFilterTests
         {
             [Fact]
@@ -37,6 +38,7 @@ namespace IngameScript
         }
     }
 
+    [InvariantCulture]
     public class IgcFilterDiscoveryTests
     {
         readonly Program.IgcFilterTests _inner = new Program.IgcFilterTests();

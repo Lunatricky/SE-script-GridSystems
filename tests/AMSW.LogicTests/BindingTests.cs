@@ -7,6 +7,7 @@ namespace IngameScript
 {
     partial class Program
     {
+        [InvariantCulture]
         public class BindingTests
         {
             [Fact]
@@ -271,6 +272,7 @@ namespace IngameScript
         }
     }
 
+    [InvariantCulture]
     public class BindingDiscoveryTests
     {
         readonly Program.BindingTests _inner = new Program.BindingTests();

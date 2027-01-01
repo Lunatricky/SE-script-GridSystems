@@ -6,6 +6,7 @@ namespace IngameScript
 {
     partial class Program
     {
+        [InvariantCulture]
         public class StorageTests
         {
             const string Rec = "Transit: Checking exit|None|16.8|16.8|3|3|rock|0.0|0.00";
@@ -145,6 +146,7 @@ namespace IngameScript
         }
     }
 
+    [InvariantCulture]
     public class StorageDiscoveryTests
     {
         readonly Program.StorageTests _inner = new Program.StorageTests();

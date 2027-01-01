@@ -4,6 +4,7 @@ using Xunit;
 
 namespace GridSystems.GameTests
 {
+    [InvariantCulture]
     public class Vector3DTests
     {
         [Fact]

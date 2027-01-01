@@ -6,6 +6,7 @@ using Xunit;
 
 namespace GridSystems.GameTests
 {
+    [InvariantCulture]
     public class ScriptIniRuleTests
     {
         const long PbId = 111;
@@ -181,14 +182,16 @@ namespace GridSystems.GameTests
         }
 
         [Fact]
-        public void Culture_is_default_outside_WithCulture()
+        public void Culture_is_invariant_outside_WithCulture()
         {
-            string before = CultureInfo.CurrentCulture.Name;
+            Assert.Equal(CultureInfo.InvariantCulture, CultureInfo.CurrentCulture);
+            Assert.Equal(CultureInfo.InvariantCulture, CultureInfo.CurrentUICulture);
             WithCulture("de-DE", delegate
             {
                 Assert.Equal("de-DE", CultureInfo.CurrentCulture.Name);
             });
-            Assert.Equal(before, CultureInfo.CurrentCulture.Name);
+            Assert.Equal(CultureInfo.InvariantCulture, CultureInfo.CurrentCulture);
+            Assert.Equal(CultureInfo.InvariantCulture, CultureInfo.CurrentUICulture);
         }
 
         [Fact]

@@ -5,6 +5,7 @@ using Xunit;
 
 namespace GridSystems.LogicTests
 {
+    [InvariantCulture]
     public class EnumLabelsTests
     {
         [Fact]
