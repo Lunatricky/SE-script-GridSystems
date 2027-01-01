@@ -104,9 +104,47 @@ jobs:
           path: ${{ runner.temp }}\se-bin
           key: ${{ steps.buildid.outputs.key }}
 
+      - name: Check whether cached DLLs are complete
+        id: cachecheck
+        if: ${{ steps.cache.outputs.cache-hit == 'true' }}
+        shell: pwsh
+        run: |
+          $seBin = Join-Path $env:RUNNER_TEMP "se-bin"
+          $needed = @(
+            "Sandbox.Common.dll",
+            "Sandbox.Game.dll",
+            "VRage.Game.dll",
+            "VRage.Library.dll",
+            "VRage.Math.dll",
+            "VRage.dll",
+            "VRage.Network.dll",
+            "VRage.Input.dll",
+            "VRage.NativeWrapper.dll",
+            "VRage.Render.dll",
+            "HavokWrapper.dll",
+            "ProtoBuf.Net.Core.dll",
+            "System.Memory.dll",
+            "System.ComponentModel.Annotations.dll",
+            "System.Collections.Immutable.dll",
+            "SpaceEngineers.ObjectBuilders.dll",
+            "Sandbox.Graphics.dll",
+            "SpaceEngineers.Game.dll",
+            "VRage.UserInterface.dll"
+          )
+          $missing = @()
+          foreach ($name in $needed) {
+            if (-not (Test-Path -LiteralPath (Join-Path $seBin $name))) { $missing += $name }
+          }
+          if ($missing.Count -gt 0) {
+            Write-Host ("Cached se-bin is missing: {0}" -f ($missing -join ", "))
+            "complete=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          } else {
+            "complete=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          }
+
       - name: Download Dedicated Server DLLs
         id: download
-        if: ${{ steps.steamcmd.outcome == 'success' && steps.cache.outputs.cache-hit != 'true' }}
+        if: ${{ steps.steamcmd.outcome == 'success' && (steps.cache.outputs.cache-hit != 'true' || steps.cachecheck.outputs.complete != 'true') }}
         continue-on-error: true
         shell: pwsh
         run: |
