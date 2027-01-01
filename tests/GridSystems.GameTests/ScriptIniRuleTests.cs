@@ -71,7 +71,8 @@ namespace GridSystems.GameTests
                 Assert.NotNull(written);
                 // Today's Num clamps, then writes v.ToString(), so the out-of-range text is rewritten.
                 Assert.DoesNotContain("Speed=99", written);
-                Assert.Contains("Speed=", written);
+                Assert.Contains("Speed=10", written);
+                Assert.Equal("10", Parse(written).Get("Test Main", "Speed").ToString());
             });
         }
 
@@ -173,8 +174,21 @@ namespace GridSystems.GameTests
             string written = ini.End(PbId, raw);
             if (written == null) written = raw;
             Assert.Contains(end, written);
+            Assert.Equal(1, CountToken(written, end));
+            Assert.EndsWith(end, written);
             MyIni parsed = Parse(written);
             Assert.Equal(end, parsed.EndContent);
+        }
+
+        [Fact]
+        public void Culture_is_default_outside_WithCulture()
+        {
+            string before = CultureInfo.CurrentCulture.Name;
+            WithCulture("de-DE", delegate
+            {
+                Assert.Equal("de-DE", CultureInfo.CurrentCulture.Name);
+            });
+            Assert.Equal(before, CultureInfo.CurrentCulture.Name);
         }
 
         [Fact]
