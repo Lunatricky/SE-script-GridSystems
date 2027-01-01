@@ -26,6 +26,45 @@ namespace IngameScript
             }
 
             [Fact]
+            public void CopiedStore_trims_spaces_on_first_line()
+            {
+                Program same = CreateProgram(111, "  I|111  \nrest");
+                Assert.False(same.CopiedStore());
+                Program other = CreateProgram(111, "  I|222  \nrest");
+                Assert.True(other.CopiedStore());
+            }
+
+            [Fact]
+            public void CopiedStore_old_C_missing_block_is_copy()
+            {
+                ProgramFixture fx = ProgramFixture.Create(111, "C|444\nM|222");
+                Assert.True(fx.Program.CopiedStore());
+            }
+
+            [Fact]
+            public void CopiedStore_old_C_present_block_is_not_copy()
+            {
+                ProgramFixture fx = ProgramFixture.Create(111, "C|444\nM|222");
+                Sandbox.ModAPI.Ingame.IMyTerminalBlock block = Substitute.For<Sandbox.ModAPI.Ingame.IMyTerminalBlock>();
+                fx.BlocksById[444] = block;
+                Assert.False(fx.Program.CopiedStore());
+            }
+
+            [Fact]
+            public void CopiedStore_C0_is_not_copy()
+            {
+                ProgramFixture fx = ProgramFixture.Create(111, "C|0\nM|222");
+                Assert.False(fx.Program.CopiedStore());
+            }
+
+            [Fact]
+            public void CopiedStore_unparsable_C_is_not_copy()
+            {
+                ProgramFixture fx = ProgramFixture.Create(111, "C|nope\nM|222");
+                Assert.False(fx.Program.CopiedStore());
+            }
+
+            [Fact]
             public void Igc_setup_succeeds()
             {
                 Program program = CreateProgram(111, "I|111\nrest");
@@ -67,6 +106,36 @@ namespace IngameScript
         public void CopiedStore_returns_false_when_storage_id_matches_Me()
         {
             _inner.CopiedStore_returns_false_when_storage_id_matches_Me();
+        }
+
+        [Fact]
+        public void CopiedStore_trims_spaces_on_first_line()
+        {
+            _inner.CopiedStore_trims_spaces_on_first_line();
+        }
+
+        [Fact]
+        public void CopiedStore_old_C_missing_block_is_copy()
+        {
+            _inner.CopiedStore_old_C_missing_block_is_copy();
+        }
+
+        [Fact]
+        public void CopiedStore_old_C_present_block_is_not_copy()
+        {
+            _inner.CopiedStore_old_C_present_block_is_not_copy();
+        }
+
+        [Fact]
+        public void CopiedStore_C0_is_not_copy()
+        {
+            _inner.CopiedStore_C0_is_not_copy();
+        }
+
+        [Fact]
+        public void CopiedStore_unparsable_C_is_not_copy()
+        {
+            _inner.CopiedStore_unparsable_C_is_not_copy();
         }
 
         [Fact]
