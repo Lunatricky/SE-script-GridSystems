@@ -8,7 +8,7 @@ namespace GridSystems.LogicTests
     [InvariantCulture]
     public class GameFreeGuardTests
     {
-        const int MinimumLinkedFiles = 18;
+        const int MinimumLinkedFiles = 19;
 
         [Fact]
         public void Detector_flags_using_VRageMath()
@@ -54,6 +54,15 @@ namespace GridSystems.LogicTests
         }
 
         [Fact]
+        public void Detector_reads_single_quoted_Compile_Include()
+        {
+            List<string> includes = GameFreeGuard.ReadCompileIncludes(
+                "<Compile Include='..\\..\\Shared\\EscortProtocol.cs' Link='Linked\\Shared\\EscortProtocol.cs' />");
+            Assert.Single(includes);
+            Assert.Equal("..\\..\\Shared\\EscortProtocol.cs", includes[0]);
+        }
+
+        [Fact]
         public void Linked_game_free_files_use_no_game_namespace()
         {
             string csproj = GameFreeGuard.FindLogicTestsCsproj(AppDomain.CurrentDomain.BaseDirectory);
@@ -79,21 +88,15 @@ namespace GridSystems.LogicTests
         static List<string> ReadLinkedCompileIncludes(string csprojText, string projectDir)
         {
             List<string> linked = new List<string>();
-            string marker = "<Compile Include=\"";
-            int at = 0;
-            while (at < csprojText.Length)
+            List<string> includes = GameFreeGuard.ReadCompileIncludes(csprojText);
+            int i;
+            for (i = 0; i < includes.Count; i++)
             {
-                int start = csprojText.IndexOf(marker, at, StringComparison.Ordinal);
-                if (start < 0) break;
-                start += marker.Length;
-                int end = csprojText.IndexOf('"', start);
-                if (end < 0) break;
-                string include = csprojText.Substring(start, end - start);
+                string include = includes[i];
                 string combined = Path.GetFullPath(Path.Combine(projectDir, include.Replace('\\', Path.DirectorySeparatorChar)));
                 string projectFull = Path.GetFullPath(projectDir);
                 if (!combined.StartsWith(projectFull, StringComparison.OrdinalIgnoreCase))
                     linked.Add(combined);
-                at = end + 1;
             }
             return linked;
         }
