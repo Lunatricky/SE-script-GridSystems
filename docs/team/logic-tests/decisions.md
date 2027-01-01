@@ -158,3 +158,15 @@ Project: offline logic tests. Append only. Technical choices made by the analyst
 - Why: AMSW `Program` is internal. xUnit v2 does not discover a public nested class inside an internal outer class, so the first CI run compiled AMSW and then reported `No test is available`. Making `Program` public would need a script change, which D-13 forbids. The wrapper keeps the nested tests and lets `dotnet test` run them.
 - Alternatives rejected: xUnit v3 (D-04 pins v2), changing `Program` to public (D-13), reflection-only tests with no nested class (the brief requires the nested class).
 
+## 2027-01-01 — D-27 Game DLLs in the GitHub Actions cache are acceptable
+
+- Decision: CI keeps the referenced Dedicated Server DLL subset in the GitHub Actions cache (D-24, D-25) and uses it for the game tests.
+- Why: the Dedicated Server is a free, anonymous Steam download (app 298740), so no account or secret is involved. The Actions cache isn't publicly downloadable. Nothing from the game is committed, and nothing is uploaded as an artifact (artifacts hold `TestResults` only). The workflow runs with `permissions: contents: read`. The tester verified all of this in `phase-02-test-report.md`. The user was informed and can reverse this at any time. The fallback is the one in D-11: game tests run locally only, through `tests/run-game-tests.ps1`, and CI shows them as skipped.
+- Alternatives rejected: local-only game tests now (loses the CI safety net for phases 03, 04 and 07), committing the DLLs (redistribution), a self-hosted runner (D-07).
+
+## 2027-01-01 — D-28 Phase 03 stacks on PR #4
+
+- Decision: Phase 03 branches from `cursor/logic-tests-02-ce8c` (PR #4) and opens its PR against it. If PRs have merged by the time phase 03 starts, it branches from and targets the lowest base that is still unmerged: `cursor/logic-tests-02-ce8c` while PR #4 is open (even if PR #3 has merged), or `refactor/consolidate-system-scripts` once PR #4 has merged.
+- Why: phases 01 and 02 are clean but wait for the user's merges (#3 first, then #4). Stacking lets phase 03 start now on top of the game-test projects and workflow, and keeps its diff to its own changes for the D-13 scope check. This is the same pattern as D-20.
+- Alternatives rejected: waiting for the merges (idle time), branching from `refactor/consolidate-system-scripts` before #3 and #4 merge (phase 03 would lack the phase 01–02 files), adding phase 03 commits to PR #4 (mixes a clean phase with unreviewed work).
+
