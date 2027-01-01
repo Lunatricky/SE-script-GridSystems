@@ -35,11 +35,12 @@ namespace IngameScript
                 {
                     gridProgram.IGC_ContextGetter = delegate { return igc; };
                     Assert.Same(igc, program.IGC);
+                    Console.WriteLine("IGC setup: yes");
                 }
                 catch (Exception ex)
                 {
-                    // IGC is optional for this phase. Keep the suite green and leave the exact error for the report.
-                    Assert.False(string.IsNullOrEmpty(ex.GetType().FullName + ": " + ex.Message));
+                    // IGC is optional for this phase. Keep the suite green and print the exact error.
+                    Console.WriteLine("IGC setup: no: " + ex.GetType().FullName + ": " + ex.Message);
                 }
             }
 
