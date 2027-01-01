@@ -39,7 +39,7 @@ Anything you can't finish goes in the dev report as a TODO, not as a half-done c
   - The root `.gitattributes` is the Visual Studio default: `* text=auto` and no `eol` rule.
   - `actions/checkout` on `windows-latest`, and a Windows PC with `core.autocrlf=true`, check out text files with CRLF.
   - MDK2 copies the lines of `<Script>/Instructions.readme` into the deployed header as comments, and the `\r` stays. That adds 3 characters to AMSW and 26 to AMSM on Windows. Flight Systems' readme is empty.
-  - 23 script folders have an `Instructions.readme`. The blobs in git have no CR.
+  - 22 script folders have an `Instructions.readme`. The blobs in git have no CR. Flight Systems and GimbalCockpit have none.
   - The D-13 hash in `run-size-report.ps1` **normalizes line endings**, so it shows `MATCH` either way. It is not enough as proof for this change; raw hashes are.
   - The baseline hashes and `chars` in `tests/size-baseline.txt` come from an LF (Linux) pack. The phase 09 report confirms that the player's currently deployed AMSW is LF-only and equals the AMSW baseline hash.
 
@@ -80,7 +80,7 @@ Run every command you document, or mark it as Windows-only and leave it to the t
 
 **2. `.gitattributes`: LF for `Instructions.readme`**
 
-- Append one rule to the existing root `.gitattributes`, with a short comment: `Instructions.readme text eol=lf`. This is the narrowest pattern that covers all 23 files (the file name in any folder). Don't touch any other line. Use a wider pattern only if this one demonstrably doesn't work, and say why.
+- Append one rule to the existing root `.gitattributes`, with a short comment: `Instructions.readme text eol=lf`. This is the narrowest pattern that covers all 22 files (the file name in any folder). Don't touch any other line. Use a wider pattern only if this one demonstrably doesn't work, and say why.
 - Check that `git add --renormalize .` stages nothing, because the blobs are already LF. If it would change any blob, stop and report.
 - **Byte-identity proof** on Windows (CI, or `run-size-report.ps1` from a clean worktree). For AMSW, AMSM and Flight Systems, record the **raw** SHA-256 of the deployed `script.cs`, with no line-ending normalization, plus `chars`:
   - Before (PR #10 code): expect 97,998 / 95,570 / 99,347.

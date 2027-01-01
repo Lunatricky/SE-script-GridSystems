@@ -30,7 +30,7 @@ From the repo root.
 dotnet test tests/GridSystems.LogicTests/GridSystems.LogicTests.csproj
 ```
 
-On Linux, run the `net8.0` target. Plain `dotnet test` exits 1 there because `net48` cannot run without a Windows runtime:
+On Linux, run the `net8.0` target. Plain `dotnet test` also builds `net48`, and that target exits 1 when Mono is not installed:
 
 ```text
 dotnet test tests/GridSystems.LogicTests/GridSystems.LogicTests.csproj -f net8.0
@@ -175,13 +175,15 @@ Windows counts decide `NEAR` / `OVER`. CI runs on `windows-latest`.
 
 The root `.gitattributes` has `Instructions.readme text eol=lf`, so those files check out with LF on Windows, CI and Linux. MDK2 copies the readme lines into the deployed header as comments. With LF, the Windows counts match a Linux pack and the `chars` values in `tests/size-baseline.txt` (AMSW 97,995, AMSM 95,544, Flight Systems 99,347). Flight Systems and GimbalCockpit have no `Instructions.readme`. There are 22 `Instructions.readme` files.
 
-A Windows working copy that was checked out before that rule can keep CRLF in the readme files after the change arrives. `git status` stays clean, because Git still treats the files as matching the LF blobs. A pack from that working copy can still count the old `\r` characters until the readme files are rewritten. If the readmes have no local edits, refresh only those files:
+A Windows working copy that was checked out before that rule can keep CRLF in the readme files after the change arrives. `git status` stays clean, because Git still treats the files as matching the LF blobs. `git checkout` and `git restore` of those paths rewrite nothing, because Git sees no change. A pack from that working copy can still count the old `\r` characters until the readme files are rewritten.
+
+Refresh only the tracked `Instructions.readme` files with the helper. It skips any readme that has staged or unstaged changes, deletes each clean tracked readme, and checks that file out from `HEAD`. It never touches any other path.
 
 ```text
-git checkout -- ":(glob)**/Instructions.readme"
+powershell -NoProfile -File tests/refresh-readme-eol.ps1
 ```
 
-Do not reset, stash, or renormalize the rest of the working copy. A fresh clone after the rule needs no extra step.
+Warning: do not run a bare `git checkout` or `git restore` of the readmes, and do not delete them by hand. Those commands either do nothing or discard a local readme edit. Do not reset, stash, or renormalize the rest of the working copy. A fresh clone after the rule needs no extra step.
 
 CI runs the report at the end of the `game-tests` job when `SE_BIN` is set. The job summary gets a Markdown table. The artifact `TestResults-size` holds only `size-report.csv` (names, counts, headroom, statuses, hash results). No deployed script text and no DLLs.
 

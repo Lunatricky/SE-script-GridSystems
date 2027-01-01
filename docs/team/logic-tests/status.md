@@ -50,7 +50,7 @@ Shared Dev builds phase 10 from `phase-10-brief.md`, stacked on PR #10 (D-46). I
 ## Later (not scheduled)
 
 - **Optional in-game culture check (user, about 2 minutes):** on a PC whose Windows regional format uses a comma decimal, run the tiny PB script from `phase-04-test-report.md` ("Script culture research") and read the block's detail info. Invariant predicts an empty culture name, `4.9` parsed as 4.9, and `4.9` printed with a dot. This settles the plugin caveat in D-36.
-- The D-30 "build id unavailable" path has never run on CI.
+- The D-30 "build id unavailable" path has never run on CI (owner: the user).
 - Flight Systems deployed size: 653 spare (about 617 after the PR #2 stamp). Any Flight Systems feature needs size savings first; the size report flags it `NEAR`.
 - The `TickHoldHover` OBB leftover (the in-game side of the `TryParseObb` bug) is part of the AMS fix candidate above.
 - After the user's in-game test pass of Combat Drone, Dock Pilot and Dock Control (D-12): Fibonacci slot assignment, hull box math (`GridGeom`), lane or corridor geometry, `CopyStamp`, `CappedLidar` and `DockAxes` behavior tests. These stay out of scope for this project's remaining phases.

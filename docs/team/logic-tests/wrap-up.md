@@ -85,9 +85,9 @@ The savings are small (a few dozen characters). The AMS scripts now have 2,002 a
 
 - **Phase 08** (Combat Systems `PredictIntercept`): the project's one remaining phase. To resume it once PR #1 is tested in game and merged: brief it from the plan's phase 08 row against the merged code, stacked on the lowest unmerged base (D-43).
 - **`skip_game_dlls`**: one `workflow_dispatch` run with `skip_game_dlls`, by someone with Actions write access, to show the game job skips cleanly.
-- **D-30**: the "build id unavailable" path of the cache key has never run on CI.
+- **D-30**: the "build id unavailable" path of the cache key has never run on CI (owner: the user).
 - **In-game culture check**: optional, about 2 minutes, described in `phase-04-test-report.md`.
-- Not verified in phase 09: the downloaded artifact zip contents, a broken pack on CI (checked locally only), and how the game counts CRLF in the 100,000 limit.
+- Not verified in phase 09: the downloaded artifact zip contents, a broken pack on CI (checked locally only), and how the game counts CRLF in the 100,000 limit (owner: tester, optional).
 - Later, after the user's in-game pass (D-12): behavior tests for Combat Drone, Dock Pilot and Dock Control, and `RepeatIgcSender` / `IgcDedup`.
 
 ## How the workflow trial went
