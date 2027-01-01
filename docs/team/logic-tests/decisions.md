@@ -178,7 +178,7 @@ Project: offline logic tests. Append only. Technical choices made by the analyst
 
 ## 2027-01-01 — D-30 Dedicated Server cache uses the build id only (supersedes D-25's weekly fallback)
 
-- Decision: Cache key remains `se-ds-dlls-298740-<buildid>`. Remove the weekly key and the weekly `restore-keys` fallback. If the public-branch build id cannot be read, do not restore or save a cache: download the Dedicated Server DLLs fresh and print `WARNING: build id unavailable, cache not used`.
-- Why: D-25's weekly fallback could restore a stale DLL set after a Dedicated Server update within the same ISO week, and `FileVersion` cannot tell two DLL sets apart. A fresh download is slower on that rare path and keeps the tests on the current public build.
+- Decision: Cache key is `se-ds-dlls-298740-<buildid>-n19`, where `n19` is the current 19-DLL subset (the phase 02 set plus `SpaceEngineers.Game.dll`). Remove the weekly key and the weekly `restore-keys` fallback. If the public-branch build id cannot be read, do not restore or save a cache: download the Dedicated Server DLLs fresh and print `WARNING: build id unavailable, cache not used`. If a restored cache is missing any needed DLL, download the subset again.
+- Why: D-25's weekly fallback could restore a stale DLL set after a Dedicated Server update within the same ISO week, and `FileVersion` cannot tell two DLL sets apart. A fresh download is slower on that rare path and keeps the tests on the current public build. GitHub cache entries are immutable per key, so the phase 02 key `se-ds-dlls-298740-<buildid>` cannot be overwritten with the extra AMSM DLL; the `-n19` suffix starts a new cache for the larger subset.
 - Alternatives rejected: keeping the weekly fallback (stale DLLs), failing the job when the build id cannot be read (the game-free job must stay independent, and a download can still succeed).
 

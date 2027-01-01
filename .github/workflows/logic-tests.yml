@@ -89,7 +89,7 @@ jobs:
             "use_cache=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
           } else {
             Write-Host "Dedicated Server build id: $buildId"
-            "key=se-ds-dlls-298740-$buildId" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+            "key=se-ds-dlls-298740-$buildId-n19" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
             "build_id=$buildId" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
             "use_cache=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
           }
