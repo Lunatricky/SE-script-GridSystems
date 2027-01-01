@@ -111,19 +111,21 @@ Also checked on the PR #2 branch (`cursor/script-version-stamp-adb2`, commit `8b
 
 ## CI
 
-PR `logic-tests` run on `windows-latest`: https://github.com/Lunatricky/SE-script-GridSystems/actions/runs/53079113750
+PR `logic-tests` run on `windows-latest` for head `9bc187b`: https://github.com/Lunatricky/SE-script-GridSystems/actions/runs/53079406060
 
 - Conclusion: success
-- Wall time: 50 s (`created_at` 2027-01-01T02:58:21Z to `updated_at` 2027-01-01T02:59:11Z). Job `test` ran 47 s (`started_at` 02:58:24Z to `completed_at` 02:59:11Z).
-- `net48`: `Passed!  - Failed:     0, Passed:    18, Skipped:     0, Total:    18, Duration: 135 ms - GridSystems.LogicTests.dll (net48)`
-- `net8.0`: `Passed!  - Failed:     0, Passed:    18, Skipped:     0, Total:    18, Duration: 30 ms - GridSystems.LogicTests.dll (net8.0)`
-- TRX artifact `TestResults` uploaded (2 files, artifact id 18376693492)
+- Wall time: 56 s (`created_at` 2027-01-01T03:01:07Z to `updated_at` 2027-01-01T03:02:03Z). Job `test` ran 53 s (`started_at` 03:01:10Z to `completed_at` 03:02:03Z).
+- `net48`: `Passed!  - Failed:     0, Passed:    18, Skipped:     0, Total:    18, Duration: 200 ms - GridSystems.LogicTests.dll (net48)`
+- `net8.0`: `Passed!  - Failed:     0, Passed:    18, Skipped:     0, Total:    18, Duration: 39 ms - GridSystems.LogicTests.dll (net8.0)`
+- TRX artifact `TestResults` uploaded (2 files, artifact id 18376124246)
 
-The matching push run was also green: https://github.com/Lunatricky/SE-script-GridSystems/actions/runs/53079110781 (wall time 47 s; same 18/18 on both frameworks; TRX artifact uploaded).
+The matching push run was also green: https://github.com/Lunatricky/SE-script-GridSystems/actions/runs/53079401614 (wall time 49 s; TRX artifact uploaded).
+
+The first green PR run, before the report files, was https://github.com/Lunatricky/SE-script-GridSystems/actions/runs/53079113750 (wall time 50 s; `net48` 18/18 in 135 ms; `net8.0` 18/18 in 30 ms; TRX artifact uploaded).
 
 GitHub Actions printed a Node.js 20 deprecation warning for `actions/checkout@v4`, `actions/setup-dotnet@v4` and `actions/upload-artifact@v4`. The brief requires those action versions. The warning did not fail the run.
 
-A later docs commit on this branch retriggers `logic-tests`. The run above is the first green PR run for the test project and workflow.
+Updating this CI section retriggers `logic-tests`. The run listed first is the green PR run on the head that already contained the report files.
 
 ## Diff stat
 
