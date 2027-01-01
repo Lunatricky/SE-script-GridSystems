@@ -26,22 +26,14 @@ namespace IngameScript
             }
 
             [Fact]
-            public void Igc_setup_is_attempted_and_does_not_fail_the_suite()
+            public void Igc_setup_succeeds()
             {
                 Program program = CreateProgram(111, "I|111\nrest");
                 IMyGridProgram gridProgram = program;
                 IMyIntergridCommunicationSystem igc = Substitute.For<IMyIntergridCommunicationSystem>();
-                try
-                {
-                    gridProgram.IGC_ContextGetter = delegate { return igc; };
-                    Assert.Same(igc, program.IGC);
-                    Console.WriteLine("IGC setup: yes");
-                }
-                catch (Exception ex)
-                {
-                    // IGC is optional for this phase. Keep the suite green and print the exact error.
-                    Console.WriteLine("IGC setup: no: " + ex.GetType().FullName + ": " + ex.Message);
-                }
+                gridProgram.IGC_ContextGetter = delegate { return igc; };
+                Assert.Same(igc, program.IGC);
+                Console.WriteLine("IGC setup: yes");
             }
 
             static Program CreateProgram(long entityId, string storage)
@@ -78,9 +70,9 @@ namespace IngameScript
         }
 
         [Fact]
-        public void Igc_setup_is_attempted_and_does_not_fail_the_suite()
+        public void Igc_setup_succeeds()
         {
-            _inner.Igc_setup_is_attempted_and_does_not_fail_the_suite();
+            _inner.Igc_setup_succeeds();
         }
     }
 }
