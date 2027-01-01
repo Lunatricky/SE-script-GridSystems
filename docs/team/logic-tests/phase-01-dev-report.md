@@ -143,7 +143,7 @@ Full branch diff, including the report-back docs:
 
 ```text
 git diff --stat origin/refactor/consolidate-system-scripts...cursor/logic-tests-01-ffc7
- .github/workflows/logic-tests.yml                  |  31 +++++
+ .github/workflows/logic-tests.yml                  |  31 ++++
  docs/team/logic-tests/decisions.md                 |  12 ++
  docs/team/logic-tests/phase-01-dev-report.md       | 164 +++++++++++++++++++++
  tests/GridSystems.LogicTests/EnumLabelsTests.cs    | 143 ++++++++++++++++++
