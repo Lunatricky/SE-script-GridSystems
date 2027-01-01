@@ -246,3 +246,9 @@ Project: offline logic tests. Append only. Technical choices made by the analyst
 - Decision: Each of the four test assemblies has an `InvariantCulture` attribute derived from `BeforeAfterTestAttribute`. It is applied to every test class, including the AMSW/AMSM discovery wrappers. `GridSystems.LogicTests` also disables xUnit parallelization.
 - Why: D-36 requires every test to run under the invariant culture unless it uses `WithCulture`. One attribute per assembly is the mechanism the brief names. Parallelization stays off so a `WithCulture` change cannot leak (D-33).
 - Alternatives rejected: setting the culture only in fixtures (tests that skip the fixture would miss it), a single process-wide setter at assembly load (a `WithCulture` restore would not put the next test back on invariant by itself).
+
+## 2027-01-01 — D-41 Phase 06 stacks on PR #7
+
+- Decision: Phase 06 branches from `cursor/logic-tests-05-65bc` (PR #7) and opens its PR against it. If PRs have merged by the time phase 06 starts, it branches from and targets the lowest base that is still unmerged: `cursor/logic-tests-05-65bc` while PR #7 is open, or `refactor/consolidate-system-scripts` once PR #7 has merged.
+- Why: phases 01–05 are clean but wait for the user's merges (#3 to #7, in order). Stacking lets phase 06 use the phase 05 guard and invariant-culture setup now, and keeps its diff to its own changes for the D-13 scope check. Same pattern as D-20, D-28, D-31 and D-37.
+- Alternatives rejected: waiting for the merges (idle time), branching from `refactor/consolidate-system-scripts` before #3–#7 merge (phase 06 would lack the guard and culture setup), adding phase 06 commits to PR #7 (mixes a clean phase with unreviewed work).
