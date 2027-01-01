@@ -1,10 +1,10 @@
 # Status
 
-Project: offline logic tests. Plan: `plan.md`. Decisions: `decisions.md`. Current brief: `phase-10-brief.md`. Big-picture check: `wrap-up.md`.
+Project: offline logic tests. Plan: `plan.md`. Decisions: `decisions.md`. Last brief: `phase-10-brief.md`. Big-picture check: `wrap-up.md`.
 
 ## Current state
 
-Active. Phases 01 to 07 and 09 are clean:
+**Waiting.** All buildable phases (01 to 07, 09 and 10) are clean, and the project is waiting for the user to merge PR #3 to #11 in order. Phase 08 is deferred (see below).
 
 - Phase 01: `phase-01-test-report.md`, PR #3, head `2eee39e`.
 - Phase 02: `phase-02-test-report.md`, PR #4, head `174600a`, stacked on PR #3. Game DLLs are cached on CI (D-27).
@@ -14,14 +14,19 @@ Active. Phases 01 to 07 and 09 are clean:
 - Phase 06: `phase-06-test-report.md`, PR #8, head `655654e` (code head `5a2ae24`), stacked on PR #7. `FleetMsg`, `EscMsg`, `DockMsg` and the AMS encoders have format round-trip tests. One new confirmed bug (`TryParseObb`), and two dead AMS fields were found.
 - Phase 07: `phase-07-test-report.md`, PR #9, head `b25303b` (code head `9ae2cae`), stacked on PR #8. The AMSM `ShaftPlan` and AMSW `VeinPlanner` brick lattice, seeding, neighbours, assignment and lattice Storage are pinned. Two more dead fields were confirmed (`HexPacking`, `P|` index 11).
 - Phase 09: `phase-09-test-report.md`, PR #10, head `6ca9e5b` (code head `2211653`), stacked on PR #9. CI packs all 24 scripts with MDK2 and reports deployed sizes (informational, D-17, D-45), and checks D-13 against hashes in `tests/size-baseline.txt` (`MATCH` for AMSW, AMSM and Flight Systems). Flight Systems is `NEAR`: 99,347 characters, 653 spare (about 617 once the PR #2 stamp lands). AMSW 97,998 and AMSM 95,570 on CI; a Windows checkout adds 3 and 26 characters there from CRLF in `Instructions.readme`. The user's deployed scripts were verified untouched by the local run.
+- Phase 10: `phase-10-test-report.md` (clean on re-test), PR #11, head `0ededc1` (code head `b15a4dc`), stacked on PR #10. `tests/README.md` is the complete how-to. `.gitattributes` checks out `Instructions.readme` as LF (D-47), so Windows packs are byte-identical to `tests/size-baseline.txt`: AMSW 97,995, AMSM 95,544, Flight Systems 99,347, D-13 `MATCH`. Existing Windows clones refresh their readmes with `tests/refresh-readme-eol.ps1`.
 
-All eight PRs (#3 to #10) are waiting for the user's merge, in order.
+All nine PRs (#3 to #11) are waiting for the user's merge, in order.
 
-Phase 08 (Combat Systems intercept math) is **deferred** until PR #1 lands, because it depends on PR #1, which is untested in game and unmerged (D-43). Phase 09 is done. Phase 10 (wrap-up: complete `tests/README.md`, and LF checkout for `Instructions.readme` if proven byte-identical) is next and is the last buildable phase. If PR #1 is still open when phase 10 is clean, phase 08 is recorded as the project's one remaining phase (D-43, `wrap-up.md`).
+Phase 08 (Combat Systems intercept math) is **deferred** until PR #1 is tested in game and merged, because it tests PR #1's code (D-43). It is the project's one remaining phase.
+
+- **How to resume phase 08:** once PR #1 is merged, brief it from the plan's phase 08 row against the merged Combat Systems code, stacked on the lowest unmerged base at that time (`refactor/consolidate-system-scripts` if #3 to #11 have merged), with the next free decision number.
 
 ## Next step
 
-Shared Dev builds phase 10 from `phase-10-brief.md`, stacked on PR #10 (D-46). In parallel, the user merges PR #3, #4, #5, #6, #7, #8, #9, then #10 into `refactor/consolidate-system-scripts`. For each: open it, check CI is green on its code head (docs-only heads carry `[skip ci]`), merge. After each merge, retarget the next PR to `refactor/consolidate-system-scripts` if GitHub doesn't do it automatically.
+The user merges PR #3, #4, #5, #6, #7, #8, #9, #10, then #11 into `refactor/consolidate-system-scripts`, in order (about 10 minutes). For each: open it, check CI is green on its code head (docs-only heads carry `[skip ci]`), merge. After each merge, retarget the next PR to `refactor/consolidate-system-scripts` if GitHub doesn't do it automatically.
+
+After the merges, an existing Windows working copy (checked out before the LF rule) can run `tests/refresh-readme-eol.ps1` once to make its `Instructions.readme` files LF. It skips any readme with local changes and touches no other file. It only works once the working copy is on a commit that has both the `.gitattributes` rule and the script. A second run reports the same readmes again instead of 0; that is cosmetic.
 
 ## Open decisions
 
@@ -43,14 +48,15 @@ Shared Dev builds phase 10 from `phase-10-brief.md`, stacked on PR #10 (D-46). I
 
 ## Waiting on
 
-- The user: merging PR #3 to #10, in order. This doesn't block phase 10, which stacks on PR #10.
+- The user: merging PR #3 to #11, in order.
 - PR #1 landing (user's call, after an in-game test): needed before phase 08 (D-43).
-- Someone with GitHub Actions write access on the repo: one `skip_game_dlls` `workflow_dispatch` run, to show the game job skips cleanly (carried forward from phases 02–09). Not a blocker for phase 10.
+- Someone with GitHub Actions write access on the repo: one `skip_game_dlls` `workflow_dispatch` run, to show the game job skips cleanly (carried forward from phases 02–10). Not a blocker.
 
 ## Later (not scheduled)
 
 - **Optional in-game culture check (user, about 2 minutes):** on a PC whose Windows regional format uses a comma decimal, run the tiny PB script from `phase-04-test-report.md` ("Script culture research") and read the block's detail info. Invariant predicts an empty culture name, `4.9` parsed as 4.9, and `4.9` printed with a dot. This settles the plugin caveat in D-36.
 - The D-30 "build id unavailable" path has never run on CI (owner: the user).
+- Not verified in phase 09 (owner: tester, optional): the contents of the downloaded `TestResults-size` artifact zip, a broken pack on CI (checked locally only), and how the game counts CRLF toward the 100,000 limit.
 - Flight Systems deployed size: 653 spare (about 617 after the PR #2 stamp). Any Flight Systems feature needs size savings first; the size report flags it `NEAR`.
 - The `TickHoldHover` OBB leftover (the in-game side of the `TryParseObb` bug) is part of the AMS fix candidate above.
 - After the user's in-game test pass of Combat Drone, Dock Pilot and Dock Control (D-12): Fibonacci slot assignment, hull box math (`GridGeom`), lane or corridor geometry, `CopyStamp`, `CappedLidar` and `DockAxes` behavior tests. These stay out of scope for this project's remaining phases.
@@ -58,7 +64,7 @@ Shared Dev builds phase 10 from `phase-10-brief.md`, stacked on PR #10 (D-46). I
 
 ## How to resume
 
-Read plan.md and decisions.md (D-11 to D-17 supersede parts of D-06 and D-07; D-30 supersedes D-25's weekly fallback; D-36 and D-40 set the test culture; D-43 sets the order 09, 10, with 08 deferred; D-45 records MDK2 packing on CI; D-46 is the latest). `wrap-up.md` has the big-picture summary, then hand out the next phase brief.
+Read `wrap-up.md` for the big picture, then plan.md and decisions.md (D-11 to D-17 supersede parts of D-06 and D-07; D-30 supersedes D-25's weekly fallback; D-36 and D-40 set the test culture; D-43 defers phase 08; D-45 records MDK2 packing on CI; D-47 sets LF checkout for `Instructions.readme` and is the latest). The only remaining phase is 08, once PR #1 is merged (see Current state).
 
 ## Last updated
 

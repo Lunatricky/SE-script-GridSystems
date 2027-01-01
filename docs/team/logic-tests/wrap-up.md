@@ -1,6 +1,6 @@
 # Wrap-up: offline logic tests
 
-Written by the analyst after phase 09, the last phase with test code. Phase 10 (README and line endings) is briefed in `phase-10-brief.md`. Its result gets added here when it's clean. Plan: `plan.md`. Decisions: `decisions.md`. Status: `status.md`.
+Written by the analyst after phase 09, the last phase with test code. Phase 10 (README and line endings, `phase-10-brief.md`) passed on re-test; see the last line. Plan: `plan.md`. Decisions: `decisions.md`. Status: `status.md`.
 
 ## Summary
 
@@ -118,3 +118,5 @@ The analyst briefs one phase, Dev builds it, the tester checks it, and the next 
    - Check the next free decision number in `decisions.md` on the target branch at write time, and have one writer per branch.
    - Keep citing the code-head CI run in reports while docs-only heads carry `[skip ci]`.
    - Script the worktree removal retries.
+
+**Phase 10 passed on re-test** (`phase-10-test-report.md`, PR #11, code head `b15a4dc`): `tests/README.md` is the complete how-to, `Instructions.readme` checks out as LF (D-47), and Windows packs of AMSW, AMSM and Flight Systems are byte-identical to `tests/size-baseline.txt`. All buildable phases are clean; the project waits for the user to merge PR #3 to #11 in order, and phase 08 waits for PR #1 (D-43).
