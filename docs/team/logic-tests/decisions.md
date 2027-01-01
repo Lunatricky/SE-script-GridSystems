@@ -170,3 +170,15 @@ Project: offline logic tests. Append only. Technical choices made by the analyst
 - Why: phases 01 and 02 are clean but wait for the user's merges (#3 first, then #4). Stacking lets phase 03 start now on top of the game-test projects and workflow, and keeps its diff to its own changes for the D-13 scope check. This is the same pattern as D-20.
 - Alternatives rejected: waiting for the merges (idle time), branching from `refactor/consolidate-system-scripts` before #3 and #4 merge (phase 03 would lack the phase 01–02 files), adding phase 03 commits to PR #4 (mixes a clean phase with unreviewed work).
 
+## 2027-01-01 — D-29 AMSM.LogicTests and NSubstitute 6.2.0 (extends D-23)
+
+- Decision: Add `tests/AMSM.LogicTests/` as a copy of the `tests/AMSW.LogicTests` pattern: `net48`, x64, LangVersion 6, ImplicitUsings and Nullable disabled, RootNamespace `AMSM.LogicTests`, `SE_BIN` gating, and the same compile references and runtime copies as AMSW. Pin `NSubstitute` 6.2.0 in that project as well. Link every `<Compile>` entry of `AMSM/AMSM.csproj` (20 files, including the linked Shared files). Do not copy script sources.
+- Why: AMSW and AMSM both define `IngameScript.Program`, so they need separate assemblies (D-14). Phase 03 tests `MotherSettings.SyncCustomData` and `Store` against the real `MyIni`. NSubstitute is required for `IMyProgrammableBlock`. AMSM also needs `SpaceEngineers.Game.dll`: `IdentifyGameTypes` found `IMyBroadcastController` and `IMySoundBlock` there, and the compile failed without that reference. CI copies `SpaceEngineers.Game.dll` into the cached `se-bin` subset with the other referenced DLLs.
+- Alternatives rejected: one assembly for both scripts (duplicate `Program`), copying AMSM sources into `tests/` (drift), a hand-written `IMyProgrammableBlock` (hundreds of members), compiling AMSM with only the AMSW DLL set (missing Space Engineers game interfaces).
+
+## 2027-01-01 — D-30 Dedicated Server cache uses the build id only (supersedes D-25's weekly fallback)
+
+- Decision: Cache key remains `se-ds-dlls-298740-<buildid>`. Remove the weekly key and the weekly `restore-keys` fallback. If the public-branch build id cannot be read, do not restore or save a cache: download the Dedicated Server DLLs fresh and print `WARNING: build id unavailable, cache not used`.
+- Why: D-25's weekly fallback could restore a stale DLL set after a Dedicated Server update within the same ISO week, and `FileVersion` cannot tell two DLL sets apart. A fresh download is slower on that rare path and keeps the tests on the current public build.
+- Alternatives rejected: keeping the weekly fallback (stale DLLs), failing the job when the build id cannot be read (the game-free job must stay independent, and a download can still succeed).
+
