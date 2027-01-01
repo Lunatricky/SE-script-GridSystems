@@ -30,7 +30,8 @@ $required = @(
     "VRage.Math.dll",
     "VRage.Library.dll",
     "Sandbox.Common.dll",
-    "Sandbox.Game.dll"
+    "Sandbox.Game.dll",
+    "SpaceEngineers.Game.dll"
 )
 
 foreach ($name in $required) {
@@ -44,8 +45,10 @@ Write-Host "SE_BIN=$SeBin"
 Write-Host "Referenced DLL FileVersion values:"
 foreach ($name in $required) {
     $path = Join-Path $SeBin $name
+    $item = Get-Item -LiteralPath $path
     $version = [System.Diagnostics.FileVersionInfo]::GetVersionInfo($path).FileVersion
-    Write-Host ("  {0}  FileVersion={1}" -f $name, $version)
+    $hash = (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash
+    Write-Host ("  {0}  FileVersion={1} Size={2} SHA256={3}" -f $name, $version, $item.Length, $hash)
 }
 
 $env:SE_BIN = $SeBin
@@ -59,6 +62,7 @@ if (-not (Test-Path -LiteralPath (Join-Path $repoRoot "tests"))) {
 
 $gameTests = Join-Path $repoRoot "tests\GridSystems.GameTests\GridSystems.GameTests.csproj"
 $amswTests = Join-Path $repoRoot "tests\AMSW.LogicTests\AMSW.LogicTests.csproj"
+$amsmTests = Join-Path $repoRoot "tests\AMSM.LogicTests\AMSM.LogicTests.csproj"
 
 Write-Host "Running GridSystems.GameTests"
 dotnet test $gameTests -c Release --nologo
@@ -66,4 +70,8 @@ if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 Write-Host "Running AMSW.LogicTests"
 dotnet test $amswTests -c Release --nologo
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+Write-Host "Running AMSM.LogicTests"
+dotnet test $amsmTests -c Release --nologo
 exit $LASTEXITCODE
