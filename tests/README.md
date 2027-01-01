@@ -1,6 +1,6 @@
 # Offline logic tests
 
-Plain C# tests for script files. Game-free tests live in `tests/GridSystems.LogicTests` and link sources that use no Space Engineers types. Tests that need the real game DLLs live in `tests/GridSystems.GameTests` (`MyIni`, `VRageMath`) and `tests/AMSW.LogicTests` (whole AMSW compile). Those two projects build only when `SE_BIN` points at a folder that holds the game DLLs. They never copy DLLs into git.
+Plain C# tests for script files. Game-free tests live in `tests/GridSystems.LogicTests` and link sources that use no Space Engineers types. Tests that need the real game DLLs live in `tests/GridSystems.GameTests` (`MyIni`, `VRageMath`, `ScriptIni`) and in `tests/AMSW.LogicTests` / `tests/AMSM.LogicTests` (whole-script compiles). Those projects build only when `SE_BIN` points at a folder that holds the game DLLs. They never copy DLLs into git.
 
 ## Game-free tests
 
@@ -33,9 +33,10 @@ Then run:
 ```text
 dotnet test tests/GridSystems.GameTests/GridSystems.GameTests.csproj -c Release
 dotnet test tests/AMSW.LogicTests/AMSW.LogicTests.csproj -c Release
+dotnet test tests/AMSM.LogicTests/AMSM.LogicTests.csproj -c Release
 ```
 
-Or use the helper, which sets `SE_BIN`, prints each referenced DLL `FileVersion`, and runs both projects:
+Or use the helper, which sets `SE_BIN`, prints each referenced DLL `FileVersion`, size in bytes and SHA-256, and runs the three game projects:
 
 ```text
 powershell -NoProfile -File tests/run-game-tests.ps1
@@ -45,6 +46,8 @@ powershell -NoProfile -File tests/run-game-tests.ps1 -SeBin "C:\Program Files (x
 If `-SeBin` is omitted, the script uses the `SE_BIN` environment variable, then the default Steam `Bin64` path above.
 
 `SE_BIN` is an MSBuild property and an environment variable. The game DLLs are 64-bit, so these projects target `net48` and x64.
+
+Custom Data tests that read or write numbers run under `en-US` and `de-DE`. Each of those tests sets `CultureInfo.CurrentCulture` inside `try/finally` and restores the previous culture afterwards.
 
 To find which assembly holds a type, without guessing from file names:
 
@@ -62,4 +65,4 @@ Add one explicit compile item to the matching test csproj. Do not copy the file 
 
 `tests/GridSystems.LogicTests` links only files that compile without game DLLs. Script types are internal, so public test methods must not take those types as parameters. Pass strings or ints into `[Theory]` data, or loop over `Enum.GetValues` inside a `[Fact]`.
 
-`tests/AMSW.LogicTests` links the whole AMSW compile list, including `Program.cs`. Test classes for that script are nested in `partial class Program` in namespace `IngameScript`.
+`tests/AMSW.LogicTests` and `tests/AMSM.LogicTests` link the whole compile list of that script, including `Program.cs`. Test classes for those scripts are nested in `partial class Program` in namespace `IngameScript`. Public top-level wrapper facts call the nested tests so xUnit v2 can discover them.

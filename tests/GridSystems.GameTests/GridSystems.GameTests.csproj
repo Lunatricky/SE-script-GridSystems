@@ -22,6 +22,9 @@
       <PrivateAssets>all</PrivateAssets>
     </PackageReference>
   </ItemGroup>
+  <ItemGroup>
+    <Compile Include="..\..\Shared\ScriptIni.cs" Link="Shared\ScriptIni.cs" />
+  </ItemGroup>
   <ItemGroup Condition="'$(SE_BIN)' != ''">
     <Reference Include="VRage.Game">
       <HintPath>$(SE_BIN)\VRage.Game.dll</HintPath>
