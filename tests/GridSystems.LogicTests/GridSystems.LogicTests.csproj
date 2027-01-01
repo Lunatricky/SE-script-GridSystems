@@ -26,5 +26,22 @@
     <Compile Include="..\..\Flight Systems\Enums\AutoLandState.cs" Link="Linked\Flight Systems\Enums\AutoLandState.cs" />
     <Compile Include="..\..\Flight Systems\Enums\Step.cs" Link="Linked\Flight Systems\Enums\Step.cs" />
     <Compile Include="..\..\Flight Systems\Enums\Task.cs" Link="Linked\Flight Systems\Enums\Task.cs" />
+    <Compile Include="..\..\Flight Systems\Domain\SystemBools.cs" Link="Linked\Flight Systems\Domain\SystemBools.cs" />
+    <Compile Include="..\..\Flight Systems\Domain\SpeedTime.cs" Link="Linked\Flight Systems\Domain\SpeedTime.cs" />
+    <Compile Include="..\..\Flight Systems\Domain\SpeedTimeTracker.cs" Link="Linked\Flight Systems\Domain\SpeedTimeTracker.cs" />
+    <Compile Include="..\..\Flight Systems\Enums\ParamType.cs" Link="Linked\Flight Systems\Enums\ParamType.cs" />
+    <Compile Include="..\..\Flight Systems\Enums\ShipType.cs" Link="Linked\Flight Systems\Enums\ShipType.cs" />
+    <Compile Include="..\..\AMSM\Enums\Kinds.cs" Link="Linked\AMSM\Enums\Kinds.cs" />
+    <Compile Include="..\..\Railgun GAU\Enums\FireStages.cs" Link="Linked\Railgun GAU\Enums\FireStages.cs" />
+    <Compile Include="..\..\Railgun GAU\Enums\GAUActionEnum.cs" Link="Linked\Railgun GAU\Enums\GAUActionEnum.cs" />
+    <Compile Include="..\..\Railgun GAU\Enums\RailgunChargeStateEnum.cs" Link="Linked\Railgun GAU\Enums\RailgunChargeStateEnum.cs" />
+    <Compile Include="..\..\Railgun GAU\Enums\RailgunChargeStateEnumLG.cs" Link="Linked\Railgun GAU\Enums\RailgunChargeStateEnumLG.cs" />
+    <Compile Include="..\..\Railgun GAU\Enums\RailgunChargeStateEnumSG.cs" Link="Linked\Railgun GAU\Enums\RailgunChargeStateEnumSG.cs" />
+    <Compile Include="..\..\Railgun GAU\Domain\InGameValues.cs" Link="Linked\Railgun GAU\Domain\InGameValues.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Update="xunit.runner.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
   </ItemGroup>
 </Project>

@@ -228,3 +228,27 @@ Project: offline logic tests. Append only. Technical choices made by the analyst
 - Decision: Phase 05 branches from `cursor/logic-tests-04-ebdf` (PR #6) and opens its PR against it. If PRs have merged by the time phase 05 starts, it branches from and targets the lowest base that is still unmerged: `cursor/logic-tests-04-ebdf` while PR #6 is open, or `refactor/consolidate-system-scripts` once PR #6 has merged.
 - Why: phases 01–04 are clean but wait for the user's merges (#3, #4, #5, then #6). Stacking lets phase 05 fold in the phase 04 fixture fixes now, and keeps its diff to its own changes for the D-13 scope check. Same pattern as D-20, D-28 and D-31.
 - Alternatives rejected: waiting for the merges (idle time), branching from `refactor/consolidate-system-scripts` before #3–#6 merge (phase 05 would lack the fixtures it fixes), adding phase 05 commits to PR #6 (mixes a clean phase with unreviewed work).
+
+## 2027-01-01 — D-38 RaiseStuckAlarm field order is tested (supersedes D-35's pinned-by-reading for that record)
+
+- Decision: Call AMSW `RaiseStuckAlarm` with one `IMyShipController` substitute and pin the 9-field `_stkRec` order with a test. Also test that `HandleCommand("reset")` clears `_stkRec`, and that `BeginJob` clears it only when the target changes. D-35's "pinned by reading" remains only for constructor order `LoadStorage` then `Listen`.
+- Why: the phase 04 tester showed these paths run with the existing fixture plus one controller substitute. A test replaces the reading.
+- Alternatives rejected: leaving the field order as a comment in the report (the brief asks for the test), constructing a full flight and sensor double (the substitute is enough).
+
+## 2027-01-01 — D-39 Cache key includes a hash of `tests/se-dll-subset.txt` (extends D-34)
+
+- Decision: The Dedicated Server cache key is `se-ds-dlls-298740-<buildid>-n<NN>-<hash>`, where `<NN>` is the subset line count and `<hash>` is the first 8 hex digits of the SHA-256 of the subset file after CRLF/CR is normalized to LF.
+- Why: D-34's `-nNN` suffix changes when a DLL is added or removed, but renaming one DLL keeps the same count. A short content hash starts a new cache on a rename as well.
+- Alternatives rejected: leaving the count-only suffix (a rename reuses a stale key), hashing the raw file without newline normalization (Windows and Linux checkouts could disagree).
+
+## 2027-01-01 — D-40 Invariant culture is applied with BeforeAfterTestAttribute
+
+- Decision: Each of the four test assemblies has an `InvariantCulture` attribute derived from `BeforeAfterTestAttribute`. It is applied to every test class, including the AMSW/AMSM discovery wrappers. `GridSystems.LogicTests` also disables xUnit parallelization.
+- Why: D-36 requires every test to run under the invariant culture unless it uses `WithCulture`. One attribute per assembly is the mechanism the brief names. Parallelization stays off so a `WithCulture` change cannot leak (D-33).
+- Alternatives rejected: setting the culture only in fixtures (tests that skip the fixture would miss it), a single process-wide setter at assembly load (a `WithCulture` restore would not put the next test back on invariant by itself).
+
+## 2027-01-01 — D-41 Phase 06 stacks on PR #7
+
+- Decision: Phase 06 branches from `cursor/logic-tests-05-65bc` (PR #7) and opens its PR against it. If PRs have merged by the time phase 06 starts, it branches from and targets the lowest base that is still unmerged: `cursor/logic-tests-05-65bc` while PR #7 is open, or `refactor/consolidate-system-scripts` once PR #7 has merged.
+- Why: phases 01–05 are clean but wait for the user's merges (#3 to #7, in order). Stacking lets phase 06 use the phase 05 guard and invariant-culture setup now, and keeps its diff to its own changes for the D-13 scope check. Same pattern as D-20, D-28, D-31 and D-37.
+- Alternatives rejected: waiting for the merges (idle time), branching from `refactor/consolidate-system-scripts` before #3–#7 merge (phase 06 would lack the guard and culture setup), adding phase 06 commits to PR #7 (mixes a clean phase with unreviewed work).

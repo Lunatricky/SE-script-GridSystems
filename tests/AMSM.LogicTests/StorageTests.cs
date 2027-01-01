@@ -7,6 +7,7 @@ namespace IngameScript
 {
     partial class Program
     {
+        [InvariantCulture]
         public class StorageTests
         {
             [Fact]
@@ -89,6 +90,7 @@ namespace IngameScript
                     "W|555|666|777|Miner\n" +
                     "P|2|9|0|0|0|0|0|1|3.2|3.2|0|16|10|16|-9999|-9999|1|0|1|0\n";
                 ProgramFixture fx = ProgramFixture.Create(111, storage);
+                fx.BlocksById[777] = Substitute.For<Sandbox.ModAPI.Ingame.IMyTerminalBlock>();
                 fx.Program.LoadStorage();
                 Assert.Equal(40, fx.Cfg.MaxDepth);
                 Assert.Equal(2, ProgramFixture.Get<int>(fx.Program, "_jobOreMask"));
@@ -97,6 +99,12 @@ namespace IngameScript
                 Assert.Empty(fx.Registry.Workers);
                 Assert.False(fx.Plan.Paused);
                 Assert.Equal(0, fx.Plan.JobId);
+
+                ProgramFixture own = ProgramFixture.Create(111, storage.Replace("I|222", "I|111"));
+                own.BlocksById[777] = Substitute.For<Sandbox.ModAPI.Ingame.IMyTerminalBlock>();
+                own.Program.LoadStorage();
+                Assert.Single(own.Registry.Workers);
+                Assert.Equal(555, own.Registry.Workers[0].WorkerPbId);
             }
 
             [Theory]
@@ -137,7 +145,13 @@ namespace IngameScript
                 });
             }
 
-            [Fact(Skip = "bug: D|4.9 under de-DE parses as 49 because '.' is the group separator")]
+            [Fact]
+            public void D_4_9_under_invariant_culture_is_rejected()
+            {
+                AssertDepthKept("D|4.9");
+            }
+
+            [Fact(Skip = "test-time only: not reachable in game (PB scripts run under InvariantCulture, D-36); D|4.9 under de-DE parses as 49")]
             public void D_4_9_under_de_DE_is_rejected()
             {
                 WithCulture("de-DE", delegate
@@ -243,6 +257,7 @@ namespace IngameScript
         }
     }
 
+    [InvariantCulture]
     public class StorageDiscoveryTests
     {
         readonly Program.StorageTests _inner = new Program.StorageTests();
@@ -271,7 +286,10 @@ namespace IngameScript
         [Fact]
         public void D_rejects_4_9_under_en_US() { _inner.D_rejects_4_9_under_en_US(); }
 
-        [Fact(Skip = "bug: D|4.9 under de-DE parses as 49 because '.' is the group separator")]
+        [Fact]
+        public void D_4_9_under_invariant_culture_is_rejected() { _inner.D_4_9_under_invariant_culture_is_rejected(); }
+
+        [Fact(Skip = "test-time only: not reachable in game (PB scripts run under InvariantCulture, D-36); D|4.9 under de-DE parses as 49")]
         public void D_4_9_under_de_DE_is_rejected() { _inner.D_4_9_under_de_DE_is_rejected(); }
 
         [Fact] public void O_rejects_0_and_negatives_and_masks_extra_bits() { _inner.O_rejects_0_and_negatives_and_masks_extra_bits(); }

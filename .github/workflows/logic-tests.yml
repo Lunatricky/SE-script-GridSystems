@@ -90,7 +90,9 @@ jobs:
           } else {
             Write-Host "Dedicated Server build id: $buildId"
             $needed = @(Get-Content -LiteralPath "tests/se-dll-subset.txt" | Where-Object { $_.Trim().Length -gt 0 })
-            "key=se-ds-dlls-298740-$buildId-n$($needed.Count)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+            $subsetText = [System.IO.File]::ReadAllText("tests/se-dll-subset.txt") -replace "`r`n", "`n" -replace "`r", "`n"
+            $subsetHash = [System.BitConverter]::ToString([System.Security.Cryptography.SHA256]::Create().ComputeHash([System.Text.Encoding]::UTF8.GetBytes($subsetText))).Replace("-", "").ToLowerInvariant().Substring(0, 8)
+            "key=se-ds-dlls-298740-$buildId-n$($needed.Count)-$subsetHash" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
             "build_id=$buildId" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
             "use_cache=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
           }

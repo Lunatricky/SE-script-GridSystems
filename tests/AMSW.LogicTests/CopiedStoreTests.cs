@@ -9,6 +9,7 @@ namespace IngameScript
 {
     partial class Program
     {
+        [InvariantCulture]
         public class CopiedStoreTests
         {
             [Fact]
@@ -92,6 +93,7 @@ namespace IngameScript
 
     // xUnit v2 does not discover a public nested class inside internal Program.
     // These facts call the nested tests so the suite still runs under dotnet test.
+    [InvariantCulture]
     public class CopiedStoreDiscoveryTests
     {
         readonly Program.CopiedStoreTests _inner = new Program.CopiedStoreTests();

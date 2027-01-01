@@ -9,6 +9,7 @@ namespace IngameScript
 {
     partial class Program
     {
+        [InvariantCulture]
         public class CustomDataTests
         {
             const long PbId = 111;
@@ -360,14 +361,16 @@ namespace IngameScript
             }
 
             [Fact]
-            public void Culture_is_default_outside_WithCulture()
+            public void Culture_is_invariant_outside_WithCulture()
             {
-                string before = CultureInfo.CurrentCulture.Name;
+                Assert.Equal(CultureInfo.InvariantCulture, CultureInfo.CurrentCulture);
+                Assert.Equal(CultureInfo.InvariantCulture, CultureInfo.CurrentUICulture);
                 WithCulture("de-DE", delegate
                 {
                     Assert.Equal("de-DE", CultureInfo.CurrentCulture.Name);
                 });
-                Assert.Equal(before, CultureInfo.CurrentCulture.Name);
+                Assert.Equal(CultureInfo.InvariantCulture, CultureInfo.CurrentCulture);
+                Assert.Equal(CultureInfo.InvariantCulture, CultureInfo.CurrentUICulture);
             }
 
             static void WithCulture(string name, Action body)
@@ -407,6 +410,7 @@ namespace IngameScript
         }
     }
 
+    [InvariantCulture]
     public class CustomDataDiscoveryTests
     {
         readonly Program.CustomDataTests _inner = new Program.CustomDataTests();
@@ -518,9 +522,9 @@ namespace IngameScript
         }
 
         [Fact]
-        public void Culture_is_default_outside_WithCulture()
+        public void Culture_is_invariant_outside_WithCulture()
         {
-            _inner.Culture_is_default_outside_WithCulture();
+            _inner.Culture_is_invariant_outside_WithCulture();
         }
     }
 }
