@@ -1,0 +1,55 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <PlatformTarget>x64</PlatformTarget>
+    <LangVersion>6</LangVersion>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+    <RootNamespace>GridSystems.GameTests</RootNamespace>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <IsTestProject Condition="'$(SE_BIN)' == ''">false</IsTestProject>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.2" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3">
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+  </ItemGroup>
+  <ItemGroup Condition="'$(SE_BIN)' != ''">
+    <Reference Include="VRage.Game">
+      <HintPath>$(SE_BIN)\VRage.Game.dll</HintPath>
+    </Reference>
+    <Reference Include="VRage.Math">
+      <HintPath>$(SE_BIN)\VRage.Math.dll</HintPath>
+    </Reference>
+  </ItemGroup>
+  <ItemGroup Condition="'$(SE_BIN)' == ''">
+    <Compile Remove="@(Compile)" />
+    <Reference Remove="@(Reference)" />
+  </ItemGroup>
+  <Target Name="RequireSeBin" BeforeTargets="CoreCompile;VSTest" Condition="'$(SE_BIN)' == ''">
+    <Message Importance="High" Text="SKIPPED: game DLLs unavailable (SE_BIN is not set)." />
+  </Target>
+  <Target Name="CopySeBinRuntimeDependencies" AfterTargets="Build" Condition="'$(SE_BIN)' != ''">
+    <ItemGroup>
+      <_SeRuntime Include="$(SE_BIN)\VRage.Library.dll" />
+      <_SeRuntime Include="$(SE_BIN)\VRage.dll" />
+      <_SeRuntime Include="$(SE_BIN)\VRage.Network.dll" />
+      <_SeRuntime Include="$(SE_BIN)\VRage.Input.dll" />
+      <_SeRuntime Include="$(SE_BIN)\VRage.NativeWrapper.dll" />
+      <_SeRuntime Include="$(SE_BIN)\VRage.Render.dll" />
+      <_SeRuntime Include="$(SE_BIN)\HavokWrapper.dll" />
+      <_SeRuntime Include="$(SE_BIN)\ProtoBuf.Net.Core.dll" />
+      <_SeRuntime Include="$(SE_BIN)\System.Memory.dll" />
+      <_SeRuntime Include="$(SE_BIN)\System.ComponentModel.Annotations.dll" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_SeRuntime)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
+  </Target>
+</Project>

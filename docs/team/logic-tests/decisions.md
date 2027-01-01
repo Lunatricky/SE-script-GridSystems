@@ -128,3 +128,45 @@ Project: offline logic tests. Append only. Technical choices made by the analyst
 - Why: a compile-time dependency can't be "skipped at runtime" inside the game-free project without breaking its build on machines without the DLLs. Separate projects keep the always-green game-free signal and make the skip visible. The game DLLs are 64-bit, so the test host must be x64.
 - Alternatives rejected: conditional compilation inside `GridSystems.LogicTests` (hidden skips, and the project behaves differently per machine), one project for everything (AMSW and AMSM both define `IngameScript.Program`), committing reference stubs of the DLLs (redistribution).
 
+## 2027-01-01 — D-22 Phase 02 action versions off Node 20
+
+- Decision: Pin `actions/checkout@v7`, `actions/setup-dotnet@v6`, `actions/upload-artifact@v7` and `actions/cache@v6`.
+- Why: The phase 02 brief asks for the newest major of each action that no longer runs on Node 20. The official releases pages list those majors as current (`checkout` v7.0.1, `setup-dotnet` v6.1.0, `upload-artifact` v7.0.2, `cache` v6.1.0). Each `action.yml` at those tags sets `runs.using: node24`.
+- Alternatives rejected: the first Node 24 majors (`checkout@v5`, `setup-dotnet@v5`, `upload-artifact@v6`, `cache@v5`) — they also leave Node 20, but the brief asks for the newest major. `upload-artifact@v5` still runs on Node 20, so a one-major bump would not have been enough.
+
+## 2027-01-01 — D-23 NSubstitute 6.2.0 pinned in AMSW.LogicTests
+
+- Decision: Pin `NSubstitute` 6.2.0, and only in `tests/AMSW.LogicTests/`.
+- Why: D-14 allows a dynamic-proxy library only for game interfaces in the per-script projects. 6.2.0 is the current stable on NuGet and targets `netstandard2.0`, so it loads on `net48`.
+- Alternatives rejected: a hand-written `IMyProgrammableBlock` (hundreds of members), NSubstitute in `GridSystems.GameTests` (that project needs no substitutes).
+
+## 2027-01-01 — D-24 Game DLL reference set
+
+- Decision: `tests/GridSystems.GameTests` references `VRage.Game.dll` (`MyIni`) and `VRage.Math.dll` (`Vector3D`). `tests/AMSW.LogicTests` references `Sandbox.Common.dll`, `Sandbox.Game.dll`, `VRage.Game.dll`, `VRage.Library.dll` and `VRage.Math.dll`. Both projects copy a short runtime-dependency list from `SE_BIN` after build (`VRage.dll`, `VRage.Network.dll`, `VRage.Input.dll`, `VRage.NativeWrapper.dll`, `VRage.Render.dll`, `HavokWrapper.dll`, `ProtoBuf.Net.Core.dll`, `System.Memory.dll`, `System.ComponentModel.Annotations.dll`, plus AMSW extras `System.Collections.Immutable.dll`, `SpaceEngineers.ObjectBuilders.dll`, `Sandbox.Graphics.dll`, `VRage.UserInterface.dll`). CI caches that same subset under `se-bin`.
+- Why: Types were located with `tests/IdentifyGameTypes` (`System.Reflection.Metadata`), not by file name. Removing either GameTests reference failed the compile. Removing any of the five AMSW compile references failed the compile; `SpaceEngineers.Game`, `SpaceEngineers.ObjectBuilders`, `VRage` and `VRage.Input` were not required to compile AMSW. The extra files are assembly references of those DLLs and are copied so the test host can load them.
+- Alternatives rejected: referencing every Dedicated Server DLL (larger cache, against "smallest set that compiles"), guessing `MyIni` from a file name.
+
+## 2027-01-01 — D-25 Dedicated Server cache key
+
+- Decision: Cache key `se-ds-dlls-298740-<buildid>`, where `<buildid>` is the public-branch build id from `steamcmd +login anonymous +app_info_update 1 +app_info_print 298740 +quit`. If that id cannot be read, the key is `se-ds-dlls-week-<yyyy>-<iso-week>`. Restore also falls back to that weekly key.
+- Why: The brief asks to key on the Dedicated Server build id, with a weekly fallback. The public branch id changes when Keen publishes a new Dedicated Server build, so a new game version does not reuse stale DLLs. The weekly key still lets a run proceed when `app_info_print` fails.
+- Alternatives rejected: caching the whole Dedicated Server install (brief allows only the referenced DLL subset), a single unversioned key (stale DLLs after a game update).
+
+## 2027-01-01 — D-26 Public discovery wrappers for nested AMSW tests
+
+- Decision: Keep the nested `Program.CopiedStoreTests` class required by the brief, and add a public top-level `CopiedStoreDiscoveryTests` class whose facts call those nested methods.
+- Why: AMSW `Program` is internal. xUnit v2 does not discover a public nested class inside an internal outer class, so the first CI run compiled AMSW and then reported `No test is available`. Making `Program` public would need a script change, which D-13 forbids. The wrapper keeps the nested tests and lets `dotnet test` run them.
+- Alternatives rejected: xUnit v3 (D-04 pins v2), changing `Program` to public (D-13), reflection-only tests with no nested class (the brief requires the nested class).
+
+## 2027-01-01 — D-27 Game DLLs in the GitHub Actions cache are acceptable
+
+- Decision: CI keeps the referenced Dedicated Server DLL subset in the GitHub Actions cache (D-24, D-25) and uses it for the game tests.
+- Why: the Dedicated Server is a free, anonymous Steam download (app 298740), so no account or secret is involved. The Actions cache isn't publicly downloadable. Nothing from the game is committed, and nothing is uploaded as an artifact (artifacts hold `TestResults` only). The workflow runs with `permissions: contents: read`. The tester verified all of this in `phase-02-test-report.md`. The user was informed and can reverse this at any time. The fallback is the one in D-11: game tests run locally only, through `tests/run-game-tests.ps1`, and CI shows them as skipped.
+- Alternatives rejected: local-only game tests now (loses the CI safety net for phases 03, 04 and 07), committing the DLLs (redistribution), a self-hosted runner (D-07).
+
+## 2027-01-01 — D-28 Phase 03 stacks on PR #4
+
+- Decision: Phase 03 branches from `cursor/logic-tests-02-ce8c` (PR #4) and opens its PR against it. If PRs have merged by the time phase 03 starts, it branches from and targets the lowest base that is still unmerged: `cursor/logic-tests-02-ce8c` while PR #4 is open (even if PR #3 has merged), or `refactor/consolidate-system-scripts` once PR #4 has merged.
+- Why: phases 01 and 02 are clean but wait for the user's merges (#3 first, then #4). Stacking lets phase 03 start now on top of the game-test projects and workflow, and keeps its diff to its own changes for the D-13 scope check. This is the same pattern as D-20.
+- Alternatives rejected: waiting for the merges (idle time), branching from `refactor/consolidate-system-scripts` before #3 and #4 merge (phase 03 would lack the phase 01–02 files), adding phase 03 commits to PR #4 (mixes a clean phase with unreviewed work).
+
