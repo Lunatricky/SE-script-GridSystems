@@ -187,3 +187,27 @@ Project: offline logic tests. Append only. Technical choices made by the analyst
 - Decision: Phase 04 branches from `cursor/logic-tests-03-d86b` (PR #5) and opens its PR against it. If PRs have merged by the time phase 04 starts, it branches from and targets the lowest base that is still unmerged: `cursor/logic-tests-03-d86b` while PR #5 is open, or `refactor/consolidate-system-scripts` once PR #5 has merged.
 - Why: phases 01–03 are clean but wait for the user's merges (#3, then #4, then #5). Stacking lets phase 04 reuse the phase 03 per-script assemblies now, and keeps its diff to its own changes for the D-13 scope check. Same pattern as D-20 and D-28.
 - Alternatives rejected: waiting for the merges (idle time), branching from `refactor/consolidate-system-scripts` before #3–#5 merge (phase 04 would lack `tests/AMSM.LogicTests` and the game job), adding phase 04 commits to PR #5 (mixes a clean phase with unreviewed work).
+
+## 2027-01-01 — D-32 Phase 04 Program fixture fills only the fields each path uses
+
+- Decision: Create AMSW and AMSM `Program` with `FormatterServices.GetUninitializedObject`. A per-project `ProgramFixture` sets `Me`, `Storage`, `GridTerminalSystem` and IGC through `IMyGridProgram`, constructs the nested settings/blocks/plan objects, and writes readonly fields by reflection. `MyIGCMessage` is built with the game constructor `(object data, string tag, long source)`. Broadcast and unicast listeners are NSubstitute doubles of `IMyBroadcastListener` / `IMyUnicastListener`.
+- Why: the constructor and field initializers do not run (D-14). Readonly fields such as `_cfg`, `_blocks`, `_plan` and `_veins` cannot be assigned from test code. `IdentifyGameTypes` confirmed the IGC types live in `Sandbox.Common.dll`. Wiring only the fields a path reads keeps `Save`, `Listen`, `TryMine` and `ProcessIncomingIgc` runnable without the constructor.
+- Alternatives rejected: running the real constructor (needs a full grid scan), making script fields non-readonly (D-13), hand-written game-interface fakes (D-14).
+
+## 2027-01-01 — D-33 Culture tests run with assembly parallelization disabled
+
+- Decision: Add `xunit.runner.json` to `GridSystems.GameTests`, `AMSW.LogicTests` and `AMSM.LogicTests` with `parallelizeAssembly` and `parallelizeTestCollections` false. Add one test per assembly that sets `de-DE` inside `WithCulture` and checks the culture is restored afterwards.
+- Why: phase 03 culture tests change `CultureInfo.CurrentCulture` on the test thread. xUnit runs collections in parallel by default, so another test in the same assembly could observe `de-DE`. Disabling parallelization for these three assemblies is the small fix the phase 03 tester asked for.
+- Alternatives rejected: a single shared collection across unrelated test classes (more attributes, same effect), leaving parallelization on (culture leak risk).
+
+## 2027-01-01 — D-34 Cache key suffix comes from `tests/se-dll-subset.txt`
+
+- Decision: Keep the needed Dedicated Server DLL names in `tests/se-dll-subset.txt`. The workflow reads that file for the cache completeness check, the download copy list, and the `-nNN` cache-key suffix (`NN` is the line count).
+- Why: GitHub cache keys are immutable, so an incomplete entry cannot be re-saved under the same key. Deriving `NN` from the one list means a DLL-list change always starts a new cache key. The current list still has 19 names, so the key stays `...-n19`.
+- Alternatives rejected: leaving the three hardcoded lists and the `-n19` literal (a list change could reuse a stale key), a separate cache-bust counter (easy to forget).
+
+## 2027-01-01 — D-35 RaiseStuckAlarm field order is pinned by reading; TryMine resume is tested
+
+- Decision: Pin the AMSW `X|` load/save round trip, `StkWhy()` and copy skip with tests. Do not call `RaiseStuckAlarm` in this phase: it needs controller velocity, `SetState`, flight stop, antenna pulse, `Save` and `SendStatus`. Record the 9-field order from `AMSW/Features/StuckAlarm.cs` lines 73–76 in the dev report. Test AMSM resume through `TryMine` after filling the separation lists that field initializers would have created.
+- Why: the brief allows pinning by reading when a path needs more than modest wiring. `TryMine` itself was reachable once `_blkX` / `_blkY` / `_blkW` / `_blkOwner` were set, so the 5,000 m mother-position check is tested rather than left to reading.
+- Alternatives rejected: constructing a full flight/sensor double just to call `RaiseStuckAlarm` (not modest), leaving `TryMine` untested (the brief prefers testing it when wiring is reasonable).
