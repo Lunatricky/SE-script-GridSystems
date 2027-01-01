@@ -128,3 +128,27 @@ Project: offline logic tests. Append only. Technical choices made by the analyst
 - Why: a compile-time dependency can't be "skipped at runtime" inside the game-free project without breaking its build on machines without the DLLs. Separate projects keep the always-green game-free signal and make the skip visible. The game DLLs are 64-bit, so the test host must be x64.
 - Alternatives rejected: conditional compilation inside `GridSystems.LogicTests` (hidden skips, and the project behaves differently per machine), one project for everything (AMSW and AMSM both define `IngameScript.Program`), committing reference stubs of the DLLs (redistribution).
 
+## 2027-01-01 — D-22 Phase 02 action versions off Node 20
+
+- Decision: Pin `actions/checkout@v7`, `actions/setup-dotnet@v6`, `actions/upload-artifact@v7` and `actions/cache@v6`.
+- Why: The phase 02 brief asks for the newest major of each action that no longer runs on Node 20. The official releases pages list those majors as current (`checkout` v7.0.1, `setup-dotnet` v6.1.0, `upload-artifact` v7.0.2, `cache` v6.1.0). Each `action.yml` at those tags sets `runs.using: node24`.
+- Alternatives rejected: the first Node 24 majors (`checkout@v5`, `setup-dotnet@v5`, `upload-artifact@v6`, `cache@v5`) — they also leave Node 20, but the brief asks for the newest major. `upload-artifact@v5` still runs on Node 20, so a one-major bump would not have been enough.
+
+## 2027-01-01 — D-23 NSubstitute 6.2.0 pinned in AMSW.LogicTests
+
+- Decision: Pin `NSubstitute` 6.2.0, and only in `tests/AMSW.LogicTests/`.
+- Why: D-14 allows a dynamic-proxy library only for game interfaces in the per-script projects. 6.2.0 is the current stable on NuGet and targets `netstandard2.0`, so it loads on `net48`.
+- Alternatives rejected: a hand-written `IMyProgrammableBlock` (hundreds of members), NSubstitute in `GridSystems.GameTests` (that project needs no substitutes).
+
+## 2027-01-01 — D-24 Game DLL reference set
+
+- Decision: `tests/GridSystems.GameTests` references `VRage.Game.dll` (`MyIni`) and `VRage.Math.dll` (`Vector3D`). `tests/AMSW.LogicTests` references `Sandbox.Common.dll`, `Sandbox.Game.dll`, `VRage.Game.dll`, `VRage.Library.dll` and `VRage.Math.dll`. Both projects copy a short runtime-dependency list from `SE_BIN` after build (`VRage.dll`, `VRage.Network.dll`, `VRage.Input.dll`, `VRage.NativeWrapper.dll`, `VRage.Render.dll`, `HavokWrapper.dll`, `ProtoBuf.Net.Core.dll`, `System.Memory.dll`, `System.ComponentModel.Annotations.dll`, plus AMSW extras `System.Collections.Immutable.dll`, `SpaceEngineers.ObjectBuilders.dll`, `Sandbox.Graphics.dll`, `VRage.UserInterface.dll`). CI caches that same subset under `se-bin`.
+- Why: Types were located with `tests/IdentifyGameTypes` (`System.Reflection.Metadata`), not by file name. Removing either GameTests reference failed the compile. Removing any of the five AMSW compile references failed the compile; `SpaceEngineers.Game`, `SpaceEngineers.ObjectBuilders`, `VRage` and `VRage.Input` were not required to compile AMSW. The extra files are assembly references of those DLLs and are copied so the test host can load them.
+- Alternatives rejected: referencing every Dedicated Server DLL (larger cache, against "smallest set that compiles"), guessing `MyIni` from a file name.
+
+## 2027-01-01 — D-25 Dedicated Server cache key
+
+- Decision: Cache key `se-ds-dlls-298740-<buildid>`, where `<buildid>` is the public-branch build id from `steamcmd +login anonymous +app_info_update 1 +app_info_print 298740 +quit`. If that id cannot be read, the key is `se-ds-dlls-week-<yyyy>-<iso-week>`. Restore also falls back to that weekly key.
+- Why: The brief asks to key on the Dedicated Server build id, with a weekly fallback. The public branch id changes when Keen publishes a new Dedicated Server build, so a new game version does not reuse stale DLLs. The weekly key still lets a run proceed when `app_info_print` fails.
+- Alternatives rejected: caching the whole Dedicated Server install (brief allows only the referenced DLL subset), a single unversioned key (stale DLLs after a game update).
+
