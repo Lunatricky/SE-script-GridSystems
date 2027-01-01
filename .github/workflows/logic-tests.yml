@@ -216,6 +216,94 @@ jobs:
           pwsh -NoProfile -File tests/run-size-report.ps1 -SeBin $env:SE_BIN -OutDir $out -MutationCheck
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+      - name: Phase 10 refresh proof (temporary)
+        if: ${{ always() && steps.ready.outputs.available == 'true' }}
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          Write-Host "PHASE10 refresh proof start"
+          $pre = "23673ccfeb6b10bc3300425078bebf14025f052e"
+          $post = "${{ github.sha }}"
+          if ("${{ github.event_name }}" -eq "pull_request") {
+            $post = "${{ github.event.pull_request.head.sha }}"
+          }
+          $sim = Join-Path $env:RUNNER_TEMP "phase10-refresh-proof"
+          if (Test-Path -LiteralPath $sim) { Remove-Item -LiteralPath $sim -Recurse -Force }
+          git clone --config core.autocrlf=true "https://github.com/Lunatricky/SE-script-GridSystems.git" $sim
+          Push-Location $sim
+          try {
+            git checkout --detach $pre
+            $preBytes = [IO.File]::ReadAllBytes((Join-Path $sim "AMSW\Instructions.readme"))
+            $preCr = 0
+            foreach ($b in $preBytes) { if ($b -eq 13) { $preCr++ } }
+            Write-Host ("PROOF pre AMSW cr={0} bytes={1}" -f $preCr, $preBytes.Length)
+            git fetch origin $post
+            git checkout --detach $post
+            Write-Host ("PROOF post HEAD={0}" -f (git rev-parse HEAD))
+            $crlf = 0
+            $tracked = @(git ls-files -- ":(glob)**/Instructions.readme")
+            foreach ($rel in $tracked) {
+              $bytes = [IO.File]::ReadAllBytes((Join-Path $sim ($rel -replace '/', '\')))
+              $cr = 0
+              foreach ($b in $bytes) { if ($b -eq 13) { $cr++ } }
+              if ($cr -gt 0) { $crlf++ }
+              Write-Host ("PROOF before {0} cr={1} bytes={2}" -f $rel, $cr, $bytes.Length)
+            }
+            Write-Host ("PROOF before CRLF readmes={0} of {1}" -f $crlf, $tracked.Count)
+            Write-Host "PROOF status before edit:"
+            git status --porcelain
+            $editPath = Join-Path $sim "BB sender\Instructions.readme"
+            $editBytes = [IO.File]::ReadAllBytes($editPath)
+            $extra = [Text.Encoding]::ASCII.GetBytes("LOCAL EDIT`r`n")
+            $combined = New-Object byte[] ($editBytes.Length + $extra.Length)
+            [Array]::Copy($editBytes, $combined, $editBytes.Length)
+            [Array]::Copy($extra, 0, $combined, $editBytes.Length, $extra.Length)
+            [IO.File]::WriteAllBytes($editPath, $combined)
+            Set-Content -LiteralPath (Join-Path $sim "phase10-unrelated-staged.txt") -Value "staged-dummy" -NoNewline
+            git add phase10-unrelated-staged.txt
+            Write-Host "PROOF status before refresh:"
+            git status --porcelain
+            Write-Host "PROOF old checkout:"
+            git checkout -- ":(glob)**/Instructions.readme"
+            $afterOld = 0
+            foreach ($rel in $tracked) {
+              $bytes = [IO.File]::ReadAllBytes((Join-Path $sim ($rel -replace '/', '\')))
+              $cr = 0
+              foreach ($b in $bytes) { if ($b -eq 13) { $cr++ } }
+              if ($cr -gt 0) { $afterOld++ }
+            }
+            Write-Host ("PROOF after old checkout CRLF readmes={0}" -f $afterOld)
+            $editKeptAfterOld = [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes($editPath)).Contains("LOCAL EDIT")
+            Write-Host ("PROOF after old checkout edit kept={0}" -f $editKeptAfterOld)
+            # restore the dummy edit if the old checkout discarded it, so the script skip can be proved
+            if (-not $editKeptAfterOld) {
+              [IO.File]::WriteAllBytes($editPath, $combined)
+            }
+            pwsh -NoProfile -File tests/refresh-readme-eol.ps1
+            $lf = 0
+            $stillCr = 0
+            foreach ($rel in $tracked) {
+              $bytes = [IO.File]::ReadAllBytes((Join-Path $sim ($rel -replace '/', '\')))
+              $cr = 0
+              foreach ($b in $bytes) { if ($b -eq 13) { $cr++ } }
+              Write-Host ("PROOF after {0} cr={1} bytes={2}" -f $rel, $cr, $bytes.Length)
+              if ($rel -eq "BB sender/Instructions.readme") { continue }
+              if ($cr -eq 0) { $lf++ } else { $stillCr++ }
+            }
+            $editText = [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes($editPath))
+            Write-Host ("PROOF untouched LF={0} still CRLF={1}" -f $lf, $stillCr)
+            Write-Host ("PROOF edit kept={0}" -f $editText.Contains("LOCAL EDIT"))
+            Write-Host ("PROOF staged file={0}" -f (Get-Content -LiteralPath "phase10-unrelated-staged.txt" -Raw))
+            Write-Host "PROOF status after refresh:"
+            git status --porcelain
+            $out = Join-Path $env:RUNNER_TEMP "phase10-refresh-size"
+            New-Item -ItemType Directory -Force -Path $out | Out-Null
+            pwsh -NoProfile -File tests/run-size-report.ps1 -SeBin $env:SE_BIN -OutDir $out -RawHash
+          } finally {
+            Pop-Location
+          }
+          Write-Host "PHASE10 refresh proof end"
+
       - name: Skip deployed-size report when DLLs are unavailable
         if: ${{ always() && steps.ready.outputs.available != 'true' }}
         continue-on-error: true
