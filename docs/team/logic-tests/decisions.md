@@ -103,3 +103,28 @@ Project: offline logic tests. Append only. Technical choices made by the analyst
 - Decision: If phase 02 gives CI the DLLs, phase 09 adds a CI job that packs each script with MDK and prints its deployed character count against 100,000. It doesn't fail the build, and it also runs the D-13 proof (b) automatically. If phase 02 falls back, phase 09 is dropped.
 - Why: MDK packing needs the game DLLs. A size table per push catches creeping size early for the scripts near the limit.
 - Alternatives rejected: a hard size gate now (the limit is already enforced by the build-gate rules, and a flaky DLL setup would block merges).
+
+## 2027-01-01 — D-18 Phase 01 package versions pinned
+
+- Decision: Pin `xunit` 2.9.3, `xunit.runner.visualstudio` 2.8.2, `Microsoft.NET.Test.Sdk` 17.14.2, and `Microsoft.NETFramework.ReferenceAssemblies` 1.0.3.
+- Why: The phase 01 brief asks for xUnit v2 on those version lines, with exact pins. Those four releases are the current stable versions inside the brief's ranges (`xunit` 2.9.x, runner 2.8.x, Test.Sdk 17.x). `Microsoft.NETFramework.ReferenceAssemblies` 1.0.3 is the current stable and is marked PrivateAssets all.
+- Alternatives rejected: `Microsoft.NET.Test.Sdk` 18.13.0 and `xunit.runner.visualstudio` 4.0.2 (current overall stables, but outside the brief's 17.x and 2.8.x lines).
+
+## 2027-01-01 — D-19 LangVersion 6 compiled with no workaround
+
+- Decision: Keep `<LangVersion>6</LangVersion>` for `tests/GridSystems.LogicTests`. No generated-code exception was needed.
+- Why: Restore, build and test succeeded for `net48` and `net8.0` with LangVersion 6. SDK-generated assembly info compiled. Test code stays in C# 6 (no `out var`, no local functions).
+- Alternatives rejected: LangVersion `latest` (the brief allows it only if generated code fails under 6).
+
+## 2027-01-01 — D-20 Phase 02 stacks on PR #3
+
+- Decision: Phase 02 branches from `cursor/logic-tests-01-ffc7` (PR #3) and opens its PR against that branch. If PR #3 has been merged into `refactor/consolidate-system-scripts` by the time phase 02 starts, it branches from and targets `refactor/consolidate-system-scripts` instead.
+- Why: phase 01 is clean but waits for the user's merge. Stacking lets phase 02 start now on top of the phase 01 test project and workflow without waiting. Targeting the PR #3 branch keeps phase 02's diff to its own changes, so review and the D-13 scope check stay simple.
+- Alternatives rejected: waiting for the merge (idle time for no gain), branching from `refactor/consolidate-system-scripts` before PR #3 merges (would duplicate or lack the phase 01 files), pushing phase 02 onto the PR #3 branch (mixes a clean phase with unreviewed work).
+
+## 2027-01-01 — D-21 Game-DLL tests in their own projects, built only when SE_BIN is set
+
+- Decision: Tests that need the game DLLs live in separate projects: `tests/GridSystems.GameTests` for `MyIni`, `VRageMath` and other types-only tests, and `tests/<Script>.LogicTests` for whole-script tests (D-14). These projects target `net48` and x64, reference the DLLs through `$(SE_BIN)` hint paths, and skip their build with a clear message when `SE_BIN` is empty. On CI they run in a step or job that prints `SKIPPED: game DLLs unavailable` when the DLLs couldn't be fetched. `tests/GridSystems.LogicTests` stays game-free, so its job never depends on SteamCMD.
+- Why: a compile-time dependency can't be "skipped at runtime" inside the game-free project without breaking its build on machines without the DLLs. Separate projects keep the always-green game-free signal and make the skip visible. The game DLLs are 64-bit, so the test host must be x64.
+- Alternatives rejected: conditional compilation inside `GridSystems.LogicTests` (hidden skips, and the project behaves differently per machine), one project for everything (AMSW and AMSM both define `IngameScript.Program`), committing reference stubs of the DLLs (redistribution).
+

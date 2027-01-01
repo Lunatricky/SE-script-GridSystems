@@ -1,14 +1,14 @@
 # Status
 
-Project: offline logic tests. Plan: `plan.md`. Decisions: `decisions.md`. Current brief: `phase-01-brief.md`.
+Project: offline logic tests. Plan: `plan.md`. Decisions: `decisions.md`. Current brief: `phase-02-brief.md`.
 
 ## Current state
 
-Active
+Active. Phase 01 is clean (`phase-01-test-report.md`, PR #3, head `2eee39e`, CI green on `net48` and `net8.0`, 18/18 each) and waiting for the user's merge. Phase 02 (game DLL trial) is next.
 
 ## Next step
 
-Shared Dev builds phase 01 from phase-01-brief.md.
+Shared Dev builds phase 02 from phase-02-brief.md, stacked on PR #3 (D-20). In parallel, the user merges PR #3 into `refactor/consolidate-system-scripts` (about 2 minutes: open the PR, check CI is green, merge).
 
 ## Open decisions
 
@@ -17,7 +17,7 @@ Shared Dev builds phase 01 from phase-01-brief.md.
 
 ## Waiting on
 
-Nothing. The SE team's active projects are Combat Drone and offline logic tests, with the Blueprint Organizer recipe work logged as Waiting. The user was asked to confirm this; the project isn't blocked on that.
+The user: merging PR #3. It doesn't block phase 02, which stacks on it.
 
 ## Later (not scheduled)
 
