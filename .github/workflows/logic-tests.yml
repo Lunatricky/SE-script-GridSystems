@@ -201,11 +201,11 @@ jobs:
         if: ${{ steps.ready.outputs.available == 'true' }}
         shell: pwsh
         run: |
-          $gameOut = dotnet test tests/GridSystems.GameTests/GridSystems.GameTests.csproj -c Release --logger trx --results-directory TestResults | Out-String
+          $gameOut = dotnet test tests/GridSystems.GameTests/GridSystems.GameTests.csproj -c Release --logger trx --logger "console;verbosity=detailed" --results-directory TestResults | Out-String
           Write-Host $gameOut
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           if ($gameOut -match 'No test is available') { throw 'GridSystems.GameTests discovered no tests' }
-          $amswOut = dotnet test tests/AMSW.LogicTests/AMSW.LogicTests.csproj -c Release --logger trx --results-directory TestResults | Out-String
+          $amswOut = dotnet test tests/AMSW.LogicTests/AMSW.LogicTests.csproj -c Release --logger trx --logger "console;verbosity=detailed" --results-directory TestResults | Out-String
           Write-Host $amswOut
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           if ($amswOut -match 'No test is available') { throw 'AMSW.LogicTests discovered no tests' }
