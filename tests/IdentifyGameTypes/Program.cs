@@ -29,7 +29,7 @@ namespace IdentifyGameTypes
                 wanted.Add("VRage.Game.ModAPI.Ingame.Utilities.MyIni");
                 wanted.Add("VRageMath.Vector3D");
                 wanted.Add("Sandbox.ModAPI.Ingame.MyGridProgram");
-                wanted.Add("Sandbox.ModAPI.Ingame.IMyGridProgram");
+                wanted.Add("Sandbox.ModAPI.IMyGridProgram");
                 wanted.Add("Sandbox.ModAPI.Ingame.IMyProgrammableBlock");
                 wanted.Add("Sandbox.ModAPI.Ingame.IMyIntergridCommunicationSystem");
             }
