@@ -1,0 +1,105 @@
+# Decisions
+
+Project: offline logic tests. Append only. Technical choices made by the analyst under `roles/analyst.md` ("pick, log, and proceed").
+
+## 2027-01-01 — D-01 Project repo: Grid Systems
+
+- Decision: The tests live in `Lunatricky/SE-script-GridSystems`, in `tests/GridSystems.LogicTests/`.
+- Why: every script listed in the project (Flight Systems, Combat Systems, AMSM/AMSW, the Shared protocols) is in this repo on `refactor/consolidate-system-scripts`, and linking the source needs the same tree. A separate repo would need submodules or copies.
+- Alternatives rejected: a separate `SE-tests-*` repo (source drift, cross-repo CI), tests inside each script folder (MDK projects would try to pack them).
+
+## 2027-01-01 — D-02 Team files in a per-project subfolder
+
+- Decision: Plan, status, decisions, briefs and reports go in `docs/team/logic-tests/`, not directly in `docs/team/`.
+- Why: `templates/README.md` puts one `docs/team/status.md` in each project repo, but Combat Drone is active in the same repo (`projects/README.md`), so two projects would fight over one file. A subfolder keeps the template's file names. A policy tweak ("`docs/team/<project>/` when one repo hosts several projects") is proposed to the Infrastructure team.
+- Alternatives rejected: sharing one status.md for two projects (breaks "resume in minutes"), keeping the files in SE-Policies (breaks "handoffs through files in the project repo").
+
+## 2027-01-01 — D-03 Base branch and branch per phase
+
+- Decision: Each phase is a new short-lived branch from `refactor/consolidate-system-scripts`, with a PR back into it. The team docs are committed there too.
+- Why: `refactor/consolidate-system-scripts` is where all current script work and the open PRs #1 and #2 are based. `main` is an old snapshot (AMSM/AMSW only, last changed 2026-12-23). This follows the branch-per-development rule (`categories/coding/git.md`) without touching `main`.
+- Alternatives rejected: branching from `main` (the scripts under test aren't there), one long-lived `feat/logic-tests` branch across phases (long-lived, and hides per-phase review).
+
+## 2027-01-01 — D-04 Test framework: xUnit v2
+
+- Decision: xUnit v2 (`xunit` 2.9.x, `xunit.runner.visualstudio`, `Microsoft.NET.Test.Sdk`), with exact versions pinned in the csproj.
+- Why: it runs with plain `dotnet test` on both `net48` and `net8.0`, needs no base classes or setup attributes, and `[Theory]` with `[InlineData]` suits label and round-trip tables. It's the most common choice, so Grok Build agents use it reliably.
+- Alternatives rejected: NUnit (fine, but more attributes for no gain here), MSTest (weaker data-driven tests on net48), xUnit v3 (newer runner model, less agent familiarity, and no need for it yet), a custom exe runner like Blueprint Organizer's (no CI integration).
+
+## 2027-01-01 — D-05 Target frameworks net48 and net8.0, LangVersion 6
+
+- Decision: `<TargetFrameworks>net48;net8.0</TargetFrameworks>` with `Microsoft.NETFramework.ReferenceAssemblies`, `LangVersion 6`, `ImplicitUsings` and `Nullable` disabled, and `RootNamespace GridSystems.LogicTests`.
+- Why: the game runs scripts on .NET Framework 4.8, and `double.ToString()` / `"R"` and parsing behave differently on .NET Core 3.0+. So `net48` is the target that decides pass or fail, and `net8.0` lets Linux dev agents run the tests. LangVersion 6 makes CI also catch C# 7+ syntax in the linked script files, because CI can't build the MDK projects. Implicit usings need C# 10 and would bring in `System.Threading.Tasks.Task`, which clashes with Flight Systems' `Task` enum. The different RootNamespace keeps PR #2's version-stamp targets (gated on `RootNamespace == IngameScript`) off the test project.
+- Alternatives rejected: `net8.0` only (number formatting differs from the game), `net48` only (Linux agents couldn't run the tests), LangVersion `latest` (loses the C# 6 check; fallback only if generated code forces it, logged as a new entry).
+
+## 2027-01-01 — D-06 How tests find the source: explicit linked Compile items
+
+- Decision: The test csproj lists each script file it compiles with `<Compile Include="..\..\<folder>\<file>.cs" Link="Linked\<folder>\<file>.cs" />`. Test files for nested `Program` types (phase 05 onward) go in a `partial class Program` in namespace `IngameScript` inside the test project, and `Program.cs` and the `: MyGridProgram` part are never compiled.
+- Why: this is the same mechanism the script csproj files use for `Shared/` (`scripts/settled.md`: explicit `<Compile>` list), so no source is copied or rewritten. Compiling only game-free files keeps game types out. A nested test class can reach the private nested classes (`ShaftPlan`, `VeinPlanner`, `IgcDedup`).
+- Alternatives rejected: copying source into the tests (drift), `InternalsVisibleTo` (doesn't reach private nested types), making script types public (changes shipped code), compiling whole script projects against fakes of the game API (huge stand-in surface, brittle).
+
+## 2027-01-01 — D-07 Game DLL strategy: none in phases 01–02, spike real DLLs in phase 03
+
+- Decision: Phases 01–02 test only files with no game types. Phase 03 tries to get the real assemblies on CI by downloading the Space Engineers Dedicated Server anonymously with SteamCMD in the workflow and caching it with `actions/cache`. Only the DLLs that hold `VRageMath` and `MyIni` are referenced, from a path variable (`SE_BIN`). Tests that need them are skipped with a message when `SE_BIN` is missing. The DLLs are never committed.
+- Why: `MyIni` parsing and preservation is exactly the behavior to pin, and a hand-written stand-in would test the stand-in, not the game. `Mal.Mdk2.References` needs a local game install, which runners don't have. Committing Keen's DLLs to a public repo isn't acceptable. The Dedicated Server is a free anonymous download, so CI can get it without an account or secret.
+- Alternatives rejected: a self-hosted runner on the user's PC (a public repo would let fork PRs run code on that PC, and the PC must be on), committing DLLs (redistribution), a full fake of `MyIni` (not the real behavior), running game-DLL tests only locally (no CI safety net). The last one stays as the fallback if the spike fails, together with a minimal `Vector3D` stand-in for pure math only.
+
+## 2027-01-01 — D-08 CI: GitHub Actions on windows-latest
+
+- Decision: A `.github/workflows/logic-tests.yml` workflow named `logic-tests`, triggered by push (all branches), pull_request and workflow_dispatch, running on `windows-latest` with setup-dotnet 8.0.x. `dotnet test` runs both target frameworks. TRX results are uploaded, with a 10-minute timeout, cancel-in-progress per ref, and read-only permissions.
+- Why: Windows runs `net48` natively, and the Dedicated Server from phase 02 is Windows-only. The repo is public, so Actions minutes cost nothing. Pushes on every branch give Grok Build agents feedback before a PR exists.
+- Alternatives rejected: `ubuntu-latest` only (can't run `net48` without Mono, and no DS DLLs), a matrix of both OSes (doubles runs for little gain; can be added later), a required status check now (decided in phase 08, once the suite is stable).
+
+## 2027-01-01 — D-09 Test project not in GridSystems.sln yet
+
+- Decision: Leave `tests/GridSystems.LogicTests` out of `GridSystems.sln` in phase 01, and reconsider in phase 08.
+- Why: the solution build is the MDK deploy gate (`AGENTS.md`: `dotnet build GridSystems.sln -c Release` deploys scripts), and PR #2 also edits the .sln. Keeping the test project out avoids a merge conflict and any change to the deploy build.
+- Alternatives rejected: adding it now (convenient in VS Test Explorer, but conflicts with PR #2 and changes what the deploy build restores).
+
+## 2027-01-01 — D-10 Pin today's behavior, report bugs instead of fixing them
+
+- Decision: Tests describe what the code does now. A test that exposes a real bug is skipped with `bug: <reason>` and reported. The fix goes through its own brief, with a regression test.
+- Why: this keeps test phases free of behavior changes (`categories/coding/git.md`: don't mix refactors with behavior changes; `logic-docs.md`: behavior changes update logic files), and the owner of each script decides the fix.
+- Alternatives rejected: fixing bugs inside test phases (mixes concerns, and risks in-game regressions without an in-game test).
+
+## 2027-01-01 — D-11 Game DLL trial moves to phase 02, with a local check and a fallback (supersedes D-07's phase number and fallback)
+
+- Decision: The DLL trial is phase 02, ahead of all `MyIni` work. It downloads the Dedicated Server with SteamCMD on CI, caches it, and references `VRage.Math` and the assembly that holds `MyIni` from `SE_BIN`. It also runs the same tests locally against the game's `Bin64`. The rest of D-07 (no committed DLLs, no self-hosted runner, no stand-in `MyIni`) stands. **Fallback if CI can't get the DLLs:** DLL-dependent tests (phases 03, 04, 07) run locally on a PC with the game, with `SE_BIN` set. CI reports them as skipped with the reason, so the skip count is visible. The tester then takes a local run log as the evidence for those phases, and phase 09 is dropped. There is still no stand-in `MyIni`, and a `Vector3D` stand-in is allowed only for pure math outside AMSW, AMSM and Flight Systems.
+- Why: the liaison's vision check. `MyIni` lives in the game DLLs, and testing a stand-in would only test the stand-in. Knowing early whether CI can get the DLLs decides how phases 03, 04, 07 and 09 are verified.
+- Alternatives rejected: keeping the trial after the game-free phases (`MyIni` work would be planned blind), a stand-in `MyIni` as the fallback (tests the stand-in).
+
+## 2027-01-01 — D-12 No behavior lock-in for scripts that haven't run in game
+
+- Decision: For Combat Drone, Dock Pilot and Dock Control, and their shared files (`FleetMsg`, `DockProtocol`, `EscortProtocol`, `Mini`, `DockAxes`, `CappedLidar`, plus `GridGeom` and `CopyStamp`, which only they use), tests check only message format round trips and version tags (phase 01 for `FleetMsg`, phase 06 for the protocols). Behavior tests (Fibonacci slot assignment, hull box math, lane geometry, `CopyStamp`, `CappedLidar`, `DockAxes`) are recorded as "Later" in plan.md and status.md and wait for the user's in-game test pass.
+- Why: those scripts have never run in game and will change. Tests that pin today's behavior would have to be rewritten with every fix, which is cost without safety. Format and version checks stay valid across changes because the protocol is versioned.
+- Alternatives rejected: full tests now (churn), no tests at all for them (the message format is the one part other ships depend on).
+
+## 2027-01-01 — D-13 Adding tests never changes AMSW, AMSM or Flight Systems deployed output
+
+- Decision: A hard acceptance criterion in every phase: the deployed `script.cs` of AMSW, AMSM and Flight Systems stays byte-identical. There are two accepted proofs. (a) Scope: the diff touches no file compiled into them (their folders and csproj, `.mdk.ini`, the linked `Shared/AmsProtocol.cs`, `FlightMath.cs`, `RepeatIgcSender.cs` and `SeatHold.cs`, any root `Directory.Build.*`, `GridSystems.sln`). (b) Build comparison: MDK Release builds before and after, with the `GS:<hash>` stamp line from PR #2 normalized (the stamp changes whenever the script's folder or `Shared/` changes, even when the code is identical), and equal SHA-256 hashes of `script.cs`. Proof (b) runs on a PC with the game, or on CI once phase 02/09 provides MDK with the DLLs. Refactors for testability in these three scripts are not planned. Phases 03, 04 and 07 test them as they are (D-14).
+- Why: the liaison's vision check. AMSW and Flight Systems sit within about 0.3–0.6 k characters of the 100,000 limit, and all three have passed in-game tests, so even harmless-looking edits are risky. Without normalization, proof (b) would always fail after PR #2 merges.
+- Alternatives rejected: allowing small behavior-preserving extractions (they change minified output and size), checking size only (same size doesn't mean same code).
+
+## 2027-01-01 — D-14 Per-script test assemblies compile AMSW and AMSM whole (changes D-06)
+
+- Decision: From phase 03, `tests/AMSW.LogicTests/` and `tests/AMSM.LogicTests/` each compile every source file of that script, including `Program.cs` and its linked Shared files, against the real game DLLs. Test classes are nested in a test-side `partial class Program`. The `Program` instance is created without running its constructor (`FormatterServices.GetUninitializedObject` on `net48`). `Me`, `Storage`, `GridTerminalSystem`, IGC and the settings `me` argument are set through `IMyGridProgram` / fields, using small test doubles. A dynamic-proxy library (NSubstitute) is allowed **only** for game interfaces in these projects. These projects target `net48` only. `GridSystems.LogicTests` stays for game-free and types-only code. D-06's "`Program.cs` is never compiled" now applies only to `GridSystems.LogicTests`.
+- Why: the rules the liaison listed (`CopiedStore`, `LoadStorage`, `Listen`/`Bind`, `AcceptOrder`, `ProcessIncomingIgc`, `SyncCustomData`, `NearTarget`) are members of `Program` or its private nested classes and use `Me`, `Storage`, `GridTerminalSystem`, IGC and `Vector3D`. D-13 rules out refactoring them. Compiling the whole script is the only way to test the real code. AMSW and AMSM both define `IngameScript.Program`, so they can't share an assembly. Hand-writing `IMyProgrammableBlock` would mean hundreds of members.
+- Alternatives rejected: extraction refactors (violate D-13), reflection-only access without compiling the script (no real types), one assembly for both scripts (duplicate `Program`). Whether `Me` and IGC can be set, and whether a whole AMSW compile links, is checked in phase 02. If not, these phases fall back to parsing-only tests and are re-briefed.
+
+## 2027-01-01 — D-15 New phase order (supersedes the earlier 8-phase table)
+
+- Decision: 01 test project and CI (EnumLabels, plus FleetMsg format and version only). 02 game DLL trial. 03 `MyIni` Custom Data safety. 04 AMSW/AMSM Storage, binding and ID filtering. 05 remaining game-free code plus the guard test. 06 protocol format round trips. 07 honeycomb layouts. 08 Combat Systems intercept (after PR #1). 09 optional deployed-size report (only if 02 works). 10 wrap-up.
+- Why: the liaison's vision check. The risky, proven code (Custom Data safety, bindings, Storage) comes first, and unproven scripts are only format-checked.
+- Alternatives rejected: the previous order (game-free code first, DLL trial third).
+
+## 2027-01-01 — D-16 Custom Data safety tests target the proven AMS settings code; ScriptIni gets rule-level tests only
+
+- Decision: Phase 03 tests the four `scripts/data.md` rules (keep player values, rewrite only owned sections, leave foreign sections and end content untouched, never rewrite text that fails `TryParse`) on AMSW `WorkerSettings.SyncCustomData` and AMSM `MotherSettings.SyncCustomData`. `Shared/ScriptIni.cs` gets the same four tests with generic section and key names only.
+- Why: `ScriptIni.cs` is linked only by Combat Drone, Dock Control, Dock Pilot and Raycast Test, which haven't run in game (D-12). The four rules are policy and won't change when those scripts do, but section names and keys will. AMSW/AMSM are proven and carry player data on real ships.
+- Alternatives rejected: `ScriptIni` only (tests the unproven path and skips the proven one), full `ScriptIni` behavior tests (lock in details that will change).
+
+## 2027-01-01 — D-17 Phase 09 size report is informational and depends on phase 02
+
+- Decision: If phase 02 gives CI the DLLs, phase 09 adds a CI job that packs each script with MDK and prints its deployed character count against 100,000. It doesn't fail the build, and it also runs the D-13 proof (b) automatically. If phase 02 falls back, phase 09 is dropped.
+- Why: MDK packing needs the game DLLs. A size table per push catches creeping size early for the scripts near the limit.
+- Alternatives rejected: a hard size gate now (the limit is already enforced by the build-gate rules, and a flaky DLL setup would block merges).
