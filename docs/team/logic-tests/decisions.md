@@ -182,3 +182,8 @@ Project: offline logic tests. Append only. Technical choices made by the analyst
 - Why: D-25's weekly fallback could restore a stale DLL set after a Dedicated Server update within the same ISO week, and `FileVersion` cannot tell two DLL sets apart. A fresh download is slower on that rare path and keeps the tests on the current public build. GitHub cache entries are immutable per key, so the phase 02 key `se-ds-dlls-298740-<buildid>` cannot be overwritten with the extra AMSM DLL; the `-n19` suffix starts a new cache for the larger subset.
 - Alternatives rejected: keeping the weekly fallback (stale DLLs), failing the job when the build id cannot be read (the game-free job must stay independent, and a download can still succeed).
 
+## 2027-01-01 — D-31 Phase 04 stacks on PR #5
+
+- Decision: Phase 04 branches from `cursor/logic-tests-03-d86b` (PR #5) and opens its PR against it. If PRs have merged by the time phase 04 starts, it branches from and targets the lowest base that is still unmerged: `cursor/logic-tests-03-d86b` while PR #5 is open, or `refactor/consolidate-system-scripts` once PR #5 has merged.
+- Why: phases 01–03 are clean but wait for the user's merges (#3, then #4, then #5). Stacking lets phase 04 reuse the phase 03 per-script assemblies now, and keeps its diff to its own changes for the D-13 scope check. Same pattern as D-20 and D-28.
+- Alternatives rejected: waiting for the merges (idle time), branching from `refactor/consolidate-system-scripts` before #3–#5 merge (phase 04 would lack `tests/AMSM.LogicTests` and the game job), adding phase 04 commits to PR #5 (mixes a clean phase with unreviewed work).
