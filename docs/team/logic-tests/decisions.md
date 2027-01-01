@@ -103,3 +103,15 @@ Project: offline logic tests. Append only. Technical choices made by the analyst
 - Decision: If phase 02 gives CI the DLLs, phase 09 adds a CI job that packs each script with MDK and prints its deployed character count against 100,000. It doesn't fail the build, and it also runs the D-13 proof (b) automatically. If phase 02 falls back, phase 09 is dropped.
 - Why: MDK packing needs the game DLLs. A size table per push catches creeping size early for the scripts near the limit.
 - Alternatives rejected: a hard size gate now (the limit is already enforced by the build-gate rules, and a flaky DLL setup would block merges).
+
+## 2027-01-01 — D-18 Phase 01 package versions pinned
+
+- Decision: Pin `xunit` 2.9.3, `xunit.runner.visualstudio` 2.8.2, `Microsoft.NET.Test.Sdk` 17.14.2, and `Microsoft.NETFramework.ReferenceAssemblies` 1.0.3.
+- Why: The phase 01 brief asks for xUnit v2 on those version lines, with exact pins. Those four releases are the current stable versions inside the brief's ranges (`xunit` 2.9.x, runner 2.8.x, Test.Sdk 17.x). `Microsoft.NETFramework.ReferenceAssemblies` 1.0.3 is the current stable and is marked PrivateAssets all.
+- Alternatives rejected: `Microsoft.NET.Test.Sdk` 18.13.0 and `xunit.runner.visualstudio` 4.0.2 (current overall stables, but outside the brief's 17.x and 2.8.x lines).
+
+## 2027-01-01 — D-19 LangVersion 6 compiled with no workaround
+
+- Decision: Keep `<LangVersion>6</LangVersion>` for `tests/GridSystems.LogicTests`. No generated-code exception was needed.
+- Why: Restore, build and test succeeded for `net48` and `net8.0` with LangVersion 6. SDK-generated assembly info compiled. Test code stays in C# 6 (no `out var`, no local functions).
+- Alternatives rejected: LangVersion `latest` (the brief allows it only if generated code fails under 6).
