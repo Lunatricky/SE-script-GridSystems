@@ -47,7 +47,7 @@ If `-SeBin` is omitted, the script uses the `SE_BIN` environment variable, then 
 
 `SE_BIN` is an MSBuild property and an environment variable. The game DLLs are 64-bit, so these projects target `net48` and x64.
 
-Custom Data tests that read or write numbers run under `en-US` and `de-DE`. Each of those tests sets `CultureInfo.CurrentCulture` inside `try/finally` and restores the previous culture afterwards.
+Custom Data tests that read or write numbers run under `en-US` and `de-DE`. Each of those tests sets `CultureInfo.CurrentCulture` inside `try/finally` and restores the previous culture afterwards. `GridSystems.GameTests`, `AMSW.LogicTests` and `AMSM.LogicTests` disable xUnit parallelization so a culture change cannot leak into another test in the same assembly.
 
 To find which assembly holds a type, without guessing from file names:
 

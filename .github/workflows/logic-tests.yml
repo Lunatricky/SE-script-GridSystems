@@ -89,7 +89,8 @@ jobs:
             "use_cache=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
           } else {
             Write-Host "Dedicated Server build id: $buildId"
-            "key=se-ds-dlls-298740-$buildId-n19" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+            $needed = @(Get-Content -LiteralPath "tests/se-dll-subset.txt" | Where-Object { $_.Trim().Length -gt 0 })
+            "key=se-ds-dlls-298740-$buildId-n$($needed.Count)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
             "build_id=$buildId" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
             "use_cache=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
           }
@@ -110,27 +111,7 @@ jobs:
         shell: pwsh
         run: |
           $seBin = Join-Path $env:RUNNER_TEMP "se-bin"
-          $needed = @(
-            "Sandbox.Common.dll",
-            "Sandbox.Game.dll",
-            "VRage.Game.dll",
-            "VRage.Library.dll",
-            "VRage.Math.dll",
-            "VRage.dll",
-            "VRage.Network.dll",
-            "VRage.Input.dll",
-            "VRage.NativeWrapper.dll",
-            "VRage.Render.dll",
-            "HavokWrapper.dll",
-            "ProtoBuf.Net.Core.dll",
-            "System.Memory.dll",
-            "System.ComponentModel.Annotations.dll",
-            "System.Collections.Immutable.dll",
-            "SpaceEngineers.ObjectBuilders.dll",
-            "Sandbox.Graphics.dll",
-            "SpaceEngineers.Game.dll",
-            "VRage.UserInterface.dll"
-          )
+          $needed = @(Get-Content -LiteralPath "tests/se-dll-subset.txt" | Where-Object { $_.Trim().Length -gt 0 })
           $missing = @()
           foreach ($name in $needed) {
             if (-not (Test-Path -LiteralPath (Join-Path $seBin $name))) { $missing += $name }
@@ -160,27 +141,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "SteamCMD app_update failed with exit code $LASTEXITCODE" }
           $src = Join-Path $install "DedicatedServer64"
           if (-not (Test-Path -LiteralPath $src)) { throw "DedicatedServer64 was not installed" }
-          $needed = @(
-            "Sandbox.Common.dll",
-            "Sandbox.Game.dll",
-            "VRage.Game.dll",
-            "VRage.Library.dll",
-            "VRage.Math.dll",
-            "VRage.dll",
-            "VRage.Network.dll",
-            "VRage.Input.dll",
-            "VRage.NativeWrapper.dll",
-            "VRage.Render.dll",
-            "HavokWrapper.dll",
-            "ProtoBuf.Net.Core.dll",
-            "System.Memory.dll",
-            "System.ComponentModel.Annotations.dll",
-            "System.Collections.Immutable.dll",
-            "SpaceEngineers.ObjectBuilders.dll",
-            "Sandbox.Graphics.dll",
-            "SpaceEngineers.Game.dll",
-            "VRage.UserInterface.dll"
-          )
+          $needed = @(Get-Content -LiteralPath "tests/se-dll-subset.txt" | Where-Object { $_.Trim().Length -gt 0 })
           foreach ($name in $needed) {
             $from = Join-Path $src $name
             if (-not (Test-Path -LiteralPath $from)) { throw "Needed DLL missing: $name" }

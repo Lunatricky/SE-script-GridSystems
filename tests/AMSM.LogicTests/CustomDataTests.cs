@@ -241,6 +241,8 @@ namespace IngameScript
                 cfg.SyncCustomData(pb.Me);
                 Assert.Contains("---", pb.Data);
                 Assert.Contains(end, pb.Data);
+                Assert.Equal(1, CountToken(pb.Data, end));
+                Assert.EndsWith(end, pb.Data);
                 MyIni parsed = Parse(pb.Data);
                 Assert.Equal(end, parsed.EndContent);
             }
@@ -355,6 +357,17 @@ namespace IngameScript
                     at = found + token.Length;
                 }
                 return count;
+            }
+
+            [Fact]
+            public void Culture_is_default_outside_WithCulture()
+            {
+                string before = CultureInfo.CurrentCulture.Name;
+                WithCulture("de-DE", delegate
+                {
+                    Assert.Equal("de-DE", CultureInfo.CurrentCulture.Name);
+                });
+                Assert.Equal(before, CultureInfo.CurrentCulture.Name);
             }
 
             static void WithCulture(string name, Action body)
@@ -502,6 +515,12 @@ namespace IngameScript
         public void R3_StoreKeepsForeign()
         {
             _inner.R3_StoreKeepsForeign();
+        }
+
+        [Fact]
+        public void Culture_is_default_outside_WithCulture()
+        {
+            _inner.Culture_is_default_outside_WithCulture();
         }
     }
 }

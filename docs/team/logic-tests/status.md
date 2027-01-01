@@ -1,20 +1,21 @@
 # Status
 
-Project: offline logic tests. Plan: `plan.md`. Decisions: `decisions.md`. Current brief: `phase-04-brief.md`.
+Project: offline logic tests. Plan: `plan.md`. Decisions: `decisions.md`. Current brief: `phase-05-brief.md`.
 
 ## Current state
 
-Active. Phases 01, 02 and 03 are clean:
+Active. Phases 01, 02, 03 and 04 are clean:
 
 - Phase 01: `phase-01-test-report.md`, PR #3, head `2eee39e`.
 - Phase 02: `phase-02-test-report.md`, PR #4, head `174600a`, stacked on PR #3. Game DLLs are cached on CI (D-27).
 - Phase 03: `phase-03-test-report.md`, PR #5, head `838a424` (code head `b8b7b40`), stacked on PR #4. Custom Data safety is pinned for AMSW, AMSM and `ScriptIni`, with seven confirmed `bug:` skips.
+- Phase 04: `phase-04-test-report.md`, PR #6, head `23d565d` (code head `a7ac9a8`), stacked on PR #5. AMSW/AMSM Storage, copy stamp, binding, order filtering, unicast tag and job resume are pinned. Programmable block scripts run under the invariant culture, so the `de-DE` `D|` result is test-time only (D-36).
 
-All three PRs are waiting for the user's merge, in order. Phase 04 (AMSW/AMSM Storage, binding and ID filtering) is next.
+All four PRs are waiting for the user's merge, in order. Phase 05 (the remaining game-free code plus the guard test) is next.
 
 ## Next step
 
-Shared Dev builds phase 04 from `phase-04-brief.md`, stacked on PR #5 (D-31). In parallel, the user merges PR #3, then PR #4, then PR #5 into `refactor/consolidate-system-scripts`. For each: open it, check CI is green, merge. After each merge, retarget the next PR to `refactor/consolidate-system-scripts` if GitHub doesn't do it automatically.
+Shared Dev builds phase 05 from `phase-05-brief.md`, stacked on PR #6 (D-37). In parallel, the user merges PR #3, #4, #5, then #6 into `refactor/consolidate-system-scripts`. For each: open it, check CI is green, merge. After each merge, retarget the next PR to `refactor/consolidate-system-scripts` if GitHub doesn't do it automatically.
 
 ## Open decisions
 
@@ -23,21 +24,23 @@ Shared Dev builds phase 04 from `phase-04-brief.md`, stacked on PR #5 (D-31). In
   2. R3: a foreign section with no keys is dropped (AMSW and AMSM `SnapshotIni`).
   3. R4: broken text that holds only the script's header (`[AMSW: <id> ]` / `[AMSM: <id> ]`) isn't recognized as the script's own, so it's rewritten under a fresh INI instead of being left alone (`MentionsOwnedSection`).
   - Recommendation: fix them in a small separate project after this test project, with its own brief and an in-game test. Keep the deployed-size limits in mind: AMSW has only about 277 characters spare under the 100,000 limit. The phase 03 `bug:` skips become the acceptance tests (unskip them).
+  - The AMSM `D|` culture case is not part of this (D-36).
 - PR #1's fate, needed before phase 08 (user).
 
 ## Waiting on
 
-- The user: merging PR #3, then #4, then #5. This doesn't block phase 04, which stacks on PR #5.
-- Someone with GitHub Actions write access on the repo: one `skip_game_dlls` `workflow_dispatch` run, to show the game job skips cleanly (carried forward from phases 02 and 03; `gh` isn't logged in on the user's PC). Not a blocker for phase 04.
+- The user: merging PR #3, #4, #5, then #6. This doesn't block phase 05, which stacks on PR #6.
+- Someone with GitHub Actions write access on the repo: one `skip_game_dlls` `workflow_dispatch` run, to show the game job skips cleanly (carried forward from phases 02–04). Not a blocker for phase 05.
 
 ## Later (not scheduled)
 
-- After the user's in-game test pass of Combat Drone, Dock Pilot and Dock Control (D-12): Fibonacci slot assignment, hull box math (`GridGeom`), lane or corridor geometry, `CopyStamp`, `CappedLidar` and `DockAxes` behavior tests.
+- **Optional in-game culture check (user, about 2 minutes):** on a PC whose Windows regional format uses a comma decimal, run the tiny PB script from `phase-04-test-report.md` ("Script culture research") and read the block's detail info. Invariant predicts an empty culture name, `4.9` parsed as 4.9, and `4.9` printed with a dot. This settles the plugin caveat in D-36.
 - The D-30 "build id unavailable" path has never run on CI.
+- After the user's in-game test pass of Combat Drone, Dock Pilot and Dock Control (D-12): Fibonacci slot assignment, hull box math (`GridGeom`), lane or corridor geometry, `CopyStamp`, `CappedLidar` and `DockAxes` behavior tests.
 
 ## How to resume
 
-Read plan.md and decisions.md (D-11 to D-17 supersede parts of D-06 and D-07; D-30 supersedes D-25's weekly fallback; D-31 is the latest), then hand out the next phase brief.
+Read plan.md and decisions.md (D-11 to D-17 supersede parts of D-06 and D-07; D-30 supersedes D-25's weekly fallback; D-36 sets the test culture; D-37 is the latest), then hand out the next phase brief.
 
 ## Last updated
 
