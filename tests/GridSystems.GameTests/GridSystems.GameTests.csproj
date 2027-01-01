@@ -29,6 +29,9 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="..\..\Shared\ScriptIni.cs" Link="Shared\ScriptIni.cs" />
+    <Compile Include="..\..\Shared\FleetMsg.cs" Link="Shared\FleetMsg.cs" />
+    <Compile Include="..\..\Shared\EscortProtocol.cs" Link="Shared\EscortProtocol.cs" />
+    <Compile Include="..\..\Shared\DockProtocol.cs" Link="Shared\DockProtocol.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(SE_BIN)' != ''">
     <Reference Include="VRage.Game">

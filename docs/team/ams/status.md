@@ -21,7 +21,8 @@ When it is resumed, rebuild AMSM and AMSW and record their minified sizes. If ei
 
 ## Open decisions
 
-- None open. AMS v2 timing follows the Combat Drone plan.
+- AMS v2 timing follows the Combat Drone plan.
+- **Dead message fields (size cleanup candidate, user decides):** JOB index 50 `slow` (`Shared/AmsProtocol.cs` line 443, always 0 from AMSM `Features/MiningCoord.cs` line 692) and SHF index 10 `slow` (`AmsProtocol.cs` line 449) are written but never read; their readers were removed in `4f96685`. Removing them saves a few characters in both scripts (AMSW has about 277 spare). It's a format change on both sides, so AMSM and AMSW must be updated and deployed together, and the offline logic tests' encoder tests change with it. It's listed with the AMS bug fix candidates in `docs/team/logic-tests/status.md`.
 
 ## Waiting on
 

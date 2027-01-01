@@ -253,6 +253,33 @@ namespace GridSystems.LogicTests
             return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_';
         }
 
+        // Reads every <Compile Include="..."> and <Compile Include='...'> path from csproj text.
+        public static System.Collections.Generic.List<string> ReadCompileIncludes(string csprojText)
+        {
+            System.Collections.Generic.List<string> includes = new System.Collections.Generic.List<string>();
+            if (csprojText == null) return includes;
+            string marker = "<Compile Include=";
+            int at = 0;
+            while (at < csprojText.Length)
+            {
+                int start = csprojText.IndexOf(marker, at, StringComparison.Ordinal);
+                if (start < 0) break;
+                start += marker.Length;
+                if (start >= csprojText.Length) break;
+                char quote = csprojText[start];
+                if (quote != '"' && quote != '\'')
+                {
+                    at = start;
+                    continue;
+                }
+                int end = csprojText.IndexOf(quote, start + 1);
+                if (end < 0) break;
+                includes.Add(csprojText.Substring(start + 1, end - start - 1));
+                at = end + 1;
+            }
+            return includes;
+        }
+
         public static string FindLogicTestsCsproj(string startDir)
         {
             string dir = startDir;

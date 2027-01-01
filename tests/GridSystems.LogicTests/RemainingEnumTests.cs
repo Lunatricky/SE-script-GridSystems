@@ -35,46 +35,48 @@ namespace GridSystems.LogicTests
         [Fact]
         public void GauActionEnum_values_are_unique_and_in_current_order()
         {
-            AssertEnumOrder(typeof(GauActionEnum), new string[]
-            {
-                "ON", "OFF", "STANDBY", "READY", "FIRE", "FIRESTATE", "CANCEL", "RELOAD",
-                "CHARGE", "CHARGING", "ALMOSTCHARGED", "EXHAUST", "EXHAUSTEFFECT", "EXHAUSTFIRE", "NULL"
-            });
+            AssertEnumOrder(typeof(GauActionEnum),
+                new string[]
+                {
+                    "ON", "OFF", "STANDBY", "READY", "FIRE", "FIRESTATE", "CANCEL", "RELOAD",
+                    "CHARGE", "CHARGING", "ALMOSTCHARGED", "EXHAUST", "EXHAUSTEFFECT", "EXHAUSTFIRE", "NULL"
+                },
+                new int[] { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14 });
         }
 
         [Fact]
         public void FireStages_values_are_unique_and_in_current_order()
         {
-            AssertEnumOrder(typeof(FireStages), new string[] { "NONE", "FIRST", "ALL" });
+            AssertEnumOrder(typeof(FireStages), new string[] { "NONE", "FIRST", "ALL" }, new int[] { 0, 1, 2 });
         }
 
         [Fact]
         public void ParamType_values_are_unique_and_in_current_order()
         {
-            AssertEnumOrder(typeof(ParamType), new string[]
-            {
-                "AutoLandState", "AutoPilotState", "Number", "Step", "Vector3D"
-            });
+            AssertEnumOrder(typeof(ParamType),
+                new string[] { "AutoLandState", "AutoPilotState", "Number", "Step", "Vector3D" },
+                new int[] { 0, 1, 2, 3, 4 });
         }
 
         [Fact]
         public void ShipType_values_are_unique_and_in_current_order()
         {
-            AssertEnumOrder(typeof(ShipType), new string[] { "Atmo", "Space", "Interplanetary" });
+            AssertEnumOrder(typeof(ShipType), new string[] { "Atmo", "Space", "Interplanetary" }, new int[] { 0, 1, 2 });
         }
 
-        static void AssertEnumOrder(Type enumType, string[] expectedNames)
+        static void AssertEnumOrder(Type enumType, string[] expectedNames, int[] expectedValues)
         {
+            Assert.Equal(expectedNames.Length, expectedValues.Length);
             Array values = Enum.GetValues(enumType);
             Assert.Equal(expectedNames.Length, values.Length);
             int i;
             for (i = 0; i < expectedNames.Length; i++)
             {
-                Assert.Equal(expectedNames[i], Enum.GetName(enumType, values.GetValue(i)));
-                Assert.Equal(i, Convert.ToInt32(values.GetValue(i)));
+                Assert.Equal(expectedNames[i], Enum.GetName(enumType, expectedValues[i]));
+                Assert.Equal(expectedValues[i], Convert.ToInt32(Enum.ToObject(enumType, expectedValues[i])));
                 int j;
                 for (j = 0; j < i; j++)
-                    Assert.NotEqual(Convert.ToInt32(values.GetValue(j)), Convert.ToInt32(values.GetValue(i)));
+                    Assert.NotEqual(expectedValues[j], expectedValues[i]);
             }
         }
     }
