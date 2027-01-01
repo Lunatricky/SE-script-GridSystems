@@ -106,6 +106,48 @@ namespace GridSystems.LogicTests
             Assert.Equal(Step.Toggle, step);
         }
 
+        [Fact]
+        public void TryState_rejects_null()
+        {
+            MainState state = MainState.Abort;
+            Assert.False(EnumLabels.TryState(null, out state));
+            Assert.Equal(MainState.Idle, state);
+        }
+
+        [Fact]
+        public void TryLand_rejects_null()
+        {
+            AutoLandState state = AutoLandState.Abort;
+            Assert.False(EnumLabels.TryLand(null, out state));
+            Assert.Equal(AutoLandState.Idle, state);
+        }
+
+        [Fact]
+        public void TryStep_rejects_null()
+        {
+            Step step = Step.On;
+            Assert.False(EnumLabels.TryStep(null, out step));
+            Assert.Equal(Step.Toggle, step);
+        }
+
+        [Fact]
+        public void MainState_values_are_contiguous_from_first_to_last()
+        {
+            AssertContiguous(typeof(MainState));
+        }
+
+        [Fact]
+        public void AutoLandState_values_are_contiguous_from_first_to_last()
+        {
+            AssertContiguous(typeof(AutoLandState));
+        }
+
+        [Fact]
+        public void Step_values_are_contiguous_from_first_to_last()
+        {
+            AssertContiguous(typeof(Step));
+        }
+
         delegate string LabelOf(object value);
 
         static string LabelMainState(object value)
@@ -137,6 +179,19 @@ namespace GridSystems.LogicTests
                 Assert.False(string.IsNullOrEmpty(label));
                 Assert.DoesNotContain(label, seen);
                 seen.Add(label);
+            }
+        }
+
+        static void AssertContiguous(Type enumType)
+        {
+            Array values = Enum.GetValues(enumType);
+            Assert.True(values.Length > 0);
+            int first = Convert.ToInt32(values.GetValue(0));
+            int last = Convert.ToInt32(values.GetValue(values.Length - 1));
+            Assert.Equal(values.Length, last - first + 1);
+            for (int i = 0; i < values.Length; i++)
+            {
+                Assert.Equal(first + i, Convert.ToInt32(values.GetValue(i)));
             }
         }
     }
