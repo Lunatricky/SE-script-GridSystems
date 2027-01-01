@@ -152,3 +152,9 @@ Project: offline logic tests. Append only. Technical choices made by the analyst
 - Why: The brief asks to key on the Dedicated Server build id, with a weekly fallback. The public branch id changes when Keen publishes a new Dedicated Server build, so a new game version does not reuse stale DLLs. The weekly key still lets a run proceed when `app_info_print` fails.
 - Alternatives rejected: caching the whole Dedicated Server install (brief allows only the referenced DLL subset), a single unversioned key (stale DLLs after a game update).
 
+## 2027-01-01 — D-26 Public discovery wrappers for nested AMSW tests
+
+- Decision: Keep the nested `Program.CopiedStoreTests` class required by the brief, and add a public top-level `CopiedStoreDiscoveryTests` class whose facts call those nested methods.
+- Why: AMSW `Program` is internal. xUnit v2 does not discover a public nested class inside an internal outer class, so the first CI run compiled AMSW and then reported `No test is available`. Making `Program` public would need a script change, which D-13 forbids. The wrapper keeps the nested tests and lets `dotnet test` run them.
+- Alternatives rejected: xUnit v3 (D-04 pins v2), changing `Program` to public (D-13), reflection-only tests with no nested class (the brief requires the nested class).
+
