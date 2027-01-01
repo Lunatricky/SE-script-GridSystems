@@ -165,7 +165,7 @@ Add one explicit compile item to the matching test csproj. Do not copy the file 
 
 `tests/GridSystems.LogicTests` links only files that compile without game DLLs. After adding a link, run the guard.
 
-`tests/AMSW.LogicTests` and `tests/AMSM.LogicTests` link the whole compile list of that script, including `Program.cs`.
+`tests/AMSW.LogicTests` and `tests/AMSM.LogicTests` link the whole compile list of that script, including `Program.cs`. Those two projects skip generated `Version.cs` and compile a test-only `GsStamp.cs` (`GS:test`) so `Program.cs` still builds. `GridSystems.LogicTests` and `GridSystems.GameTests` do not compile a script `Program.cs`, so they need no stamp.
 
 ## Deployed-size report
 
@@ -173,7 +173,7 @@ Informational only (D-17). The report packs every MDK2 script with the same Rele
 
 Windows counts decide `NEAR` / `OVER`. CI runs on `windows-latest`.
 
-The root `.gitattributes` has `Instructions.readme text eol=lf`, so those files check out with LF on Windows, CI and Linux. MDK2 copies the readme lines into the deployed header as comments. With LF, the Windows counts match a Linux pack and the `chars` values in `tests/size-baseline.txt` (AMSW 97,995, AMSM 95,544, Flight Systems 99,347). Flight Systems and GimbalCockpit have no `Instructions.readme`. There are 22 `Instructions.readme` files.
+The root `.gitattributes` has `Instructions.readme text eol=lf`, so those files check out with LF on Windows, CI and Linux. MDK2 copies the readme lines into the deployed header as comments. With LF, the Windows counts match a Linux pack and the `chars` values in `tests/size-baseline.txt` (AMSW 98,030, AMSM 95,580, Flight Systems 99,383). Flight Systems and GimbalCockpit have no `Instructions.readme`. There are 22 `Instructions.readme` files.
 
 A Windows working copy that was checked out before that rule can keep CRLF in the readme files after the change arrives. `git status` stays clean, because Git still treats the files as matching the LF blobs. `git checkout` and `git restore` of those paths rewrite nothing, because Git sees no change. A pack from that working copy can still count the old `\r` characters until the readme files are rewritten.
 
