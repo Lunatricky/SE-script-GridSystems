@@ -439,6 +439,17 @@ namespace IngameScript
                 Assert.Equal(2, loaded.NextIndex);
                 Assert.Equal(plan.FrontierCount, loaded.FrontierCount);
                 Assert.Equal(plan.VisitedCount, loaded.VisitedCount);
+                // Exact F|/U| contents and order after Begin, OpenRing(1), assign (0,0), finish (0,0).
+                // Ring 1 seed order on this brick lattice is (0,0), (-1,0), (1,0).
+                Assert.Equal("F|-1,0;1,0", FindLine(lines, "F|"));
+                Assert.Equal("A|", FindLine(lines, "A|"));
+                Assert.Equal("U|0,0", FindLine(lines, "U|"));
+                StringBuilder loadedSb = new StringBuilder();
+                loaded.Serialize(loadedSb);
+                string[] loadedLines = loadedSb.ToString().Split('\n');
+                Assert.Equal("F|-1,0;1,0", FindLine(loadedLines, "F|"));
+                Assert.Equal("A|", FindLine(loadedLines, "A|"));
+                Assert.Equal("U|0,0", FindLine(loadedLines, "U|"));
 
                 // 18 fields: indexes 0-17. UpHint, shifts and gaps load as 0.
                 ShaftPlan old18 = LoadHeader("P|1|7|0|0|0|0|0|-1|4|4|1|16|10|16|-9999|-9999|3");
@@ -483,6 +494,54 @@ namespace IngameScript
                 Assert.Equal(2, order.FrontierCount);
                 order.DeserializeLine("P|1|7|0|0|0|0|0|-1|4|4|0|16|10|16|-9999|-9999|1");
                 Assert.Equal(0, order.FrontierCount);
+            }
+
+            [Fact]
+            public void Storage_round_trip_populated_A_keeps_owner_and_index()
+            {
+                ShaftPlan plan = Square();
+                plan.OpenRing(1);
+                int q1, r1, index1, q2, r2, index2;
+                Assert.True(plan.TryAssign(42, out q1, out r1, out index1));
+                Assert.True(plan.TryAssign(43, out q2, out r2, out index2));
+                Assert.Equal(2, plan.AssignedCount);
+
+                StringBuilder sb = new StringBuilder();
+                plan.Serialize(sb);
+                string[] lines = sb.ToString().Split('\n');
+                string expectedA = "A|" + q1 + "," + r1 + ",42," + index1 + ";" + q2 + "," + r2 + ",43," + index2;
+                Assert.Equal(0, q1);
+                Assert.Equal(0, r1);
+                Assert.Equal(1, index1);
+                Assert.Equal(-1, q2);
+                Assert.Equal(0, r2);
+                Assert.Equal(2, index2);
+                Assert.Equal("A|0,0,42,1;-1,0,43,2", expectedA);
+                Assert.Equal(expectedA, FindLine(lines, "A|"));
+                Assert.Equal("F|0,-1;0,1;1,0", FindLine(lines, "F|"));
+                Assert.Equal("U|", FindLine(lines, "U|"));
+
+                ShaftPlan loaded = new ShaftPlan();
+                int i;
+                for (i = 0; i < lines.Length; i++)
+                    loaded.DeserializeLine(lines[i]);
+
+                StringBuilder loadedSb = new StringBuilder();
+                loaded.Serialize(loadedSb);
+                string[] loadedLines = loadedSb.ToString().Split('\n');
+                Assert.Equal(FindLine(lines, "F|"), FindLine(loadedLines, "F|"));
+                Assert.Equal(expectedA, FindLine(loadedLines, "A|"));
+                Assert.Equal("U|", FindLine(loadedLines, "U|"));
+
+                int oq, orr, oindex;
+                Assert.True(loaded.TryGetOwner(42, out oq, out orr, out oindex));
+                Assert.Equal(q1, oq);
+                Assert.Equal(r1, orr);
+                Assert.Equal(index1, oindex);
+                Assert.True(loaded.TryGetOwner(43, out oq, out orr, out oindex));
+                Assert.Equal(q2, oq);
+                Assert.Equal(r2, orr);
+                Assert.Equal(index2, oindex);
             }
 
             static ShaftPlan Frame(Vector3D dig, Vector3D up, double sx, double sy)
@@ -540,6 +599,16 @@ namespace IngameScript
                 ShaftPlan plan = new ShaftPlan();
                 plan.DeserializeLine(line);
                 return plan;
+            }
+
+            static string FindLine(string[] lines, string prefix)
+            {
+                int i;
+                for (i = 0; i < lines.Length; i++)
+                {
+                    if (lines[i].StartsWith(prefix)) return lines[i];
+                }
+                return null;
             }
 
             static void AssertRingSet(ShaftPlan plan, int ring, int[] qr)
@@ -724,5 +793,6 @@ namespace IngameScript
         [Fact] public void Pick_nearest_first_ties_keep_queue_order_and_allowed_skips() { _inner.Pick_nearest_first_ties_keep_queue_order_and_allowed_skips(); }
         [Fact] public void Assign_same_worker_index_refuse_and_pause() { _inner.Assign_same_worker_index_refuse_and_pause(); }
         [Fact] public void Storage_round_trip_exact_P_old_headers_and_P_after_F() { _inner.Storage_round_trip_exact_P_old_headers_and_P_after_F(); }
+        [Fact] public void Storage_round_trip_populated_A_keeps_owner_and_index() { _inner.Storage_round_trip_populated_A_keeps_owner_and_index(); }
     }
 }

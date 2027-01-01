@@ -206,10 +206,38 @@ jobs:
         run: |
           Write-Host "SKIPPED: game DLLs unavailable"
 
+      - name: Deployed-size report
+        if: ${{ always() && steps.ready.outputs.available == 'true' }}
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $out = Join-Path $pwd "size-report-out"
+          New-Item -ItemType Directory -Force -Path $out | Out-Null
+          pwsh -NoProfile -File tests/run-size-report.ps1 -SeBin $env:SE_BIN -OutDir $out -MutationCheck
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Skip deployed-size report when DLLs are unavailable
+        if: ${{ always() && steps.ready.outputs.available != 'true' }}
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          Write-Host "SKIPPED: deployed-size report needs the game DLLs"
+          if (-not [string]::IsNullOrWhiteSpace($env:GITHUB_STEP_SUMMARY)) {
+            Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value "SKIPPED: deployed-size report needs the game DLLs"
+          }
+
       - name: Upload TRX results
         if: always()
         uses: actions/upload-artifact@v7
         with:
           name: TestResults-game
           path: TestResults
+          if-no-files-found: ignore
+
+      - name: Upload size report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: TestResults-size
+          path: size-report-out/size-report.csv
           if-no-files-found: ignore
