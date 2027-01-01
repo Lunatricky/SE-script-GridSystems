@@ -49,7 +49,7 @@ partial class Program { const string GsStamp = "GS:a1b2c3d"; }
 
 Each script calls `Echo(GsStamp);` at the start of `Main`, so the programmable block shows the stamp and MDK minify (including `full`) keeps the string. The source name is `GsStamp` because some scripts already use `V`. `Version.cs` is gitignored.
 
-Per-folder hash: the stamp uses the last commit that touched the script's own project folder, plus any shared-code folder that project compiles (today that is `Shared/` for AMSM, AMSW, Flight Systems, and TargetControl). A commit that only changes Combat Systems does not change Flight Systems' stamp.
+Per-folder hash: the stamp uses the last commit that touched the script's own project folder, plus any shared-code folder that project compiles. Today that is `Shared/` for every script that links a file from it, including AMSM, AMSW, Flight Systems, TargetControl, Combat Drone, Dock Control, Dock Pilot, and Raycast Test. A commit that only changes Combat Systems does not change Flight Systems' stamp.
 
 Dirty marker: the stamp ends with `*`, for example `GS:a1b2c3d*`, only when those same folders have an uncommitted change that can alter the packed script. That means `.cs` sources, the `.csproj`, the project `.mdk.ini`, and `Instructions.readme` (MDK injects that file at the top of the packed script). Untracked or edited `blueprint-organizer.json`, `recipe.json`, `thumb.png`, and other metadata do not set `*`, because they are not packed into `script.cs`. A committed `recipe.json` change still updates the hash, so SE Blueprint Organizer can look up the recipe at that commit.
 
