@@ -241,6 +241,52 @@ jobs:
             Write-Host $staged
           }
           git reset HEAD -- . | Out-Null
+
+          $pre = "23673ccfeb6b10bc3300425078bebf14025f052e"
+          $post = "${{ github.sha }}"
+          if ("${{ github.event_name }}" -eq "pull_request") {
+            $post = "${{ github.event.pull_request.head.sha }}"
+          }
+          $sim = Join-Path $env:RUNNER_TEMP "phase10-existing-clone"
+          if (Test-Path -LiteralPath $sim) { Remove-Item -LiteralPath $sim -Recurse -Force }
+          git clone --config core.autocrlf=true "https://github.com/Lunatricky/SE-script-GridSystems.git" $sim
+          Push-Location $sim
+          try {
+            git checkout --detach $pre
+            Write-Host ("CLONE pre HEAD={0} autocrlf={1}" -f (git rev-parse HEAD), (git config --get core.autocrlf))
+            $preReadme = Join-Path $sim "AMSW\Instructions.readme"
+            $preBytes = [IO.File]::ReadAllBytes($preReadme)
+            $preCr = 0
+            foreach ($b in $preBytes) { if ($b -eq 13) { $preCr++ } }
+            Write-Host ("CLONE pre AMSW readme bytes={0} cr={1}" -f $preBytes.Length, $preCr)
+            Write-Host "CLONE pre status:"
+            git status --porcelain
+            git fetch origin $post
+            git checkout --detach $post
+            Write-Host ("CLONE post HEAD={0}" -f (git rev-parse HEAD))
+            $postBytes = [IO.File]::ReadAllBytes($preReadme)
+            $postCr = 0
+            foreach ($b in $postBytes) { if ($b -eq 13) { $postCr++ } }
+            Write-Host ("CLONE post AMSW readme bytes={0} cr={1}" -f $postBytes.Length, $postCr)
+            Write-Host "CLONE post status:"
+            $postStatus = git status --porcelain
+            if ([string]::IsNullOrWhiteSpace(($postStatus | Out-String).Trim())) {
+              Write-Host "CLONE post status clean"
+            } else {
+              Write-Host $postStatus
+              Write-Host "CLONE trying one-time readme checkout"
+              git checkout -- ":(glob)**/Instructions.readme"
+              Write-Host "CLONE status after readme checkout:"
+              $fixed = git status --porcelain
+              if ([string]::IsNullOrWhiteSpace(($fixed | Out-String).Trim())) {
+                Write-Host "CLONE status clean after readme checkout"
+              } else {
+                Write-Host $fixed
+              }
+            }
+          } finally {
+            Pop-Location
+          }
           Write-Host "PHASE10 proof end"
 
       - name: Skip deployed-size report when DLLs are unavailable

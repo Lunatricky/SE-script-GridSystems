@@ -116,14 +116,14 @@ A full run skips 9 tests. The source has 17 skip attributes (15 `bug:`, 2 `test-
 | Test | Reason | Status item |
 |---|---|---|
 | `GridSystems.GameTests.ScriptIniRuleTests.R3_ForeignByteForByte` | `bug: foreign sections rebuilt key by key; comments, blank lines and position lost` | Candidate AMS fix: Custom Data R3, foreign sections rebuilt |
-| `AMSW.LogicTests.CustomDataDiscoveryTests.R3_ForeignByteForByte` | same | same |
-| `AMSM.LogicTests.CustomDataDiscoveryTests.R3_ForeignByteForByte` | same | same |
-| `AMSW.LogicTests.CustomDataDiscoveryTests.R3_EmptyForeignSectionKept` | `bug: empty foreign section dropped because the snapshot is per key` | Candidate AMS fix: Custom Data R3, empty foreign section dropped |
-| `AMSM.LogicTests.CustomDataDiscoveryTests.R3_EmptyForeignSectionKept` | same | same |
-| `AMSW.LogicTests.CustomDataDiscoveryTests.R4_BrokenHeaderOnlyText` | `bug: header not treated as own section in MentionsOwnedSection` | Candidate AMS fix: Custom Data R4, header-only broken text |
-| `AMSM.LogicTests.CustomDataDiscoveryTests.R4_BrokenHeaderOnlyText` | same | same |
-| `AMSW.LogicTests.AmsProtocolFormatDiscoveryTests.TryParseObb_weak_axes_leave_defaults` | `bug: TryParseObb magnitude rejection leaves parsed f/u/h instead of Forward/Up/Zero` | Candidate AMS fix: `TryParseObb` hover goal |
-| `AMSM.LogicTests.StorageDiscoveryTests.D_4_9_under_de_DE_is_rejected` | `test-time only: not reachable in game (PB scripts run under InvariantCulture, D-36); D\|4.9 under de-DE parses as 49` | D-36; not part of the AMS fix project |
+| AMSW `IngameScript.CustomDataDiscoveryTests.R3_ForeignByteForByte` | same | same |
+| AMSM `IngameScript.CustomDataDiscoveryTests.R3_ForeignByteForByte` | same | same |
+| AMSW `IngameScript.CustomDataDiscoveryTests.R3_EmptyForeignSectionKept` | `bug: empty foreign section dropped because the snapshot is per key` | Candidate AMS fix: Custom Data R3, empty foreign section dropped |
+| AMSM `IngameScript.CustomDataDiscoveryTests.R3_EmptyForeignSectionKept` | same | same |
+| AMSW `IngameScript.CustomDataDiscoveryTests.R4_BrokenHeaderOnlyText` | `bug: header not treated as own section in MentionsOwnedSection` | Candidate AMS fix: Custom Data R4, header-only broken text |
+| AMSM `IngameScript.CustomDataDiscoveryTests.R4_BrokenHeaderOnlyText` | same | same |
+| AMSW `IngameScript.AmsProtocolFormatDiscoveryTests.TryParseObb_weak_axes_leave_defaults` | `bug: TryParseObb magnitude rejection leaves parsed f/u/h instead of Forward/Up/Zero` | Candidate AMS fix: `TryParseObb` hover goal |
+| AMSM `IngameScript.StorageDiscoveryTests.D_4_9_under_de_DE_is_rejected` | `test-time only: not reachable in game (PB scripts run under InvariantCulture, D-36); D\|4.9 under de-DE parses as 49` | D-36; not part of the AMS fix project |
 
 ## Add tests for a new script
 
