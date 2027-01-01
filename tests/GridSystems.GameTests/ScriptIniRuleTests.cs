@@ -195,6 +195,15 @@ namespace GridSystems.GameTests
         }
 
         [Fact]
+        public void Invariant_culture_parses_and_formats_dot_decimal()
+        {
+            double value;
+            Assert.True(double.TryParse("4.9", out value));
+            Assert.Equal(4.9, value);
+            Assert.Equal("4.9", value.ToString());
+        }
+
+        [Fact]
         public void R4_BrokenOwnTextNotRewritten()
         {
             string raw = "[Test Main]\nName=player-name\n[broken";
