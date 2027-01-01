@@ -252,3 +252,9 @@ Project: offline logic tests. Append only. Technical choices made by the analyst
 - Decision: Phase 06 branches from `cursor/logic-tests-05-65bc` (PR #7) and opens its PR against it. If PRs have merged by the time phase 06 starts, it branches from and targets the lowest base that is still unmerged: `cursor/logic-tests-05-65bc` while PR #7 is open, or `refactor/consolidate-system-scripts` once PR #7 has merged.
 - Why: phases 01–05 are clean but wait for the user's merges (#3 to #7, in order). Stacking lets phase 06 use the phase 05 guard and invariant-culture setup now, and keeps its diff to its own changes for the D-13 scope check. Same pattern as D-20, D-28, D-31 and D-37.
 - Alternatives rejected: waiting for the merges (idle time), branching from `refactor/consolidate-system-scripts` before #3–#7 merge (phase 06 would lack the guard and culture setup), adding phase 06 commits to PR #7 (mixes a clean phase with unreviewed work).
+
+## 2027-01-01 — D-42 Phase 07 stacks on PR #8
+
+- Decision: Phase 07 branches from `cursor/logic-tests-06-896f` (PR #8) and opens its PR against it. If PRs have merged by the time phase 07 starts, it branches from and targets the lowest base that is still unmerged: `cursor/logic-tests-06-896f` while PR #8 is open, or `refactor/consolidate-system-scripts` once PR #8 has merged.
+- Why: phases 01–06 are clean but wait for the user's merges (#3 to #8, in order). Stacking lets phase 07 reuse the AMSW/AMSM test assemblies and phase 06 format tests now, and keeps its diff to its own changes for the D-13 scope check. Same pattern as D-20, D-28, D-31, D-37 and D-41.
+- Alternatives rejected: waiting for the merges (idle time), branching from `refactor/consolidate-system-scripts` before #3–#8 merge (phase 07 would lack the fixtures and format tests it extends), adding phase 07 commits to PR #8 (mixes a clean phase with unreviewed work).
