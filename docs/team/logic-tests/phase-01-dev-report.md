@@ -139,7 +139,21 @@ git diff --stat origin/refactor/consolidate-system-scripts...cursor/logic-tests-
  5 files changed, 262 insertions(+)
 ```
 
-The brief's acceptance list asks that this stat show only `tests/` and `.github/workflows/`. The same brief's report-back, and the phase task, also require this report and the decision-log entries. Those two docs files are the only extra paths.
+Full branch diff, including the report-back docs:
+
+```text
+git diff --stat origin/refactor/consolidate-system-scripts...cursor/logic-tests-01-ffc7
+ .github/workflows/logic-tests.yml                  |  31 +++++
+ docs/team/logic-tests/decisions.md                 |  12 ++
+ docs/team/logic-tests/phase-01-dev-report.md       | 150 +++++++++++++++++++++
+ tests/GridSystems.LogicTests/EnumLabelsTests.cs    | 143 ++++++++++++++++++++
+ tests/GridSystems.LogicTests/FleetMsgTests.cs      |  29 ++++
+ .../GridSystems.LogicTests.csproj                  |  30 +++++
+ tests/README.md                                    |  29 ++++
+ 7 files changed, 424 insertions(+)
+```
+
+The brief's acceptance list asks that this stat show only `tests/` and `.github/workflows/`. The same brief's report-back, and the phase task, also require this report and the decision-log entries. Those two docs files are the only extra paths. The report file's own line count can move by a few lines if this section is edited; the path list stays the same.
 
 D-13 holds by scope: the diff touches nothing compiled into AMSW, AMSM or Flight Systems.
 
