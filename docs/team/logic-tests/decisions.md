@@ -258,3 +258,15 @@ Project: offline logic tests. Append only. Technical choices made by the analyst
 - Decision: Phase 07 branches from `cursor/logic-tests-06-896f` (PR #8) and opens its PR against it. If PRs have merged by the time phase 07 starts, it branches from and targets the lowest base that is still unmerged: `cursor/logic-tests-06-896f` while PR #8 is open, or `refactor/consolidate-system-scripts` once PR #8 has merged.
 - Why: phases 01–06 are clean but wait for the user's merges (#3 to #8, in order). Stacking lets phase 07 reuse the AMSW/AMSM test assemblies and phase 06 format tests now, and keeps its diff to its own changes for the D-13 scope check. Same pattern as D-20, D-28, D-31, D-37 and D-41.
 - Alternatives rejected: waiting for the merges (idle time), branching from `refactor/consolidate-system-scripts` before #3–#8 merge (phase 07 would lack the fixtures and format tests it extends), adding phase 07 commits to PR #8 (mixes a clean phase with unreviewed work).
+
+## 2027-01-01 — D-43 Phase 08 deferred until PR #1 lands; phase 09 next, then phase 10
+
+- Decision: Phase 08 (Combat Systems intercept math) is deferred until PR #1 is merged. Phase 09 (deployed-size report) goes next, then phase 10 (wrap-up). If PR #1 is still open at wrap-up, phase 10 records phase 08 as the project's one remaining phase, with how to resume it: brief it from the plan's phase 08 row on top of the merged PR #1, and stack it on the lowest unmerged base at that time.
+- Why: phase 08 tests `PredictIntercept` from PR #1's Combat Systems code (D-15). PR #1 is untested in game and unmerged, and merging it is the user's call. Testing unmerged, untested code would pin behavior that may still change. Phases 09 and 10 don't depend on PR #1.
+- Alternatives rejected: briefing phase 08 against PR #1's branch now (pins unproven code and stacks the test project on an unmerged feature PR), waiting for PR #1 before phases 09–10 (idle time with no benefit).
+
+## 2027-01-01 — D-44 Phase 09 stacks on PR #9
+
+- Decision: Phase 09 branches from `cursor/logic-tests-07-e552` (PR #9) and opens its PR against it. If PRs have merged by the time phase 09 starts, it branches from and targets the lowest base that is still unmerged: `cursor/logic-tests-07-e552` while PR #9 is open, or `refactor/consolidate-system-scripts` once PR #9 has merged.
+- Why: phases 01–07 are clean but wait for the user's merges (#3 to #9, in order). Stacking lets phase 09 extend the game job and the phase 07 Storage tests now, and keeps its diff to its own changes for the D-13 scope check. Same pattern as D-20, D-28, D-31, D-37, D-41 and D-42.
+- Alternatives rejected: waiting for the merges (idle time), branching from `refactor/consolidate-system-scripts` before #3–#9 merge (phase 09 would lack the game job and DLL cache), adding phase 09 commits to PR #9 (mixes a clean phase with unreviewed work).

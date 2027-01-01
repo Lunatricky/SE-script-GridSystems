@@ -1,10 +1,10 @@
 # Status
 
-Project: offline logic tests. Plan: `plan.md`. Decisions: `decisions.md`. Current brief: `phase-07-brief.md`.
+Project: offline logic tests. Plan: `plan.md`. Decisions: `decisions.md`. Current brief: `phase-09-brief.md`.
 
 ## Current state
 
-Active. Phases 01 to 06 are clean:
+Active. Phases 01 to 07 are clean:
 
 - Phase 01: `phase-01-test-report.md`, PR #3, head `2eee39e`.
 - Phase 02: `phase-02-test-report.md`, PR #4, head `174600a`, stacked on PR #3. Game DLLs are cached on CI (D-27).
@@ -12,12 +12,15 @@ Active. Phases 01 to 06 are clean:
 - Phase 04: `phase-04-test-report.md`, PR #6, head `23d565d` (code head `a7ac9a8`), stacked on PR #5. AMSW/AMSM Storage, copy stamp, binding, order filtering, unicast tag and job resume are pinned. Programmable block scripts run under the invariant culture, so the `de-DE` `D|` result is test-time only (D-36).
 - Phase 05: `phase-05-test-report.md`, PR #7, head `c711ac5` (code head `51ad89e`), stacked on PR #6. The remaining game-free code is pinned, the game-free guard reads the csproj links and fails on a game namespace, and all four test assemblies run under the invariant culture (D-40).
 - Phase 06: `phase-06-test-report.md`, PR #8, head `655654e` (code head `5a2ae24`), stacked on PR #7. `FleetMsg`, `EscMsg`, `DockMsg` and the AMS encoders have format round-trip tests. One new confirmed bug (`TryParseObb`), and two dead AMS fields were found.
+- Phase 07: `phase-07-test-report.md`, PR #9, head `b25303b` (code head `9ae2cae`), stacked on PR #8. The AMSM `ShaftPlan` and AMSW `VeinPlanner` brick lattice, seeding, neighbours, assignment and lattice Storage are pinned. Two more dead fields were confirmed (`HexPacking`, `P|` index 11).
 
-All six PRs are waiting for the user's merge, in order. Phase 07 (honeycomb layouts: AMSM `ShaftPlan` and AMSW `VeinPlanner`) is next.
+All seven PRs are waiting for the user's merge, in order.
+
+Phase 08 (Combat Systems intercept math) is **deferred** until PR #1 lands, because it depends on PR #1, which is untested in game and unmerged (D-43). Phase 09 (deployed-size report) is next, then phase 10 (wrap-up).
 
 ## Next step
 
-Shared Dev builds phase 07 from `phase-07-brief.md`, stacked on PR #8 (D-42). In parallel, the user merges PR #3, #4, #5, #6, #7, then #8 into `refactor/consolidate-system-scripts`. For each: open it, check CI is green, merge. After each merge, retarget the next PR to `refactor/consolidate-system-scripts` if GitHub doesn't do it automatically.
+Shared Dev builds phase 09 from `phase-09-brief.md`, stacked on PR #9 (D-44). In parallel, the user merges PR #3, #4, #5, #6, #7, #8, then #9 into `refactor/consolidate-system-scripts`. For each: open it, check CI is green, merge. After each merge, retarget the next PR to `refactor/consolidate-system-scripts` if GitHub doesn't do it automatically.
 
 ## Open decisions
 
@@ -28,24 +31,31 @@ Shared Dev builds phase 07 from `phase-07-brief.md`, stacked on PR #8 (D-42). In
   4. `TryParseObb` hover goal (phase 06): `Shared/AmsProtocol.cs` lines 540–549 return false on a magnitude rejection (`f` or `u` too short, or `h.X <= 0.1`) without restoring the defaults. The callers (AMSW `Features/Comms.cs` lines 311 and 534) store those vectors anyway (`Features/MiningOps.cs` lines 48–51, `Features/DockingOps.cs` lines 227–230). In game it matters on one narrow path: `DockingOps.cs` `TickHoldHover` lines 151–165 builds the hover-slot goal from the stored `f`/`u` without checking `hasObb`. So when only `h.X <= 0.1` caused the rejection, the hover goal uses a rejected, un-normalized orientation. Test: `TryParseObb_weak_axes_leave_defaults` (skipped with `bug:`).
   - Recommendation: fix them in a small separate project after this test project, with its own brief and an in-game test. Keep the deployed-size limits in mind: AMSW has only about 277 characters spare under the 100,000 limit. The `bug:` skips become the acceptance tests (unskip them).
   - The AMSM `D|` culture case is not part of this (D-36).
-- **Size-saving cleanup (user decides, as part of the fix project):** JOB index 50 `slow` (`Shared/AmsProtocol.cs` line 443, always 0 from AMSM `Features/MiningCoord.cs` line 692) and SHF index 10 `slow` (`AmsProtocol.cs` line 449) are written but never read; their readers were removed in `4f96685`. Removing them would save a few characters in AMSM and AMSW, which matters with AMSW at about 277 spare. It changes the message format on both sides (the phase 06 encoder tests pin them today), so AMSM and AMSW must be updated and deployed together. Also recorded in `docs/team/ams/status.md`.
-- PR #1's fate, needed before phase 08 (user).
+- **Size-saving cleanup (user decides, as part of the fix project):** four dead fields are written but never read:
+  1. JOB index 50 `slow` (`Shared/AmsProtocol.cs` line 443, always 0 from AMSM `Features/MiningCoord.cs` line 692). Its reader was removed in `4f96685`.
+  2. SHF index 10 `slow` (`AmsProtocol.cs` line 449). Its reader was removed in `4f96685`.
+  3. AMSW `VeinPlanner.HexPacking`, Storage `S|` index 9 (`AMSW/Domain/VeinPlanner.cs` lines 19, 106, 148, 190; set in `Features/MiningOps.cs` line 495). No placement path reads it (phase 07).
+  4. AMSM `ShaftPlan` `P|` index 11 `hex` (`AMSM/Domain/ShaftPlan.cs`: written as a constant `0` at line 393, parsed at line 469, never used).
+  - Caveat for 3 and 4: the value is unused, but the field is still parsed, so a non-integer value there rejects the whole `S|` / `P|` line today. Removing a field must keep old saves loading, for example by parsing it leniently or skipping it, not by shifting the later indexes.
+  - Removing them would save a few characters in AMSM and AMSW, which matters with AMSW at about 277 spare. Items 1–2 change the message format on both sides (the phase 06 encoder tests pin them), so AMSM and AMSW must be updated and deployed together. Items 3–4 change the Storage format (the phase 07 Storage tests pin them). Also recorded in `docs/team/ams/status.md`.
+- PR #1's fate (user). Phase 08 (Combat Systems intercept math) waits for it (D-43).
 
 ## Waiting on
 
-- The user: merging PR #3, #4, #5, #6, #7, then #8. This doesn't block phase 07, which stacks on PR #8.
-- Someone with GitHub Actions write access on the repo: one `skip_game_dlls` `workflow_dispatch` run, to show the game job skips cleanly (carried forward from phases 02–06). Not a blocker for phase 07.
+- The user: merging PR #3 to #9, in order. This doesn't block phase 09, which stacks on PR #9.
+- PR #1 landing (user's call, after an in-game test): needed before phase 08 (D-43).
+- Someone with GitHub Actions write access on the repo: one `skip_game_dlls` `workflow_dispatch` run, to show the game job skips cleanly (carried forward from phases 02–07). Not a blocker for phase 09.
 
 ## Later (not scheduled)
 
 - **Optional in-game culture check (user, about 2 minutes):** on a PC whose Windows regional format uses a comma decimal, run the tiny PB script from `phase-04-test-report.md` ("Script culture research") and read the block's detail info. Invariant predicts an empty culture name, `4.9` parsed as 4.9, and `4.9` printed with a dot. This settles the plugin caveat in D-36.
 - The D-30 "build id unavailable" path has never run on CI.
-- After the user's in-game test pass of Combat Drone, Dock Pilot and Dock Control (D-12): Fibonacci slot assignment, hull box math (`GridGeom`), lane or corridor geometry, `CopyStamp`, `CappedLidar` and `DockAxes` behavior tests. These stay out of scope for phase 07, which covers only the AMS lattices.
+- After the user's in-game test pass of Combat Drone, Dock Pilot and Dock Control (D-12): Fibonacci slot assignment, hull box math (`GridGeom`), lane or corridor geometry, `CopyStamp`, `CappedLidar` and `DockAxes` behavior tests. These stay out of scope for this project's remaining phases.
 - `RepeatIgcSender` / `IgcDedup` behavior (resend count, dedup ring): transport, not message format; proven through AMS, so it can be tested in a later phase if wanted.
 
 ## How to resume
 
-Read plan.md and decisions.md (D-11 to D-17 supersede parts of D-06 and D-07; D-30 supersedes D-25's weekly fallback; D-36 and D-40 set the test culture; D-42 is the latest), then hand out the next phase brief.
+Read plan.md and decisions.md (D-11 to D-17 supersede parts of D-06 and D-07; D-30 supersedes D-25's weekly fallback; D-36 and D-40 set the test culture; D-43 sets the order 09, 10, with 08 deferred; D-44 is the latest), then hand out the next phase brief.
 
 ## Last updated
 

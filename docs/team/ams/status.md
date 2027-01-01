@@ -22,7 +22,13 @@ When it is resumed, rebuild AMSM and AMSW and record their minified sizes. If ei
 ## Open decisions
 
 - AMS v2 timing follows the Combat Drone plan.
-- **Dead message fields (size cleanup candidate, user decides):** JOB index 50 `slow` (`Shared/AmsProtocol.cs` line 443, always 0 from AMSM `Features/MiningCoord.cs` line 692) and SHF index 10 `slow` (`AmsProtocol.cs` line 449) are written but never read; their readers were removed in `4f96685`. Removing them saves a few characters in both scripts (AMSW has about 277 spare). It's a format change on both sides, so AMSM and AMSW must be updated and deployed together, and the offline logic tests' encoder tests change with it. It's listed with the AMS bug fix candidates in `docs/team/logic-tests/status.md`.
+- **Dead fields (size cleanup candidate, user decides):** four fields are written but never read:
+  1. JOB index 50 `slow` (`Shared/AmsProtocol.cs` line 443, always 0 from AMSM `Features/MiningCoord.cs` line 692). Its reader was removed in `4f96685`.
+  2. SHF index 10 `slow` (`AmsProtocol.cs` line 449). Its reader was removed in `4f96685`.
+  3. AMSW `VeinPlanner.HexPacking` (Storage `S|` index 9).
+  4. AMSM `ShaftPlan` `P|` index 11 `hex` (written as `0`, parsed, never used).
+  - Caveat for 3 and 4: a non-integer value there still rejects the whole `S|` / `P|` line, so a removal must keep old saves loading.
+  - Removing them saves a few characters in both scripts (AMSW has about 277 spare). Items 1–2 are a message-format change on both sides, so AMSM and AMSW must be updated and deployed together. Items 3–4 are a Storage-format change. The offline logic tests change with them. It's listed with the AMS bug fix candidates in `docs/team/logic-tests/status.md`.
 
 ## Waiting on
 

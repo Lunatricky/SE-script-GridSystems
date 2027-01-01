@@ -1,4 +1,7 @@
+using NSubstitute;
+using Sandbox.ModAPI.Ingame;
 using System.Globalization;
+using VRage.Game.ModAPI.Ingame;
 using VRageMath;
 using Xunit;
 
@@ -87,7 +90,7 @@ namespace IngameScript
             public void EncodeJob_and_EncodeJobTail_match_AMSW_receiver_indexes()
             {
                 Program program = Fx();
-                MatrixD wm = MatrixD.CreateWorld(Vector3D.Zero, Vector3D.Forward, Vector3D.Up);
+                MatrixD wm = DistinctObb();
                 Vector3D half = new Vector3D(1.5, 2.5, 3.5);
                 string text = program.EncodeJob(
                     13, 22, 303, new Vector3D(1.25, 2.5, 3.75), new Vector3D(0.5, -0.25, 0.125),
@@ -120,14 +123,10 @@ namespace IngameScript
                 Assert.Equal(FmtD(8.5), p[16]);
                 Assert.Equal(FmtD(9.5), p[17]);
                 Assert.Equal("505", p[18]);
-                // line 311: OBB at 19.
+                // line 311: OBB at 19, all 9 components at indexes 19-27.
                 Vector3D f, u, h;
                 Assert.True(program.TryParseObb(p, 19, out f, out u, out h));
-                Assert.Equal(FmtD(wm.Forward.X), p[19]);
-                Assert.Equal(FmtD(wm.Up.X), p[22]);
-                Assert.Equal(FmtD(half.X), p[25]);
-                Assert.Equal(FmtD(half.Y), p[26]);
-                Assert.Equal(FmtD(half.Z), p[27]);
+                AssertObbFields(p, 19, wm, half);
                 // line 316: min 31, scan-up at 28-30.
                 Assert.Equal(FmtD(0.25), p[28]);
                 Assert.Equal(FmtD(0.5), p[29]);
@@ -326,7 +325,7 @@ namespace IngameScript
             public void EncodeDockBcn_matches_AMSW_receiver_indexes()
             {
                 Program program = Fx();
-                MatrixD wm = MatrixD.CreateWorld(Vector3D.Zero, Vector3D.Forward, Vector3D.Up);
+                MatrixD wm = DistinctObb();
                 Vector3D half = new Vector3D(1.5, 2.5, 3.5);
                 string[] p = Split(program.EncodeDockBcn(
                     22, new Vector3D(1.5, 2.5, 3.5), new Vector3D(0, 0, -1), new Vector3D(0, 1, 0),
@@ -356,11 +355,10 @@ namespace IngameScript
                 Assert.Equal(FmtD(10.5), p[19]);
                 Assert.Equal(FmtD(11.5), p[20]);
                 Assert.Equal("171", p[21]);
-                // line 534: OBB at 22.
+                // line 534: OBB at 22, all 9 components at indexes 22-30.
                 Vector3D f, u, h;
                 Assert.True(program.TryParseObb(p, 22, out f, out u, out h));
-                Assert.Equal(FmtD(wm.Forward.X), p[22]);
-                Assert.Equal(FmtD(half.Z), p[30]);
+                AssertObbFields(p, 22, wm, half);
             }
 
             [Fact]
@@ -376,7 +374,7 @@ namespace IngameScript
             public void FmtObb_TryVec_and_TryParseObb_round_trip()
             {
                 Program program = Fx();
-                MatrixD wm = MatrixD.CreateWorld(Vector3D.Zero, Vector3D.Forward, Vector3D.Up);
+                MatrixD wm = DistinctObb();
                 Vector3D half = new Vector3D(1.5, 2.5, 3.5);
                 string text = "X|1" + program.FmtObb(wm, half);
                 string[] p = Split(text);
@@ -384,6 +382,12 @@ namespace IngameScript
                 Vector3D f, u, h;
                 Assert.True(program.TryVec(p, 2, out f));
                 Assert.True(program.TryParseObb(p, 2, out f, out u, out h));
+                Assert.Equal(wm.Forward.X, f.X, 3);
+                Assert.Equal(wm.Forward.Y, f.Y, 3);
+                Assert.Equal(wm.Forward.Z, f.Z, 3);
+                Assert.Equal(wm.Up.X, u.X, 3);
+                Assert.Equal(wm.Up.Y, u.Y, 3);
+                Assert.Equal(wm.Up.Z, u.Z, 3);
                 Assert.Equal(1.5, h.X, 3);
                 Assert.Equal(2.5, h.Y, 3);
                 Assert.Equal(3.5, h.Z, 3);
@@ -471,32 +475,90 @@ namespace IngameScript
             [Fact]
             public void Older_receiver_tails_still_pass_minimums()
             {
-                Program program = Fx();
-                MatrixD wm = MatrixD.CreateWorld(Vector3D.Zero, Vector3D.Forward, Vector3D.Up);
+                // Cut JOB (13 fields) through the AMSW receiver. Missing tail takes today's defaults:
+                // no mother bounds, motherUp Zero, AutoSpacing, hex from the drill head, shaft (0,0) index 1.
+                ProgramFixture fx = ReadyJobReceiver();
+                Program program = fx.Program;
+                MatrixD wm = DistinctObb();
                 string job = program.EncodeJob(
-                    1, 2, 3, new Vector3D(1, 2, 3), new Vector3D(0, 0, -1),
-                    4, 5, 6, new Vector3D(7, 8, 9), 10, 11, 12, wm, new Vector3D(1, 1, 1),
-                    Vector3D.Zero);
+                    1, 22, 303, new Vector3D(1.25, 2.5, 3.75), new Vector3D(0, 0, -1),
+                    12.5, 18.5, 6, new Vector3D(7, 8, 9), 10, 11, 12, wm, new Vector3D(1, 1, 1),
+                    new Vector3D(0, 1, 0));
                 string[] job13 = Cut(Split(job), 13);
                 // AMSW Features/Comms.cs line 254: JOB min 13.
-                Assert.True(job13.Length >= 13);
-
-                string reg = program.EncodeReg(
-                    1, 2, 3, 4, 5, 6, 7, 8, "N", 1, 1, 0, 1, 1, 0, 0, 1, 1, 1, 1, 1, 1, 0, 0);
-                string[] reg10 = Cut(Split(reg), 10);
-                // AMSM Features/DockBeacon.cs line 69: REG min 10.
-                Assert.True(reg10.Length >= 10);
-
-                string stat = program.EncodeStat(
-                    1, 2, 3, 4, 5, 6, 7, 8, 9, Vector3D.Zero, Vector3D.Zero, 1, 0, 0, 0, 0, 0, 0);
-                string[] stat10 = Cut(Split(stat), 10);
-                // AMSM Features/DockBeacon.cs line 182: STAT min 10.
-                Assert.True(stat10.Length >= 10);
+                Assert.Equal(13, job13.Length);
+                fx.UnicastQueue.Enqueue(new MyIGCMessage(Join(job13), "AMS_V1", 303));
+                program.ProcessIncomingIgc();
+                Assert.Empty(fx.UnicastQueue);
+                Assert.Equal(22, program._activeJobId);
+                Assert.Equal(303, program._motherPbId);
+                Assert.True(fx.Vein.HasPlan);
+                Assert.Equal(1.25, fx.Vein.OriginHit.X, 9);
+                Assert.Equal(2.5, fx.Vein.OriginHit.Y, 9);
+                Assert.Equal(3.75, fx.Vein.OriginHit.Z, 9);
+                Assert.Equal(12.5, fx.Vein.MaxDepth);
+                Assert.Equal(18.5, fx.Vein.StandoffDist);
+                Assert.Equal(fx.Blocks.AutoSpacingX, fx.Vein.SpacingX);
+                Assert.Equal(fx.Blocks.AutoSpacingY, fx.Vein.SpacingY);
+                Assert.Equal(fx.Blocks.IsHexDrillHead, fx.Vein.HexPacking);
+                Assert.Equal(0, fx.Vein.CurrentQ);
+                Assert.Equal(0, fx.Vein.CurrentR);
+                Assert.Equal(1, fx.Vein.ShaftIndex);
+                Assert.True(fx.Vein.HasShaft);
+                Assert.Equal(0.0, fx.Vein.MotherUp.LengthSquared(), 9);
+                Assert.False(ProgramFixture.Get<bool>(program, "_hasJobMotherBounds"));
+                Assert.False(ProgramFixture.Get<bool>(program, "_hasJobObb"));
+                Assert.Equal(0.0, fx.Vein.RowShiftX);
+                Assert.Equal(0.0, fx.Vein.ColShiftY);
+                Assert.False(fx.Vein.HasOreStartDepth);
+                Assert.False(fx.Vein.HasOreEndDepth);
             }
 
             static Program Fx()
             {
                 return ProgramFixture.Create(111, "").Program;
+            }
+
+            static ProgramFixture ReadyJobReceiver()
+            {
+                ProgramFixture fx = ProgramFixture.Create(111, "");
+                fx.Program._bcastListener = fx.Broadcast;
+                IMySensorBlock sensor = Substitute.For<IMySensorBlock>();
+                sensor.Closed.Returns(false);
+                sensor.IsFunctional.Returns(true);
+                sensor.WorldMatrix.Returns(MatrixD.Identity);
+                fx.Blocks.AvoidSensor = sensor;
+                return fx;
+            }
+
+            static MatrixD DistinctObb()
+            {
+                return MatrixD.CreateWorld(
+                    Vector3D.Zero,
+                    Vector3D.Normalize(new Vector3D(1, 2, -2)),
+                    Vector3D.Normalize(new Vector3D(-2, 2, 1)));
+            }
+
+            static void AssertObbFields(string[] p, int start, MatrixD wm, Vector3D half)
+            {
+                Assert.Equal(FmtD(wm.Forward.X), p[start]);
+                Assert.Equal(FmtD(wm.Forward.Y), p[start + 1]);
+                Assert.Equal(FmtD(wm.Forward.Z), p[start + 2]);
+                Assert.Equal(FmtD(wm.Up.X), p[start + 3]);
+                Assert.Equal(FmtD(wm.Up.Y), p[start + 4]);
+                Assert.Equal(FmtD(wm.Up.Z), p[start + 5]);
+                Assert.Equal(FmtD(half.X), p[start + 6]);
+                Assert.Equal(FmtD(half.Y), p[start + 7]);
+                Assert.Equal(FmtD(half.Z), p[start + 8]);
+            }
+
+            static string Join(string[] p)
+            {
+                string text = p[0];
+                int i;
+                for (i = 1; i < p.Length; i++)
+                    text = text + "|" + p[i];
+                return text;
             }
 
             static string[] Split(string text)
