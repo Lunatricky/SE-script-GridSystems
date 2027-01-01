@@ -98,6 +98,8 @@ jobs:
             "build_id=$buildId" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
           }
           "week_key=$weekKey" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          # SteamCMD often returns a non-zero code after a successful app_info_print.
+          exit 0
 
       - name: Use weekly cache key when build id is unavailable
         id: cachekey
@@ -165,6 +167,7 @@ jobs:
             Copy-Item -LiteralPath $from -Destination (Join-Path $seBin $name) -Force
           }
           Write-Host "Copied $($needed.Count) DLLs into se-bin"
+          exit 0
 
       - name: Check cached or downloaded DLLs
         id: ready
@@ -198,10 +201,14 @@ jobs:
         if: ${{ steps.ready.outputs.available == 'true' }}
         shell: pwsh
         run: |
-          dotnet test tests/GridSystems.GameTests/GridSystems.GameTests.csproj -c Release --logger trx --results-directory TestResults
+          $gameOut = dotnet test tests/GridSystems.GameTests/GridSystems.GameTests.csproj -c Release --logger trx --results-directory TestResults | Out-String
+          Write-Host $gameOut
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          dotnet test tests/AMSW.LogicTests/AMSW.LogicTests.csproj -c Release --logger trx --results-directory TestResults
-          exit $LASTEXITCODE
+          if ($gameOut -match 'No test is available') { throw 'GridSystems.GameTests discovered no tests' }
+          $amswOut = dotnet test tests/AMSW.LogicTests/AMSW.LogicTests.csproj -c Release --logger trx --results-directory TestResults | Out-String
+          Write-Host $amswOut
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ($amswOut -match 'No test is available') { throw 'AMSW.LogicTests discovered no tests' }
 
       - name: Report skip when DLLs are unavailable
         if: ${{ steps.skip_requested.outputs.skip == 'true' || steps.ready.outputs.available == 'false' || steps.steamcmd.outcome == 'failure' }}
