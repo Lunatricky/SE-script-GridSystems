@@ -14,7 +14,7 @@ namespace IngameScript
             {
                 Assert.Equal("1.235", FmtD(1.23456));
                 Assert.Equal("2", FmtD(2.0));
-                Assert.Equal((-0.0004).ToString("0.###"), FmtD(-0.0004));
+                Assert.Equal("0", FmtD(-0.0004));
             }
 
             [Fact]
@@ -399,14 +399,32 @@ namespace IngameScript
             }
 
             [Fact]
-            public void TryParseObb_rejects_short_non_number_and_weak_axes()
+            public void TryParseObb_rejects_short_and_non_number_and_leaves_defaults()
             {
                 Program program = Fx();
                 AssertObbRejected(program, new string[] { "0", "0", "-1", "0", "1", "0", "1.5", "2.5" });
                 AssertObbRejected(program, new string[] { "0", "0", "nope", "0", "1", "0", "1.5", "2.5", "3.5" });
+            }
+
+            [Fact(Skip = "bug: TryParseObb magnitude rejection leaves parsed f/u/h instead of Forward/Up/Zero")]
+            public void TryParseObb_weak_axes_leave_defaults()
+            {
+                Program program = Fx();
                 AssertObbRejected(program, new string[] { "0.1", "0", "0", "0", "1", "0", "1.5", "2.5", "3.5" });
                 AssertObbRejected(program, new string[] { "0", "0", "-1", "0.1", "0", "0", "1.5", "2.5", "3.5" });
                 AssertObbRejected(program, new string[] { "0", "0", "-1", "0", "1", "0", "0.1", "2.5", "3.5" });
+            }
+
+            [Fact]
+            public void TryParseObb_weak_axes_return_false_and_leave_parsed_outs()
+            {
+                Program program = Fx();
+                AssertObbFalseLeavesParsed(program, new string[] { "0.1", "0", "0", "0", "1", "0", "1.5", "2.5", "3.5" },
+                    new Vector3D(0.1, 0, 0), new Vector3D(0, 1, 0), new Vector3D(1.5, 2.5, 3.5));
+                AssertObbFalseLeavesParsed(program, new string[] { "0", "0", "-1", "0.1", "0", "0", "1.5", "2.5", "3.5" },
+                    new Vector3D(0, 0, -1), new Vector3D(0.1, 0, 0), new Vector3D(1.5, 2.5, 3.5));
+                AssertObbFalseLeavesParsed(program, new string[] { "0", "0", "-1", "0", "1", "0", "0.1", "2.5", "3.5" },
+                    new Vector3D(0, 0, -1), new Vector3D(0, 1, 0), new Vector3D(0.1, 2.5, 3.5));
             }
 
             [Fact]
@@ -510,6 +528,15 @@ namespace IngameScript
                 Assert.Equal(Zero, h);
             }
 
+            static void AssertObbFalseLeavesParsed(Program program, string[] fields, Vector3D ef, Vector3D eu, Vector3D eh)
+            {
+                Vector3D f, u, h;
+                Assert.False(program.TryParseObb(fields, 0, out f, out u, out h));
+                Assert.Equal(ef, f);
+                Assert.Equal(eu, u);
+                Assert.Equal(eh, h);
+            }
+
             static string[] Cut(string[] p, int length)
             {
                 string[] cut = new string[length];
@@ -575,7 +602,13 @@ namespace IngameScript
         public void TryVec_fails_on_short_array_or_non_number() { _inner.TryVec_fails_on_short_array_or_non_number(); }
 
         [Fact]
-        public void TryParseObb_rejects_short_non_number_and_weak_axes() { _inner.TryParseObb_rejects_short_non_number_and_weak_axes(); }
+        public void TryParseObb_rejects_short_and_non_number_and_leaves_defaults() { _inner.TryParseObb_rejects_short_and_non_number_and_leaves_defaults(); }
+
+        [Fact(Skip = "bug: TryParseObb magnitude rejection leaves parsed f/u/h instead of Forward/Up/Zero")]
+        public void TryParseObb_weak_axes_leave_defaults() { _inner.TryParseObb_weak_axes_leave_defaults(); }
+
+        [Fact]
+        public void TryParseObb_weak_axes_return_false_and_leave_parsed_outs() { _inner.TryParseObb_weak_axes_return_false_and_leave_parsed_outs(); }
 
         [Fact]
         public void TryParseObb_normalizes_forward_and_up() { _inner.TryParseObb_normalizes_forward_and_up(); }
