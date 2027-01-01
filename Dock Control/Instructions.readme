@@ -1,0 +1,2 @@
+Dock Control - mother side of docking (Grid Systems). Put it on a PB on the carrier; no setup needed.
+Arguments: launch, launch <name>, scan, forget. Settings: Custom Data. Logic: MD files docs/Grid Systems/Dock Control.md

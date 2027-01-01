@@ -1,0 +1,2 @@
+Dock Pilot - drone side of docking (Grid Systems). Put it on a PB on the drone; Dock Control runs on the carrier.
+Arguments: dock, launch, stop. The drone script (Combat Drone) runs dock for you. Logic: MD files docs/Grid Systems/Dock Pilot.md

@@ -1,0 +1,57 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>netframework48</TargetFramework>
+    <RootNamespace>IngameScript</RootNamespace>
+    <AssemblyName>Dock Pilot</AssemblyName>
+    <LangVersion>6</LangVersion>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <Configurations>Release;Debug</Configurations>
+    <Platforms>x64</Platforms>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Mal.Mdk2.PbAnalyzers" Version="2.2.1">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+    <PackageReference Include="Mal.Mdk2.PbPackager" Version="2.3.3">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+    <PackageReference Include="Mal.Mdk2.References" Version="2.2.9" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="..\Shared\Common.cs" Link="Shared\Common.cs" />
+    <Compile Include="..\Shared\Mini.cs" Link="Shared\Mini.cs" />
+    <Compile Include="..\Shared\DockAxes.cs" Link="Shared\DockAxes.cs" />
+    <Compile Include="..\Shared\ScriptIni.cs" Link="Shared\ScriptIni.cs" />
+    <Compile Include="..\Shared\RepeatIgcSender.cs" Link="Shared\RepeatIgcSender.cs" />
+    <Compile Include="..\Shared\CopyStamp.cs" Link="Shared\CopyStamp.cs" />
+    <Compile Include="..\Shared\FleetMsg.cs" Link="Shared\FleetMsg.cs" />
+    <Compile Include="..\Shared\GridGeom.cs" Link="Shared\GridGeom.cs" />
+    <Compile Include="..\Shared\DockProtocol.cs" Link="Shared\DockProtocol.cs" />
+    <Compile Include="..\Shared\RunStats.cs" Link="Shared\RunStats.cs" />
+    <Compile Include="..\Shared\FlightMath.cs" Link="Shared\FlightMath.cs" />
+    <Compile Include="Program.cs" />
+    <Compile Include="Domain\Settings.cs" />
+    <Compile Include="Domain\Blocks.cs" />
+    <Compile Include="Domain\State.cs" />
+    <Compile Include="Features\Flight.cs" />
+    <Compile Include="Features\Beacon.cs" />
+    <Compile Include="Features\Approach.cs" />
+    <Compile Include="Features\Avoidance.cs" />
+    <Compile Include="Features\Launch.cs" />
+    <Compile Include="Features\Comms.cs" />
+    <Compile Include="Features\Handoff.cs" />
+    <Compile Include="Features\Status.cs" />
+    <Compile Include="UseCases\DockRun.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Remove="Instructions.readme" />
+    <AdditionalFiles Include="Instructions.readme" />
+  </ItemGroup>
+  <!-- After the MDK deploy: drop the safe line breaks MDK minify inserts, in the deployed script.cs only (see Shared\strip-deploy-newlines.ps1). -->
+  <Target Name="StripDeployedNewlines" AfterTargets="MdkPack" Condition="'$(Configuration)' == 'Release'">
+    <Exec Command="powershell -NoProfile -ExecutionPolicy Bypass -File &quot;$(MSBuildProjectDirectory)\..\Shared\strip-deploy-newlines.ps1&quot; -DeployedScript &quot;$(APPDATA)\SpaceEngineers\IngameScripts\local\Dock Pilot\script.cs&quot;" />
+  </Target>
+</Project>

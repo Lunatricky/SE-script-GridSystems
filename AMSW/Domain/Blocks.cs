@@ -45,7 +45,6 @@ namespace IngameScript
             public readonly List<IMyBatteryBlock> Batteries = new List<IMyBatteryBlock>(8);
             public readonly List<IMyGasTank> H2Tanks = new List<IMyGasTank>(8);
             public readonly List<IMyGasTank> AllGasTanks = new List<IMyGasTank>(8);
-            public readonly List<IMyTextPanel> Lcds = new List<IMyTextPanel>(4);
             public readonly List<IMyFunctionalBlock> DockedOffBlocks = new List<IMyFunctionalBlock>(64);
             public readonly List<IMyShipToolBase> DockedToolBlocks = new List<IMyShipToolBase>(16);
 
@@ -145,7 +144,7 @@ namespace IngameScript
                 return null;
             }
 
-            bool IsDockedManagedType(IMyFunctionalBlock fb, bool isAmsLcd)
+            bool IsDockedManagedType(IMyFunctionalBlock fb)
             {
                 return fb is IMyThrust
                     || fb is IMyGyro
@@ -158,7 +157,7 @@ namespace IngameScript
                     || fb is IMyOreDetector
                     || fb is IMyEmotionControllerBlock
                     || fb is IMyProgrammableBlock
-                    || (fb is IMyTextPanel && !isAmsLcd);
+                    || fb is IMyTextPanel;
             }
 
             public void Scan(IMyGridTerminalSystem gts, IMyProgrammableBlock me, WorkerSettings cfg)
@@ -185,7 +184,6 @@ namespace IngameScript
                 Batteries.Clear();
                 H2Tanks.Clear();
                 AllGasTanks.Clear();
-                Lcds.Clear();
                 DockedOffBlocks.Clear();
                 DockedToolBlocks.Clear();
 
@@ -202,14 +200,6 @@ namespace IngameScript
                     var b = _scanBuf[i];
                     if (b == null || b.Cls() || b.CubeGrid != me.CubeGrid) continue;
 
-                    var isAmsLcd = No;
-                    var lcd = b as IMyTextPanel;
-                    if (lcd != null && HasTag(lcd.CustomName, cfg.LcdTag))
-                    {
-                        Lcds.Add(lcd);
-                        isAmsLcd = Yes;
-                    }
-
                     // Collect FS-style docked power-down blocks (never Me, never IMyRadioAntenna so IGC always wakes worker)
                     var fb = b as IMyFunctionalBlock;
                     if (fb != null && fb != me)
@@ -221,7 +211,7 @@ namespace IngameScript
                             var tool = fb as IMyShipToolBase;
                             if (tool != null)
                                 DockedToolBlocks.Add(tool);
-                            else if (!(fb is IMyRadioAntenna) && IsDockedManagedType(fb, isAmsLcd))
+                            else if (!(fb is IMyRadioAntenna) && IsDockedManagedType(fb))
                                 DockedOffBlocks.Add(fb);
                         }
                     }
@@ -739,15 +729,6 @@ namespace IngameScript
                 return Yes;
             }
 
-            // Hull scan progress for the LCD: add-on trim (6 sides) 0-30 %, cell profile 30-100 %.
-            public int HullScanPct()
-            {
-                if (!TrimPending) return 100;
-                if (_tSide < 6) return _tSide * 5;
-                int a = _tSkip, n = _tHi[a] - _tLo[a] + 1;
-                var k = _pK == int.MinValue ? 0 : _pK - _tLo[a];
-                return n > 0 ? 30 + Min(69, k * 70 / n) : 30;
-            }
 
             // Full hull size projected onto the controller's Right/Up (add-on layers trimmed once the scan is done, see TrimHull).
             void ComputeHullSize()

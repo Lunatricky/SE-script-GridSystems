@@ -37,8 +37,7 @@ namespace IngameScript
             }
             if (capturedAny) Save();
 
-            _bcastListener = IGC.RegisterBroadcastListener(_cfg.ChannelTag);
-            _bcastListener.SetMessageCallback(_cfg.ChannelTag);
+            Listen();
             _unicastListener = IGC.UnicastListener;
             _unicastListener.SetMessageCallback("UNI");
 
@@ -59,11 +58,14 @@ namespace IngameScript
         void LoadStorage()
         {
             if (IsE(Storage)) return;
+            // A pasted or projected copy keeps only player settings (depth, ore mask, ore catalog); workers, scan, job and seat holds belonged to the original.
+            var copy = CopiedStore();
             var lines = Storage.Split('\n');
             for (var i = 0; i < lines.Length; i++)
             {
                 var line = lines[i].Trim();
                 if (line.Length == 0) continue;
+                if (copy && !line.StartsWith("D|") && !line.StartsWith("O|") && !line.StartsWith("G|")) continue;
                 if (line.StartsWith("D|"))
                 {
                     double d;
@@ -94,11 +96,16 @@ namespace IngameScript
                     _hold.Load(line);
             }
             if (_plan.JobId > _jobCounter) _jobCounter = _plan.JobId;
+            // Worker rows whose mother connector is gone came from a copy saved before the I| line (or a removed connector): drop them, live workers re-register.
+            var ws = _registry.Workers;
+            for (var i = ws.Cnt() - 1; i >= 0; i--)
+                if (ws[i].MotherConnId != 0 && GridTerminalSystem.GetBlockWithId(ws[i].MotherConnId) == null) ws.RemoveAt(i);
         }
 
         public void Save()
         {
             var sb = new StringBuilder(2048);
+            sb.Ap("I|").Ap(Me.EntityId).Ap('\n');
             sb.Ap("D|").Ap(FmtD(_cfg.MaxDepth)).Ap('\n');
             _lidar.Serialize(sb);
             _registry.Serialize(sb);
@@ -114,6 +121,7 @@ namespace IngameScript
         public void Main(string argument, UpdateType updateSource)
         {
             Echo(GsStamp);
+            Listen();
             if ((updateSource & (UpdateType.Terminal | UpdateType.Trigger | UpdateType.Script)) != 0 && !IsE(argument))
                 HandleCommand(argument);
 

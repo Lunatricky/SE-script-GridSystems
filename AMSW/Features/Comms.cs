@@ -56,16 +56,41 @@ namespace IngameScript
             return o;
         }
 
+        // Broadcast listener follows ChannelTag (Custom Data change + reload, or recompile).
+        // _bindTag is the channel the binding was made on; old saves have none and keep their binding.
+        string _lsnTag, _bindTag;
+        void Listen()
+        {
+            var t = _cfg.ChannelTag;
+            if (t == _lsnTag) return;
+            if (_lsnTag != null) IGC.DisableBroadcastListener(_bcastListener);
+            _bcastListener = IGC.RegisterBroadcastListener(t);
+            _bcastListener.SetMessageCallback(t);
+            var live = _lsnTag != null;
+            _lsnTag = t;
+            if (_bindTag == t) return;
+            // Bound on another channel: free, so the new channel's mother can bind it.
+            if (_bindTag != null && _motherPbId != 0)
+            {
+                _motherPbId = _motherGridId = 0;
+                if (live) SendRegistration();
+            }
+            _bindTag = t;
+            Save();
+        }
+
         void Bind(long pbId, long gridId)
         {
             if (pbId == 0) return;
-            var changed = No;
+            var changed = _bindTag != _cfg.ChannelTag;
+            _bindTag = _cfg.ChannelTag;
             if (_motherPbId != pbId) { _motherPbId = pbId; changed = Yes; }
             if (gridId != 0 && _motherGridId != gridId) { _motherGridId = gridId; changed = Yes; }
             if (changed) Save();
         }
 
-        // Bound workers take orders only from that mother. BND is the only rebind, and only while docked there.
+        // Bound workers take orders only from that mother. BND rebinds while docked there;
+        // a free undocked worker binds to the mother whose recall (RCL) it hears on its channel.
         bool AcceptOrder(string kind, long sender)
         {
             var order = kind == MsgJob || kind == MsgShaft || kind == MsgEnd
@@ -73,7 +98,8 @@ namespace IngameScript
                 || kind == MsgRecall || kind == MsgStop || kind == MsgSkip || kind == MsgLim;
             if (!order) return Yes;
             if (_motherPbId != 0) return sender == _motherPbId;
-            if (kind == MsgRecall || kind == MsgStop || kind == MsgSkip || kind == MsgLim) return No;
+            if (kind == MsgRecall) return DockedOther() == null;
+            if (kind == MsgStop || kind == MsgSkip || kind == MsgLim) return No;
             if (DockedOther() != null
                 && kind != MsgJob && kind != MsgHover && kind != MsgDockBcn
                 && kind != MsgShaft && kind != MsgEnd)
@@ -200,6 +226,7 @@ namespace IngameScript
             while (_unicastListener.HasPendingMessage)
             {
                 var msg = _unicastListener.AcceptMessage();
+                if (msg.Tag != _cfg.ChannelTag) continue;
                 HandleIgcMessage(msg);
             }
         }
@@ -389,7 +416,6 @@ namespace IngameScript
                 // Still inside a shaft (digging, ejecting, or hull not fully out): back straight out first, then hop.
                 if (HullInsideShaft() && (_state == MinerState.Digging || _state == MinerState.EjectingStone || _state == MinerState.TransitToStandoff))
                 {
-                    NoteExit("new shaft");
                     _shaftQueued = Yes;
                     _flight.SetDrills(_blocks, No);
                     ResetShaftRecovery(_currentDepth);
@@ -529,6 +555,7 @@ namespace IngameScript
                 long target;
                 TryParseLong(p[2], out target);
                 if (target != 0 && target != Me.EntityId) return;
+                if (_motherPbId == 0) { Bind(msg.Source, 0); SendRegistration(); }
 
                 NoteMotherRx();
                 CancelResume();

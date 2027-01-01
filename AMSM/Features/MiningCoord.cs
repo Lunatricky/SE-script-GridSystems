@@ -44,10 +44,17 @@ namespace IngameScript
 
         void CancelJob()
         {
+            PauseJob();
             _plan.Clear();
+            ClearJobOres();
+        }
+
+        // recall / dock / stop: the job is kept (paused); 'mine' on the same target resumes it.
+        void PauseJob()
+        {
+            _plan.Pause();
             _jobClosing = false;
             _stopForQuota = false;
-            ClearJobOres();
             for (var i = 0; i < _registry.Workers.Cnt(); i++)
             {
                 var w = _registry.Workers[i];
@@ -193,7 +200,7 @@ namespace IngameScript
                 _lastAction = "Job finishing. dock or stop first.";
                 return;
             }
-            if (_plan.Active && !_plan.SameTarget(_lidar.HitPos, _lidar.DigDir))
+            if (_plan.Active && !_plan.NearTarget(_lidar.HitPos, _lidar.DigDir))
             {
                 _lastAction = TxJobRunningDockOr;
                 return;
@@ -204,6 +211,12 @@ namespace IngameScript
                 if (_plan.Active) _plan.MaxDepth = depth;
             }
 
+            var resumed = false;
+            if (!_plan.Active && _plan.Paused && _plan.NearTarget(_lidar.HitPos, _lidar.DigDir) && Vector3D.DistanceSquared(Me.Pos(), _plan.Origin) <= 25e6)
+            {
+                _plan.Active = resumed = true;
+                _plan.Paused = false;
+            }
             if (!_plan.Active)
             {
                 double sx, sy;
@@ -229,6 +242,7 @@ namespace IngameScript
                 _lastAction = "No ready worker for this job";
             else
                 _lastAction = "Launched " + sent + " workers (depth " + _cfg.MaxDepth.F0() + "m)";
+            if (resumed) _lastAction = "Resumed job #" + _plan.JobId + ": " + _lastAction;
             Save();
         }
 
@@ -370,9 +384,11 @@ namespace IngameScript
         bool BuildAllowedShafts(WorkerEntry w)
         {
             CollectBlockers(w);
+            MotherBox();
             var n = _plan.FrontierCount;
             if (_shaftAllowed.Length < n) _shaftAllowed = new bool[n + 16];
             var any = false;
+            var behind = false;
             // One pass: every shaft that is clear or depth-staggered is allowed, so the nearest open shaft to (0,0) wins,
             // including one right beside a busy neighbour. No preference for non-neighbouring shafts.
             for (var i = 0; i < n; i++)
@@ -380,10 +396,29 @@ namespace IngameScript
                 int q, r;
                 _plan.GetFrontierCell(i, out q, out r);
                 var ok = _blkX.Cnt() == 0 || !ConflictsWithBlockers(w, q, r);
+                if (ok && StandoffInMother(w, q, r)) { ok = false; behind = true; }
                 _shaftAllowed[i] = ok;
                 if (ok) any = true;
             }
+            if (!any && behind && _lastAction != TxBehindMother) { _lastAction = TxBehindMother; _displayDirty = true; }
             return any || n == 0;
+        }
+
+        const string TxBehindMother = "Shaft standoff inside mother: move mother";
+        Vector3D _mbC, _mbH;
+
+        void MotherBox()
+        {
+            double rad;
+            _blocks.ComputeMotherBounds(MeGrid, out _mbC, out _mbH, out rad);
+        }
+
+        // The point a worker waits at before entering (standoff in front of the shaft) lies inside the mother's hull box
+        // grown by the worker's radius + 2 m: the worker could never reach it, so that shaft is not handed out.
+        bool StandoffInMother(WorkerEntry w, int q, int r)
+        {
+            var p = _plan.CellWorld(q, r) - _plan.DigDir * Max(_plan.SafeStandoff, _plan.Standoff);
+            return DistanceToObb(p, _mbC, MeGrid.Wm(), _mbH) < Max(5.0, w.ReportedRadius) + 2.0;
         }
 
         bool TryAssignSeparated(WorkerEntry w, out int q, out int r, out int idx)
@@ -428,6 +463,7 @@ namespace IngameScript
                 int oq, orr, idx;
                 if (_plan.TryGetOwner(w.WorkerPbId, out oq, out orr, out idx)) continue;
                 if (!ReadyForLaunch(w)) continue;
+                MotherBox();
                 var n = _plan.FrontierCount;
                 if (_shaftAllowed.Length < n) _shaftAllowed = new bool[n + 16];
                 for (var k = 0; k < n; k++)
@@ -439,7 +475,7 @@ namespace IngameScript
                     _plan.CellOffset(q, r, out x, out y);
                     for (var b = 0; b < _blkX.Cnt() && !taken; b++)
                         if (Abs(_blkX[b] - x) < 0.01 && Abs(_blkY[b] - y) < 0.01) taken = true;
-                    _shaftAllowed[k] = !taken && !ConflictsWithBlockers(w, q, r);
+                    _shaftAllowed[k] = !taken && !ConflictsWithBlockers(w, q, r) && !StandoffInMother(w, q, r);
                 }
                 int best;
                 if (!_plan.TryPickFrontier(_shaftAllowed, out best)) return false;
@@ -606,7 +642,7 @@ namespace IngameScript
 
         void OnShaftResult(WorkerEntry w, int jobId, int q, int r, int expand, double oreStart, double oreEnd, double safe)
         {
-            if (!_plan.Active || jobId != _plan.JobId) return;
+            if (!_plan.Active && !_plan.Paused || jobId != _plan.JobId) return;
             _plan.AcceptResult(q, r, expand != 0, oreStart, oreEnd, safe);
             if (w != null && w.SentQ == q && w.SentR == r)
             {
@@ -1015,7 +1051,7 @@ namespace IngameScript
         void TryEmergency()
         {
             _emergency = true;
-            CancelJob();
+            PauseJob();
             var seq = _tx.NextSeq();
             var payload = EncodeCmd(MsgRecall, seq, 0);
             _tx.EnqueueBroadcast("RCL", _cfg.ChannelTag, payload, _cfg.TxTicks);

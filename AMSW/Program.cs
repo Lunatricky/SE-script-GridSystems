@@ -36,8 +36,7 @@ namespace IngameScript
             _blocks.Scan(GridTerminalSystem, Me, _cfg);
             RestoreAntenna();
 
-            _bcastListener = IGC.RegisterBroadcastListener(_cfg.ChannelTag);
-            _bcastListener.SetMessageCallback(_cfg.ChannelTag);
+            Listen();
             _unicastListener = IGC.UnicastListener;
             _unicastListener.SetMessageCallback("UNI");
 
@@ -80,6 +79,7 @@ namespace IngameScript
         void ApplyStateEntry(MinerState next)
         {
             var diggingShaft = next == MinerState.Digging && _aligned;
+            _fdHold = 0;
             _avoid.Reset();
             ResetMotherDetour();
             _noseFwd = No;
@@ -97,22 +97,18 @@ namespace IngameScript
             else if (next == MinerState.Digging || next == MinerState.EjectingStone)
             {
                 if (_sensorMode != 2) { _blocks.SetSensorApproachBox(0, 1.0); SwitchSensorMode(2); }
-                if (!diggingShaft) { _rockAheadSlowing = No; _lastApproachLook = 0; }
+                
                 _regSpeed = -1.0;
             }
             else if (next == MinerState.TransitToStandoff && _isLateralHop)
             {
                 ArmHullClearanceSensor();
-                _rockAheadSlowing = No;
-                _lastApproachLook = 0;
                 _regSpeed = -1.0;
             }
             else
             {
                 _blocks.SetSensorBox(50, _cfg.SensorMargin);
                 SwitchSensorMode(1);
-                _rockAheadSlowing = No;
-                _lastApproachLook = 0;
                 _regSpeed = -1.0;
             }
             if (next < MinerState.Digging || next > MinerState.BackingOut) { _backoutWedged = No; _shaftNote = ""; _unOff = V3(0); }
@@ -153,7 +149,8 @@ namespace IngameScript
 
         void LoadStorage()
         {
-            if (IsE(Storage)) return;
+            // A pasted or projected copy starts fresh: unbound, no job (see CopiedStore).
+            if (IsE(Storage) || CopiedStore()) return;
             var lines = Storage.Split('\n');
             var savedMotherUp = Zero;
             for (var i = 0; i < lines.Length; i++)
@@ -171,6 +168,7 @@ namespace IngameScript
                     if (TryParseLong(line.Substring(2), out id))
                         _motherPbId = id;
                 }
+                else if (line.Sw("K|")) _bindTag = line.Substring(2);
                 else if (line.Sw("G|"))
                 {
                     long id;
@@ -226,6 +224,7 @@ namespace IngameScript
                             savedMotherUp = V3(mux, muy, muz);
                     }
                 }
+                else if (line.Sw("X|")) _stkRec = line.Substring(2);
                 else if (line.Sw("H|"))
                 {
                     LoadStuck(line);
@@ -282,9 +281,11 @@ namespace IngameScript
         public void Save()
         {
             var sb = new StringBuilder(256);
+            sb.Ap("I|").Ap(Me.EntityId).Ap('\n');
             sb.Ap("C|").Ap(_blocks.SavedDockConnId).Ap('\n');
             sb.Ap("M|").Ap(_motherPbId).Ap('\n');
             sb.Ap("G|").Ap(_motherGridId).Ap('\n');
+            if (_bindTag != null) sb.Ap("K|").Ap(_bindTag).Ap('\n');
             sb.Ap("F|").Ap(_hasWorkerDockFrame ? 1 : 0).Ap('|')
               .Ap(_workerDockAxis).Ap('|')
               .Ap(_workerDockUpAxis).Ap('\n');
@@ -322,6 +323,7 @@ namespace IngameScript
         public void Main(string argument, UpdateType updateSource)
         {
             Echo(GsStamp);
+            Listen();
             if (_blocks.ContinueTrim(Me, _cfg)) { SendRegistration(); _displayDirty = Yes; }
             if ((updateSource & (UpdateType.Terminal | UpdateType.Trigger | UpdateType.Script)) != 0 && !IsE(argument))
                 HandleCommand(argument);

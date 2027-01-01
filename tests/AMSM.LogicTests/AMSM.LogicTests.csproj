@@ -1,0 +1,100 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <PlatformTarget>x64</PlatformTarget>
+    <LangVersion>6</LangVersion>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+    <RootNamespace>AMSM.LogicTests</RootNamespace>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <IsTestProject Condition="'$(SE_BIN)' == ''">false</IsTestProject>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Update="xunit.runner.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.2" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3">
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+    <PackageReference Include="NSubstitute" Version="6.2.0" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(SE_BIN)' != ''">
+    <Reference Include="Sandbox.Common">
+      <HintPath>$(SE_BIN)\Sandbox.Common.dll</HintPath>
+    </Reference>
+    <Reference Include="Sandbox.Game">
+      <HintPath>$(SE_BIN)\Sandbox.Game.dll</HintPath>
+    </Reference>
+    <Reference Include="SpaceEngineers.Game">
+      <HintPath>$(SE_BIN)\SpaceEngineers.Game.dll</HintPath>
+    </Reference>
+    <Reference Include="VRage.Game">
+      <HintPath>$(SE_BIN)\VRage.Game.dll</HintPath>
+    </Reference>
+    <Reference Include="VRage.Library">
+      <HintPath>$(SE_BIN)\VRage.Library.dll</HintPath>
+    </Reference>
+    <Reference Include="VRage.Math">
+      <HintPath>$(SE_BIN)\VRage.Math.dll</HintPath>
+    </Reference>
+    <Reference Include="System.Runtime.Serialization" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="..\..\Shared\AmsProtocol.cs" Link="Shared\AmsProtocol.cs" />
+    <Compile Include="..\..\Shared\RepeatIgcSender.cs" Link="Shared\RepeatIgcSender.cs" />
+    <Compile Include="..\..\Shared\SeatHold.cs" Link="Shared\SeatHold.cs" />
+    <Compile Include="..\..\AMSM\Program.cs" Link="Program.cs" />
+    <Compile Include="..\..\AMSM\Enums\Kinds.cs" Link="Enums\Kinds.cs" />
+    <Compile Include="..\..\AMSM\Domain\Settings.cs" Link="Domain\Settings.cs" />
+    <Compile Include="..\..\AMSM\Domain\Blocks.cs" Link="Domain\Blocks.cs" />
+    <Compile Include="..\..\AMSM\Domain\Minify.cs" Link="Domain\Minify.cs" />
+    <Compile Include="..\..\AMSM\Domain\WorkerRegistry.cs" Link="Domain\WorkerRegistry.cs" />
+    <Compile Include="..\..\AMSM\Domain\ShaftPlan.cs" Link="Domain\ShaftPlan.cs" />
+    <Compile Include="..\..\AMSM\Features\Lidar.cs" Link="Features\Lidar.cs" />
+    <Compile Include="..\..\AMSM\Features\Dispatch.cs" Link="Features\Dispatch.cs" />
+    <Compile Include="..\..\AMSM\Features\MiningCoord.cs" Link="Features\MiningCoord.cs" />
+    <Compile Include="..\..\AMSM\Features\DockBeacon.cs" Link="Features\DockBeacon.cs" />
+    <Compile Include="..\..\AMSM\Features\CollisionWarning.cs" Link="Features\CollisionWarning.cs" />
+    <Compile Include="..\..\AMSM\Features\Display.cs" Link="Features\Display.cs" />
+    <Compile Include="..\..\AMSM\Features\NeighborStagger.cs" Link="Features\NeighborStagger.cs" />
+    <Compile Include="..\..\AMSM\Features\Quotas.cs" Link="Features\Quotas.cs" />
+    <Compile Include="..\..\AMSM\Features\AutoUnload.cs" Link="Features\AutoUnload.cs" />
+    <Compile Include="..\..\AMSM\Features\Menu.cs" Link="Features\Menu.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(SE_BIN)' == ''">
+    <Compile Remove="@(Compile)" />
+    <Reference Remove="@(Reference)" />
+  </ItemGroup>
+  <Target Name="RequireSeBin" BeforeTargets="CoreCompile;VSTest" Condition="'$(SE_BIN)' == ''">
+    <Message Importance="High" Text="SKIPPED: game DLLs unavailable (SE_BIN is not set)." />
+  </Target>
+  <Target Name="CopySeBinRuntimeDependencies" AfterTargets="Build" Condition="'$(SE_BIN)' != ''">
+    <ItemGroup>
+      <_SeRuntime Include="$(SE_BIN)\VRage.dll" />
+      <_SeRuntime Include="$(SE_BIN)\VRage.Network.dll" />
+      <_SeRuntime Include="$(SE_BIN)\VRage.Input.dll" />
+      <_SeRuntime Include="$(SE_BIN)\VRage.NativeWrapper.dll" />
+      <_SeRuntime Include="$(SE_BIN)\VRage.Render.dll" />
+      <_SeRuntime Include="$(SE_BIN)\HavokWrapper.dll" />
+      <_SeRuntime Include="$(SE_BIN)\ProtoBuf.Net.Core.dll" />
+      <_SeRuntime Include="$(SE_BIN)\System.Memory.dll" />
+      <_SeRuntime Include="$(SE_BIN)\System.ComponentModel.Annotations.dll" />
+      <_SeRuntime Include="$(SE_BIN)\System.Collections.Immutable.dll" />
+      <_SeRuntime Include="$(SE_BIN)\SpaceEngineers.Game.dll" />
+      <_SeRuntime Include="$(SE_BIN)\SpaceEngineers.ObjectBuilders.dll" />
+      <_SeRuntime Include="$(SE_BIN)\Sandbox.Graphics.dll" />
+      <_SeRuntime Include="$(SE_BIN)\VRage.UserInterface.dll" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_SeRuntime)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
+  </Target>
+</Project>

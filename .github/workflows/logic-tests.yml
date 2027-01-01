@@ -1,0 +1,243 @@
+name: logic-tests
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      skip_game_dlls:
+        description: Skip the Dedicated Server download and the game-DLL tests
+        type: boolean
+        default: false
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '8.0.x'
+      - name: Run logic tests
+        run: dotnet test tests/GridSystems.LogicTests/GridSystems.LogicTests.csproj -c Release --logger trx --results-directory TestResults
+      - name: Upload TRX results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: TestResults
+          path: TestResults
+
+  game-tests:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Skip game DLLs when requested
+        id: skip_requested
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.skip_game_dlls }}
+        shell: pwsh
+        run: |
+          Write-Host "SKIPPED: game DLLs unavailable"
+          Write-Host "workflow_dispatch skip_game_dlls was set"
+          "skip=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
+      - name: Download SteamCMD
+        id: steamcmd
+        if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.skip_game_dlls) }}
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP "steamcmd"
+          New-Item -ItemType Directory -Force -Path $dir | Out-Null
+          $zip = Join-Path $dir "steamcmd.zip"
+          Invoke-WebRequest -Uri "https://steamcdn-a.akamaihd.net/client/installer/steamcmd.zip" -OutFile $zip
+          Expand-Archive -Path $zip -DestinationPath $dir -Force
+          $steamcmd = Join-Path $dir "steamcmd.exe"
+          if (-not (Test-Path -LiteralPath $steamcmd)) { throw "steamcmd.exe was not extracted" }
+          "path=$steamcmd" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "dir=$dir" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
+      - name: Read Dedicated Server build id
+        id: buildid
+        if: ${{ steps.steamcmd.outcome == 'success' }}
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $steamcmd = "${{ steps.steamcmd.outputs.path }}"
+          $info = & $steamcmd +login anonymous +app_info_update 1 +app_info_print 298740 +quit | Out-String
+          Write-Host $info
+          $buildId = $null
+          if ($info -match '(?s)"branches"\s*\{\s*"public"\s*\{\s*"buildid"\s*"(\d+)"') {
+            $buildId = $Matches[1]
+          }
+          if ([string]::IsNullOrWhiteSpace($buildId)) {
+            Write-Host "WARNING: build id unavailable, cache not used"
+            "key=" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+            "build_id=" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+            "use_cache=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          } else {
+            Write-Host "Dedicated Server build id: $buildId"
+            $needed = @(Get-Content -LiteralPath "tests/se-dll-subset.txt" | Where-Object { $_.Trim().Length -gt 0 })
+            $subsetText = [System.IO.File]::ReadAllText("tests/se-dll-subset.txt") -replace "`r`n", "`n" -replace "`r", "`n"
+            $subsetHash = [System.BitConverter]::ToString([System.Security.Cryptography.SHA256]::Create().ComputeHash([System.Text.Encoding]::UTF8.GetBytes($subsetText))).Replace("-", "").ToLowerInvariant().Substring(0, 8)
+            "key=se-ds-dlls-298740-$buildId-n$($needed.Count)-$subsetHash" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+            "build_id=$buildId" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+            "use_cache=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          }
+          # SteamCMD often returns a non-zero code after a successful app_info_print.
+          exit 0
+
+      - name: Restore Dedicated Server DLL cache
+        id: cache
+        if: ${{ steps.buildid.outputs.use_cache == 'true' }}
+        uses: actions/cache@v6
+        with:
+          path: ${{ runner.temp }}\se-bin
+          key: ${{ steps.buildid.outputs.key }}
+
+      - name: Check whether cached DLLs are complete
+        id: cachecheck
+        if: ${{ steps.cache.outputs.cache-hit == 'true' }}
+        shell: pwsh
+        run: |
+          $seBin = Join-Path $env:RUNNER_TEMP "se-bin"
+          $needed = @(Get-Content -LiteralPath "tests/se-dll-subset.txt" | Where-Object { $_.Trim().Length -gt 0 })
+          $missing = @()
+          foreach ($name in $needed) {
+            if (-not (Test-Path -LiteralPath (Join-Path $seBin $name))) { $missing += $name }
+          }
+          if ($missing.Count -gt 0) {
+            Write-Host ("Cached se-bin is missing: {0}" -f ($missing -join ", "))
+            "complete=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          } else {
+            "complete=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          }
+
+      - name: Download Dedicated Server DLLs
+        id: download
+        if: ${{ steps.steamcmd.outcome == 'success' && (steps.cache.outputs.cache-hit != 'true' || steps.cachecheck.outputs.complete != 'true') }}
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          if ("${{ steps.buildid.outputs.use_cache }}" -ne "true") {
+            Write-Host "WARNING: build id unavailable, cache not used"
+          }
+          $steamcmd = "${{ steps.steamcmd.outputs.path }}"
+          $install = Join-Path $env:RUNNER_TEMP "se-ds"
+          $seBin = Join-Path $env:RUNNER_TEMP "se-bin"
+          New-Item -ItemType Directory -Force -Path $install | Out-Null
+          New-Item -ItemType Directory -Force -Path $seBin | Out-Null
+          & $steamcmd +force_install_dir $install +login anonymous +app_update 298740 validate +quit
+          if ($LASTEXITCODE -ne 0) { throw "SteamCMD app_update failed with exit code $LASTEXITCODE" }
+          $src = Join-Path $install "DedicatedServer64"
+          if (-not (Test-Path -LiteralPath $src)) { throw "DedicatedServer64 was not installed" }
+          $needed = @(Get-Content -LiteralPath "tests/se-dll-subset.txt" | Where-Object { $_.Trim().Length -gt 0 })
+          foreach ($name in $needed) {
+            $from = Join-Path $src $name
+            if (-not (Test-Path -LiteralPath $from)) { throw "Needed DLL missing: $name" }
+            Copy-Item -LiteralPath $from -Destination (Join-Path $seBin $name) -Force
+          }
+          Write-Host "Copied $($needed.Count) DLLs into se-bin"
+          exit 0
+
+      - name: Check cached or downloaded DLLs
+        id: ready
+        if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.skip_game_dlls) }}
+        shell: pwsh
+        run: |
+          $seBin = Join-Path $env:RUNNER_TEMP "se-bin"
+          $probe = Join-Path $seBin "VRage.Game.dll"
+          if (Test-Path -LiteralPath $probe) {
+            "available=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+            "SE_BIN=$seBin" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+            Write-Host "SE_BIN=$seBin"
+            Write-Host "Cache hit: ${{ steps.cache.outputs.cache-hit }}"
+            if (Test-Path -LiteralPath $seBin) {
+              $size = (Get-ChildItem -LiteralPath $seBin -File | Measure-Object -Property Length -Sum).Sum
+              Write-Host ("se-bin size bytes: {0}" -f $size)
+            }
+            Get-ChildItem -LiteralPath $seBin -Filter *.dll | ForEach-Object {
+              $ver = [System.Diagnostics.FileVersionInfo]::GetVersionInfo($_.FullName).FileVersion
+              $hash = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash
+              Write-Host ("{0} FileVersion={1} Size={2} SHA256={3}" -f $_.Name, $ver, $_.Length, $hash)
+            }
+            if (-not [string]::IsNullOrWhiteSpace("${{ steps.buildid.outputs.build_id }}")) {
+              Write-Host "Dedicated Server build id: ${{ steps.buildid.outputs.build_id }}"
+            } else {
+              Write-Host "WARNING: build id unavailable, cache not used"
+            }
+          } else {
+            "available=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+            Write-Host "SKIPPED: game DLLs unavailable"
+          }
+
+      - name: Run game DLL tests
+        if: ${{ steps.ready.outputs.available == 'true' }}
+        shell: pwsh
+        run: |
+          $gameOut = dotnet test tests/GridSystems.GameTests/GridSystems.GameTests.csproj -c Release --logger trx --logger "console;verbosity=detailed" --results-directory TestResults | Out-String
+          Write-Host $gameOut
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ($gameOut -match 'No test is available') { throw 'GridSystems.GameTests discovered no tests' }
+          $amswOut = dotnet test tests/AMSW.LogicTests/AMSW.LogicTests.csproj -c Release --logger trx --logger "console;verbosity=detailed" --results-directory TestResults | Out-String
+          Write-Host $amswOut
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ($amswOut -match 'No test is available') { throw 'AMSW.LogicTests discovered no tests' }
+          $amsmOut = dotnet test tests/AMSM.LogicTests/AMSM.LogicTests.csproj -c Release --logger trx --logger "console;verbosity=detailed" --results-directory TestResults | Out-String
+          Write-Host $amsmOut
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ($amsmOut -match 'No test is available') { throw 'AMSM.LogicTests discovered no tests' }
+
+      - name: Report skip when DLLs are unavailable
+        if: ${{ steps.skip_requested.outputs.skip == 'true' || steps.ready.outputs.available == 'false' || steps.steamcmd.outcome == 'failure' }}
+        shell: pwsh
+        run: |
+          Write-Host "SKIPPED: game DLLs unavailable"
+
+      - name: Deployed-size report
+        if: ${{ always() && steps.ready.outputs.available == 'true' }}
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $out = Join-Path $pwd "size-report-out"
+          New-Item -ItemType Directory -Force -Path $out | Out-Null
+          pwsh -NoProfile -File tests/run-size-report.ps1 -SeBin $env:SE_BIN -OutDir $out -MutationCheck
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Skip deployed-size report when DLLs are unavailable
+        if: ${{ always() && steps.ready.outputs.available != 'true' }}
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          Write-Host "SKIPPED: deployed-size report needs the game DLLs"
+          if (-not [string]::IsNullOrWhiteSpace($env:GITHUB_STEP_SUMMARY)) {
+            Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value "SKIPPED: deployed-size report needs the game DLLs"
+          }
+
+      - name: Upload TRX results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: TestResults-game
+          path: TestResults
+          if-no-files-found: ignore
+
+      - name: Upload size report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: TestResults-size
+          path: size-report-out/size-report.csv
+          if-no-files-found: ignore

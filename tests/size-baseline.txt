@@ -1,0 +1,8 @@
+# D-13 deployed-script baseline. Hashes only; no script text.
+# SHA-256 of UTF-8 deployed script.cs after dropping // GS: lines and neutralizing the PR #2 GS stamp token.
+# chars is [IO.File]::ReadAllText(script.cs).Length of the final deployed file (BOM not counted).
+# Created by tests/run-size-report.ps1 from commit 93018648e6f3253ce13acda3961fbe2e8b19d12f.
+# Refresh after an intentional AMSW, AMSM or Flight Systems change: see tests/README.md.
+AMSW 387a9c019f63c13e8a74f9d835caf5876a8a443ee670c436e41e276054cdaafe 97995
+AMSM c7baf5ff8e6c64900b64432344070b4bf6bebf6b45447ab0852acc4fd553d128 95544
+Flight Systems 4a013a55351259105785303ccbf5a174cb1009701484ea51c1aec779a1dc6d21 99347

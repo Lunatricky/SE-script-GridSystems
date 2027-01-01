@@ -22,7 +22,9 @@ namespace IngameScript
         bool _bcnHasObb;
         Vector3D _bcnObbF, _bcnObbU, _bcnObbH;
 
-        double _motherLinAccel;
+        // Mother connector accel (smoothed, m/s^2), hull accel vector (smoothed) and the rotation share of the connector velocity.
+        double _mAcc;
+        Vector3D _mAccV, _bcnRotVel;
         double _beaconJumpErr;
         int _dockStableTicks;
         int _lastDockReqTick;
@@ -35,7 +37,6 @@ namespace IngameScript
         // Active asteroid reference point (entry/surface hit) for open-space recall speed
         bool _hasAsteroidPos;
         Vector3D _asteroidPos;
-        string _transitSpeedNote = "";
 
         // Perpendicular dodge state when faster mothership closes on worker's corridor
         bool _motherDodgeActive;
@@ -194,15 +195,23 @@ namespace IngameScript
                 var dt = (_tick - _bcnTick) / 60.0;
                 if (dt > 0.05 && dt < 10.0)
                 {
-                    var predPos = _bcnPos + _bcnVel * dt;
-                    _beaconJumpErr = Dist(pos, predPos);
-                    _motherLinAccel = Dist(vel, _bcnVel) / dt;
+                    _beaconJumpErr = Dist(pos, EstimateMotherConnPos());
+                    // Beacon velocity is the hull's (centre of mass), without the turn at the connector. Connector accel =
+                    // hull accel + w^2 r + dw/dt r (r = lever from her centre), halved into a running average per beacon.
+                    var r = hasBounds ? Dist(pos, motherCenter) : 0.0;
+                    var aV = (vel - _bcnVel) / dt;
+                    _mAcc = (_mAcc + aV.Len() + (angSpeed * angSpeed + Abs(angSpeed - _bcnAngSpeed) / dt) * r) * 0.5;
+                    _mAccV = (_mAccV + aV) * 0.5;
+                    // Rotation share of the connector velocity: measured travel minus the hull's, capped at |w| r.
+                    var rv = (pos - _bcnPos) / dt - (vel + _bcnVel) * 0.5;
+                    var rc = angSpeed * r * 1.2;
+                    _bcnRotVel = rv.Len() > rc ? rv * (rc / rv.Len()) : rv;
                 }
             }
             else
             {
-                _beaconJumpErr = 0;
-                _motherLinAccel = 0;
+                _beaconJumpErr = _mAcc = 0;
+                _mAccV = _bcnRotVel = Zero;
             }
 
             _bcnPos = pos;
@@ -223,16 +232,21 @@ namespace IngameScript
             _hasBeacon = Yes;
         }
 
+        // Between beacons: hull velocity + turn share at the connector + half the smoothed hull accel (accel term <= 1.5 s).
+        double BcnDt() { return Clamp((_tick - _bcnTick) / 60.0, 0.0, 2.5); }
+
+        Vector3D ConnVel() { return _bcnVel + _bcnRotVel + _mAccV * Min(BcnDt(), 1.5); }
+
         Vector3D EstimateMotherConnPos()
         {
-            var dt = Clamp((_tick - _bcnTick) / 60.0, 0.0, 2.5);
-            return _bcnPos + _bcnVel * dt;
+            var dt = BcnDt();
+            return _bcnPos + (_bcnVel + _bcnRotVel + _mAccV * (Min(dt, 1.5) * 0.5)) * dt;
         }
 
         Vector3D EstimateMotherCenter()
         {
-            var dt = Clamp((_tick - _bcnTick) / 60.0, 0.0, 2.5);
-            return _bcnMotherCenter + _bcnVel * dt;
+            var dt = BcnDt();
+            return _bcnMotherCenter + (_bcnVel + _mAccV * (Min(dt, 1.5) * 0.5)) * dt;
         }
 
         double HullInflate()
@@ -295,16 +309,12 @@ namespace IngameScript
         {
             if (IsInsideMotherObb(pos, center, hasObb, f, u, h))
             {
-                _transitSpeedNote = "OBB";
-                _flight.LastTransitSpeedCap = _cfg.InsideObbMaxSpeed;
                 return _cfg.InsideObbMaxSpeed;
             }
 
             var nearSpeed = _flight.ComputeSafeTransitSpeed(_blocks, _cfg);
             if (InClusterRockCooldown())
             {
-                _transitSpeedNote = "CLUSTER";
-                _flight.LastTransitSpeedCap = nearSpeed;
                 return nearSpeed;
             }
             // Deep space: more than 2 km from both the asteroid GPS and the mother: full 100 m/s.
@@ -312,12 +322,8 @@ namespace IngameScript
             var motherKnown = hasObb || _hasJobMotherBounds || _hasHoverFrame || (_hasBeacon && _bcnHasMotherBounds);
             if (_hasAsteroidPos && motherKnown && Dist(pos, _asteroidPos) > 2000.0 && Dist(pos, center) > 2000.0)
             {
-                _transitSpeedNote = "DEEP";
-                _flight.LastTransitSpeedCap = 100.0;
                 return 100.0;
             }
-
-            _transitSpeedNote = "";
             return nearSpeed;
         }
 
@@ -524,16 +530,34 @@ namespace IngameScript
             return estConn + _bcnFwd * ComputeHoverDist(estConn, _bcnFwd, estMotherCenter, _bcnHasObb, _bcnObbF, _bcnObbU, _bcnObbH);
         }
 
-        bool IsMotherStableForFinalDock(out string whyNot)
+        // 0 = steady, 1 = hold (small disturbance), 2 = back off to the shadow point. No speed limit except near the
+        // game's max speed (no headroom to catch up); accel is the connector's (turns included) against DockAccelPct of
+        // the worker's weakest-axis thrust accel, holding from half of that.
+        int MotherDockState(out string why)
         {
-            whyNot = "";
-            var ageSec = (_tick - _bcnTick) / 60.0;
-            if (!_hasBeacon || ageSec > 3.2) { whyNot = "Beacon stale"; return No; }
-            if (_bcnReady == 0) { whyNot = "Connector busy"; return No; }
-            if (_bcnVel.Len() > _cfg.MaxDockMotherSpeed) { whyNot = "Mother too fast"; return No; }
-            if (_bcnAngSpeed > _cfg.MaxDockMotherAngSpeed) { whyNot = "Mother turning"; return No; }
-            if (_motherLinAccel > _cfg.MaxDockMotherAccel) { whyNot = "Mother accelerating"; return No; }
-            if (_beaconJumpErr > _cfg.MaxBeaconJump) { whyNot = "Mother maneuvered"; return No; }
+            why = "";
+            if (!_hasBeacon || _tick - _bcnTick > 192) { why = "Beacon stale"; return 2; }
+            if (_bcnReady == 0) { why = "Connector busy"; return 2; }
+            if (_bcnVel.Len() > _cfg.SpeedLimit - 5.0) { why = "Mother at top speed"; return 2; }
+            var aOk = _flight.SafeBrakeAccel(_blocks) * _cfg.DockAccelPct * 0.01;
+            if (_mAcc > aOk) { why = "Mother accelerating"; return 2; }
+            if (_mAcc > aOk * 0.5 || _beaconJumpErr > _cfg.MaxBeaconJump) { why = "Mother maneuvering"; return 1; }
+            return 0;
+        }
+
+        // Direct dock (caller: steady mother, path clear, no detour): in front of the connector inside the cone, 1-150 m
+        // out, closing no faster than the descent would, aligned; beyond the hover point the line to it must miss her box.
+        bool TryDirectDock(Vector3D connPos, Vector3D estConn)
+        {
+            var al = Dot(connPos - estConn, _bcnFwd);
+            if (!InDockCone(connPos, estConn) || al < 1.0 || al > 150.0
+                || (_blocks.Controller.Lv() - ConnVel()).Len() > Max(3.0, al * 0.15) || _flight.LastAlignErrRad > 0.2) return No;
+            var c = EstimateMotherCenter();
+            var hp = ComputeHighApproachPoint(estConn, c);
+            if (al > Dist(hp, estConn) + 5.0 && _bcnHasObb
+                && SegmentHitsBox(connPos, hp, c, _bcnObbF, _bcnObbU, _bcnObbH + V3(_blocks.MinerRadius))) return No;
+            _dockNote = "Direct dock";
+            SetState(MinerState.FinalDocking);
             return Yes;
         }
 
@@ -599,6 +623,8 @@ namespace IngameScript
             }
 
             if (TickDockPathHold(Yes, travelDir, DMax)) return;
+            string why;
+            if (!isDetour && MotherDockState(out why) == 0 && TryDirectDock(_blocks.DockConnector.Pos(), estConn)) return;
 
             _dockNote = isDetour ? "Routing around mother" : "To high approach";
 
@@ -641,7 +667,8 @@ namespace IngameScript
             var connPos = _blocks.DockConnector.Pos();
 
             string why;
-            var stable = IsMotherStableForFinalDock(out why);
+            var ms = MotherDockState(out why);
+            var stable = ms < 2;
 
             var shadowClear = _cfg.HoverClearance;
             var goalPoint = stable
@@ -690,7 +717,7 @@ namespace IngameScript
                 maxSpd = Min(maxSpd, _cfg.InsideObbMaxSpeed);
 
             // While clearing the mother hull fly the controller to the detour waypoint; otherwise fly the connector to the hover point.
-            _flight.FlyPointTo(_blocks, isDetour ? ctrlPos : connPos, navTarget, _bcnVel, maxSpd,
+            _flight.FlyPointTo(_blocks, isDetour ? ctrlPos : connPos, navTarget, ConnVel(), maxSpd,
                 GetWorkerDockAlignMatrix(), -_bcnFwd, _bcnUp, Yes, 1.1, 2.2);
 
             if (isDetour)
@@ -708,8 +735,17 @@ namespace IngameScript
                 return;
             }
 
+            // Small disturbance: keep station at the hover point (relative to her), no descent until steady again.
+            if (ms > 0)
+            {
+                _dockStableTicks = 0;
+                _dockNote = "Dock hold: " + why;
+                return;
+            }
+            if (TryDirectDock(connPos, estConn)) return;
+
             var distErr = Dist(connPos, goalPoint);
-            var relVel = (_blocks.Controller.Lv() - _bcnVel).Len();
+            var relVel = (_blocks.Controller.Lv() - ConnVel()).Len();
 
             if (distErr < 2.2 && _flight.LastAlignErrRad < 0.08 && relVel < 1.2)
             {
@@ -748,6 +784,17 @@ namespace IngameScript
                     GetWorkerDockAlignMatrix(), -_bcnFwd, _bcnUp, Yes, 1.0, 2.0);
         }
 
+        int _fdHold;
+        Vector3D _fdRel;
+
+        // Dock cone: in front of the connector, sideways error at most 3.5 m + along x tan 20 deg (0.364).
+        bool InDockCone(Vector3D connPos, Vector3D estConn)
+        {
+            var rel = connPos - estConn;
+            var a = Dot(rel, _bcnFwd);
+            return (rel - _bcnFwd * a).Len() <= 3.5 + Max(0.0, a) * 0.364;
+        }
+
         void TickFinalDocking()
         {
             if (_blocks.Controller == null || _blocks.DockConnector == null) { SetState(MinerState.Stopped); return; }
@@ -768,7 +815,8 @@ namespace IngameScript
             }
 
             string why;
-            if (!IsMotherStableForFinalDock(out why))
+            var ms = MotherDockState(out why);
+            if (ms > 1)
             {
                 _dockStableTicks = 0;
                 _dockNote = "Aborted -> Shadowing (" + why + ")";
@@ -780,20 +828,15 @@ namespace IngameScript
             var estCenter = EstimateMotherCenter();
             var connPos = _blocks.DockConnector.Pos();
 
-            // Final descent: voxels, grids and players between the worker and the mother
-            if (TickDockPathHold(Yes, estConn - connPos, Dist(estConn, connPos) + _blocks.MinerRadius))
-            {
-                _dockStableTicks = 0;
-                // Back to the approach phase (not shadowing), which keeps holding while the obstacle is there
-                SetDockApproach(No);
-                return;
-            }
-
+            // Final descent: voxels, grids and players between the worker and the mother. Hold this spot relative to the
+            // mother (offset from her connector saved when the hold starts) and carry on when it clears; after 30 s blocked,
+            // fall back to the approach phase (which keeps holding while the obstacle is there).
             var rel = connPos - estConn;
             var along = Dot(rel, _bcnFwd);
-            var latVec = rel - _bcnFwd * along;
+            var lat = (rel - _bcnFwd * along).Len();
 
-            if (latVec.Len() > 3.5 || along < -1.0)
+            // Can't recover safely: behind the connector plane or about twice the cone off the line -> shadow point.
+            if (along < -0.5 || lat > 7.0 + Max(0.0, along) * 0.73)
             {
                 _dockStableTicks = 0;
                 _dockNote = "Aborted -> Shadowing (offset)";
@@ -801,13 +844,34 @@ namespace IngameScript
                 return;
             }
 
-            var closeSpeed = along > 18.0 ? 5.5 : (along > 6.0 ? 2.5 : (along > 1.8 ? 1.0 : 0.45));
+            // Hold relative to the mother (her connector velocity fed forward) and resume the descent when it clears:
+            // path blocked or mother maneuvering -> keep the offset saved when the hold began; off the cone -> slide back
+            // onto the connector axis at this distance. 30 s in holds -> approach phase.
+            TickDockPathHold(No, estConn - connPos, Dist(estConn, connPos) + _blocks.MinerRadius);
+            var blocked = _dockNote.Sw(TxPathBlocked);
+            var cone = InDockCone(connPos, estConn);
+            if (blocked || ms > 0 || !cone)
+            {
+                _dockStableTicks = 0;
+                if (_fdHold++ == 0) _fdRel = rel;
+                if (_fdHold > 1800) { SetDockApproach(No); return; }
+                if (!blocked) _dockNote = "Dock hold: " + (cone ? why : "off line");
+                _flight.FlyPointTo(_blocks, connPos, blocked || cone ? estConn + _fdRel : estConn + _bcnFwd * Max(2.0, along), ConnVel(), 1.5,
+                    GetWorkerDockAlignMatrix(), -_bcnFwd, _bcnUp, Yes, 1.0, 2.0);
+                return;
+            }
+            _fdHold = 0;
+
+            // Long direct descents close at up to 0.3 m/s per metre out (<= 25 m/s, brake-limited by FlyPointTo).
+            var closeSpeed = along > 18.0 ? Min(25.0, along * 0.3) : (along > 6.0 ? 2.5 : (along > 1.8 ? 1.0 : 0.45));
             if (IsInsideMotherObb(connPos, estCenter, _bcnHasObb, _bcnObbF, _bcnObbU, _bcnObbH))
                 closeSpeed = Min(closeSpeed, _cfg.InsideObbMaxSpeed);
 
-            var target = estConn - _bcnFwd * 0.05;
+            // Aim at the connector axis about 2.75 x the sideways error out (inside the 20 deg cone), so an off-axis start
+            // (direct dock) slides onto the axis while closing; on the axis this is the connector itself.
+            var target = estConn + _bcnFwd * (Min(Max(0.0, along), lat * 2.75) - 0.05);
 
-            _flight.FlyPointTo(_blocks, connPos, target, _bcnVel, closeSpeed,
+            _flight.FlyPointTo(_blocks, connPos, target, ConnVel(), closeSpeed,
                 GetWorkerDockAlignMatrix(), -_bcnFwd, _bcnUp, Yes, 1.3, 2.6);
         }
 
@@ -867,6 +931,10 @@ namespace IngameScript
                 {
                     if (e.EntityId == Me.Gid()) continue;
                     if (_motherGridId != 0 && e.EntityId == _motherGridId) continue;
+                    // Mother subgrids and workers docked on her: box centre inside her hull box (+ this worker's radius) and
+                    // moving with her (< 2 m/s relative). A ship crossing the path moves relative to her and still counts.
+                    if (_bcnHasObb && IsInsideBox(e.BoundingBox.Center, EstimateMotherCenter(), _bcnObbF, _bcnObbU, _bcnObbH + V3(_blocks.MinerRadius))
+                        && (new Vector3D(e.Velocity) - _bcnVel).Lsq() < 4.0) continue;
                 }
                 var pt = DetectionPoint(e, pos);
                 if (kind == "player" && Dist(pt, pos) <= _blocks.MinerRadius) continue;
@@ -940,7 +1008,6 @@ namespace IngameScript
             ResetResumeWait();
             _motherDodgeActive = No;
             _motherDodgeNote = "";
-            _transitSpeedNote = "";
             _dockNote = "Docked";
             // Safely docked: the return reason is history now, not a live fault.
             if (_rtb != RtbReason.None) _lastRtb = _rtb;

@@ -6,6 +6,18 @@ namespace IngameScript
 {
     partial class Program
     {
+        // Broadcast listener follows ChannelTag after a Custom Data change.
+        string _lsnTag;
+        void Listen()
+        {
+            var t = _cfg.ChannelTag;
+            if (t == _lsnTag) return;
+            if (_lsnTag != null) IGC.DisableBroadcastListener(_bcastListener);
+            _bcastListener = IGC.RegisterBroadcastListener(t);
+            _bcastListener.SetMessageCallback(t);
+            _lsnTag = t;
+        }
+
         void ProcessIncomingIgc()
         {
             while (_bcastListener.HasPendingMessage)
@@ -16,7 +28,7 @@ namespace IngameScript
             while (_unicastListener.HasPendingMessage)
             {
                 var msg = _unicastListener.AcceptMessage();
-                HandleIgcMessage(msg);
+                if (msg.Tag == _cfg.ChannelTag) HandleIgcMessage(msg);
             }
         }
 
