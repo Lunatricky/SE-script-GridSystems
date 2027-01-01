@@ -54,7 +54,7 @@ Set `SE_BIN` to the folder that contains `VRage.Game.dll` and `VRage.Math.dll`:
 - Dedicated Server: `<DedicatedServer install>\DedicatedServer64`
 - Another Steam library: `D:\SteamLibrary\steamapps\common\SpaceEngineers\Bin64`
 
-Then run (Windows; `net48` needs a Windows runtime):
+Then run. These three commands are Windows-only (`net48`):
 
 ```text
 dotnet test tests/GridSystems.GameTests/GridSystems.GameTests.csproj -c Release
@@ -62,7 +62,7 @@ dotnet test tests/AMSW.LogicTests/AMSW.LogicTests.csproj -c Release
 dotnet test tests/AMSM.LogicTests/AMSM.LogicTests.csproj -c Release
 ```
 
-Or use the helper, which sets `SE_BIN`, prints each referenced DLL `FileVersion`, size in bytes and SHA-256, and runs the three game projects:
+Or use the helper (Windows), which sets `SE_BIN`, prints each referenced DLL `FileVersion`, size in bytes and SHA-256, and runs the three game projects:
 
 ```text
 powershell -NoProfile -File tests/run-game-tests.ps1
@@ -173,7 +173,15 @@ Informational only (D-17). The report packs every MDK2 script with the same Rele
 
 Windows counts decide `NEAR` / `OVER`. CI runs on `windows-latest`.
 
-`Instructions.readme` is stored as LF in git. With `* text=auto` and a Windows checkout (`core.autocrlf=true`, or `actions/checkout` on `windows-latest`), those files become CRLF. MDK2 copies the readme lines into the deployed header as comments and keeps the `\r`. That currently adds 3 characters to AMSW and 26 to AMSM on Windows. Flight Systems has no `Instructions.readme`, so its count is the same on every machine. A Linux pack matches the `chars` values in `tests/size-baseline.txt`.
+The root `.gitattributes` has `Instructions.readme text eol=lf`, so those files check out with LF on Windows, CI and Linux. MDK2 copies the readme lines into the deployed header as comments. With LF, the Windows counts match a Linux pack and the `chars` values in `tests/size-baseline.txt` (AMSW 97,995, AMSM 95,544, Flight Systems 99,347). Flight Systems and GimbalCockpit have no `Instructions.readme`. There are 22 `Instructions.readme` files.
+
+A Windows working copy that was checked out before that rule can keep CRLF in the readme files after the change arrives. `git status` stays clean, because Git still treats the files as matching the LF blobs. A pack from that working copy can still count the old `\r` characters until the readme files are rewritten. If the readmes have no local edits, refresh only those files:
+
+```text
+git checkout -- ":(glob)**/Instructions.readme"
+```
+
+Do not reset, stash, or renormalize the rest of the working copy. A fresh clone after the rule needs no extra step.
 
 CI runs the report at the end of the `game-tests` job when `SE_BIN` is set. The job summary gets a Markdown table. The artifact `TestResults-size` holds only `size-report.csv` (names, counts, headroom, statuses, hash results). No deployed script text and no DLLs.
 
