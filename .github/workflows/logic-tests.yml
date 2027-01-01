@@ -213,8 +213,35 @@ jobs:
         run: |
           $out = Join-Path $pwd "size-report-out"
           New-Item -ItemType Directory -Force -Path $out | Out-Null
-          pwsh -NoProfile -File tests/run-size-report.ps1 -SeBin $env:SE_BIN -OutDir $out -MutationCheck
+          pwsh -NoProfile -File tests/run-size-report.ps1 -SeBin $env:SE_BIN -OutDir $out -MutationCheck -RawHash
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Phase 10 Windows line-ending proof (temporary)
+        if: ${{ always() && steps.ready.outputs.available == 'true' }}
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          Write-Host "PHASE10 proof start"
+          Write-Host ("core.autocrlf={0}" -f (git config --get core.autocrlf))
+          Write-Host ("HEAD={0}" -f (git rev-parse HEAD))
+          Write-Host "Instructions.readme checkout line endings:"
+          Get-ChildItem -Path . -Filter Instructions.readme -Recurse -File | Where-Object { $_.FullName -notmatch '[\\/]\.git[\\/]' } | ForEach-Object {
+            $bytes = [IO.File]::ReadAllBytes($_.FullName)
+            $cr = 0
+            foreach ($b in $bytes) { if ($b -eq 13) { $cr++ } }
+            $rel = Resolve-Path -Relative $_.FullName
+            Write-Host ("README {0} bytes={1} cr={2}" -f $rel, $bytes.Length, $cr)
+          }
+          git add --renormalize .
+          $staged = git diff --cached --name-only
+          if ([string]::IsNullOrWhiteSpace(($staged | Out-String).Trim())) {
+            Write-Host "RENORMALIZE staged nothing"
+          } else {
+            Write-Host "RENORMALIZE staged:"
+            Write-Host $staged
+          }
+          git reset HEAD -- . | Out-Null
+          Write-Host "PHASE10 proof end"
 
       - name: Skip deployed-size report when DLLs are unavailable
         if: ${{ always() && steps.ready.outputs.available != 'true' }}

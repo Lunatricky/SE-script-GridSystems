@@ -5,6 +5,7 @@
 # Usage:
 #   powershell -NoProfile -File tests/run-size-report.ps1 -SeBin "<Bin64 or DedicatedServer64>"
 #   powershell -NoProfile -File tests/run-size-report.ps1 -SeBin "<path>" -OutDir size-report-out -MutationCheck
+#   powershell -NoProfile -File tests/run-size-report.ps1 -SeBin "<path>" -RawHash
 #
 # Run from a clean detached worktree. APPDATA is pointed at a temp folder so the
 # player's real %APPDATA%\SpaceEngineers\IngameScripts\local is never overwritten.
@@ -14,7 +15,8 @@ param(
     [string]$SeBin = "",
     [string]$OutDir = "",
     [switch]$MutationCheck,
-    [switch]$WriteBaseline
+    [switch]$WriteBaseline,
+    [switch]$RawHash
 )
 
 $ErrorActionPreference = "Stop"
@@ -121,6 +123,26 @@ function Get-Sha256Lower([string]$text) {
     } finally {
         $sha.Dispose()
     }
+}
+
+function Get-RawFileSha256Lower([string]$path) {
+    $sha = [System.Security.Cryptography.SHA256]::Create()
+    try {
+        $bytes = [IO.File]::ReadAllBytes($path)
+        $hash = $sha.ComputeHash($bytes)
+        return ([System.BitConverter]::ToString($hash)).Replace("-", "").ToLowerInvariant()
+    } finally {
+        $sha.Dispose()
+    }
+}
+
+function Get-CrCount([string]$path) {
+    $bytes = [IO.File]::ReadAllBytes($path)
+    $cr = 0
+    foreach ($b in $bytes) {
+        if ($b -eq 13) { $cr++ }
+    }
+    return $cr
 }
 
 function Read-Baseline([string]$path) {
@@ -396,6 +418,23 @@ if ($MutationCheck) {
             throw "Mutation check changed the deployed AMSW script"
         }
         Write-Host "MUTATION reverted: deployed AMSW script unchanged"
+    }
+}
+
+if ($RawHash) {
+    Write-Host ""
+    Write-Host "Raw SHA-256 of deployed script.cs (file bytes, no line-ending normalization)"
+    foreach ($name in $D13Scripts) {
+        $deployed = Join-Path $deployRoot (Join-Path $name "script.cs")
+        if (-not (Test-Path -LiteralPath $deployed)) {
+            Write-Host ("RAW {0} MISSING" -f $name)
+            continue
+        }
+        $rawSha = Get-RawFileSha256Lower $deployed
+        $rawText = [IO.File]::ReadAllText($deployed)
+        $rawBytes = ([IO.File]::ReadAllBytes($deployed)).Length
+        $rawCr = Get-CrCount $deployed
+        Write-Host ("RAW {0} chars={1} bytes={2} cr={3} sha256={4}" -f $name, $rawText.Length, $rawBytes, $rawCr, $rawSha)
     }
 }
 
