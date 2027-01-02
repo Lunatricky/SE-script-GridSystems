@@ -35,6 +35,7 @@ namespace IngameScript
         bool Mission()
         {
             var pos = _ctl.GetPosition();
+            _waitBox = No;
             var low = _fuel < _cfg.FuelPct || (_hasAmmo && _ammo < _cfg.AmmoPct);
             if ((low || _recall) && _mPb != 0 && _tick >= _dockRetryAt) { GoDock(); return No; }
             if (_mPb == 0 || (!_hasM && _lastKnown.LengthSquared() < 1))
@@ -50,10 +51,15 @@ namespace IngameScript
                 FlightAi(No);
                 var goal = _lastKnown + SlotDir() * _cfg.PatrolDist;
                 if (Dist(goal, pos) < _cfg.DeadBand) { Brake(); return No; }
+                if (HoldForBox(pos, _lastKnown)) return No;
+                _boxC = _lastKnown;
+                _slotLeg = Yes;
                 FlyTo(goal, Zero, _cfg.SpeedLimit);
+                _slotLeg = No;
                 return Yes;
             }
             var mp = _mPos + _mVel * ((_tick - _mSeen) / 60.0);
+            _boxC = mp;
             var inLeash = InLeash(pos, mp);
             if (AiDrone())
             {
@@ -98,7 +104,22 @@ namespace IngameScript
             else if (e < _cfg.DeadBand && r < 0.5) _coast = Yes;
             _onStation = _coast;
             if (_coast) { Coast(); return No; }
+            if (HoldForBox(pos, mp)) return No;
+            _slotLeg = Yes;
             FlyTo(slot, _mVel, _cfg.PatrolSpeed);
+            _slotLeg = No;
+            return Yes;
+        }
+
+        bool HoldForBox(Vector3D pos, Vector3D center)
+        {
+            // After launch Storage has last known position but not _mRad. Unknown radius uses 250 m so the hover still holds.
+            var rad = _mRad > 0 ? _mRad : 250;
+            var hold = SlotRoute.ShouldHold(_hasBox, Dist(pos, center), rad, SlotRoute.DroneRadius(_bh), _cfg.MotherSafeMargin);
+            _waitBox = hold;
+            if (!hold) return No;
+            FlightAi(No);
+            Brake();
             return Yes;
         }
     }

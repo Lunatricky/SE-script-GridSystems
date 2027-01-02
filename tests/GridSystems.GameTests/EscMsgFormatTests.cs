@@ -80,6 +80,32 @@ namespace GridSystems.GameTests
         }
 
         [Fact]
+        public void MSTA_with_box_fields_has_MotherBoxFields_parts_and_reads_back()
+        {
+            // Appended after field 16: [17..19] forward, [20..22] up, [23..25] half-extents. MotherFields stays 17.
+            StringBuilder sb = DockMsg.Start(EscMsg.Mother, 25);
+            DockMsg.Add(sb, 801L);
+            DockMsg.Add(sb, new Vector3D(1.5, 2.5, 3.5));
+            DockMsg.Add(sb, new Vector3D(4.5, 5.5, 6.5));
+            DockMsg.Add(sb, 7.25);
+            DockMsg.Add(sb, new Vector3D(0.0, 1.0, 0.0));
+            DockMsg.Add(sb, 2L);
+            DockMsg.Add(sb, 5L);
+            DockMsg.Add(sb, "P");
+            DockMsg.Add(sb, new Vector3D(0.0, 0.0, 1.0));
+            DockMsg.Add(sb, new Vector3D(0.0, 1.0, 0.0));
+            DockMsg.Add(sb, new Vector3D(10.0, 4.0, 20.0));
+            string[] p = Split(sb.ToString());
+            Assert.Equal(EscMsg.MotherBoxFields, p.Length);
+            Assert.True(FleetMsg.Is(p, EscMsg.Mother, EscMsg.MotherFields));
+            Assert.True(FleetMsg.Is(p, EscMsg.Mother, EscMsg.MotherBoxFields));
+            AssertVec(p, 17, 0.0, 0.0, 1.0);
+            AssertVec(p, 20, 0.0, 1.0, 0.0);
+            AssertVec(p, 23, 10.0, 4.0, 20.0);
+            Assert.False(FleetMsg.Is(Cut(p, EscMsg.MotherBoxFields - 1), EscMsg.Mother, EscMsg.MotherBoxFields));
+        }
+
+        [Fact]
         public void EENY_built_with_DockMsg_has_EnemyFields_parts_and_reads_back()
         {
             // Documented EENY [0..9] (Shared/EscortProtocol.cs line 11).

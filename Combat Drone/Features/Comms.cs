@@ -15,10 +15,10 @@ namespace IngameScript
         IMyBroadcastListener _bl, _msl, _hom;
         readonly IgcDedup _dedup = new IgcDedup(64);
         long _mPb, _mGrid;
-        Vector3D _mPos, _mVel, _pole = Vector3D.Up, _lastKnown;
+        Vector3D _mPos, _mVel, _pole = Vector3D.Up, _lastKnown, _boxC, _boxF = Vector3D.Forward, _boxU = Vector3D.Up, _boxH, _prefL;
         double _mRad;
         int _slot, _slots = 1, _mSeen = -99999, _staAt, _enyAt;
-        bool _hasM, _recall;
+        bool _hasM, _recall, _hasBox, _hasPref, _slotLeg, _slotDetour, _waitBox;
 
         void Listen()
         {
@@ -38,6 +38,8 @@ namespace IngameScript
             _mPb = pb;
             _mGrid = grid;
             _hasM = No;
+            _hasBox = No;
+            _hasPref = No;
             _recall = No;
             _staAt = 0;
             Note("Bound to carrier " + pb);
@@ -94,6 +96,20 @@ namespace IngameScript
                 _slot = (int)DockMsg.D(p, 14);
                 _slots = Max(1, (int)DockMsg.D(p, 15));
                 _recall = p[16] == "R";
+                if (p.Length >= EscMsg.MotherBoxFields)
+                {
+                    var bf = DockMsg.V(p, 17);
+                    var bu = DockMsg.V(p, 20);
+                    if (bf.LengthSquared() > 0.5 && bu.LengthSquared() > 0.5)
+                    {
+                        _boxF = Vector3D.Normalize(bf);
+                        _boxU = Vector3D.Normalize(bu);
+                        _boxH = DockMsg.V(p, 23);
+                        _hasBox = Yes;
+                    }
+                    else _hasBox = No;
+                }
+                else _hasBox = No;
                 _mSeen = _tick;
                 _lastKnown = _mPos;
                 _hasM = Yes;

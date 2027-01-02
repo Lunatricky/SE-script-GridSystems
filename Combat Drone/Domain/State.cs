@@ -53,7 +53,7 @@ namespace IngameScript
                 _coast = No;
             }
             if (a == "patrol") { _recall = No; _dockRetryAt = _tick + 600; Note("Patrol"); }
-            else if (a == "forget") { _mPb = 0; _mGrid = 0; _hasM = No; Note("Unbound"); }
+            else if (a == "forget") { _mPb = 0; _mGrid = 0; _hasM = No; _hasBox = No; _hasPref = No; Note("Unbound"); }
             else if (a == "scan") { ScanBlocks(); Note("Rescanned"); }
             else HandoffCommand(a);
         }

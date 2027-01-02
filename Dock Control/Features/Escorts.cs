@@ -6,7 +6,7 @@ namespace IngameScript
     partial class Program
     {
         // Escorts (Combat Drone) bound to this carrier: they broadcast ESTA with this PB's id; we send each one MSTA once a
-        // second (her box centre, velocity, radius, the patrol pole, its slot and the mode). Slots = order of the escorts'
+        // second (her box centre, velocity, radius, the patrol pole, its slot, the mode, and her box forward/up/half-extents). Slots = order of the escorts'
         // grid EntityIds. The pole is world-fixed and re-tilts to her travel direction only after a ~30 degree heading
         // change held for 5 s (at least 5 m/s), so small course changes do not move the slots.
         // Commands: "call" (unbound escorts bind), "recall [name]" (dock), "patrol [name]" (back to patrol).
@@ -89,6 +89,9 @@ namespace IngameScript
                 DockMsg.Add(sb, (long)_escIds.IndexOf(e.Grid));
                 DockMsg.Add(sb, (long)_escIds.Count);
                 DockMsg.Add(sb, e.Recall ? "R" : "P");
+                DockMsg.Add(sb, _wm.Forward);
+                DockMsg.Add(sb, _wm.Up);
+                DockMsg.Add(sb, _boxH);
                 _tx.EnqueueUnicast("M" + e.Pb, e.Pb, _cfg.Tag, sb.ToString(), _cfg.TxTicks);
             }
         }
