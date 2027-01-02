@@ -75,7 +75,7 @@ namespace IngameScript
             foreach (var c in _cams) if (c.IsWorking && c.CanScan(pt)) { cam = c; break; }
             if (cam == null) return;
             var hit = cam.Raycast(pt);
-            if (hit.IsEmpty() || hit.EntityId == Me.CubeGrid.EntityId || hit.EntityId == _mGrid) { _clear = Max(_clear, d); return; }
+            if (SlotRoute.LookHitClear(hit.IsEmpty() ? 0 : hit.EntityId, Me.CubeGrid.EntityId, _mGrid, _slotDetour)) { _clear = Max(_clear, d); return; }
             var hp = hit.HitPosition.HasValue ? hit.HitPosition.Value : hit.Position;
             _clear = Min(_clear, Max(0, Dot(hp - pos, dir)));
             if (!IsVox(hit.Type)) return;

@@ -35,7 +35,20 @@ namespace IngameScript
         void FlyTo(Vector3D goal, Vector3D goalVel, double cap)
         {
             var pos = _ctl.GetPosition();
-            var wp = RockDetour(pos, goal);
+            var flyGoal = goal;
+            _slotDetour = No;
+            if (_slotLeg && _hasBox)
+            {
+                var padH = SlotRoute.PadHalf(_boxH, SlotRoute.DroneRadius(_bh), _cfg.HullMargin);
+                bool det;
+                Vector3D pref;
+                flyGoal = SlotRoute.NextWaypoint(pos, goal, _boxC, _boxF, _boxU, padH, _hasPref, _prefL, out det, out pref);
+                if (det) { _slotDetour = Yes; _hasPref = Yes; _prefL = pref; }
+                else _hasPref = No;
+                var straightClear = !SlotRoute.SegmentHitsBox(pos, goal, _boxC, _boxF, _boxU, padH);
+                cap = SlotRoute.CapSpeed(cap, SlotRoute.InSafetyZone(pos, _boxC, _boxF, _boxU, padH, _cfg.MotherSafeMargin), straightClear, _cfg.MotherSafeSpeed);
+            }
+            var wp = RockDetour(pos, flyGoal);
             cap = Min(LookCap(Min(cap, _cfg.SpeedLimit)), _cfg.SpeedLimit);
             var wm = _ctl.WorldMatrix;
             var vel = _ctl.Lv();

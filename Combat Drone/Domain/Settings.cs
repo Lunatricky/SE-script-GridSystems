@@ -7,7 +7,8 @@ namespace IngameScript
             public string Tag = "DOCK", TargetTag = "MSL", Camera = "";
             public int TxTicks = 12;
             public double StatusSec = 2, PatrolDist = 1000, Leash = 3000, PatrolSpeed = 40, DeadBand = 40, LostSec = 10,
-                FuelPct = 10, AmmoPct = 10, ScanRange = 3000, SpeedLimit = 100;
+                FuelPct = 10, AmmoPct = 10, ScanRange = 3000, SpeedLimit = 100,
+                HullMargin = 5, MotherSafeMargin = 20, MotherSafeSpeed = 10;
         }
 
         // Custom Data: "[Combat Drone: <PB id> ]" header, sections by topic. Read on compile; player values are kept.
@@ -23,6 +24,9 @@ namespace IngameScript
             _cfg.PatrolSpeed = _ini.Num("Escort", "PatrolSpeed", 40, 5, 200, "Most speed relative to the carrier while moving to the slot (m/s).");
             _cfg.DeadBand = _ini.Num("Escort", "DeadBand", 40, 10, 300, "Coast (no thrust, dampeners off) within this distance of the slot (m).");
             _cfg.LostSec = _ini.Num("Escort", "LostSec", 10, 3, 120, "Carrier silent this long: fly to her last known position.");
+            _cfg.HullMargin = _ini.Num("Escort", "HullMargin", 5, 0, 50, "Extra metres beyond the drone bounding radius when padding the carrier box.");
+            _cfg.MotherSafeMargin = _ini.Num("Escort", "MotherSafeMargin", 20, 0, 200, "Safety zone beyond the padded carrier box (m).");
+            _cfg.MotherSafeSpeed = _ini.Num("Escort", "MotherSafeSpeed", 10, 1, 100, "Max speed relative to the carrier inside the safety zone (m/s).");
             _cfg.FuelPct = _ini.Num("Supply", "FuelPct", 10, 1, 60, "Return to dock below this battery or hydrogen %.");
             _cfg.AmmoPct = _ini.Num("Supply", "AmmoPct", 10, 0, 60, "Return to dock below this % of ammo in the weapons (0 = never).");
             var tt = _ini.Str("Targets", "TargetTag", "MSL", "IGC tag of the carrier's MotherShip/TargetControl target broadcasts (SALVO TGT, GPS, homing). Empty = off.");

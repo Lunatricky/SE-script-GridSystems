@@ -41,6 +41,7 @@
     <Compile Include="Features\Targets.cs" />
     <Compile Include="Features\Supply.cs" />
     <Compile Include="Features\Flight.cs" />
+    <Compile Include="Features\SlotRoute.cs" />
     <Compile Include="Features\LookAhead.cs" />
     <Compile Include="UseCases\EscortMission.cs" />
     <Compile Include="Features\StatusEcho.cs" />
