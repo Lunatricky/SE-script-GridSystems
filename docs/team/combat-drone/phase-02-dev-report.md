@@ -199,3 +199,99 @@ After: run 53231984889. Same counts on 53231988923.
 
 AMSW MATCH, AMSM MATCH, Flight Systems MATCH. No protected Shared file was edited.
 
+## Fix round 2
+
+Brief: `docs/team/combat-drone/phase-02-fix2-brief.md` (commit `2d3c19f`). Code head: `be792e0920c5084c0bb9ad3adb7e191ceafcf803`. This phase is still not marked done.
+
+CI on the final code head (green):
+- push: https://github.com/Lunatricky/SE-script-GridSystems/actions/runs/53244612973
+- pull_request: https://github.com/Lunatricky/SE-script-GridSystems/actions/runs/53244616452
+
+This report update is the last commit and is pushed with `[skip ci]`.
+
+### Fixes
+
+1. Construct scan. `Dock Pilot/Features/Flight.cs:9-15` `ClearConstructOverrides` rescans every thruster and gyro on the construct, then zeroes overrides. A stale cached list cannot skip a block.
+2. G2, dock while active. `Dock Pilot/UseCases/DockRun.cs:21-24` clears before returning when `dock` arrives and Dock Pilot is already active.
+3. Fresh dock. `Dock Pilot/UseCases/DockRun.cs:30-31` clears on the construct, then stops motion.
+4. G1, reload into Request. `Dock Pilot/Domain/State.cs:75-76` restores Request through `OverrideOwn.RestoreState` and sets `_reloadClear`. `Dock Pilot/Program.cs:35-39` clears on the first `Main` after that load.
+5. Launch start. `Dock Pilot/Features/Launch.cs:38-39` clears on the construct before undock.
+6. Hand-back. `Dock Pilot/Features/Handoff.cs:11-12` clears on the construct before stop.
+7. Docked completion. `Dock Pilot/Features/Approach.cs:167-168` clears on the construct before docked power mode.
+8. G3. `Combat Drone/Features/DockHandoff.cs:48-60` calls `ClearAllOverrides` on `launched` and `dockfail`.
+9. R1. `Dock Pilot/Features/Comms.cs:65-72` keeps the last connector grid id when the connector is missing, and falls back to the PB grid only if no grid was reported yet. The last id is kept in memory for the current run.
+10. Sharing was not changed. The parked Low gaps (LoadShips call-site test, 3+ suffix clashes) were not started.
+
+Rules live in `Dock Pilot/Domain/OverrideOwn.cs` and `Combat Drone/Domain/ReturnClear.cs`.
+
+### New tests
+
+`tests/GridSystems.LogicTests/OverrideOwnTests.cs`:
+
+- `Fresh_dock_clears_leftover_overrides`
+- `Dock_while_active_clears_leftover_overrides`
+- `Reload_into_request_clears_leftover_overrides`
+- `Launch_start_clears_leftover_overrides`
+- `Hand_back_clears_leftover_overrides`
+- `Docked_completion_clears_leftover_overrides`
+- `Combat_drone_clears_on_launched_and_dockfail`
+- `Missing_connector_keeps_last_grid_id`
+- `Clear_call_sites_stay_in_the_scripts`
+
+Each clear test fails if that clear rule returns false, or if `OverrideOwn.Apply` leaves a thrust override. The call-site test fails if a production clear, the construct scan, or the last-grid report is removed.
+
+### Mutation results (scratch copy, not committed)
+
+| Mutation | Test | Result |
+|---|---|---|
+| `ClearOnFreshDock` returns false | `Fresh_dock_clears_leftover_overrides` | Failed (good) |
+| `ClearOnDockWhileActive` returns false | `Dock_while_active_clears_leftover_overrides` | Failed (good) |
+| `ClearOnReloadRequest` returns false | `Reload_into_request_clears_leftover_overrides` | Failed (good) |
+| `ClearOnLaunch` returns false | `Launch_start_clears_leftover_overrides` | Failed (good) |
+| `ClearOnHandBack` returns false | `Hand_back_clears_leftover_overrides` | Failed (good) |
+| `ClearOnDocked` returns false | `Docked_completion_clears_leftover_overrides` | Failed (good) |
+| `OnLaunched` returns false | `Combat_drone_clears_on_launched_and_dockfail` | Failed (good) |
+| `OnDockfail` returns false | `Combat_drone_clears_on_launched_and_dockfail` | Failed (good) |
+| `Apply` leaves thrust overrides | all clear tests | Failed (good) |
+| `ReportGrid` ignores the last grid | `Missing_connector_keeps_last_grid_id` | Failed (good) |
+| remove active-dock `ClearConstructOverrides` | `Clear_call_sites_stay_in_the_scripts` | Failed (good) |
+| remove reload `ClearConstructOverrides` | `Clear_call_sites_stay_in_the_scripts` | Failed (good) |
+| remove launched `ClearAllOverrides` | `Clear_call_sites_stay_in_the_scripts` | Failed (good) |
+| remove dockfail `ClearAllOverrides` | `Clear_call_sites_stay_in_the_scripts` | Failed (good) |
+| remove hand-back `ClearConstructOverrides` | `Clear_call_sites_stay_in_the_scripts` | Failed (good) |
+| remove docked `ClearConstructOverrides` | `Clear_call_sites_stay_in_the_scripts` | Failed (good) |
+| remove construct thruster scan | `Clear_call_sites_stay_in_the_scripts` | Failed (good) |
+
+After restoring the scratch copy, game-free tests passed 104/104.
+
+### Test counts on `be792e0`
+
+- Game-free: `net48` 104/104, `net8.0` 104/104, 0 skipped. Local Linux `net8.0`: 104/104.
+- GameTests: 62 passed, 1 skipped, 63 total. Skip is the existing `ScriptIniRuleTests.R3_ForeignByteForByte`.
+- AMSW: 93 passed, 4 skipped, 97 total.
+- AMSM: 71 passed, 4 skipped, 75 total.
+- Local game-DLL projects were skipped here (`SE_BIN` is not set). CI ran them.
+
+### Sizes (CI windows-latest MDK2 pack)
+
+Before: fix round 1 head, Combat Drone 33201, Dock Control 27031, Dock Pilot 43338.
+After: run 53244612973. Same counts on 53244616452.
+
+| Script | Before | After | Headroom after | Status |
+| --- | ---: | ---: | ---: | --- |
+| Combat Drone | 33201 | 33357 | 66643 | OK |
+| Dock Control | 27031 | 27031 | 72969 | OK |
+| Dock Pilot | 43338 | 44020 | 55980 | OK |
+
+All under 100,000.
+
+### D-13
+
+AMSW MATCH, AMSM MATCH, Flight Systems MATCH. No protected Shared file was edited. `Shared/FlightMath.cs` was not edited.
+
+### Notes
+
+- In-game checks from the brief are still for the tester: recompile Dock Pilot during an approach, and check overrides after launch hand-back.
+- R1 keeps the last grid id in memory. After a reload while the connector is missing, the first report uses the PB grid until the connector is seen again. Dock Control still merges a same-PB fallback onto the existing entry.
+- Combat Drone `ReleaseFlight` stays conditional for coast and brake, as the brief allows. Hand-over and hand-back use the unconditional clear.
+
