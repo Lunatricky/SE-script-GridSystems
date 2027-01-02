@@ -8,9 +8,10 @@
 
 ## Result
 
-Fail
+Pass with notes (offline), in-game checklist still pending
 
-One Medium issue (Dock Control reload expires restored flying entries at once). Several Low test and edge-case gaps. The in-game checklist has not been run.
+First round (`4bd5233`): Fail. See the findings below, kept unchanged.
+Re-test (fix round 1, `a71ba1e`): all 6 earlier issues are fixed in code. No Medium issue remains. Two Low test gaps remain: the call sites of the reload fix and of the suffix growth are not covered by tests. The in-game checklist has not been run, so the phase is not fully verified until it is. Details are in "Re-test (fix round 1, a71ba1e)" at the end.
 
 ## Checks run
 
@@ -119,3 +120,69 @@ Setup: carrier with 3 tagged connectors, 5 fighters all named "Assault Craft Fig
 ## Recommendation
 
 Fix this phase (Medium reload issue), or have the analyst accept it with the in-game check 4. Then run the in-game checklist.
+
+## Re-test (fix round 1, a71ba1e)
+
+### Scope
+
+- PR #15 head is now `007d5fa`. It has moved past `a71ba1e`, and the later commit only adds the "Fix round 1" section to `docs/team/combat-drone/phase-02-dev-report.md` (`[skip ci]`).
+- Commits since `bbbdb66`: `1bc8c25` test report, `a71ba1e` fixes, `007d5fa` dev report update.
+- The committed test report at `1bc8c25` is identical to the tester's `/workspace/cd2/phase-02-test-report.md` from the first round.
+- Diff `4bd5233..007d5fa` touches only Combat Drone, Dock Control, Dock Pilot, tests and docs. No Shared, AMSW, AMSM, Flight Systems or Combat Systems file. No LCD or menu code. No C# 7 syntax.
+
+### Checks
+
+| Check | Result | How you know |
+|---|---|---|
+| CI on `a71ba1e` | Pass | Push 53231984889 and pull_request 53231988923 both succeeded. The pull_request run tested merge `95b8e93` (a71ba1e into 73288a6). No run on `007d5fa` (docs only). |
+| Test counts | Pass | Game-free 95 (net48 and net8.0), GameTests 62 + 1 skipped, AMSW 93 + 4 skipped, AMSM 71 + 4 skipped. Same on CI, the PC temp clone and the box. |
+| Packs | Pass | PC temp clone and box, temp APPDATA, strip run on the pack copies: Combat Drone 33,201 chars / 36,861 bytes / CR 0 / spare 66,799. Dock Control 27,031 / 30,137 / 0 / 72,969. Dock Pilot 43,338 / 49,008 / 0 / 56,662. Matches Dev. Build exit 1 is only the post-build strip looking under the temp APPDATA because `output=` sent the pack elsewhere. |
+| D-13 | Pass | AMSW 98,030 MATCH, AMSM 95,580 MATCH, Flight Systems 99,383 NEAR MATCH. Raw SHA-256 unchanged from the first round (AMSW `134d5bce…e8e1`, AMSM `183282c6…8bff`, Flight Systems `0b78c2a4…d7b7`). |
+| Main copy and deployed scripts | Pass | Before and after: main copy on `refactor/consolidate-system-scripts` at `32eeff1`, same status and reflog, 53 deployed files identical. Space Engineers was not running. |
+
+### Fix verdicts
+
+1. Reload expiry: Fixed. `Dock Control/Domain/Ships.cs:123` sets `s.Seen = DockRules.LoadedSeen(_tick)`, and `LoadedSeen` returns the tick (`Registry.cs:28-31`). Load runs in the constructor, so `_tick` is 0 and the restored entry gets a full EntryExpireSec window. The 120 s boundary still holds: `Loaded_bound_entry_survives_until_entry_expire` (`DockRulesTests.cs:46-55`) checks 120 s not expired and 120 s + 1 expired, and changing `>` to `>=` fails it. Gap (Low): removing the call at `Ships.cs:123` leaves all tests passing, because the test only checks the helper.
+2. T3: Fixed. `Combat Drone/Features/Comms.cs:102` calls `MotherRecv.TryReceive`, which checks unicast, bound PB and message type, then calls `MotherRead.Read` (`MotherRecv.cs:23-26`). The tests call `MotherRecv.TryReceive` (`MotherReadTests.cs`), and the 17-field test also checks a broadcast is rejected. Removing the unicast/bound gate fails the 17-field test. Dropping the unicast and bound checks from `OnMsg` is no longer possible without changing `MotherRecv`, so the tested path is the real receiver path.
+3. Goal-reached clause: Fixed. `DockRulesTests.cs:133-134` adds `Progressed(6, 8)` true and `Progressed(7, 8)` false. Removing `dist <= ReachM` (`Progress.cs:12`) fails the test.
+4. Guard tests: Fixed at helper level. `Registry_merge_prefers_grid_over_pb` covers `PickMerge` (`Registry.cs:34-37`, used at `Ships.cs:68`). `Sharing_blocks_while_a_launch_is_pending` covers `ShareBlockedByLaunch` (`Registry.cs:39-42`, used at `Launch.cs:95`). `Watchdog_replans_before_release` covers `DockWatch.Next` (`Progress.cs`, used at `Approach.cs:490`). `Hand_flag_round_trips_in_storage` covers `HandStore` (`State.cs` save and load). Each fails under its mutation, including reordering re-plan and release, and not saving `H|1`.
+5. Suffix: Fixed in code. `SuffixDigits` (`Registry.cs:49-59`) pads to the requested digits, so ids under 4 digits are fine. `ShipSuffix` and `EscortSuffix` (`Status.cs`) start at 4 digits and add one digit while another current entry has the same suffix, up to 18. `SuffixSep` (`Registry.cs:68-72`) uses ` /` when the name contains `#`. The suffix is computed from the grid ids each time the echo is built, so it is deterministic and the same after a reload with the same entries. It is Echo text only, with no length limit involved; the longest suffix is the full id. A name that already ends in a suffix-like pattern gets the suffix appended again when it is a duplicate, which is acceptable. The test covers a last-4 clash resolved at 5 digits, ids under 4 digits (`0007`) and a name with `#`. Gap (Low): the growth loop itself is not tested. Making `ShipLabel` skip `ShipSuffix`, or stopping the loop at 5 digits, leaves all tests passing.
+6. `combat-drone.md:30` now lists `H|1` while Dock Pilot flies. Fixed.
+
+### Mutation table
+
+| Test | Mutation | Result |
+|---|---|---|
+| Loaded_bound_entry_survives_until_entry_expire | Dev 1: LoadedSeen returns -99999 | Fails (good) |
+| Loaded_bound_entry_survives_until_entry_expire | expiry `>` to `>=` | Fails (good) |
+| (none) | remove `s.Seen = DockRules.LoadedSeen(_tick)` in LoadShips | All tests pass (Low gap) |
+| Progress_needs_five_metres_or_goal_reached | Dev 2: remove `dist <= ReachM` | Fails (good) |
+| Registry_merge_prefers_grid_over_pb | Dev 3: PickMerge returns the PB index | Fails (good) |
+| Sharing_blocks_while_a_launch_is_pending | Dev 4: ShareBlockedByLaunch returns false | Fails (good) |
+| Watchdog_replans_before_release | Dev 5: DockWatch.Next always releases | Fails (good) |
+| Watchdog_replans_before_release | swap re-plan and release | Fails (good) |
+| Hand_flag_round_trips_in_storage | Dev 6: LoadHand never sees `H\|1` | Fails (good) |
+| Hand_flag_round_trips_in_storage | SaveHand never writes `H\|1` | Fails (good) |
+| Suffix_grows_until_unique_and_hash_names_use_slash | Dev 7: SuffixSep always ` #` | Fails (good) |
+| Suffix_grows_until_unique_and_hash_names_use_slash | SuffixClash never clashes | Fails (good) |
+| (none) | ShipLabel uses the plain 4-digit suffix | All tests pass (Low gap) |
+| (none) | ShipSuffix loop stops at 5 digits | All tests pass (Low gap) |
+| Receiver_17_field_MSTA_sets_hasBox_false | remove unicast/bound gate in TryReceive | Fails (good) |
+| Receiver_17_field and Receiver_26_field | TryReceive skips MotherRead | Both fail (good) |
+| Receiver_17_field_MSTA_sets_hasBox_false | hasBox starts true | Fails (good) |
+| Old_straight_line rear and far (T1) | NextWaypoint returns the slot | Both fail (good) |
+| Sticky_side (T2) | force a fresh side choice | Fails (good) |
+| Stuck_booking_releases_when_not_closer | Closer without 5 m; `>` to `>=` | Fails each (good) |
+| Sharing_only_when_waiting_drone_needs_fuel | `<` to `<=` | Fails (good) |
+| Bound_not_docked_expires_after_entry_timeout | `>` to `>=` | Fails (good) |
+| (none) | DREL `B` branch disabled | All tests pass; DREL code unchanged since `4bd5233` (`Dock Control/Features/Comms.cs:81`), compatibility as in the first round |
+
+### Remaining issues
+
+- Low: the reload fix call site `Dock Control/Domain/Ships.cs:123` is not covered; removing it leaves all tests passing.
+- Low: the suffix growth loops in `Dock Control/Features/Status.cs` (`ShipSuffix`, `EscortSuffix`) are not covered.
+- Pending: in-game checklist from the first round, including step 4 (Dock Control recompile while drones wait).
+
+### Recommendation
+
+Offline checks pass with two Low test gaps. Run the in-game checklist before the next phase.
