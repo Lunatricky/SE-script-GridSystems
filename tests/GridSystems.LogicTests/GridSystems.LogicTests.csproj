@@ -24,6 +24,8 @@
     <Compile Include="..\..\Dock Control\Domain\Registry.cs" Link="Linked\Dock Control\Domain\Registry.cs" />
     <Compile Include="..\..\Dock Pilot\Features\Progress.cs" Link="Linked\Dock Pilot\Features\Progress.cs" />
     <Compile Include="..\..\Combat Drone\Domain\HandStore.cs" Link="Linked\Combat Drone\Domain\HandStore.cs" />
+    <Compile Include="..\..\Combat Drone\Domain\ReturnClear.cs" Link="Linked\Combat Drone\Domain\ReturnClear.cs" />
+    <Compile Include="..\..\Dock Pilot\Domain\OverrideOwn.cs" Link="Linked\Dock Pilot\Domain\OverrideOwn.cs" />
     <Compile Include="..\..\Shared\EscortProtocol.cs" Link="Linked\Shared\EscortProtocol.cs" />
     <Compile Include="..\..\Flight Systems\Enums\EnumLabels.cs" Link="Linked\Flight Systems\Enums\EnumLabels.cs" />
     <Compile Include="..\..\Flight Systems\Enums\MainState.cs" Link="Linked\Flight Systems\Enums\MainState.cs" />

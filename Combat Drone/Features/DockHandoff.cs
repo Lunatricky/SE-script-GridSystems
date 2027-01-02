@@ -45,8 +45,20 @@ namespace IngameScript
                 _yieldCleared = true;
                 Note("Docking: Dock Pilot flies");
             }
-            else if (a.StartsWith("launched")) { _handed = false; _pilotDocking = false; Note("Launched: back in control"); }
-            else if (a == "dockfail") { _handed = false; _pilotDocking = false; Note("Dock failed: back in control"); }
+            else if (a.StartsWith("launched"))
+            {
+                _handed = false;
+                _pilotDocking = false;
+                if (ReturnClear.OnLaunched(a)) ClearAllOverrides();
+                Note("Launched: back in control");
+            }
+            else if (a == "dockfail")
+            {
+                _handed = false;
+                _pilotDocking = false;
+                if (ReturnClear.OnDockfail(a)) ClearAllOverrides();
+                Note("Dock failed: back in control");
+            }
         }
 
         void TickHandoff(bool timed)

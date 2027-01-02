@@ -164,6 +164,7 @@ namespace IngameScript
         void CompleteDocking()
         {
             CaptureDockFrame();
+            if (OverrideOwn.ClearOnDocked()) ClearConstructOverrides();
             _flight.EnterDockedPowerMode(_blocks);
             _hasBeacon = No;
             _note = "Docked";

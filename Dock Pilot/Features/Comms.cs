@@ -62,7 +62,14 @@ namespace IngameScript
                 Yes, DockMsg.V(p, 18), DockMsg.D(p, 21), DockMsg.D(p, 22), Yes, DockMsg.V(p, 24), DockMsg.V(p, 27), DockMsg.V(p, 30));
         }
 
-        long GridId() { return _blocks.DockConnector != null ? _blocks.DockConnector.CubeGrid.EntityId : Me.CubeGrid.EntityId; }
+        long GridId()
+        {
+            var conn = _blocks.DockConnector;
+            var live = conn != null && !conn.Cls() ? conn.CubeGrid.EntityId : 0;
+            var id = OverrideOwn.ReportGrid(live, Me.CubeGrid.EntityId, _gridId);
+            if (live != 0) _gridId = live;
+            return id;
+        }
 
         void SendRequest()
         {

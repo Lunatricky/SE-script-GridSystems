@@ -18,11 +18,16 @@ namespace IngameScript
             {
                 if (_blocks.Missing.Length > 0) { _note = "Missing: " + _blocks.Missing; return; }
                 if (wc.IsConn()) { CompleteDocking(); return; }
-                if (Active()) return;
+                if (Active())
+                {
+                    if (OverrideOwn.ClearOnDockWhileActive()) ClearConstructOverrides();
+                    return;
+                }
                 _reqStart = _tick;
                 _lastGrant = -99999;
                 _slot = -1;
                 _hasBeacon = No;
+                if (OverrideOwn.ClearOnFreshDock()) ClearConstructOverrides();
                 _flight.StopAllMotion(_blocks);
                 _note = "Asking for a connector";
                 SetState(DockMsg.StRequest);

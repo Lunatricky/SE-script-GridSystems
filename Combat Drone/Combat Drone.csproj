@@ -38,6 +38,7 @@
     <Compile Include="Domain\Blocks.cs" />
     <Compile Include="Domain\State.cs" />
     <Compile Include="Domain\HandStore.cs" />
+    <Compile Include="Domain\ReturnClear.cs" />
     <Compile Include="Features\Comms.cs" />
     <Compile Include="Features\MotherRead.cs" />
     <Compile Include="Features\MotherRecv.cs" />
