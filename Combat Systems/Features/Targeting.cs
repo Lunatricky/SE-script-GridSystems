@@ -17,28 +17,20 @@ namespace IngameScript
             // GET TARGET FROM REFERENCE TURRET
             // ========================================================
             //
-            // IMPORTANT:
-            //
-            // We do absolutely nothing to any turret here.
-            //
-            // This means:
-            //
-            // - reference turret remains vanilla-controlled
-            // - other turrets are not given new angles
-            // - no Azimuth is written
-            // - no Elevation is written
+            // The AIM REFERENCE turret stays under vanilla control.
+            // Other turrets are given a scripted intercept point.
             //
 
             bool hasTarget = false;
             MyDetectedEntityInfo target = new MyDetectedEntityInfo();
 
-            foreach (IMyLargeTurretBase referenceTurret in referenceTurrets)
+            foreach (IMyLargeTurretBase candidate in referenceTurrets)
             {
-                hasTarget = referenceTurret.HasTarget;
-                target = referenceTurret.GetTargetedEntity();
+                hasTarget = candidate.HasTarget;
+                target = candidate.GetTargetedEntity();
                 if (hasTarget)
                 {
-                    this.referenceTurret = referenceTurret;
+                    this.referenceTurret = candidate;
                     break;
                 }
             }
@@ -46,9 +38,8 @@ namespace IngameScript
             if (!hasTarget || target.IsEmpty())
             {
                 Echo("NO TARGET");
-
                 tracker.Initialized = false;
-
+                ReleaseControlledTurrets();
                 return;
             }
 
@@ -57,54 +48,31 @@ namespace IngameScript
             // ========================================================
 
             double deltaTime = Runtime.TimeSinceLastRun.TotalSeconds;
-
             if (deltaTime <= 0) deltaTime = 1.0 / 60.0;
-
+            if (deltaTime > 0.25) deltaTime = 0.25;
 
             // ========================================================
             // READ CURRENT TARGET STATE
             // ========================================================
-            Vector3D currentPosition = target.Position;
+            Vector3D currentPosition = target.HitPosition.HasValue ? target.HitPosition.Value : target.Position;
             Vector3D currentVelocity = target.Velocity;
 
             // ========================================================
-            // CALCULATE LINEAR + ANGULAR
+            // FILTERED LINEAR ACCELERATION
             // ========================================================
-            Vector3D linearAcceleration = Vector3D.Zero;
-            Vector3D angularVelocity = Vector3D.Zero;
-            Vector3D angularAcceleration = Vector3D.Zero;
+            Vector3D linearAcceleration = tracker.Acceleration;
 
             if (tracker.Initialized)
             {
-                double dt = deltaTime;
+                Vector3D rawAcceleration = (currentVelocity - tracker.LastVelocity) / deltaTime;
+                linearAcceleration = Vector3D.Lerp(tracker.Acceleration, rawAcceleration, ACCEL_BLEND);
 
-                // Linear acceleration
-                linearAcceleration = (currentVelocity - tracker.LastVelocity) / dt;
-
-                // Limit spikes
-                const double MAX_ACCEL = 200.0;
-                if (linearAcceleration.LengthSquared() > MAX_ACCEL * MAX_ACCEL)
-                    linearAcceleration = Vector3D.Normalize(linearAcceleration) * MAX_ACCEL;
-
-                // === ANGULAR VELOCITY ===
-                // Change in direction of velocity
-                if (currentVelocity.LengthSquared() > 0.01 && tracker.LastVelocity.LengthSquared() > 0.01)
-                {
-                    Vector3D v1 = Vector3D.Normalize(tracker.LastVelocity);
-                    Vector3D v2 = Vector3D.Normalize(currentVelocity);
-
-                    double angleChange = Math.Acos(MathHelper.Clamp(Vector3D.Dot(v1, v2), -1, 1));
-                    Vector3D rotationAxis = Vector3D.Cross(v1, v2);
-
-                    if (rotationAxis.LengthSquared() > 0.0001)
-                    {
-                        rotationAxis.Normalize();
-                        angularVelocity = rotationAxis * (angleChange / dt);
-                    }
-                }
-
-                // Angular acceleration (rate of change of turning)
-                angularAcceleration = (angularVelocity - tracker.AngularVelocity) / dt;
+                if (linearAcceleration.LengthSquared() > MAX_TARGET_ACCEL * MAX_TARGET_ACCEL)
+                    linearAcceleration = Vector3D.Normalize(linearAcceleration) * MAX_TARGET_ACCEL;
+            }
+            else
+            {
+                linearAcceleration = Vector3D.Zero;
             }
 
             // ========================================================
@@ -117,11 +85,13 @@ namespace IngameScript
             tracker.Position = currentPosition;
             tracker.Velocity = currentVelocity;
             tracker.Acceleration = linearAcceleration;
-
-            tracker.AngularVelocity = angularVelocity;
-            tracker.AngularAcceleration = angularAcceleration;
-
             tracker.Initialized = true;
+
+            Vector3D shooterVelocity = Me.CubeGrid.LinearVelocity;
+            Vector3D gravity = GetNaturalGravity();
+
+            Echo("Target speed: " + currentVelocity.Length().ToString("0.0") + " m/s");
+            Echo("Shooter speed: " + shooterVelocity.Length().ToString("0.0") + " m/s");
 
             // ========================================================
             // AIM ALL OTHER TURRETS
@@ -129,9 +99,24 @@ namespace IngameScript
 
             for (int i = 0; i < controlledTurrets.Count; i++)
             {
-                Vector3D predictedPosition = PredictTargetState(tracker, referenceTurret.Position, PROJECTILE_SPEED);
-                    IMyLargeTurretBase turret = controlledTurrets[i];
-                AimTurret(turret, PredictTargetState(tracker, turret.GetPosition(), PROJECTILE_SPEED));
+                IMyLargeTurretBase turret = controlledTurrets[i];
+                if (turret == null || !turret.IsFunctional) continue;
+
+                WeaponProfile profile;
+                if (!turretWeapons.TryGetValue(turret, out profile))
+                {
+                    profile = GetWeaponProfile(turret);
+                    turretWeapons[turret] = profile;
+                }
+
+                Vector3D intercept = PredictIntercept(
+                    tracker,
+                    turret.GetPosition(),
+                    shooterVelocity,
+                    profile.Speed,
+                    profile.AffectedByGravity ? gravity : Vector3D.Zero);
+
+                AimTurret(turret, intercept);
             }
         }
 
@@ -143,97 +128,46 @@ namespace IngameScript
         {
             if (turret == null || !turret.IsFunctional) return;
 
-            Vector3D direction = predictedPosition - turret.GetPosition();
-            if (direction.LengthSquared() < 0.01) return;
-            direction.Normalize();
-
-            MatrixD wm = turret.WorldMatrix;
-            Vector3D localDir = Vector3D.TransformNormal(direction, MatrixD.Transpose(wm));
-
-            // Get turret's local forward (most reliable way)
-            Vector3D turretForward = Vector3D.TransformNormal(wm.Forward, MatrixD.Transpose(wm)); // should be (0,0,-1) or similar
-            Vector3D turretRight = Vector3D.TransformNormal(wm.Right, MatrixD.Transpose(wm));
-
-            // Project direction onto turret's local plane
-            Vector3D localForward = new Vector3D(0, 0, -1); // Most turrets consider -Z as forward at 0 azimuth
-
-            // Calculate azimuth using turret's own right/forward
-            double targetAzimuth = Math.Atan2(Vector3D.Dot(localDir, turretRight), Vector3D.Dot(localDir, localForward));
-
-            double targetElevation = Math.Asin(MathHelper.Clamp(localDir.Y, -1.0, 1.0));
-
-            if (double.IsNaN(targetAzimuth) || double.IsInfinity(targetAzimuth) ||
-                double.IsNaN(targetElevation) || double.IsInfinity(targetElevation))
-                return;
-
-            targetAzimuth = MathHelper.Clamp(targetAzimuth, -Math.PI, Math.PI);
-            targetElevation = MathHelper.Clamp(targetElevation, -Math.PI / 2, Math.PI / 2);
-
-            // Smoothing
-            TurretData data = turretData[turret];
-            const double SMOOTHING = 0.5;
-
-            double newAzimuth = MathHelper.Lerp(data.LastAzimuth, targetAzimuth, 1.0 - SMOOTHING);
-            double newElevation = MathHelper.Lerp(data.LastElevation, targetElevation, 1.0 - SMOOTHING);
-
-            turret.Azimuth = (float)newAzimuth;
-            turret.Elevation = (float)newElevation;
-
-            data.LastAzimuth = newAzimuth;
-            data.LastElevation = newElevation;
-            turretData[turret] = data;
-
-            // Shooting
-            double error = Math.Abs(newElevation - targetElevation) * (180.0 / Math.PI);
-            if (error <= 3.5)
-            {
-                turret.ShootOnce();
-            }
+            // SetTarget uses the turret's own muzzle, angle conversion,
+            // rotation limits, and fire-when-aimed logic.
+            turret.SetTarget(predictedPosition);
         }
-
 
         // ============================================================
         // TARGET PREDICTION
         // ============================================================
 
-        Vector3D PredictTargetState(TargetTracker tracker, Vector3D turretPosition, double projectileSpeed)
+        Vector3D PredictIntercept(TargetTracker tracker, Vector3D turretPosition, Vector3D shooterVelocity, double projectileSpeed, Vector3D gravity)
         {
             if (!tracker.Initialized)
                 return tracker.Position;
 
-            Vector3D predictedPos = tracker.Position;
-            Vector3D predictedVel = tracker.Velocity;
-            Vector3D predictedAccel = tracker.Acceleration;
+            if (projectileSpeed < 1.0)
+                projectileSpeed = DEFAULT_PROJECTILE_SPEED;
 
-            const int MAX_ITER = 8;
-            for (int i = 0; i < MAX_ITER; i++)
+            Vector3D aimPoint = tracker.Position;
+            double timeOfFlight = (tracker.Position - turretPosition).Length() / projectileSpeed;
+
+            for (int i = 0; i < INTERCEPT_ITERATIONS; i++)
             {
-                Vector3D toTarget = predictedPos - turretPosition;
-                double distance = toTarget.Length();
+                Vector3D futureTarget = tracker.Position
+                    + tracker.Velocity * timeOfFlight
+                    + 0.5 * tracker.Acceleration * timeOfFlight * timeOfFlight;
 
-                if (distance < 10.0) break;
+                // Projectiles inherit shooter velocity, so the barrel aims at
+                // the future target minus the shooter's motion during flight.
+                // Gravity drop is cancelled by raising the aim point.
+                aimPoint = futureTarget
+                    - shooterVelocity * timeOfFlight
+                    - 0.5 * gravity * timeOfFlight * timeOfFlight;
 
-                // Time for projectile to reach predicted position
-                double timeOfFlight = distance / projectileSpeed;
+                double distance = (aimPoint - turretPosition).Length();
+                if (distance < 1.0) break;
 
-                // Predict where target will be in that time
-                Vector3D futurePos = tracker.Position
-                                   + tracker.Velocity * timeOfFlight
-                                   + 0.5 * tracker.Acceleration * timeOfFlight * timeOfFlight;
-
-                predictedPos = futurePos;
-
-                // Optional: add angular contribution (turning)
-                if (tracker.AngularVelocity.LengthSquared() > 0.0001)
-                {
-                    double angle = tracker.AngularVelocity.Length() * timeOfFlight * 0.7;
-                    Vector3D axis = Vector3D.Normalize(tracker.AngularVelocity);
-                    MatrixD rot = MatrixD.CreateFromAxisAngle(axis, angle);
-                    predictedVel = Vector3D.TransformNormal(predictedVel, rot);
-                }
+                timeOfFlight = distance / projectileSpeed;
             }
 
-            return predictedPos;
+            return aimPoint;
         }
     }
 }
