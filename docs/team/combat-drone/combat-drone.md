@@ -27,7 +27,7 @@ Unbound → Patrol (on station, coasting) / Intercept / Engage / To last known /
 
 ## Behavior
 1. **Clock and rates**: ticks follow game time. Update1 while our own flight is active or a message repeats; Update10 otherwise.
-2. **Binding**: `launched <Dock Control PB id>` from Dock Pilot, or the first carrier call (ECAL) heard while unbound. Bound: only that Dock Control's MSTA unicasts are read. Storage: `I|` copy stamp + `B|carrier PB|carrier grid|last known position`.
+2. **Binding**: `launched <Dock Control PB id>` from Dock Pilot, or the first carrier call (ECAL) heard while unbound. Bound: only that Dock Control's MSTA unicasts are read. Storage: `I|` copy stamp + `B|carrier PB|carrier grid|last known position`, plus `H|1` while Dock Pilot flies.
 3. **Fleet status**: ESTA broadcast every StatusSec.
 4. **Targets**: own locks, other escorts' EENY, the carrier's target broadcasts. Never this ship or the carrier.
 5. **Patrol**: slot = carrier position (extrapolated) + Fibonacci sphere direction × PatrolDist. Fly to the slot at up to PatrolSpeed relative to her, around the padded carrier box when MSTA carried the box. Coast inside DeadBand.

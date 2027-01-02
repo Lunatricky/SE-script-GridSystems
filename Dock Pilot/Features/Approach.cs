@@ -487,8 +487,9 @@ namespace IngameScript
                 if (dist <= DockProgress.ReachM) _progStage = 0;
                 return No;
             }
-            if (!DockProgress.TimedOut(_tick - _progAt, (int)(_cfg.NoProgressSec * 60))) return No;
-            if (_progStage == 0)
+            var act = DockWatch.Next(_progStage, DockProgress.TimedOut(_tick - _progAt, (int)(_cfg.NoProgressSec * 60)));
+            if (act == DockWatch.ActNone) return No;
+            if (act == DockWatch.ActReplan)
             {
                 _motherDetourActive = _motherTightTier = _hasMotherDetourWp = No;
                 _progStage = 1;

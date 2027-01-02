@@ -18,10 +18,11 @@ namespace GridSystems.GameTests
             double rad;
             int slot, slots;
             bool recall, hasBox;
-            MotherRead.Read(p, out grid, out pos, out vel, out rad, out pole, out slot, out slots, out recall, out hasBox, out boxF, out boxU, out boxH);
+            Assert.True(MotherRecv.TryReceive(p, true, 50, 50, out grid, out pos, out vel, out rad, out pole, out slot, out slots, out recall, out hasBox, out boxF, out boxU, out boxH));
             Assert.Equal(801L, grid);
             Assert.False(hasBox);
             Assert.False(recall);
+            Assert.False(MotherRecv.TryReceive(p, false, 50, 50, out grid, out pos, out vel, out rad, out pole, out slot, out slots, out recall, out hasBox, out boxF, out boxU, out boxH));
         }
 
         [Fact]
@@ -34,7 +35,7 @@ namespace GridSystems.GameTests
             double rad;
             int slot, slots;
             bool recall, hasBox;
-            MotherRead.Read(p, out grid, out pos, out vel, out rad, out pole, out slot, out slots, out recall, out hasBox, out boxF, out boxU, out boxH);
+            Assert.True(MotherRecv.TryReceive(p, true, 50, 50, out grid, out pos, out vel, out rad, out pole, out slot, out slots, out recall, out hasBox, out boxF, out boxU, out boxH));
             Assert.True(hasBox);
             Assert.Equal(0.0, boxF.X);
             Assert.Equal(0.0, boxF.Y);

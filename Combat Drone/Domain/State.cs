@@ -25,7 +25,7 @@ namespace IngameScript
         string SaveState()
         {
             return StampLine() + "\nB|" + _mPb + "|" + _mGrid + "|" + _lastKnown.X.ToString("R") + "|" + _lastKnown.Y.ToString("R") + "|" + _lastKnown.Z.ToString("R") + "\n"
-                + (_handed ? "H|1\n" : "");
+                + HandStore.SaveHand(_handed);
         }
 
         void LoadState()
@@ -39,11 +39,7 @@ namespace IngameScript
                 _mGrid = DockMsg.L(p, 2);
                 _lastKnown = DockMsg.V(p, 3);
             }
-            foreach (var line in (Storage ?? "").Split('\n'))
-            {
-                var p = line.Trim().Split('|');
-                if (p.Length >= 2 && p[0] == "H" && p[1] == "1") _handed = true;
-            }
+            if (HandStore.LoadHand(Storage)) _handed = true;
         }
 
         void Command(string arg)

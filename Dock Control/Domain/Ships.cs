@@ -58,10 +58,17 @@ namespace IngameScript
         // Key by grid: a new PB on a known grid updates that entry and records the new PB id.
         Ship GetShipMsg(long pb, long grid)
         {
-            var s = FindGrid(grid);
-            if (s == null) s = FindShip(pb);
-            if (s == null) { s = new Ship { Pb = pb, Grid = grid }; _ships.Add(s); }
-            else { s.Pb = pb; if (grid != 0) s.Grid = grid; }
+            var idxGrid = -1;
+            var idxPb = -1;
+            for (var i = 0; i < _ships.Count; i++)
+            {
+                if (idxGrid < 0 && DockRules.SameGrid(_ships[i].Grid, grid)) idxGrid = i;
+                if (idxPb < 0 && _ships[i].Pb == pb) idxPb = i;
+            }
+            var idx = DockRules.PickMerge(idxGrid, idxPb);
+            Ship s;
+            if (idx < 0) { s = new Ship { Pb = pb, Grid = grid }; _ships.Add(s); }
+            else { s = _ships[idx]; s.Pb = pb; if (grid != 0) s.Grid = grid; }
             DropDupGrid(s);
             return s;
         }
@@ -113,6 +120,7 @@ namespace IngameScript
                 if (double.TryParse(p[9], out d)) s.OY = d;
                 if (double.TryParse(p[10], out d)) s.OZ = d;
                 s.State = p[11] == "1" ? DockMsg.StDocked : DockMsg.StIdle;
+                s.Seen = DockRules.LoadedSeen(_tick);
             }
         }
     }

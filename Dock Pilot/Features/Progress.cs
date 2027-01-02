@@ -18,4 +18,17 @@ namespace IngameScript
             return limitTicks > 0 && ticksWithoutProgress > limitTicks;
         }
     }
+
+    // Watchdog order: first timeout re-plans, later timeout releases.
+    static class DockWatch
+    {
+        public const int ActNone = 0, ActReplan = 1, ActRelease = 2;
+
+        public static int Next(int stage, bool timedOut)
+        {
+            if (!timedOut) return ActNone;
+            if (stage <= 0) return ActReplan;
+            return ActRelease;
+        }
+    }
 }

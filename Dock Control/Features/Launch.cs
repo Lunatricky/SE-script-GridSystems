@@ -92,7 +92,7 @@ namespace IngameScript
             var needFuel = No;
             foreach (var s in _ships)
             {
-                if (s.Launching || s.WantLaunch) return;
+                if (DockRules.ShareBlockedByLaunch(s.Launching, s.WantLaunch)) return;
                 if (Docking(s) && !s.Cleared && s.Queue >= 0 && _tick - s.Queue > 300)
                 {
                     waiting = Yes;

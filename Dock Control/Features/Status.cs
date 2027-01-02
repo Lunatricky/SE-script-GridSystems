@@ -36,14 +36,42 @@ namespace IngameScript
             var name = s.Name.Length > 0 ? s.Name : s.Pb.ToString();
             var dup = No;
             foreach (var o in _ships) if (o.Bound && o != s && o.Name == s.Name && s.Name.Length > 0) { dup = Yes; break; }
-            return DockRules.DisplayName(name, s.Grid, dup);
+            return DockRules.DisplayName(name, s.Grid, dup, ShipSuffix(s.Grid));
         }
 
         string EscortLabel(Escort e)
         {
             var dup = No;
             foreach (var o in _esc) if (o != e && o.Name == e.Name && e.Name.Length > 0) { dup = Yes; break; }
-            return DockRules.DisplayName(e.Name, e.Grid, dup);
+            return DockRules.DisplayName(e.Name, e.Grid, dup, EscortSuffix(e.Grid));
+        }
+
+        string ShipSuffix(long grid)
+        {
+            var digits = 4;
+            var clash = Yes;
+            while (clash && digits < 18)
+            {
+                clash = No;
+                foreach (var o in _ships)
+                    if (o.Bound && DockRules.SuffixClash(grid, o.Grid, digits)) { clash = Yes; break; }
+                if (clash) digits++;
+            }
+            return DockRules.SuffixDigits(grid, digits);
+        }
+
+        string EscortSuffix(long grid)
+        {
+            var digits = 4;
+            var clash = Yes;
+            while (clash && digits < 18)
+            {
+                clash = No;
+                foreach (var o in _esc)
+                    if (DockRules.SuffixClash(grid, o.Grid, digits)) { clash = Yes; break; }
+                if (clash) digits++;
+            }
+            return DockRules.SuffixDigits(grid, digits);
         }
 
         void Command(string arg)

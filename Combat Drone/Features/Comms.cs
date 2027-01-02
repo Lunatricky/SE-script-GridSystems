@@ -93,15 +93,14 @@ namespace IngameScript
         {
             var p = d.Split(FleetMsg.Sep);
             if (p.Length < 4 || _dedup.IsDuplicate(src, p[0], FleetMsg.Seq(p))) return;
+            long grid;
+            Vector3D pos, vel, pole, boxF, boxU, boxH;
+            double rad;
+            int slot, slots;
+            bool recall, hasBox;
             if (!uni && FleetMsg.Is(p, EscMsg.Call, 4)) { if (_mPb == 0) Bind(src, DockMsg.L(p, 3)); }
-            else if (uni && src == _mPb && FleetMsg.Is(p, EscMsg.Mother, EscMsg.MotherFields))
+            else if (MotherRecv.TryReceive(p, uni, src, _mPb, out grid, out pos, out vel, out rad, out pole, out slot, out slots, out recall, out hasBox, out boxF, out boxU, out boxH))
             {
-                long grid;
-                Vector3D pos, vel, pole, boxF, boxU, boxH;
-                double rad;
-                int slot, slots;
-                bool recall, hasBox;
-                MotherRead.Read(p, out grid, out pos, out vel, out rad, out pole, out slot, out slots, out recall, out hasBox, out boxF, out boxU, out boxH);
                 _mGrid = grid;
                 _mPos = pos;
                 _mVel = vel;

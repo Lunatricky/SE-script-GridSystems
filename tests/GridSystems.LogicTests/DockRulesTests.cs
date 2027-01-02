@@ -43,6 +43,65 @@ namespace GridSystems.LogicTests
         }
 
         [Fact]
+        public void Loaded_bound_entry_survives_until_entry_expire()
+        {
+            int tick = 5000;
+            int seen = DockRules.LoadedSeen(tick);
+            Assert.Equal(tick, seen);
+            Assert.False(DockRules.ExpireBound(true, false, tick - seen, 120 * 60));
+            Assert.False(DockRules.ExpireBound(true, false, tick + 120 * 60 - seen, 120 * 60));
+            Assert.True(DockRules.ExpireBound(true, false, tick + 120 * 60 + 1 - seen, 120 * 60));
+            Assert.True(DockRules.ExpireBound(true, false, tick - (-99999), 120 * 60));
+        }
+
+        [Fact]
+        public void Registry_merge_prefers_grid_over_pb()
+        {
+            Assert.Equal(0, DockRules.PickMerge(0, 1));
+            Assert.Equal(1, DockRules.PickMerge(-1, 1));
+            Assert.Equal(-1, DockRules.PickMerge(-1, -1));
+        }
+
+        [Fact]
+        public void Sharing_blocks_while_a_launch_is_pending()
+        {
+            Assert.True(DockRules.ShareBlockedByLaunch(true, false));
+            Assert.True(DockRules.ShareBlockedByLaunch(false, true));
+            Assert.False(DockRules.ShareBlockedByLaunch(false, false));
+        }
+
+        [Fact]
+        public void Suffix_grows_until_unique_and_hash_names_use_slash()
+        {
+            Assert.True(DockRules.SuffixClash(123454821, 99994821, 4));
+            Assert.False(DockRules.SuffixClash(123454821, 99994821, 5));
+            Assert.Equal("4821", DockRules.SuffixDigits(123454821, 4));
+            Assert.Equal("54821", DockRules.SuffixDigits(123454821, 5));
+            Assert.Equal(" #", DockRules.SuffixSep("Assault Craft Fighter"));
+            Assert.Equal(" /", DockRules.SuffixSep("Fighter #1"));
+            Assert.Equal("Fighter #1 /4821", DockRules.DisplayName("Fighter #1", 123454821, true, "4821"));
+        }
+
+        [Fact]
+        public void Watchdog_replans_before_release()
+        {
+            Assert.Equal(DockWatch.ActNone, DockWatch.Next(0, false));
+            Assert.Equal(DockWatch.ActReplan, DockWatch.Next(0, true));
+            Assert.Equal(DockWatch.ActRelease, DockWatch.Next(1, true));
+        }
+
+        [Fact]
+        public void Hand_flag_round_trips_in_storage()
+        {
+            Assert.Equal("H|1\n", HandStore.SaveHand(true));
+            Assert.Equal("", HandStore.SaveHand(false));
+            Assert.True(HandStore.LoadHand("I|1\nB|2|3|0|0|0\nH|1\n"));
+            Assert.False(HandStore.LoadHand("I|1\nB|2|3|0|0|0\n"));
+            Assert.True(HandStore.LoadHand(HandStore.SaveHand(true)));
+            Assert.False(HandStore.LoadHand(HandStore.SaveHand(false)));
+        }
+
+        [Fact]
         public void Stuck_booking_releases_when_not_closer()
         {
             Assert.True(DockRules.Closer(100, -1, 5));
@@ -71,6 +130,8 @@ namespace GridSystems.LogicTests
             Assert.True(DockProgress.Progressed(94, 100));
             Assert.False(DockProgress.Progressed(96, 100));
             Assert.True(DockProgress.Progressed(6, 100));
+            Assert.True(DockProgress.Progressed(6, 8));
+            Assert.False(DockProgress.Progressed(7, 8));
             Assert.False(DockProgress.TimedOut(20 * 60, 20 * 60));
             Assert.True(DockProgress.TimedOut(20 * 60 + 1, 20 * 60));
         }
