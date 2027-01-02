@@ -18,7 +18,7 @@ namespace IngameScript
         Vector3D _mPos, _mVel, _pole = Vector3D.Up, _lastKnown, _boxC, _boxF = Vector3D.Forward, _boxU = Vector3D.Up, _boxH, _prefL;
         double _mRad;
         int _slot, _slots = 1, _mSeen = -99999, _staAt, _enyAt;
-        bool _hasM, _recall, _hasBox, _hasPref, _slotLeg, _slotDetour, _waitBox;
+        bool _hasM, _recall, _hasBox, _hasPref, _slotLeg, _slotDetour, _waitBox, _pilotDocking;
 
         void Listen()
         {
@@ -59,7 +59,16 @@ namespace IngameScript
                 var m = u.AcceptMessage();
                 var d = m.Data as string;
                 if (d == null) continue;
-                if (m.Tag == DockMsg.PilotTag) { if ((_pilot == null || m.Source == _pilot.EntityId) && FleetMsg.Is(d.Split(FleetMsg.Sep), DockMsg.Heart, 4)) PilotHeard(); }
+                if (m.Tag == DockMsg.PilotTag)
+                {
+                    var hp = d.Split(FleetMsg.Sep);
+                    if ((_pilot == null || m.Source == _pilot.EntityId) && FleetMsg.Is(hp, DockMsg.Heart, 4))
+                    {
+                        PilotHeard();
+                        var pst = (int)DockMsg.D(hp, 3);
+                        _pilotDocking = pst >= DockMsg.StRequest && pst <= DockMsg.StFinal;
+                    }
+                }
                 else if (m.Tag == _cfg.Tag) OnMsg(m.Source, d, Yes);
             }
             if (_msl == null) return;
@@ -87,29 +96,22 @@ namespace IngameScript
             if (!uni && FleetMsg.Is(p, EscMsg.Call, 4)) { if (_mPb == 0) Bind(src, DockMsg.L(p, 3)); }
             else if (uni && src == _mPb && FleetMsg.Is(p, EscMsg.Mother, EscMsg.MotherFields))
             {
-                _mGrid = DockMsg.L(p, 3);
-                _mPos = DockMsg.V(p, 4);
-                _mVel = DockMsg.V(p, 7);
-                _mRad = DockMsg.D(p, 10);
-                var pole = DockMsg.V(p, 11);
+                long grid;
+                Vector3D pos, vel, pole, boxF, boxU, boxH;
+                double rad;
+                int slot, slots;
+                bool recall, hasBox;
+                MotherRead.Read(p, out grid, out pos, out vel, out rad, out pole, out slot, out slots, out recall, out hasBox, out boxF, out boxU, out boxH);
+                _mGrid = grid;
+                _mPos = pos;
+                _mVel = vel;
+                _mRad = rad;
                 if (pole.LengthSquared() > 0.5) _pole = Vector3D.Normalize(pole);
-                _slot = (int)DockMsg.D(p, 14);
-                _slots = Max(1, (int)DockMsg.D(p, 15));
-                _recall = p[16] == "R";
-                if (p.Length >= EscMsg.MotherBoxFields)
-                {
-                    var bf = DockMsg.V(p, 17);
-                    var bu = DockMsg.V(p, 20);
-                    if (bf.LengthSquared() > 0.5 && bu.LengthSquared() > 0.5)
-                    {
-                        _boxF = Vector3D.Normalize(bf);
-                        _boxU = Vector3D.Normalize(bu);
-                        _boxH = DockMsg.V(p, 23);
-                        _hasBox = Yes;
-                    }
-                    else _hasBox = No;
-                }
-                else _hasBox = No;
+                _slot = slot;
+                _slots = Max(1, slots);
+                _recall = recall;
+                _hasBox = hasBox;
+                if (hasBox) { _boxF = boxF; _boxU = boxU; _boxH = boxH; }
                 _mSeen = _tick;
                 _lastKnown = _mPos;
                 _hasM = Yes;

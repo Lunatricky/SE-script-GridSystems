@@ -45,8 +45,8 @@ namespace IngameScript
                 if (_st == DockMsg.StFinal) { _note = "Connector reassigned"; SetState(DockMsg.StApproach); }
             }
             _slot = slot;
-            if (slot > 0) { if (_st != DockMsg.StWait) SetState(DockMsg.StWait); }
-            else if (_st == DockMsg.StRequest || _st == DockMsg.StWait) { _transit = Yes; _avoid.Reset(); SetState(DockMsg.StApproach); }
+            if (slot > 0) { if (_st != DockMsg.StWait) SetState(DockMsg.StWait); ResetProgress(); }
+            else if (_st == DockMsg.StRequest || _st == DockMsg.StWait) { _transit = Yes; _avoid.Reset(); ResetProgress(); SetState(DockMsg.StApproach); }
         }
 
         void OnBeacon(long src, string[] p)

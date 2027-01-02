@@ -31,7 +31,7 @@ namespace IngameScript
                 var pb = FindPilot(oc);
                 if (pb == null) { _note = oc.CubeGrid.CustomName + ": no Dock Pilot"; continue; }
                 if (!oc.CubeGrid.CustomName.Has(who)) continue;
-                var s = GetShip(pb.EntityId);
+                var s = GetShipMsg(pb.EntityId, oc.CubeGrid.EntityId);
                 s.Bound = Yes;
                 s.Grid = oc.CubeGrid.EntityId;
                 s.Name = oc.CubeGrid.CustomName;
@@ -83,18 +83,24 @@ namespace IngameScript
             }
         }
 
-        // Connector sharing for refuel: ships have waited 5 s and no connector is free -> launch the fullest docked ship
-        // at or above ReadyPct (one at a time). The launched ship's drone script carries on with its mission.
+        // Connector sharing for refuel: a waiting ship needs fuel, ships have waited 5 s and no connector is free
+        // -> launch the fullest docked ship at or above ReadyPct (one at a time, by that ship's own entry).
         void TickShare()
         {
-            if (!_cfg.Share || _tick % 60 != 0) return;
+            if (_tick % 60 != 0) return;
             var waiting = No;
+            var needFuel = No;
             foreach (var s in _ships)
             {
                 if (s.Launching || s.WantLaunch) return;
-                if (Docking(s) && !s.Cleared && s.Queue >= 0 && _tick - s.Queue > 300) waiting = Yes;
+                if (Docking(s) && !s.Cleared && s.Queue >= 0 && _tick - s.Queue > 300)
+                {
+                    waiting = Yes;
+                    var e = FindEscortGrid(s.Grid);
+                    if (e != null && DockRules.NeedsFuel(e.Fuel, _cfg.FuelPct, Yes)) needFuel = Yes;
+                }
             }
-            if (!waiting || FreeConnectors() > 0) return;
+            if (!waiting || !DockRules.ShareAllowed(needFuel, FreeConnectors(), _cfg.Share)) return;
             IMyShipConnector best = null;
             var bestFill = _cfg.ReadyPct / 100.0;
             foreach (var c in _conns)
@@ -103,7 +109,27 @@ namespace IngameScript
                 var f = Fill(c.OtherConnector);
                 if (f >= bestFill) { bestFill = f; best = c; }
             }
-            if (best != null && CmdLaunch(best.OtherConnector.CubeGrid.CustomName) > 0) _note = "Sharing: " + _note;
+            if (best != null && LaunchOne(best) > 0) _note = "Sharing: " + _note;
+        }
+
+        // Launch one docked ship by its connector, not by a name match.
+        int LaunchOne(IMyShipConnector c)
+        {
+            if (c == null || c.Cls() || c.NotConn() || c.OtherConnector == null) return 0;
+            var oc = c.OtherConnector;
+            var pb = FindPilot(oc);
+            if (pb == null) { _note = oc.CubeGrid.CustomName + ": no Dock Pilot"; return 0; }
+            var s = GetShipMsg(pb.EntityId, oc.CubeGrid.EntityId);
+            s.Bound = Yes;
+            s.Grid = oc.CubeGrid.EntityId;
+            s.Name = oc.CubeGrid.CustomName;
+            if (s.Conn != c.EntityId) { s.Frame = No; s.Conn = c.EntityId; }
+            if (s.Launching || s.WantLaunch) return 0;
+            s.State = DockMsg.StDocked;
+            s.WantLaunch = Yes;
+            EscortLaunched(s.Grid);
+            _note = "Launch: 1 ship(s)";
+            return 1;
         }
 
         // Lowest of battery charge and hydrogen fill on the docked ship (1 when it has neither).

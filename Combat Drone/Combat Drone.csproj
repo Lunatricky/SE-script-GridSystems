@@ -38,6 +38,7 @@
     <Compile Include="Domain\Blocks.cs" />
     <Compile Include="Domain\State.cs" />
     <Compile Include="Features\Comms.cs" />
+    <Compile Include="Features\MotherRead.cs" />
     <Compile Include="Features\Targets.cs" />
     <Compile Include="Features\Supply.cs" />
     <Compile Include="Features\Flight.cs" />

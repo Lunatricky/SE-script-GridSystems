@@ -21,6 +21,8 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="..\..\Shared\FleetMsg.cs" Link="Linked\Shared\FleetMsg.cs" />
+    <Compile Include="..\..\Dock Control\Domain\Registry.cs" Link="Linked\Dock Control\Domain\Registry.cs" />
+    <Compile Include="..\..\Dock Pilot\Features\Progress.cs" Link="Linked\Dock Pilot\Features\Progress.cs" />
     <Compile Include="..\..\Shared\EscortProtocol.cs" Link="Linked\Shared\EscortProtocol.cs" />
     <Compile Include="..\..\Flight Systems\Enums\EnumLabels.cs" Link="Linked\Flight Systems\Enums\EnumLabels.cs" />
     <Compile Include="..\..\Flight Systems\Enums\MainState.cs" Link="Linked\Flight Systems\Enums\MainState.cs" />

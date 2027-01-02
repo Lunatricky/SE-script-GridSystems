@@ -28,6 +28,10 @@ namespace IngameScript
         // Way in (AMSW transit to mother), mother dodge, rock cooldown
         bool _transit, _noseFwd, _motherDodgeActive;
         int _lastClusterRockTick = -99999;
+        int _progAt, _progStage;
+        double _progBest = -1;
+        Vector3D _progGoal;
+        bool _progEcho;
         readonly TransitAvoidance _avoid = new TransitAvoidance();
         readonly List<MyDetectedEntityInfo> _rockBuf = new List<MyDetectedEntityInfo>();
 

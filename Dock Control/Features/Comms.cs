@@ -42,7 +42,7 @@ namespace IngameScript
             if (FleetMsg.Is(p, EscMsg.Status, EscMsg.StatusFields)) { OnEscortStatus(src, p); return; }
             if (FleetMsg.Is(p, DockMsg.Req, 6))
             {
-                var s = GetShip(src);
+                var s = GetShipMsg(src, DockMsg.L(p, 3));
                 s.Grid = DockMsg.L(p, 3);
                 s.Radius = Clamp(DockMsg.D(p, 4), 1, 200);
                 s.Name = p[5];
@@ -56,7 +56,7 @@ namespace IngameScript
             }
             else if (uni && FleetMsg.Is(p, DockMsg.Status, 13))
             {
-                var s = GetShip(src);
+                var s = GetShipMsg(src, DockMsg.L(p, 11));
                 var st = (int)DockMsg.D(p, 3);
                 if (s.State != st) _echoAt = 0;
                 s.State = st;
@@ -76,7 +76,9 @@ namespace IngameScript
                 s.Seen = _tick;
                 s.Cleared = No;
                 s.Queue = -1;
+                s.BestDist = -1;
                 if (p[3] == "D") s.State = DockMsg.StDocked;
+                else if (p[3] == "B") { s.State = DockMsg.StIdle; s.Launching = No; s.DeferGrant = Yes; s.DeferAt = _tick; s.Queue = _tick; }
                 else { s.State = DockMsg.StIdle; s.Launching = No; }
                 _echoAt = 0;
             }

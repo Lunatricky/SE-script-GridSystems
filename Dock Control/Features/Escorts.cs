@@ -30,11 +30,20 @@ namespace IngameScript
             return null;
         }
 
+        Escort FindEscortGrid(long grid)
+        {
+            if (grid == 0) return null;
+            foreach (var e in _esc) if (e.Grid == grid) return e;
+            return null;
+        }
+
         void OnEscortStatus(long src, string[] p)
         {
             if (DockMsg.L(p, 3) != Me.EntityId) return;
             var e = FindEscort(src);
+            if (e == null) e = FindEscortGrid(DockMsg.L(p, 4));
             if (e == null) { e = new Escort { Pb = src }; _esc.Add(e); _mstaAt = 0; _echoAt = 0; }
+            else e.Pb = src;
             e.Grid = DockMsg.L(p, 4);
             e.Name = p[5];
             if (e.Intent != p[6]) _echoAt = 0;

@@ -6,14 +6,14 @@ namespace IngameScript
 {
     partial class Program
     {
-        // One ship that talks to this Dock Control (key: its Dock Pilot PB id).
+        // One ship that talks to this Dock Control (key: its grid EntityId; Pb is the current Dock Pilot PB).
         sealed class Ship
         {
             public long Pb, Grid, Conn, SentConn = -1;
             public string Name = "";
-            public double Radius = 5, OX, OY, OZ;
-            public int State, Seen = -99999, Queue = -1, Slot = -1, SentSlot = -9, LastBcn = -99999, LastGrant = -99999, Axis, LaunchAt;
-            public bool Bound, Cleared, Launching, Started, WantLaunch, Frame;
+            public double Radius = 5, OX, OY, OZ, BestDist = -1;
+            public int State, Seen = -99999, Queue = -1, Slot = -1, SentSlot = -9, LastBcn = -99999, LastGrant = -99999, Axis, LaunchAt, CloseAt, DeferAt;
+            public bool Bound, Cleared, Launching, Started, WantLaunch, Frame, DeferGrant;
             public Vector3D Pos, Vel, CH, KH, Fw, Up;
         }
 
@@ -41,11 +41,39 @@ namespace IngameScript
             return null;
         }
 
+        Ship FindGrid(long grid)
+        {
+            if (grid == 0) return null;
+            foreach (var s in _ships) if (DockRules.SameGrid(s.Grid, grid)) return s;
+            return null;
+        }
+
         Ship GetShip(long pb)
         {
             var s = FindShip(pb);
             if (s == null) { s = new Ship { Pb = pb }; _ships.Add(s); }
             return s;
+        }
+
+        // Key by grid: a new PB on a known grid updates that entry and records the new PB id.
+        Ship GetShipMsg(long pb, long grid)
+        {
+            var s = FindGrid(grid);
+            if (s == null) s = FindShip(pb);
+            if (s == null) { s = new Ship { Pb = pb, Grid = grid }; _ships.Add(s); }
+            else { s.Pb = pb; if (grid != 0) s.Grid = grid; }
+            DropDupGrid(s);
+            return s;
+        }
+
+        void DropDupGrid(Ship keep)
+        {
+            if (keep.Grid == 0) return;
+            for (var i = _ships.Count - 1; i >= 0; i--)
+            {
+                var o = _ships[i];
+                if (o != keep && DockRules.SameGrid(o.Grid, keep.Grid)) _ships.RemoveAt(i);
+            }
         }
 
         // Storage: "I|<PB id>" stamp, then one "S|" line per known ship (bound ships only; flying states restart as Idle).
@@ -74,7 +102,7 @@ namespace IngameScript
                 if (p.Length < 12 || p[0] != "S") continue;
                 long pb, grid, conn;
                 if (!long.TryParse(p[1], out pb) || !long.TryParse(p[2], out grid) || !long.TryParse(p[3], out conn)) continue;
-                var s = GetShip(pb);
+                var s = GetShipMsg(pb, grid);
                 s.Grid = grid; s.Conn = conn; s.Name = p[4]; s.Bound = true;
                 double d;
                 if (double.TryParse(p[5], out d)) s.Radius = d;

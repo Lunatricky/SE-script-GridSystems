@@ -18,6 +18,7 @@ namespace IngameScript
             SyncSettings();
             Listen();
             ScanBlocks();
+            if (_handed) { _pilot = FindPilot(); Note("Docking: Dock Pilot flies"); }
             BuildStatus();
             Runtime.UpdateFrequency = UpdateFrequency.Update10;
         }

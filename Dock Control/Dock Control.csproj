@@ -35,6 +35,7 @@
     <Compile Include="Program.cs" />
     <Compile Include="Domain\Settings.cs" />
     <Compile Include="Domain\Ships.cs" />
+    <Compile Include="Domain\Registry.cs" />
     <Compile Include="Features\Connectors.cs" />
     <Compile Include="Features\Comms.cs" />
     <Compile Include="Features\Beacons.cs" />

@@ -19,16 +19,31 @@ namespace IngameScript
             foreach (var s in _ships)
             {
                 if (!s.Bound) continue;
-                sb.Append("- ").Append(s.Name.Length > 0 ? s.Name : s.Pb.ToString()).Append(": ").Append(DockMsg.State(s.State));
+                sb.Append("- ").Append(ShipLabel(s)).Append(": ").Append(DockMsg.State(s.State));
                 if (s.Cleared) sb.Append(" (cleared)");
                 else if (Docking(s) && s.Slot > 0) sb.Append(" (spot ").Append(s.Slot).Append(')');
                 if (s.WantLaunch) sb.Append(" (launch queued)");
                 sb.Append('\n');
             }
-            foreach (var e in _esc) sb.Append("* ").Append(e.Name).Append(": ").Append(e.Intent).Append(e.Recall ? " (recall)" : "").Append(" fuel ").Append(e.Fuel.F0()).Append("% ammo ").Append(e.Ammo.F0()).Append("%\n");
+            foreach (var e in _esc) sb.Append("* ").Append(EscortLabel(e)).Append(": ").Append(e.Intent).Append(e.Recall ? " (recall)" : "").Append(" fuel ").Append(e.Fuel.F0()).Append("% ammo ").Append(e.Ammo.F0()).Append("%\n");
             if (_note.Length > 0) sb.Append(_note).Append('\n');
             _rs.Append(sb);
             _echo = sb.ToString();
+        }
+
+        string ShipLabel(Ship s)
+        {
+            var name = s.Name.Length > 0 ? s.Name : s.Pb.ToString();
+            var dup = No;
+            foreach (var o in _ships) if (o.Bound && o != s && o.Name == s.Name && s.Name.Length > 0) { dup = Yes; break; }
+            return DockRules.DisplayName(name, s.Grid, dup);
+        }
+
+        string EscortLabel(Escort e)
+        {
+            var dup = No;
+            foreach (var o in _esc) if (o != e && o.Name == e.Name && e.Name.Length > 0) { dup = Yes; break; }
+            return DockRules.DisplayName(e.Name, e.Grid, dup);
         }
 
         void Command(string arg)

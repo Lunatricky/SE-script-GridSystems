@@ -13,6 +13,7 @@ namespace IngameScript
             var sb = _echoSb;
             sb.Clear();
             sb.Append("Combat Drone (Escort)\nState: ").Append(MsName()).Append(_ms == MsPatrol && _onStation ? " (on station, coasting)" : "").Append('\n');
+            sb.Append(_handed ? "Dock Pilot flies\n" : "Combat Drone flies\n");
             if (_mPb == 0) sb.Append("Carrier: none (waiting for a call)\n");
             else
             {

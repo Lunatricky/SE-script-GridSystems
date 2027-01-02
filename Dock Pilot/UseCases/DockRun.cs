@@ -56,6 +56,7 @@ namespace IngameScript
                     if (_blocks.DockConnector != null && _blocks.DockConnector.NotConn() && _offAt < 0) { _note = "Undocked by hand"; SetState(DockMsg.StIdle); }
                     break;
             }
+            if (_progEcho) { _note = "No progress: re-planning"; _progEcho = No; _echoAt = 0; }
             if (_st >= DockMsg.StRequest && _st <= DockMsg.StFinal)
             {
                 var heard = Max(_reqStart, Max(_lastGrant, _bcnTick));

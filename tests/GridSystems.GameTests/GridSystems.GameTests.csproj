@@ -33,6 +33,7 @@
     <Compile Include="..\..\Shared\EscortProtocol.cs" Link="Shared\EscortProtocol.cs" />
     <Compile Include="..\..\Shared\DockProtocol.cs" Link="Shared\DockProtocol.cs" />
     <Compile Include="..\..\Combat Drone\Features\SlotRoute.cs" Link="Combat Drone\Features\SlotRoute.cs" />
+    <Compile Include="..\..\Combat Drone\Features\MotherRead.cs" Link="Combat Drone\Features\MotherRead.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(SE_BIN)' != ''">
     <Reference Include="VRage.Game">

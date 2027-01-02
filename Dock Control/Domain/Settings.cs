@@ -6,7 +6,7 @@ namespace IngameScript
         {
             public string Tag = "DOCK", ConnTag = "";
             public int TxTicks = 12, BeaconTicks = 10;
-            public double Margin = 5, Hover = 25, ShipTimeout = 30, LaunchLock = 60, ReadyPct = 95;
+            public double Margin = 5, Hover = 25, ShipTimeout = 30, LaunchLock = 60, ReadyPct = 95, EntryExpire = 120, ClearProgress = 60, FuelPct = 10;
             public bool Share = true;
         }
 
@@ -23,8 +23,11 @@ namespace IngameScript
             _cfg.Hover = _ini.Num("Traffic", "HoverClearance", 25, 5, 150, "Waiting spots: metres above the hull, plus the ship's radius.");
             _cfg.ShipTimeout = _ini.Num("Traffic", "ShipTimeoutSec", 30, 10, 300, "Drop a flying ship's request (and its corridor lock) after this long without a message.");
             _cfg.LaunchLock = _ini.Num("Traffic", "LaunchLockSec", 60, 10, 300, "Longest a launch holds its corridor lock.");
+            _cfg.EntryExpire = _ini.Num("Traffic", "EntryExpireSec", 120, 30, 600, "Remove a bound ship that is not docked after this long without a message.");
+            _cfg.ClearProgress = _ini.Num("Traffic", "ClearanceProgressSec", 60, 10, 300, "Release a clearance if the ship has not got closer to its connector for this long.");
             _cfg.Share = _ini.Flag("Sharing", "Share", true, "Ships waiting and no connector free: launch a docked ship that is charged and fuelled.");
             _cfg.ReadyPct = _ini.Num("Sharing", "ReadyPct", 95, 50, 100, "Battery and hydrogen % a docked ship needs before it is launched to share its connector.");
+            _cfg.FuelPct = _ini.Num("Sharing", "FuelPct", 10, 1, 60, "Share only when a waiting ship's escort fuel is below this %.");
             var text = _ini.End(Me.EntityId, Me.CustomData);
             if (text != null) Me.CustomData = text;
         }

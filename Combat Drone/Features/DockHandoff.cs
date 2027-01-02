@@ -16,7 +16,7 @@ namespace IngameScript
         readonly List<IMyGyro> _gyr = new List<IMyGyro>();
         readonly List<IMyShipController> _sc = new List<IMyShipController>();
         IMyProgrammableBlock _pilot;
-        bool _handed, _started;
+        bool _handed, _started, _yieldCleared;
         double _quiet;
         string _handNote = "";
 
@@ -40,15 +40,31 @@ namespace IngameScript
                 _handed = true;
                 _started = false;
                 _quiet = 0;
+                _yieldCleared = false;
+                ClearAllOverrides();
+                _yieldCleared = true;
                 Note("Docking: Dock Pilot flies");
             }
-            else if (a.StartsWith("launched")) { _handed = false; Note("Launched: back in control"); }
-            else if (a == "dockfail") { _handed = false; Note("Dock failed: back in control"); }
+            else if (a.StartsWith("launched")) { _handed = false; _pilotDocking = false; Note("Launched: back in control"); }
+            else if (a == "dockfail") { _handed = false; _pilotDocking = false; Note("Dock failed: back in control"); }
         }
 
         void TickHandoff(bool timed)
         {
+            if (!_handed && _pilotDocking)
+            {
+                if (_pilot == null) _pilot = FindPilot();
+                if (_pilot != null && !_pilot.Closed && _pilot.Enabled)
+                {
+                    _handed = true;
+                    _started = true;
+                    _quiet = 0;
+                    _yieldCleared = false;
+                    Note("Docking: Dock Pilot flies");
+                }
+            }
             if (!_handed) return;
+            if (!_yieldCleared) { ClearAllOverrides(); FlightAi(No); _yieldCleared = true; }
             if (!_started && _pilot != null && !_pilot.Closed && _pilot.Enabled && _pilot.TryRun("dock")) _started = true;
             // Capped: after this PB was off (docked), the first run must not count the whole off time.
             if (timed) _quiet += System.Math.Min(Runtime.TimeSinceLastRun.TotalSeconds, 2.0);
@@ -61,6 +77,8 @@ namespace IngameScript
         void TakeBack()
         {
             _handed = false;
+            _pilotDocking = false;
+            _yieldCleared = false;
             if (_pilot != null && !_pilot.Closed && _pilot.Enabled) _pilot.Enabled = false;
             GridTerminalSystem.GetBlocksOfType(_thr, b => b.IsSameConstructAs(Me));
             foreach (var t in _thr) if (t.ThrustOverride > 0) t.ThrustOverride = 0;
