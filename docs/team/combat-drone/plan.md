@@ -164,3 +164,8 @@ In game, one setup: carrier with 3 tagged connectors, 5 fighters with identical 
 5. Force or observe an approach that does not converge. Pass: after about 20 s without progress Dock Pilot re-plans; if still stuck it releases the booking, Echo says so, and another waiting drone gets the connector.
 6. Recompile Combat Drone while a drone is docking. Pass: Combat Drone does not fly; Dock Pilot keeps control.
 7. Watch (a)-style waiting detours. Pass: no endless "Clearing mother hull".
+
+## Backlog
+
+- Sharing: fuel-only now; consider ammo later (owner decision 2027-01-02).
+- Phase 02 fix round 2: override ownership on Dock Pilot takeover and hand-back (draft `phase-02-fix2-brief.md`).
