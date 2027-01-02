@@ -132,3 +132,70 @@ This phase adds no LCD and no menu. Echo text only.
 - `launch` with a name part still launches every match. Sharing does not.
 - T3 calls `MotherRead.Read`, which is the parse `Comms.OnMsg` uses. It does not construct a full Combat Drone `Program`.
 - In-game checklist is for the tester.
+
+## Fix round 1
+
+Tester report: `docs/team/combat-drone/phase-02-test-report.md` (commit `1bc8c25`). Code head after the fixes: `a71ba1e18a03bd77710d2858590e940621bdaa23`. This phase is still not marked done.
+
+CI on the new final code head (green):
+- push: https://github.com/Lunatricky/SE-script-GridSystems/actions/runs/53231984889
+- pull_request: https://github.com/Lunatricky/SE-script-GridSystems/actions/runs/53231988923
+
+This report update is the last commit and is pushed with `[skip ci]`.
+
+### Fixes
+
+1. Medium, reload expiry. `Dock Control/Domain/Ships.cs:123` sets `Seen = DockRules.LoadedSeen(_tick)` (`Registry.cs:28-31`). A restored bound entry keeps the EntryExpireSec window.
+2. T3. `Combat Drone/Features/MotherRecv.cs` is the receive step `Comms.OnMsg` calls (`Comms.cs:102`). Tests feed 17- and 26-field lines through `MotherRecv.TryReceive` and check `_hasBox`.
+3. Goal-reached. `Progress_needs_five_metres_or_goal_reached` now asserts `Progressed(6, 8)`, which fails if `dist <= ReachM` is removed (`Progress.cs:12`).
+4. Guards. `GetShipMsg` uses `DockRules.PickMerge` (`Ships.cs:68`). `TickShare` uses `ShareBlockedByLaunch` (`Launch.cs:95`). `TickProgress` uses `DockWatch.Next` (`Approach.cs:490`). `State.cs` saves and loads `H|1` through `HandStore`.
+5. Suffix. `Registry.cs:49-72`. Start at 4 digits and add one digit until the suffix is unique among current entries. Names without `#` use ` #`. Names that already contain `#` use ` /`, so a second `#` is never added. Example: `Fighter #1 /4821`.
+6. `combat-drone.md` Storage line now lists `H|1`.
+
+### New tests
+
+- `Loaded_bound_entry_survives_until_entry_expire`
+- `Registry_merge_prefers_grid_over_pb`
+- `Sharing_blocks_while_a_launch_is_pending`
+- `Suffix_grows_until_unique_and_hash_names_use_slash`
+- `Watchdog_replans_before_release`
+- `Hand_flag_round_trips_in_storage`
+- `Progress_needs_five_metres_or_goal_reached` tightened
+- `Receiver_17_field_MSTA_sets_hasBox_false` and `Receiver_26_field_MSTA_sets_hasBox_and_box_values` now call `MotherRecv.TryReceive`
+
+### Mutation results (scratch copy, not committed)
+
+| Mutation | Test | Result |
+|---|---|---|
+| `LoadedSeen` returns -99999 | `Loaded_bound_entry_survives_until_entry_expire` | Failed (good) |
+| remove `dist <= ReachM` | `Progress_needs_five_metres_or_goal_reached` | Failed (good) |
+| `PickMerge` returns the PB index | `Registry_merge_prefers_grid_over_pb` | Failed (good) |
+| `ShareBlockedByLaunch` returns false | `Sharing_blocks_while_a_launch_is_pending` | Failed (good) |
+| `DockWatch.Next` always releases | `Watchdog_replans_before_release` | Failed (good) |
+| `LoadHand` never sees `H\|1` | `Hand_flag_round_trips_in_storage` | Failed (good) |
+| `SuffixSep` always ` #` | `Suffix_grows_until_unique_and_hash_names_use_slash` | Failed (good) |
+
+After restoring the scratch copy, game-free tests passed 95/95.
+
+### Test counts on `a71ba1e`
+
+- Game-free: `net48` 95/95, `net8.0` 95/95, 0 skipped. Local Linux `net8.0`: 95/95.
+- GameTests: 62 passed, 1 skipped, 63 total. Skip is the existing `ScriptIniRuleTests.R3_ForeignByteForByte`.
+- AMSW: 93 passed, 4 skipped, 97 total.
+- AMSM: 71 passed, 4 skipped, 75 total.
+
+### Sizes (CI windows-latest MDK2 pack)
+
+Before: phase 02 head `4bd5233`, Combat Drone 32619, Dock Control 26407, Dock Pilot 43196.
+After: run 53231984889. Same counts on 53231988923.
+
+| Script | Before | After | Headroom after | Status |
+| --- | ---: | ---: | ---: | --- |
+| Combat Drone | 32619 | 33201 | 66799 | OK |
+| Dock Control | 26407 | 27031 | 72969 | OK |
+| Dock Pilot | 43196 | 43338 | 56662 | OK |
+
+### D-13
+
+AMSW MATCH, AMSM MATCH, Flight Systems MATCH. No protected Shared file was edited.
+
