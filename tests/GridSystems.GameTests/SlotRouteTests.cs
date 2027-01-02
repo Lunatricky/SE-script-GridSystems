@@ -25,13 +25,15 @@ namespace GridSystems.GameTests
 
         static Vector3D RightHover()
         {
+            // Above the right face, toward the rear: a straight line to a rear slot clips the padded box.
             var h = Pad();
-            return new Vector3D(h.X + 8, 0, 0);
+            return new Vector3D(h.X + 8, h.Y - 4, 8);
         }
 
         static Vector3D RearSlot()
         {
-            return new Vector3D(0, 0, -1000);
+            var h = Pad();
+            return new Vector3D(0, h.Y - 4, -h.Z - 40);
         }
 
         static Vector3D FarSlot()
@@ -120,12 +122,15 @@ namespace GridSystems.GameTests
             Vector3D mid = start + (wp1 - start) * 0.3;
             Vector3D pref2;
             bool detour2;
-            Vector3D wp2 = SlotRoute.NextWaypoint(mid, slot, C, F, U, Pad(), true, pref, out detour2, out pref2);
+            Vector3D wpKeep = SlotRoute.NextWaypoint(mid, slot, C, F, U, Pad(), true, pref, out detour2, out pref2);
+            Vector3D wpFreshPref;
+            bool detourFresh;
+            Vector3D wpFresh = SlotRoute.NextWaypoint(mid, slot, C, F, U, Pad(), false, Vector3D.Zero, out detourFresh, out wpFreshPref);
             if (detour2)
             {
-                Vector3D a = SlotRoute.ToBox(wp1, C, F, U);
-                Vector3D b = SlotRoute.ToBox(wp2, C, F, U);
-                Assert.True(Math.Sign(a.X) == Math.Sign(b.X) || Math.Sign(a.Y) == Math.Sign(b.Y) || Math.Sign(a.Z) == Math.Sign(b.Z));
+                double keep = (SlotRoute.ToBox(wpKeep, C, F, U) - pref).LengthSquared();
+                double fresh = (SlotRoute.ToBox(wpFresh, C, F, U) - pref).LengthSquared();
+                Assert.True(keep <= fresh + 1e-6);
             }
         }
 
@@ -197,7 +202,7 @@ namespace GridSystems.GameTests
                 pref = nextPref;
                 pos = wp;
             }
-            Assert.True(false, "route did not clear within 24 hops");
+            Assert.Fail("route did not clear within 24 hops");
         }
     }
 }
