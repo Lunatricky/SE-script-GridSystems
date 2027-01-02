@@ -59,8 +59,12 @@ Secondary check (docking approach, lower priority): Dock Pilot routes approach, 
 
 | # | Goal | Done when |
 |---|---|---|
-| 01 | Launch-to-slot route around the mother. Dock Control appends the mother OBB (forward, up, half-extents) to MSTA. Combat Drone routes patrol and "To last known" legs around the mother box padded by the drone hull + margin, caps speed inside the safety zone until clear, holds and reports in Echo when no box is known. Offline geometry tests. | Brief `phase-01-brief.md` acceptance criteria pass; tester report clean; in-game checklist passes, including no sensors and the inward-facing connector. |
+| 01 | Launch-to-slot route around the mother. Dock Control appends the mother OBB (forward, up, half-extents) to MSTA. Combat Drone routes patrol and "To last known" legs around the mother box padded by the drone hull + margin, caps speed inside the safety zone until clear, stops look-ahead from treating a carrier hit dead ahead as clear (except on a planned route around the box), holds and reports in Echo when no box is known. Offline geometry tests. | Brief `phase-01-brief.md` acceptance criteria pass; tester report clean; in-game checklist passes, including no sensors and the inward-facing connector. |
 | 02 | Wrap-up: big-picture check, logic docs, lessons, liaison vision check. Also decide whether the secondary docking-approach check needs its own fix phase. | Docs updated, status Done, liaison confirms. |
+
+## Deferred to the TargetControl hub phase (not this project)
+
+- Drone panel on a mother LCD (owner-approved vision, 2027-01-02). It shows one line per drone with its name, state (docked/launching/patrol/engaging/refuel/returning/lost), fuel %, ammo %, and assigned connector or slot, plus a header with the counts per state. It belongs in the TargetControl combined-arms hub when carrier control merges in. Do not add it to Dock Control now. Follow the existing LCD policies: minimal setup and a tagged surface.
 
 ## Test plan (tester)
 

@@ -36,10 +36,11 @@ After launch, the leg from the undock/hover point to the escort slot must go aro
    - Otherwise route via waypoints outside the padded box (face or corner points, using `ComputeBoxAvoidWaypoint` or an equivalent), chaining legs until the straight leg to the slot is clear. Every flown leg must stay outside the padded box.
    - Keep the chosen side until the leg to the slot is clear, so the drone does not flip sides.
    - Rock detours stay, applied after the mother route.
-3. **Speed cap near the mother.** Inside the safety zone (padded box expanded by `MotherSafeMargin`, default 20 m), cap speed relative to the mother at `MotherSafeSpeed` (default 10 m/s). Release the cap once outside the zone and the straight leg to the slot is clear. This applies to both "To last known" (today `SpeedLimit`, 100) and Patrol (`PatrolSpeed`, 40).
+3. **Speed cap near the mother.** Inside the safety zone (padded box expanded by `MotherSafeMargin`, default 20 m), cap speed relative to the mother at `MotherSafeSpeed` (default 10 m/s, confirmed by the owner). Release the cap once outside the zone and the straight leg to the slot is clear. This applies to both "To last known" (today `SpeedLimit`, 100) and Patrol (`PatrolSpeed`, 40).
 4. **No box known: do not fly blind.** If no MSTA with the box fields has arrived (for example right after launch, or an older Dock Control), and the drone is within the mother's bounding radius + drone radius + `MotherSafeMargin` of the carrier (use `_mRad` if known, else the last known position), hold position and show `Waiting for carrier box` in Echo. Far from the mother, fly as today.
 5. **Sensors and cameras optional.** Routing and the speed cap use only MSTA geometry. No sensor or camera is required. Keep `No forward camera: look-ahead off`, and add that mother routing uses the carrier box. If any part ends up needing a sensor or camera, Echo must say so.
-6. **Launch leg.** Dock Pilot is unchanged unless you find that its hand-back point can be inside the padded box. If so, report it; do not change Dock Pilot in this phase without the analyst's OK.
+6. **Look-ahead must not call the carrier clear.** Today `LookAhead.cs:78` counts a camera hit on the mother as clear. Change it so that a hit on the mother dead ahead along the current leg is reported as blocked (and routes or brakes), unless the drone is flying a planned waypoint route around the padded mother box. Only then may the mother hit be ignored. The fighters in the test had 4 forward cameras ("Look-ahead: 4 cam"), so this mattered in the run.
+7. **Launch leg.** Dock Pilot is unchanged unless you find that its hand-back point can be inside the padded box. If so, report it; do not change Dock Pilot in this phase without the analyst's OK.
 
 ## Constraints
 
@@ -57,6 +58,7 @@ After launch, the leg from the undock/hover point to the escort slot must go aro
 - [ ] Straight legs that miss the padded box are unchanged.
 - [ ] Speed relative to the mother is at most `MotherSafeSpeed` inside the safety zone, including right after launch in "To last known".
 - [ ] With no box known and the drone near the mother, Combat Drone holds and Echo shows `Waiting for carrier box`.
+- [ ] With cameras, a mother hit dead ahead on a straight leg is reported as blocked, not clear. It is ignored only while flying a planned route around the padded box.
 - [ ] With no sensor and no camera, routing and the cap work the same; Echo says look-ahead is off and mother routing uses the carrier box.
 - [ ] Offline geometry tests cover the cases in the plan's test plan and fail on the old straight-line behaviour.
 - [ ] CI `logic-tests` green. MSTA format tests updated.
