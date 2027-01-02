@@ -28,6 +28,9 @@
     </PackageReference>
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="..\..\Shared\Common.cs" Link="Shared\Common.cs" />
+    <Compile Include="..\..\Shared\Mini.cs" Link="Shared\Mini.cs" />
+    <Compile Include="..\..\Shared\FlightMath.cs" Link="Shared\FlightMath.cs" />
     <Compile Include="..\..\Shared\ScriptIni.cs" Link="Shared\ScriptIni.cs" />
     <Compile Include="..\..\Shared\FleetMsg.cs" Link="Shared\FleetMsg.cs" />
     <Compile Include="..\..\Shared\EscortProtocol.cs" Link="Shared\EscortProtocol.cs" />
@@ -43,6 +46,12 @@
     <Reference Include="VRage.Math">
       <HintPath>$(SE_BIN)\VRage.Math.dll</HintPath>
     </Reference>
+    <Reference Include="Sandbox.Common">
+      <HintPath>$(SE_BIN)\Sandbox.Common.dll</HintPath>
+    </Reference>
+    <Reference Include="VRage">
+      <HintPath>$(SE_BIN)\VRage.dll</HintPath>
+    </Reference>
   </ItemGroup>
   <ItemGroup Condition="'$(SE_BIN)' == ''">
     <Compile Remove="@(Compile)" />
@@ -53,6 +62,7 @@
   </Target>
   <Target Name="CopySeBinRuntimeDependencies" AfterTargets="Build" Condition="'$(SE_BIN)' != ''">
     <ItemGroup>
+      <_SeRuntime Include="$(SE_BIN)\Sandbox.Common.dll" />
       <_SeRuntime Include="$(SE_BIN)\VRage.Library.dll" />
       <_SeRuntime Include="$(SE_BIN)\VRage.dll" />
       <_SeRuntime Include="$(SE_BIN)\VRage.Network.dll" />
