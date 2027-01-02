@@ -1,0 +1,134 @@
+# Phase 02 Dev report
+
+Phase: 02 — Recall docking stalls (Dock Control registry, bookings, sharing; Dock Pilot approach progress; Combat Drone yield).
+Branch: `fix/combat-drone-recall-docking`
+Base: `fix/combat-drone-slot-route` at `73288a6` (PR #14 still open)
+PR: https://github.com/Lunatricky/SE-script-GridSystems/pull/15
+Final code head: `4bd523350c86f3f29d1032ca7b1c4721e8e14658`
+
+This phase is not marked done. The tester writes `phase-02-test-report.md`. No LCD and no menu were added.
+
+CI on the final code head (green):
+- push: https://github.com/Lunatricky/SE-script-GridSystems/actions/runs/53228056664
+- pull_request: https://github.com/Lunatricky/SE-script-GridSystems/actions/runs/53228067729
+
+This report is the last commit and is pushed with `[skip ci]`, so those runs are the final-head runs for all code.
+
+## What changed
+
+- `Dock Control/Domain/Ships.cs:9`, `:50-76`: registry keyed by grid EntityId. A new Dock Pilot PB on a known grid updates that entry and records the new PB id.
+- `Dock Control/Domain/Registry.cs`: game-free merge, expiry, suffix, stuck-booking and sharing rules.
+- `Dock Control/Features/Comms.cs:45`, `:59`, `:78-80`: DREQ/DSTA merge by grid. DREL `B` is "gave booking back".
+- `Dock Control/UseCases/DockTraffic.cs:58`, `:71-76`, `:92-127`: docked entry removed when the grid is no longer connected; bound non-docked entries expire after `EntryExpireSec`; stuck clearance released after `ClearanceProgressSec`; give-back waits one grant cycle.
+- `Dock Control/Features/Launch.cs:88-147`: sharing only when a waiting ship needs fuel; `LaunchOne` launches one connector, not a name match. `CmdLaunch` still launches every name match.
+- `Dock Control/Features/Status.cs:22`, `:36-50`: duplicate names get `#` plus the last 4 grid digits, including escort `*` lines.
+- `Dock Control/Domain/Settings.cs`: `EntryExpireSec` 120, `ClearanceProgressSec` 60, `FuelPct` 10.
+- `Dock Control/Features/Escorts.cs:33-46`: escort lookup by grid for fuel; a new Combat Drone PB on a known grid updates that escort. MSTA layout unchanged.
+- `Dock Pilot/Features/Progress.cs` and `Approach.cs:23`, `:62`, `:248`, `:456-457`, `:472-516`: progress watchdog; detour keeps the waypoint while the leg to it is clear.
+- `Dock Pilot/Domain/Settings.cs`: `NoProgressSec` 20.
+- `Combat Drone/Features/MotherRead.cs`: MSTA parse used by `Comms.cs:97-114`.
+- `Combat Drone/Domain/State.cs:24-46`, `:64`: persist `H|1` while handed; `GoDock` clears all overrides.
+- `Combat Drone/Features/DockHandoff.cs:40-67`: clear all overrides at hand-over; yield after restart from Storage or from a docking heartbeat.
+- `Combat Drone/Features/Flight.cs:21-29`: `ClearAllOverrides`.
+- `Combat Drone/UseCases/EscortMission.cs:57`: To last known passes `_mVel`.
+- `Combat Drone/Features/StatusEcho.cs:16`: `Dock Pilot flies` / `Combat Drone flies`.
+- Tests: `tests/GridSystems.LogicTests/DockRulesTests.cs`, `tests/GridSystems.GameTests/MotherReadTests.cs`, tighter `SlotRouteTests`.
+- Logic docs: `combat-drone.md`, `dock-control.md`, `dock-pilot.md`.
+
+`Shared/FlightMath.cs`, `Shared/GridGeom.cs` and files compiled into AMSW, AMSM or Flight Systems were not edited. `Shared/DockProtocol.cs` was not edited; DREL `B` is a new value on the existing reason field. Old Dock Control treats any non-`D` release as Idle.
+
+## Registry key and expiry
+
+- Key: grid EntityId from DREQ `[3]` and DSTA `[11]`. PB id is kept for replies.
+- Unbound offers still drop after 10 s.
+- Bound, not docked, silent for `EntryExpireSec` (default 120 s): entry removed, booking gone with it.
+- Docked, not launching, grid no longer on our connectors: entry removed.
+- Storage still saves bound ships. Load merges by grid.
+
+## Booking release rules
+
+A booking is released when:
+1. the ship is lost (expiry or undocked-and-gone),
+2. DREL `B` arrives,
+3. a cleared ship has not got 5 m closer to its connector for `ClearanceProgressSec` (default 60 s) while still sending status.
+
+After 2 or 3, that ship waits one grant cycle (`DeferGrant`) so two ships do not swap forever. The connector then goes to the next waiting ship.
+
+## Sharing rule
+
+Sharing runs only when at least one waiting (uncleared, docking) ship has escort fuel below `FuelPct` (default 10) on the same grid. If the escort is not reporting, that waiter is not treated as needing fuel (DSTA has no fuel field; none was added). Ammo is not used. Sharing launches one docked ship via `LaunchOne`. The `launch` command with a name part still launches every docked match, which is the existing command behaviour.
+
+## Progress rule and defaults
+
+- Goal: waiting spot, high approach point in transit, hover point on approach.
+- Progress: distance drops by at least 5 m, or the goal is within 6 m.
+- `NoProgressSec` default 20 s, Custom Data `Docking/NoProgressSec`.
+- First timeout: clear kept detour waypoint and tier, Echo `No progress: re-planning`.
+- Second timeout, cleared: stop, DREL `B`, Echo `No progress: booking released`, ask again.
+- Second timeout, waiting: Echo `No progress to spot`, ask again, hold.
+- Geometry only. No sensor.
+
+## Hand-over override clearing
+
+`ClearAllOverrides` writes every thruster override to 0 and turns every gyro override off, even when `_ovr` is false. Called from `GoDock` and from `HandoffCommand("dock")`, and once after a restart while handed. Storage `H|1` keeps the yield across a Combat Drone restart. If that flag is missing, an enabled Dock Pilot whose heartbeat state is Request through Final also yields.
+
+## Carry-over
+
+- T1: `Old_straight_line_*` now call `NextWaypoint` and assert the waypoint is not the slot.
+- T2: sticky-side test asserts `detour2` unconditionally, and searches for a case where a fresh choice picks the other side while the kept side is held.
+- T3: `Receiver_17_field_MSTA_sets_hasBox_false` and `Receiver_26_field_MSTA_sets_hasBox_and_box_values` feed split MSTA lines through `MotherRead.Read`, which `Comms.OnMsg` calls.
+- B4: To last known uses `_mVel`. After a reload `_mVel` is Zero, so the cap is world speed until MSTA arrives.
+- B5: 250 m unknown-radius hold is documented in `combat-drone.md`.
+
+## Tests
+
+Game-free, CI job `test`, head `4bd5233`: `net48` 89/89, `net8.0` 89/89. Local Linux `net8.0`: 89/89.
+
+Game tests, CI job `game-tests`: GridSystems.GameTests 63 tests, 62 passed, 1 skipped (existing `ScriptIniRuleTests.R3_ForeignByteForByte`). AMSW 93 passed + 4 skipped. AMSM 71 passed + 4 skipped.
+
+New or tightened facts, all passed:
+
+- `Same_grid_is_one_entry`
+- `Bound_not_docked_expires_after_entry_timeout`
+- `Docked_entry_removed_when_grid_is_not_connected`
+- `Duplicate_names_get_last_four_grid_digits`
+- `Stuck_booking_releases_when_not_closer`
+- `Sharing_only_when_waiting_drone_needs_fuel`
+- `Progress_needs_five_metres_or_goal_reached`
+- `Receiver_17_field_MSTA_sets_hasBox_false`
+- `Receiver_26_field_MSTA_sets_hasBox_and_box_values`
+- `Old_straight_line_from_right_hover_to_rear_slot_hits_padded_box`
+- `Old_straight_line_from_right_hover_to_far_slot_hits_padded_box`
+- `Sticky_side_is_kept_until_straight_leg_is_clear`
+
+## Sizes (CI windows-latest MDK2 pack)
+
+Before: phase 01 head sizes, Combat Drone 31456, Dock Control 23776, Dock Pilot 42397.
+After, run https://github.com/Lunatricky/SE-script-GridSystems/actions/runs/53228056664
+Same counts on the pull_request run 53228067729.
+
+| Script | Before | After | Headroom after | Status |
+| --- | ---: | ---: | ---: | --- |
+| Combat Drone | 31456 | 32619 | 67381 | OK |
+| Dock Control | 23776 | 26407 | 73593 | OK |
+| Dock Pilot | 42397 | 43196 | 56804 | OK |
+
+All under 100,000.
+
+## D-13
+
+Proof (a): the diff touches no file compiled into AMSW, AMSM or Flight Systems.
+Proof (b), same CI size runs: AMSW `MATCH`, AMSM `MATCH`, Flight Systems `MATCH` against `tests/size-baseline.txt`. Mutation checks: changed character DIFFERENT, added GS line MATCH.
+
+## LCD and menu
+
+This phase adds no LCD and no menu. Echo text only.
+
+## Unclear / notes
+
+- Sharing fuel comes from escort ESTA of the same grid. If that escort is silent, the waiter is not treated as needing fuel. Confirm, or add a fuel field to DSTA in a later phase.
+- Stuck-booking "closer" uses a 5 m drop, matching the Dock Pilot progress step, so connector jitter does not keep resetting the timer.
+- Dock Pilot `_tick` counts Update1 runs while docking, so `NoProgressSec * 60` is about that many seconds while the PB is active.
+- `launch` with a name part still launches every match. Sharing does not.
+- T3 calls `MotherRead.Read`, which is the parse `Comms.OnMsg` uses. It does not construct a full Combat Drone `Program`.
+- In-game checklist is for the tester.
