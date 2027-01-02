@@ -12,6 +12,7 @@ Pass with notes (offline), in-game checklist still pending
 
 First round (`4bd5233`): Fail. See the findings below, kept unchanged.
 Re-test (fix round 1, `a71ba1e`): all 6 earlier issues are fixed in code. No Medium issue remains. Two Low test gaps remain: the call sites of the reload fix and of the suffix growth are not covered by tests. The in-game checklist has not been run, so the phase is not fully verified until it is. Details are in "Re-test (fix round 1, a71ba1e)" at the end.
+Re-test (fix rounds 2+3, `5e9dd45`): fix round 2 override clears and the R1 grid fallback, and the fix round 3 Echo line and tests, are in place. No Medium issue. New Low gaps: the thrust and gyro clears inside `ClearConstructOverrides`, the once-only reload clear, and the Combat Drone `ClearAllOverrides` body are not covered by tests, and the Echo line has no temporary note in code. The in-game checklist, including steps 10-12, has not been run. Details are in "Re-test (fix rounds 2+3, 5e9dd45)" at the end.
 
 ## Checks run
 
@@ -186,3 +187,125 @@ Fix this phase (Medium reload issue), or have the analyst accept it with the in-
 ### Recommendation
 
 Offline checks pass with two Low test gaps. Run the in-game checklist before the next phase.
+
+## Re-test (fix rounds 2+3, 5e9dd45)
+
+### Scope
+
+- PR #15 head is now `e8ffb7e`. It has moved past `5e9dd45`; the later commit only adds the "Fix round 3" section to the dev report (`[skip ci]`). Fix 2 code is `be792e0`.
+- The committed report at `7ae3356` is identical to the tester's `/workspace/cd2/phase-02-test-report.md` after the fix round 1 re-test.
+- Diff `007d5fa..e8ffb7e`: Combat Drone (`ReturnClear.cs`, `DockHandoff.cs`, csproj), Dock Pilot (new `OverrideOwn.cs`, `State.cs`, `Approach.cs`, `Comms.cs`, `Flight.cs`, `Handoff.cs`, `Launch.cs`, `Status.cs`, `Program.cs`, `DockRun.cs`, csproj), tests and docs. Dock Control, Shared, AMSW, AMSM and Flight Systems unchanged since `007d5fa` and `a71ba1e`. No LCD or menu code. No C# 7 syntax.
+
+### Checks
+
+| Check | Result | How you know |
+|---|---|---|
+| CI on `5e9dd45` | Pass | Push 53247662682 and pull_request 53247667200 both succeeded. The pull_request run tested merge `148cc3a`. No run on `e8ffb7e`. |
+| Test counts | Pass | Game-free 104, GameTests 71 + 1 skipped, AMSW 93 + 4 skipped, AMSM 71 + 4 skipped. Same on CI, the PC temp clone (`run-game-tests.ps1 -SeBin`) and the box. |
+| Packs | Pass | PC temp clone and box, temp APPDATA, strip on the pack copies: Combat Drone 33,357 chars / 37,033 bytes / CR 0 / spare 66,643. Dock Control 27,031 / 30,137 / 0 / 72,969. Dock Pilot 44,504 / 50,294 / 0 / 55,496. Matches Dev. |
+| D-13 | Pass | AMSW 98,030 MATCH, AMSM 95,580 MATCH, Flight Systems 99,383 NEAR MATCH. Raw SHA-256 unchanged from earlier rounds. |
+| References | Pass | GameTests references `Sandbox.Common` and `VRage` by `HintPath` `$(SE_BIN)\...` inside `ItemGroup Condition="'$(SE_BIN)' != ''"` (`tests/GridSystems.GameTests/GridSystems.GameTests.csproj:42-55`). `Sandbox.Common.dll` is copied to the test output only (`:63-65`). `Sandbox.Common.dll` is listed in `tests/se-dll-subset.txt`. CI cache key `se-ds-dlls-298740-26815074-n19-eb1cec52` hit on both runs. No DLL is tracked in the repo, and the temp clone stayed clean after the runs. |
+| Main copy and deployed scripts | Pass | Before and after: main copy on `refactor/consolidate-system-scripts` at `32eeff1`, same status and reflog, 53 deployed files identical. Space Engineers was not running. |
+
+### Fix round 2 criteria
+
+- Dock Pilot zeroes every thruster and gyro override on its construct whenever it takes control: Pass in code. `ClearConstructOverrides` (`Dock Pilot/Features/Flight.cs:9-15`) rescans thrusters and gyros on the construct, then calls `ClearThrustOverrides` and `ClearGyroOverrides`.
+  - Fresh dock: `DockRun.cs:30`, Idle to Request.
+  - Dock while active (G2): `DockRun.cs:21-24`, clears before returning.
+  - First Main after reload into Request (G1): `State.cs:75-76` sets `_reloadClear`; `Program.cs:35-39` clears and sets the flag false first, so it runs once, not every tick. If the PB is a copy, `LoadState` returns early (`State.cs:60`) and nothing is cleared, which is fine for a copy.
+  - Launch start: `Launch.cs:38`.
+  - Hand-back: `Handoff.cs:11`.
+  - Docked completion: `Approach.cs:167`.
+- Does not fight Combat Drone while CD owns flight: Pass. Every call is inside a Dock Pilot takeover, launch, hand-back or docked path. Reload clears only when the restored state is Request. After launch, Dock Pilot saves Launch, which restores as Idle, so no clear on reload while CD flies.
+- Combat Drone clears all overrides on launched and dockfail (G3): Pass. `Combat Drone/Features/DockHandoff.cs:48-60`.
+- R1 report grid falls back to the last connector grid: Pass. `Dock Pilot/Features/Comms.cs:65-72`, `OverrideOwn.ReportGrid` (`OverrideOwn.cs:50-54`). When both are missing it reports the PB grid, as before. `_gridId` is not saved, so after a reload with the connector missing the first report uses the PB grid until the connector is seen again (Dev notes this).
+- Sharing unchanged: Pass. Dock Control unchanged.
+- Tests fail if clears are removed: Partial. All 17 of Dev's mutations fail. The call-site test is a source-text check (`OverrideOwnTests.cs:75-100`). Removing the gyro clear or the thrust clear inside `ClearConstructOverrides` (`Flight.cs:13-14`), removing `_reloadClear = false` (`Program.cs:37`), or emptying Combat Drone `ClearAllOverrides` is not caught (Low).
+- Scripts under 100,000, C# 6, no LCD/menu, D-13: Pass.
+
+### Fix round 3 criteria
+
+- Keep the progress watchdog: Pass. `Approach.cs:249`, unchanged.
+- Temporary Echo line while approaching: Pass, with a note. `Dock Pilot/Features/Status.cs:19-29`. Shown only when `_transit && _st == Approach` with a beacon and controller. Format: `HP GPS:HP:<x>:<y>:<z>: ax <fx>,<fy>,<fz> d <distance m> c <closing m/s>`. Example: `HP GPS:HP:-20.00:83.75:55.00: ax 0.00,1.00,0.00 d 648 c 0.1`. Built only when the cached Echo is rebuilt (every 30 ticks or on a state change), a few string allocations then. The code has no "temporary" comment or removal note; only the dev report says it is temporary (Low).
+- Do not change the hover formula: Pass. `Beacon.cs:112-121` unchanged.
+- Geometry tests for top, rear, left tip, right tip, inward: Pass. `HighApproachTests.cs:33-63`. Each asserts the high point is outside the hull-padded box, lies on the outward normal (dot > 0.999), and the straight line from 650 m out on that side does not enter the padded box. Right tip is a mirror, since the save has no right-tip block. The inward case passes the outward normal +X directly, so it does not test how the beacon axis is chosen for an inward-facing block.
+- Simulated approach from 650 m reaches within 6 m: Pass. Four sim tests (`:65-95`) use `ComputeApproachVelocity`, `SumThrustAxes` and `ApplyVelocityControl` from the real `Shared/FlightMath.cs`, linked by path (`GridSystems.GameTests.csproj:31`), unchanged. The sim misses a velocity-gain scale of 10, because it still arrives within 6 m. It catches sign flips, axis swaps and a forward flip.
+
+### Mutation table
+
+| Test | Mutation | Result |
+|---|---|---|
+| Fresh_dock_clears_leftover_overrides | Dev 1: ClearOnFreshDock false | Fails |
+| Dock_while_active_clears_leftover_overrides | Dev 2: ClearOnDockWhileActive false | Fails |
+| Reload_into_request_clears_leftover_overrides | Dev 3: ClearOnReloadRequest false | Fails |
+| Launch_start_clears_leftover_overrides | Dev 4: ClearOnLaunch false | Fails |
+| Hand_back_clears_leftover_overrides | Dev 5: ClearOnHandBack false | Fails |
+| Docked_completion_clears_leftover_overrides | Dev 6: ClearOnDocked false | Fails |
+| Combat_drone_clears_on_launched_and_dockfail | Dev 7: OnLaunched false | Fails |
+| Combat_drone_clears_on_launched_and_dockfail | Dev 8: OnDockfail false | Fails |
+| all clear tests | Dev 9: Apply leaves thrust overrides | All 7 fail |
+| Missing_connector_keeps_last_grid_id | Dev 10: ReportGrid ignores last grid | Fails |
+| Clear_call_sites_stay_in_the_scripts | Dev 11: remove active-dock call | Fails |
+| Clear_call_sites_stay_in_the_scripts | Dev 12: remove reload call | Fails |
+| Clear_call_sites_stay_in_the_scripts | Dev 13: remove launched call | Fails |
+| Clear_call_sites_stay_in_the_scripts | Dev 14: remove dockfail call | Fails |
+| Clear_call_sites_stay_in_the_scripts | Dev 15: remove hand-back call | Fails |
+| Clear_call_sites_stay_in_the_scripts | Dev 16: remove docked call | Fails |
+| Clear_call_sites_stay_in_the_scripts | Dev 17: remove thruster scan | Fails |
+| Clear_call_sites_stay_in_the_scripts | remove fresh-dock call (`DockRun.cs:30`) | Fails |
+| Clear_call_sites_stay_in_the_scripts | remove launch call (`Launch.cs:38`) | Fails |
+| Clear_call_sites_stay_in_the_scripts | remove gyro scan (`Flight.cs:12`) | Fails |
+| Clear_call_sites_stay_in_the_scripts | never set `_reloadClear` (`State.cs:76`) | Fails |
+| (none) | remove `ClearGyroOverrides` in `ClearConstructOverrides` (`Flight.cs:14`) | All pass (Low gap) |
+| (none) | remove `ClearThrustOverrides` in `ClearConstructOverrides` (`Flight.cs:13`) | All pass (Low gap) |
+| (none) | remove `_reloadClear = false` (`Program.cs:37`), clear every tick | All pass (Low gap) |
+| all clear tests | Apply leaves gyro overrides | All 7 fail |
+| Missing_connector_keeps_last_grid_id | ReportGrid returns PB grid | Fails |
+| (none) | Combat Drone ClearAllOverrides leaves thrust | All pass (Low gap) |
+| Old_straight_line rear and far (T1) | NextWaypoint returns the slot | Both fail |
+| Sticky_side (T2) | force fresh side | Fails |
+| Stuck_booking | Closer without 5 m; `>` to `>=` | Fails each |
+| Sharing_only_when_waiting | `<` to `<=` | Fails |
+| expiry tests | `>` to `>=` | Both fail |
+| Loaded_bound_entry_survives_until_entry_expire | LoadedSeen returns -99999 | Fails |
+| Suffix test | SuffixSep always ` #`; SuffixClash never | Fails each |
+| Hand_flag_round_trips_in_storage | LoadHand never sees `H\|1` | Fails |
+| Watchdog_replans_before_release | always release | Fails |
+| (none) | DREL `B` branch disabled | All pass; Dock Control unchanged since `a71ba1e` |
+
+### Sim mutations (scratch copy of Shared/FlightMath.cs, not committed)
+
+| Mutation | Sim tests failing |
+|---|---|
+| velocity gain sign flipped (`FlightMath.cs:100`) | 4 of 4 |
+| velocity gain x10 | 0 of 4 (missed; still reaches within 6 m) |
+| approach gain sign flipped (`:65`) | 4 of 4 |
+| swap Right/Up in force mapping (`:110-111`) | 4 of 4 |
+| flip Backward (`:112`) | 2 of 4 (the two identity-orientation rear cases pass) |
+| approach direction flipped (`:67`) | 4 of 4 |
+| thrust push direction sign flipped (`:129`) | 4 of 4 |
+
+### Remaining issues
+
+- Low: `Dock Pilot/Features/Flight.cs:13-14`. No test fails if the thrust clear or the gyro clear inside `ClearConstructOverrides` is removed.
+- Low: `Dock Pilot/Program.cs:37`. No test fails if the reload clear repeats every tick.
+- Low: Combat Drone `ClearAllOverrides` body is not covered by a test.
+- Low: `Dock Pilot/Features/Status.cs:19-29` has no temporary or removal note in code.
+- Note: the sim checks arrival within 6 m, not overshoot or oscillation, so a 10x velocity gain passes.
+- Carried Low gaps from fix round 1: LoadShips call site and suffix growth loop untested.
+- Pending: in-game checklist.
+
+### In-game checklist additions
+
+10. Recompile Dock Pilot mid-approach. Setup: one fighter recalled and approaching, Dock Pilot Echo "To high approach". Action: recompile Dock Pilot on that fighter. Watch: thruster override sliders and gyro override in the terminal, Dock Pilot Echo state, distance. Pass: no thruster or gyro keeps an override Dock Pilot is not commanding, the drone re-requests or resumes and closes in, and there is no runaway thrust. Fail: a leftover override stays, the drone drifts or accelerates away, or it never re-requests.
+11. Overrides after launch hand-back. Setup: a docked fighter. Action: launch it from Dock Control and wait until Combat Drone Echo says "Combat Drone flies". Watch: each thruster's override slider and each gyro's override in the terminal, just after hand-back and before Combat Drone starts patrol. Pass: every thrust override is 0 and every gyro override is off, or only the overrides Combat Drone is commanding for its own flight. Fail: a thruster or gyro keeps an override from Dock Pilot.
+12. Orbit read. Setup: recall the fighters so one goes to the rear connector and orbits or holds "To high approach". Action: while it says "To high approach", record for 30 s or more:
+    - the exact Dock Pilot HP line, field by field: `HP GPS:HP:<x>:<y>:<z>:` is the high approach point in world coordinates; `ax <fx>,<fy>,<fz>` is the beacon axis (outward connector normal); `d` is the distance from the controller to that point; `c` is the closing speed along the line to the point, relative to the carrier, positive when closing;
+    - whether the GPS coordinates in the HP line stay fixed relative to the carrier (add a GPS at those coordinates);
+    - whether `c` stays near 0;
+    - which connector EntityId the drone is cleared to, from Dock Control.
+    Reading: if the HP GPS moves while the carrier is still, the beacon pose or axis is the cause. If the HP GPS stays fixed and `c` stays near 0 while `d` does not fall, the steering is the cause. If `ax` is not the outward normal of that connector, the axis is wrong. If `d` stays near 648 and `c` is near 0, the drone is circling at that radius.
+
+### Recommendation
+
+Offline checks pass with Low test gaps. Run the in-game checklist, including steps 10-12, before the next phase.
