@@ -5,6 +5,15 @@ namespace IngameScript
 {
     partial class Program
     {
+        // Takeover and hand-back: rescan the construct, then zero every thruster and gyro override.
+        void ClearConstructOverrides()
+        {
+            GridTerminalSystem.GetBlocksOfType(_blocks.Thrusters, b => b.IsSameConstructAs(Me));
+            GridTerminalSystem.GetBlocksOfType(_blocks.Gyros, b => b.IsSameConstructAs(Me));
+            ClearThrustOverrides(_blocks.Thrusters);
+            ClearGyroOverrides(_blocks.Gyros);
+        }
+
         // Point flight and docked power mode (copied from AMSW WorkerFlight, mining parts removed; math in Shared/FlightMath.cs).
         sealed class PilotFlight
         {

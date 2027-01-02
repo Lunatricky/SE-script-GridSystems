@@ -18,6 +18,16 @@ namespace IngameScript
             _ovr = No;
         }
 
+        // Hand-over: clear every thruster and gyro on this ship, even when our own _ovr is false (after a restart).
+        void ClearAllOverrides()
+        {
+            GridTerminalSystem.GetBlocksOfType(_thrs, b => Mine(b));
+            foreach (var t in _thrs) if (t.ThrustOverride > 0) t.ThrustOverride = 0;
+            GridTerminalSystem.GetBlocksOfType(_gyrs, b => Mine(b));
+            foreach (var g in _gyrs) if (g.GyroOverride) g.GyroOverride = false;
+            _ovr = No;
+        }
+
         void Coast()
         {
             ReleaseFlight();

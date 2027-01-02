@@ -28,6 +28,11 @@ namespace IngameScript
         // Way in (AMSW transit to mother), mother dodge, rock cooldown
         bool _transit, _noseFwd, _motherDodgeActive;
         int _lastClusterRockTick = -99999;
+        int _progAt, _progStage;
+        double _progBest = -1;
+        Vector3D _progGoal;
+        bool _progEcho, _reloadClear;
+        long _gridId;
         readonly TransitAvoidance _avoid = new TransitAvoidance();
         readonly List<MyDetectedEntityInfo> _rockBuf = new List<MyDetectedEntityInfo>();
 
@@ -67,8 +72,8 @@ namespace IngameScript
                 if (int.TryParse(p[6], out u)) _dockUpAxis = u;
             }
             // A reload mid-flight asks again (the grant comes back); launch restarts as idle (the drone script flies).
-            if (_st >= DockMsg.StWait && _st <= DockMsg.StFinal) _st = DockMsg.StRequest;
-            if (_st == DockMsg.StLaunch) _st = DockMsg.StIdle;
+            _st = OverrideOwn.RestoreState(_st);
+            _reloadClear = OverrideOwn.ClearOnReloadRequest(_st);
             _reqStart = 0;
         }
     }

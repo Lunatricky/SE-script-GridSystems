@@ -20,6 +20,7 @@ namespace IngameScript
             var c = EstimateMotherCenter();
             var pos = ctrl.Pos();
             var goal = FromBoxLocal(_spot, c, _bcnObbF, _bcnObbU);
+            if (TickProgress(Dist(pos, goal), goal, Yes)) return;
             bool det;
             var nav = RouteAroundMother(pos, goal, c, _bcnHasObb, _bcnObbF, _bcnObbU, _bcnObbH, out det);
             // Far from the spot: the way-in speed and transit avoidance, as on the way to the hover point.
@@ -57,6 +58,7 @@ namespace IngameScript
 
             // Never cut through the carrier's hull if she turned.
             var ctrlPos = ctrl.Pos();
+            if (TickProgress(Dist(ctrlPos, goalPoint), goalPoint, No)) return;
             bool isDetour;
             var navTarget = RouteAroundMother(ctrlPos, goalPoint, estCenter, _bcnHasObb, _bcnObbF, _bcnObbU, _bcnObbH, out isDetour);
 
@@ -162,6 +164,7 @@ namespace IngameScript
         void CompleteDocking()
         {
             CaptureDockFrame();
+            if (OverrideOwn.ClearOnDocked()) ClearConstructOverrides();
             _flight.EnterDockedPowerMode(_blocks);
             _hasBeacon = No;
             _note = "Docked";
@@ -243,6 +246,7 @@ namespace IngameScript
             var toNav = navTarget - pos;
             var navDist = toNav.Len();
             var goalDist = Dist(pos, highApproach);
+            if (TickProgress(goalDist, highApproach, No)) return;
             var travelDir = navDist > 0.5 ? toNav / navDist : -_bcnFwd;
             if (_avoid.TickAvoid(_blocks, _flight, pos, travelDir, safeSpeed, Me.CubeGrid.EntityId, _motherGridId, estCenter, _bcnMotherRadius))
             {
@@ -451,8 +455,7 @@ namespace IngameScript
                 else
                 {
                     var legClear = IsInsideBox(pos, center, f, u, hBox) || !SegmentHitsBox(pos, wp, center, f, u, hBox);
-                    var outClear = IsInsideBox(goal, center, f, u, hBox) || !SegmentHitsBox(wp, goal, center, f, u, hBox);
-                    if (legClear && outClear) return wp;
+                    if (legClear) return wp;
                     _hasMotherDetourWp = No;
                 }
             }
@@ -465,6 +468,54 @@ namespace IngameScript
             _motherDetourWpTight = _motherTightTier;
             _hasMotherDetourWp = Yes;
             return chosen;
+        }
+
+        void ResetProgress()
+        {
+            _progBest = -1;
+            _progAt = _tick;
+            _progStage = 0;
+        }
+
+        // Geometry only. First timeout re-plans; second timeout gives the booking back (cleared) or asks for a new spot (waiting).
+        bool TickProgress(double dist, Vector3D goal, bool waiting)
+        {
+            if (Dist(goal, _progGoal) > 5.0) { _progGoal = goal; ResetProgress(); }
+            if (DockProgress.Progressed(dist, _progBest))
+            {
+                if (_progBest < 0 || dist < _progBest) _progBest = dist;
+                _progAt = _tick;
+                if (dist <= DockProgress.ReachM) _progStage = 0;
+                return No;
+            }
+            var act = DockWatch.Next(_progStage, DockProgress.TimedOut(_tick - _progAt, (int)(_cfg.NoProgressSec * 60)));
+            if (act == DockWatch.ActNone) return No;
+            if (act == DockWatch.ActReplan)
+            {
+                _motherDetourActive = _motherTightTier = _hasMotherDetourWp = No;
+                _progStage = 1;
+                _progAt = _tick;
+                _progEcho = Yes;
+                _note = "No progress: re-planning";
+                return No;
+            }
+            _flight.StopAllMotion(_blocks);
+            if (waiting)
+            {
+                _note = "No progress to spot";
+                SendRequest();
+                _progAt = _tick;
+                _progStage = 0;
+                return Yes;
+            }
+            SendRelease("B");
+            _note = "No progress: booking released";
+            _slot = -1;
+            _conn = 0;
+            ResetProgress();
+            SetState(DockMsg.StRequest);
+            SendRequest();
+            return Yes;
         }
     }
 }

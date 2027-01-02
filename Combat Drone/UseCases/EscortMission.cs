@@ -54,7 +54,7 @@ namespace IngameScript
                 if (HoldForBox(pos, _lastKnown)) return No;
                 _boxC = _lastKnown;
                 _slotLeg = Yes;
-                FlyTo(goal, Zero, _cfg.SpeedLimit);
+                FlyTo(goal, _mVel, _cfg.SpeedLimit);
                 _slotLeg = No;
                 return Yes;
             }

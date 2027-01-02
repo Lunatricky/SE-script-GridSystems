@@ -36,9 +36,11 @@
     <Compile Include="Domain\Settings.cs" />
     <Compile Include="Domain\Blocks.cs" />
     <Compile Include="Domain\State.cs" />
+    <Compile Include="Domain\OverrideOwn.cs" />
     <Compile Include="Features\Flight.cs" />
     <Compile Include="Features\Beacon.cs" />
     <Compile Include="Features\Approach.cs" />
+    <Compile Include="Features\Progress.cs" />
     <Compile Include="Features\Avoidance.cs" />
     <Compile Include="Features\Launch.cs" />
     <Compile Include="Features\Comms.cs" />

@@ -8,6 +8,7 @@ namespace IngameScript
         //   Request timeout / "stop" -> drone script on + run "dockfail", then this PB off.
         void HandBack(string arg, string release)
         {
+            if (OverrideOwn.ClearOnHandBack()) ClearConstructOverrides();
             _flight.StopAllMotion(_blocks);
             SendRelease(release);
             var d = _blocks.Drone;

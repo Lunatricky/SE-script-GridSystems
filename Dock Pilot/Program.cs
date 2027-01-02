@@ -32,6 +32,11 @@ namespace IngameScript
         public void Main(string argument, UpdateType updateSource)
         {
             Echo(GsStamp);
+            if (_reloadClear)
+            {
+                _reloadClear = false;
+                if (OverrideOwn.ClearOnReloadRequest(_st)) ClearConstructOverrides();
+            }
             var upd = (updateSource & (UpdateType.Update1 | UpdateType.Update10 | UpdateType.Update100)) != 0;
             if (upd) _tick++;
             if ((updateSource & (UpdateType.Terminal | UpdateType.Trigger | UpdateType.Script)) != 0) Command(argument ?? "");

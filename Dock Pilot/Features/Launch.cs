@@ -35,6 +35,7 @@ namespace IngameScript
             var ctrl = _blocks.Controller;
             var wc = _blocks.DockConnector;
             if (ctrl == null || wc == null) { _note = "Launch: missing " + _blocks.Missing; return; }
+            if (OverrideOwn.ClearOnLaunch()) ClearConstructOverrides();
             _flight.ExitDockedPowerMode(_blocks);
             CaptureDockFrame();
             _undockFwd = ctrl.Wm().Forward;

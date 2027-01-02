@@ -45,8 +45,8 @@ namespace IngameScript
                 if (_st == DockMsg.StFinal) { _note = "Connector reassigned"; SetState(DockMsg.StApproach); }
             }
             _slot = slot;
-            if (slot > 0) { if (_st != DockMsg.StWait) SetState(DockMsg.StWait); }
-            else if (_st == DockMsg.StRequest || _st == DockMsg.StWait) { _transit = Yes; _avoid.Reset(); SetState(DockMsg.StApproach); }
+            if (slot > 0) { if (_st != DockMsg.StWait) SetState(DockMsg.StWait); ResetProgress(); }
+            else if (_st == DockMsg.StRequest || _st == DockMsg.StWait) { _transit = Yes; _avoid.Reset(); ResetProgress(); SetState(DockMsg.StApproach); }
         }
 
         void OnBeacon(long src, string[] p)
@@ -62,7 +62,14 @@ namespace IngameScript
                 Yes, DockMsg.V(p, 18), DockMsg.D(p, 21), DockMsg.D(p, 22), Yes, DockMsg.V(p, 24), DockMsg.V(p, 27), DockMsg.V(p, 30));
         }
 
-        long GridId() { return _blocks.DockConnector != null ? _blocks.DockConnector.CubeGrid.EntityId : Me.CubeGrid.EntityId; }
+        long GridId()
+        {
+            var conn = _blocks.DockConnector;
+            var live = conn != null && !conn.Cls() ? conn.CubeGrid.EntityId : 0;
+            var id = OverrideOwn.ReportGrid(live, Me.CubeGrid.EntityId, _gridId);
+            if (live != 0) _gridId = live;
+            return id;
+        }
 
         void SendRequest()
         {

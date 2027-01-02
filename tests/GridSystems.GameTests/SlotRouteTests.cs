@@ -55,6 +55,11 @@ namespace GridSystems.GameTests
             Vector3D oldWp = SlotRoute.StraightGoal(slot);
             Assert.Equal(slot, oldWp);
             Assert.True(SlotRoute.SegmentHitsBox(start, oldWp, C, F, U, Pad()));
+            bool detour;
+            Vector3D pref;
+            Vector3D wp = SlotRoute.NextWaypoint(start, slot, C, F, U, Pad(), false, Vector3D.Zero, out detour, out pref);
+            Assert.True(detour);
+            Assert.NotEqual(slot, wp);
         }
 
         [Fact]
@@ -63,6 +68,11 @@ namespace GridSystems.GameTests
             Vector3D start = RightHover();
             Vector3D slot = FarSlot();
             Assert.True(SlotRoute.SegmentHitsBox(start, SlotRoute.StraightGoal(slot), C, F, U, Pad()));
+            bool detour;
+            Vector3D pref;
+            Vector3D wp = SlotRoute.NextWaypoint(start, slot, C, F, U, Pad(), false, Vector3D.Zero, out detour, out pref);
+            Assert.True(detour);
+            Assert.NotEqual(slot, wp);
         }
 
         [Fact]
@@ -123,14 +133,58 @@ namespace GridSystems.GameTests
             Vector3D pref2;
             bool detour2;
             Vector3D wpKeep = SlotRoute.NextWaypoint(mid, slot, C, F, U, Pad(), true, pref, out detour2, out pref2);
+            Assert.True(detour2);
             Vector3D wpFreshPref;
             bool detourFresh;
             Vector3D wpFresh = SlotRoute.NextWaypoint(mid, slot, C, F, U, Pad(), false, Vector3D.Zero, out detourFresh, out wpFreshPref);
-            if (detour2)
+            double keep = (SlotRoute.ToBox(wpKeep, C, F, U) - pref).LengthSquared();
+            double fresh = (SlotRoute.ToBox(wpFresh, C, F, U) - pref).LengthSquared();
+            Assert.True(keep <= fresh + 1e-6);
+
+            // A start on the opposite side: a fresh choice takes that side; the kept preference holds the first side
+            // when that kept face is still a reachable hop.
+            Vector3D otherStart = new Vector3D(-Pad().X - 8, Pad().Y - 4, 8);
+            bool detourOther;
+            Vector3D prefOther;
+            Vector3D wpOther = SlotRoute.NextWaypoint(otherStart, slot, C, F, U, Pad(), false, Vector3D.Zero, out detourOther, out prefOther);
+            Assert.True(detourOther);
+            Vector3D midOther = otherStart + (wpOther - otherStart) * 0.3;
+            bool detourHeld;
+            Vector3D prefHeld;
+            Vector3D wpHeld = SlotRoute.NextWaypoint(midOther, slot, C, F, U, Pad(), true, pref, out detourHeld, out prefHeld);
+            bool detourFreshOther;
+            Vector3D prefFreshOther;
+            Vector3D wpFreshOther = SlotRoute.NextWaypoint(midOther, slot, C, F, U, Pad(), false, Vector3D.Zero, out detourFreshOther, out prefFreshOther);
+            Assert.True(detourHeld);
+            Assert.True(detourFreshOther);
+            if ((wpFreshOther - wpHeld).LengthSquared() > 1.0)
             {
-                double keep = (SlotRoute.ToBox(wpKeep, C, F, U) - pref).LengthSquared();
-                double fresh = (SlotRoute.ToBox(wpFresh, C, F, U) - pref).LengthSquared();
-                Assert.True(keep <= fresh + 1e-6);
+                double heldToPref = (SlotRoute.ToBox(wpHeld, C, F, U) - pref).LengthSquared();
+                double freshToPref = (SlotRoute.ToBox(wpFreshOther, C, F, U) - pref).LengthSquared();
+                Assert.True(heldToPref <= freshToPref + 1e-6);
+            }
+            else
+            {
+                // Search a band of starts until a fresh choice picks the other side while the kept side is held.
+                bool found = false;
+                int ix, iy, iz;
+                for (ix = -2; ix <= 2 && !found; ix++)
+                    for (iy = -2; iy <= 2 && !found; iy++)
+                        for (iz = -2; iz <= 2 && !found; iz++)
+                        {
+                            Vector3D s = midOther + new Vector3D(ix * 6, iy * 6, iz * 6);
+                            bool dHeld, dFresh;
+                            Vector3D pHeld, pFresh, wHeld, wFresh;
+                            wHeld = SlotRoute.NextWaypoint(s, slot, C, F, U, Pad(), true, pref, out dHeld, out pHeld);
+                            wFresh = SlotRoute.NextWaypoint(s, slot, C, F, U, Pad(), false, Vector3D.Zero, out dFresh, out pFresh);
+                            if (!dHeld || !dFresh) continue;
+                            if ((wHeld - wFresh).LengthSquared() <= 1.0) continue;
+                            double h = (SlotRoute.ToBox(wHeld, C, F, U) - pref).LengthSquared();
+                            double f = (SlotRoute.ToBox(wFresh, C, F, U) - pref).LengthSquared();
+                            Assert.True(h <= f + 1e-6);
+                            found = true;
+                        }
+                Assert.True(found);
             }
         }
 

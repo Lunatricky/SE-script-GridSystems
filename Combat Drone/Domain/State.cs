@@ -21,10 +21,11 @@ namespace IngameScript
             _tick += _dt;
         }
 
-        // Storage: "I|<PB id>" stamp, "B|carrier PB|carrier grid|last known x|y|z".
+        // Storage: "I|<PB id>" stamp, "B|carrier PB|carrier grid|last known x|y|z", optional "H|1" while Dock Pilot flies.
         string SaveState()
         {
-            return StampLine() + "\nB|" + _mPb + "|" + _mGrid + "|" + _lastKnown.X.ToString("R") + "|" + _lastKnown.Y.ToString("R") + "|" + _lastKnown.Z.ToString("R") + "\n";
+            return StampLine() + "\nB|" + _mPb + "|" + _mGrid + "|" + _lastKnown.X.ToString("R") + "|" + _lastKnown.Y.ToString("R") + "|" + _lastKnown.Z.ToString("R") + "\n"
+                + HandStore.SaveHand(_handed);
         }
 
         void LoadState()
@@ -38,6 +39,7 @@ namespace IngameScript
                 _mGrid = DockMsg.L(p, 2);
                 _lastKnown = DockMsg.V(p, 3);
             }
+            if (HandStore.LoadHand(Storage)) _handed = true;
         }
 
         void Command(string arg)
@@ -61,7 +63,7 @@ namespace IngameScript
         void GoDock()
         {
             FlightAi(No);
-            ReleaseFlight();
+            ClearAllOverrides();
             LookOff();
             _ms = MsDocking;
             _dockRetryAt = _tick + 1800;
