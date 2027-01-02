@@ -295,3 +295,86 @@ AMSW MATCH, AMSM MATCH, Flight Systems MATCH. No protected Shared file was edite
 - R1 keeps the last grid id in memory. After a reload while the connector is missing, the first report uses the PB grid until the connector is seen again. Dock Control still merges a same-PB fallback onto the existing entry.
 - Combat Drone `ReleaseFlight` stays conditional for coast and brake, as the brief allows. Hand-over and hand-back use the unconditional clear.
 
+## Fix round 3
+
+Brief: `docs/team/combat-drone/phase-02-fix3-brief.md` (commit `bfe495a`). Code head: `5e9dd451bbdf12995ae68d4e58d0f8f7b0a3440a`. This phase is still not marked done.
+
+CI on the final code head (green):
+- push: https://github.com/Lunatricky/SE-script-GridSystems/actions/runs/53247662682
+- pull_request: https://github.com/Lunatricky/SE-script-GridSystems/actions/runs/53247667200
+
+This report update is the last commit and is pushed with `[skip ci]`.
+
+### Changes
+
+- Echo diagnostic while in transit: `Dock Pilot/Features/Status.cs:19-29`. Shown only when Dock Pilot is in transit, state Approach, and a beacon and controller are present. Hover point and steering were not changed. Fix round 2 clears and the progress watchdog were not changed.
+- Tests: `tests/GridSystems.GameTests/HighApproachTests.cs`, thruster stand-in `FakeThrust.cs`, FlightMath linked through `ProgramStub.cs`. GameTests now reference `Sandbox.Common` and `VRage` so the linked FlightMath can compile. Those Shared files were not edited.
+
+### Echo line
+
+Format:
+
+`HP GPS:HP:<x>:<y>:<z>: ax <fx>,<fy>,<fz> d <distance m> c <closing m/s>`
+
+`d` is the distance from the controller to the high approach point. `c` is closing speed along the line to that point, relative to the carrier velocity. Positive means closing.
+
+Example:
+
+`HP GPS:HP:-20.00:83.75:55.00: ax 0.00,1.00,0.00 d 648 c 0.1`
+
+### Tests
+
+Geometry, carrier box 150 x 30 x 70 m, fighter hull 11.5 x 3.5 x 13.5 m, ConnFront 1.75 m, HoverClearance 25 m:
+
+- `Top_connector_high_point_is_clear_and_reachable`
+- `Rear_connector_high_point_is_clear_and_reachable`
+- `Left_tip_connector_high_point_is_clear_and_reachable`
+- `Right_tip_connector_high_point_is_clear_and_reachable` (mirror of the left-tip connector; the save has no right-tip block)
+- `Inward_facing_connector_high_point_is_clear_and_reachable`
+
+Each checks the high point is outside the hull-padded box, lies on the outward normal, and a straight line from 650 m out on that side does not enter the padded box. All passed.
+
+Sim uses `ComputeApproachVelocity`, `SumThrustAxes` and `ApplyVelocityControl` from `Shared/FlightMath.cs`, with the same gains as Dock Pilot transit (`0.85`, `1.8`) and 10 m/s. Point-mass integration, thrust per controller axis.
+
+| Case | Closest | Time to within 6 m |
+|---|---:|---:|
+| rear identity | 5.98 m | 65.02 s |
+| rear yaw-pitch-roll | 5.89 m | 64.97 s |
+| bottom connector Forward=Down | 5.98 m | 65.02 s |
+| top | 5.98 m | 65.02 s |
+| left-tip | 5.98 m | 65.02 s |
+| right-tip | 5.98 m | 65.02 s |
+| inward | 5.96 m | 64.92 s |
+
+The sim closes in every case. No steering bug was found. Hover point and steering were not changed.
+
+### Test counts on `5e9dd45`
+
+- Game-free: `net48` 104/104, `net8.0` 104/104, 0 skipped. Local Linux `net8.0`: 104/104.
+- GameTests: 71 passed, 1 skipped, 72 total. Skip is the existing `ScriptIniRuleTests.R3_ForeignByteForByte`.
+- AMSW: 93 passed, 4 skipped, 97 total.
+- AMSM: 71 passed, 4 skipped, 75 total.
+
+### Sizes (CI windows-latest MDK2 pack)
+
+Before: fix round 2 head, Combat Drone 33357, Dock Control 27031, Dock Pilot 44020.
+After: run 53247662682. Same counts on 53247667200.
+
+| Script | Before | After | Headroom after | Status |
+| --- | ---: | ---: | ---: | --- |
+| Combat Drone | 33357 | 33357 | 66643 | OK |
+| Dock Control | 27031 | 27031 | 72969 | OK |
+| Dock Pilot | 44020 | 44504 | 55496 | OK |
+
+All under 100,000.
+
+### D-13
+
+AMSW MATCH, AMSM MATCH, Flight Systems MATCH. No Shared file was edited.
+
+### Notes
+
+- The in-game read is still open: while a fighter says To high approach, compare the Echo GPS and closing speed with the carrier, and note which connector EntityId it was cleared to.
+- Right-tip geometry uses a mirrored connector because the save only has the left-tip block.
+- The Echo line is temporary diagnostic text. Remove it or gate it after the cause is found.
+
